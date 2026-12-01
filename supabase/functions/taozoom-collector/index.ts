@@ -618,7 +618,7 @@ Deno.serve(async (req: Request) => {
           if (!cursor) { pageComplete = true; break; }
         }
         const parseRao = (raw: any): number | null => {
-          if (raw === null || raw === undefined || !/^\\d+$/.test(String(raw))) return null;
+          if (raw === null || raw === undefined || !/^\d+$/.test(String(raw))) return null;
           return Number(BigInt(String(raw))) / 1e9;
         };
         const matchingEvents = eventRows.filter((row: any) =>
