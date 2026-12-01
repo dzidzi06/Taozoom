@@ -68,3 +68,13 @@ Le détail des fichiers, des exclusions et des règles de restauration est dans 
 
 ## API backend — réserve identifiée pendant le test de reconstruction
 Le frontend reconstruit doit utiliser `src/vercel.json` pour relayer `/api/*` vers le déploiement backend existant `taozoom-71ifpw5hs-belgasmiramzi-1400.vercel.app`. Les anciens fichiers exportés sous `src/api/` étaient des contenus encodés/tronqués, pas des sources Node valides ; ils ont été retirés de la racine active pour éviter de masquer les rewrites. Le code source complet de ces quatre handlers backend reste à récupérer pour rendre la reconstruction totalement autonome. Le backend actuellement en production répond correctement aux tests de données, santé et économie.
+
+
+## Vérification finale GitHub → Vercel
+- Branche `main` testée : `330a4af0dbbdb39c67d8320afe848c59b0ee417f`.
+- Preview reconstruite avec succès (READY) : https://taozoom-8orugzwcw-belgasmiramzi-1400.vercel.app/.
+- Frontend vérifié : HTML, CSS et JavaScript servis en texte normal.
+- API vérifiées en Preview : `/api/data`, `/api/health`, `/api/economics`, `/api/taoswap-summary` ; proxy Taoswap `/taoswap-api/network-metrics/`.
+- Le dépôt compte 100 fichiers et aucun chemin Discord.
+- Root Directory de reconstruction : `src`.
+- Aucun déploiement de production ni changement de domaine effectué.
