@@ -1,27 +1,24 @@
 # Taozoom — architecture
 
-## Frontend
-- Static web application in `src/`: `index.html`, CSS and browser JavaScript.
-- Main tabs: subnet dashboard, Root Basket and Network Metrics / Taoswap.
-- Chart.js is loaded from jsDelivr.
-- The frontend calls same-origin `/api/*` routes and `/taoswap-api/*` rewrites.
+## Frontend and Vercel
+The canonical deployed source tree is mirrored under `src/src/`:
+- `src/src/index.html`: main interface.
+- `src/src/assets/`: CSS and browser JavaScript for subnets, health, owner flows, Root Basket and Taoswap metrics.
+- `src/src/api/`: Vercel API handlers for data, economics, health and Taoswap summary.
+- `src/src/vercel.json`: API and Taoswap rewrites.
 
-## Vercel API
-- `src/api/data.js`
-- `src/api/economics.js`
-- `src/api/health.js`
-- `src/api/taoswap-summary.js`
+The earlier `src/` copy is retained as a second readable backup. The Vercel project should use the folder containing the active `index.html`, `assets/`, `api/` and `vercel.json` as its Root Directory.
 
 ## Supabase
 - Project reference: `pathzbfbsgztwgdhkvxp`
-- Edge Functions source: `supabase/functions/`
+- Edge Functions: `supabase/functions/`
 - SQL migration history: `supabase/migrations/`
 - Current schema / RLS / indexes / cron inventory: `supabase/schema/current-catalog.json`
 - Active Edge Functions: health, owner-events, collector, surface-health and Taoswap proxy.
-- Discord Edge Function endpoints are archived in the repository but currently retired (HTTP 410).
+- Discord Edge Function endpoints are archived but currently retired (HTTP 410).
 
 ## Database inventory captured 2026-12-01
-- 10 public tables, with RLS enabled.
+- 10 public tables, all with RLS enabled.
 - 13 recorded migrations.
 - Two active cron jobs:
   - `taozoom-health-collector`: every 2 minutes.
