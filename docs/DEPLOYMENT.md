@@ -28,3 +28,6 @@ Use placeholders in `.env.example`. Never export secret values into GitHub.
 
 ## Backup scope and limitations
 This repository stores source code, SQL migration history, configuration templates, database catalog snapshots and exported application-table snapshots. It does not contain Supabase Vault contents, Vercel secret values, OAuth credentials, or external provider account data. Those require separate secure backups.
+
+## API backend dependency
+`src/vercel.json` rewrites `/api/:path*` to the currently running Taozoom API deployment. The API handlers are not yet independently reproducible from this repository; keep that backend deployment available. The static frontend and Supabase Edge Functions are versioned here. Do not remove the rewrite until a replacement API implementation has been recovered and tested.
