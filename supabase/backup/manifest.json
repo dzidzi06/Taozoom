@@ -1,13 +1,13 @@
 {
   "project_ref": "pathzbfbsgztwgdhkvxp",
   "exported_at": "2026-12-01",
-  "format": "JSON snapshots; health history split into ordered chunks of 2000 rows (last chunk 235 rows)",
+  "format": "JSON snapshots; health history split into ordered chunks of 2000 rows (last chunk 249 rows)",
   "files": {
     "taozoom_health_history": {
       "directory": "supabase/backup/data/",
       "pattern": "health-history-NNNNNN.json",
       "files": 28,
-      "rows_exported": 54235,
+      "rows_exported": 54249,
       "ordering": "id ascending",
       "complete_at_export": true
     },
