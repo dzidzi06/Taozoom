@@ -315,7 +315,7 @@
         }
       ],
       "constraints": [
-        "CHECK ((indicator = ANY (ARRAY['github'::text, 'x'::text, 'discord'::text, 'owner'::text, 'lock'::text, 'miners'::text, 'burn'::text, 'api'::text, 'owner_economics'::text, 'emission_split'::text])))",
+        "CHECK ((indicator = ANY (ARRAY['github'::text, 'x'::text, 'owner'::text, 'lock'::text, 'miners'::text, 'burn'::text, 'api'::text, 'owner_economics'::text, 'emission_split'::text])))",
         "CHECK (((netuid >= 0) AND (netuid <= 999)))",
         "PRIMARY KEY (netuid, indicator)",
         "CHECK ((status = ANY (ARRAY['red'::text, 'yellow'::text, 'green'::text, 'unknown'::text])))"
@@ -392,7 +392,7 @@
         }
       ],
       "constraints": [
-        "CHECK ((indicator = ANY (ARRAY['github'::text, 'x'::text, 'discord'::text, 'owner'::text, 'lock'::text, 'miners'::text, 'burn'::text, 'api'::text, 'owner_economics'::text, 'emission_split'::text])))",
+        "CHECK ((indicator = ANY (ARRAY['github'::text, 'x'::text, 'owner'::text, 'lock'::text, 'miners'::text, 'burn'::text, 'api'::text, 'owner_economics'::text, 'emission_split'::text])))",
         "CHECK (((netuid >= 0) AND (netuid <= 999)))",
         "PRIMARY KEY (id)",
         "CHECK ((status = ANY (ARRAY['red'::text, 'yellow'::text, 'green'::text, 'unknown'::text])))"
@@ -630,36 +630,12 @@
       "version": "20261128130950"
     },
     {
-      "name": "discord_activity_counter_foundation",
-      "version": "20261128132058"
-    },
-    {
-      "name": "discord_owner_user_mapping",
-      "version": "20261128154142"
-    },
-    {
-      "name": "discord_collector_cursors_and_atomic_counts",
-      "version": "20261128154157"
-    },
-    {
-      "name": "extend_discord_subnet_slots_to_130",
-      "version": "20261128154320"
-    },
-    {
-      "name": "discord_multi_channel_tracking",
-      "version": "20261128211149"
-    },
-    {
       "name": "secure_bittensor_ai_key_rpc",
       "version": "20261130194724"
     },
     {
-      "name": "remove_discord_telemetry",
-      "version": "20261130213943"
-    },
-    {
-      "name": "remove_discord_social_map_columns",
-      "version": "20261130214302"
+      "version": "20261201083439",
+      "name": "purge_legacy_social_metrics"
     }
   ],
   "project_ref": "pathzbfbsgztwgdhkvxp"
