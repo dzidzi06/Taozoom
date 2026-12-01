@@ -13,18 +13,18 @@ Dernière vérification : 2026-12-01.
 
 ## Données Supabase archivées
 Les données applicatives suivantes ont été exportées en JSON dans `supabase/backup/data/` au 1er décembre 2026 :
-- `taozoom_health_history` : 54 249 lignes, en 28 fichiers ordonnés par ID.
+- `taozoom_health_history` : 54 824 lignes, en 28 fichiers de base + 3 fichiers delta ordonnés par ID.
 - `taozoom_health_current` : 1 179 lignes, en 9 fichiers répartis par plage de netuid.
 - `taozoom_owner_capture_cache` : 127 lignes.
 - `taozoom_owner_identity_history` : 128 lignes.
 - `taozoom_social_account_map` : 115 lignes.
-- `taozoom_collector_runs` : 2 907 lignes au moment de l'export.
-- Total archivé : 58 705 lignes.
+- `taozoom_collector_runs` : 2 938 lignes, dont 31 lignes delta (IDs 2908–2938).
+- Total archivé : 59 311 lignes (dont 575 lignes delta et 31 exécutions delta).
 
 Le détail des fichiers, des exclusions et des règles de restauration est dans `supabase/backup/manifest.json`.
 
 ## Éléments volontairement exclus
-- `taozoom_collector_state` : état d'exécution/cursors non exporté tant que chaque champ n'a pas été vérifié pour exclure les secrets.
+- `taozoom_collector_state` : seul le curseur public `subnet_cursor` a été exporté après contrôle des champs (cursor, last_netuid, timestamps et liste publique des subnets). Aucun autre état ni secret n'est exporté.
 - Les trois tables Arbos étaient vides lors du contrôle.
 - Secrets Supabase Vault, clés API, clés service-role, secrets Edge Functions et valeurs des variables d'environnement Vercel.
 - Données privées d'authentification et contenus binaires Storage. La configuration des buckets est documentée séparément.
@@ -46,7 +46,7 @@ Le détail des fichiers, des exclusions et des règles de restauration est dans 
 - Sources des cinq Edge Functions actives : `supabase/functions/`.
 
 ## Limites restantes
-- Les données sont des snapshots du 1er décembre, pas une réplication continue. Les collecteurs continuent à ajouter des lignes.
+- Les données sont des snapshots du 1er décembre, complétés par les deltas jusqu'à l'ID 56840 pour l'historique et 2938 pour les exécutions, pas une réplication continue. Les collecteurs continuent à ajouter des lignes.
 - `taozoom_collector_state` n'est pas archivé.
 - Les secrets et variables d'environnement devront être recréés depuis un coffre sécurisé.
 - Les contenus de Supabase Storage ne sont pas exportés.
