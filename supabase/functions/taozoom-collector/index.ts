@@ -41,7 +41,9 @@ function unknownMetric(source: string, detail: string) {
 
 async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<string,string> = {}): Promise<{data:any,response:Response}> {
   // Retry transient upstream/network failures; avoid retrying permanent client errors.
-  const retryStatuses = new Set([408, 425, 429, 500, 502, 503, 504]);
+  // Do not immediately retry HTTP 429: short retries amplify upstream rate limiting.
+  // The next scheduled collector pass will retry after the provider's cooldown.
+  const retryStatuses = new Set([408, 425, 500, 502, 503, 504]);
   let lastError: any = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -56,8 +58,9 @@ async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<strin
     } catch (e) {
       lastError = e;
       const message = String(e);
-      const permanentHttp = /^Error: HTTP (?!408|425|429|500|502|503|504)\\d{3}/.test(message);
-      if (permanentHttp || attempt === 2) throw e;
+      const rateLimited = /^Error: HTTP 429/.test(message);
+      const permanentHttp = /^Error: HTTP (?!408|425|500|502|503|504)\\d{3}/.test(message);
+      if (rateLimited || permanentHttp || attempt === 2) throw e;
     }
     await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
   }
