@@ -1,0 +1,25 @@
+{
+  "project_ref": "pathzbfbsgztwgdhkvxp",
+  "jobs": [
+    {
+      "name": "taozoom-health-collector",
+      "schedule": "*/2 * * * *",
+      "active": true,
+      "endpoint": "https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-collector",
+      "method": "POST",
+      "headers": {"Content-Type": "application/json", "apikey": "<SUPABASE_PUBLISHABLE_KEY_FROM_ENV>"},
+      "body_secrets": ["taozoom_collector_token", "tao_app_api_key"],
+      "notes": "Secrets are read from Supabase Vault at runtime; never store their values in Git."
+    },
+    {
+      "name": "taozoom-surface-health",
+      "schedule": "*/15 * * * *",
+      "active": true,
+      "endpoint": "https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-surface-health",
+      "method": "POST",
+      "headers": {"Content-Type": "application/json", "apikey": "<SUPABASE_PUBLISHABLE_KEY_FROM_ENV>"},
+      "body_secrets": ["taozoom_collector_token"],
+      "notes": "Secrets are read from Supabase Vault at runtime; never store their values in Git."
+    }
+  ]
+}
