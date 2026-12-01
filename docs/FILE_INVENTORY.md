@@ -27,3 +27,12 @@ L'arbre GitHub `main` a été relu. Les chemins source de l'application, les rou
 
 ## Complément d'export
 Les deltas récents de `taozoom_health_history` (575 lignes) et `taozoom_collector_runs` (31 lignes), ainsi que le curseur public de rotation, sont dans `supabase/backup/data/`. Voir `supabase/backup/manifest.json`.
+
+
+## Reconstruction Preview
+- Dernier commit testé : `6d157c1d4e6491ab886af9ff9214c636e983a376`.
+- Preview : https://taozoom-9hf15kd7t-belgasmiramzi-1400.vercel.app/ (READY).
+- Contrôles effectués : page HTML, CSS, JS, `/api/data`, `/api/health`, `/api/economics`, `/api/taoswap-summary`, `/taoswap-api/network-metrics/`.
+- Root Directory Vercel : `src`.
+- Backend `/api/*` encore relayé vers le déploiement backend existant ; son code source complet reste à récupérer pour une reconstruction totalement autonome.
+- Arborescence GitHub vérifiée : 100 fichiers, aucun chemin Discord, aucun fichier actif sous `src/api/`.
