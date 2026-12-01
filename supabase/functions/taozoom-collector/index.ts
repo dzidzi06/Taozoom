@@ -579,6 +579,9 @@ Deno.serve(async (req: Request) => {
         verified_at: nowIso
       });
     } catch (btError) {
+      // A saved row is not a successful health refresh when the primary burn source is rate-limited.
+      // Keep this run visibly partial even if the historical fallback returns a value.
+      errors.push("SN " + netuid + " Bittensor.ai burn source: " + String(btError).slice(0, 120));
       // Preserve the previous public source as a fallback; never interpret missing values as zero.
       try {
         const { data } = await fetchJson("https://taozoom-belgasmiramzi-1400.vercel.app/api/economics?netuid=" + netuid);
@@ -741,7 +744,8 @@ Deno.serve(async (req: Request) => {
           coverage: "stale",
           stale: true,
           last_verified_at: lastVerifiedAt,
-          last_check_at: nowIso
+          last_check_at: nowIso,
+          last_refresh_error: burnMetric.value?.detail || "La source primaire n'a pas renvoyé de mesure exploitable"
         };
         burnMetric.source = (previousBurn.source || "TaoZoom / tao.eco") + " · dernière mesure conservée";
         burnMetric.verified_at = lastVerifiedAt;
