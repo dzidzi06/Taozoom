@@ -1,0 +1,41 @@
+{
+  "project_ref": "pathzbfbsgztwgdhkvxp",
+  "exported_at": "2026-12-01",
+  "format": "JSON snapshots; health history split into ordered chunks of 2000 rows (last chunk 235 rows)",
+  "files": {
+    "taozoom_health_history": {
+      "directory": "supabase/backup/data/",
+      "pattern": "health-history-NNNNNN.json",
+      "files": 28,
+      "rows_exported": 54235,
+      "ordering": "id ascending",
+      "complete_at_export": true
+    },
+    "taozoom_health_current": {
+      "directory": "supabase/backup/data/",
+      "pattern": "health-current-NNN-NNN.json",
+      "files": 9,
+      "rows_exported": 1179,
+      "ordering": "netuid, indicator",
+      "complete_at_export": true
+    },
+    "taozoom_owner_capture_cache": {"file":"taozoom_owner_capture_cache.json","rows_exported":127},
+    "taozoom_owner_identity_history": {"file":"taozoom_owner_identity_history.json","rows_exported":128},
+    "taozoom_social_account_map": {"file":"taozoom_social_account_map.json","rows_exported":115},
+    "taozoom_collector_runs": {"file":"taozoom_collector_runs.json","rows_exported":2907}
+  },
+  "excluded": [
+    "taozoom_collector_state: runtime cursor/state JSON intentionally excluded pending a field-level secret review",
+    "arbos_collector_runs, arbos_collector_state, arbos_snapshots: empty at export check",
+    "Supabase Vault secrets, API keys, service-role credentials, Edge Function secrets, Vercel environment variable values",
+    "Supabase Auth users and private account data",
+    "Supabase Storage file contents; bucket configuration is documented separately"
+  ],
+  "restore_notes": [
+    "These files are archival snapshots, not migration files.",
+    "Restore only after recreating the schema and checking table constraints.",
+    "Insert in dependency-safe order and preserve IDs; reset identity sequences after import.",
+    "Do not overwrite a live production database with this snapshot.",
+    "The collector is live, so row counts can increase after the snapshot timestamp."
+  ]
+}
