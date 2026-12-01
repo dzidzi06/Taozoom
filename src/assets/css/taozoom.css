@@ -282,3 +282,18 @@
 .health-icons .health-dot[data-freshness="aging"]{outline:1px solid #f2c75c33}
 .health-icons .health-dot[data-freshness="stale"]{outline:1px solid #ff657b55}
 .health-icons .health-dot[data-freshness="unverified"]{outline:1px solid #8796aa33}
+
+
+/* FINAL OVERRIDE: unknown health indicators must be neutral grey */
+.health-icons .health-dot.unknown,
+.health-icons .health-dot.unknown svg,
+.health-icons .health-dot.unknown svg *,
+.health-key .health-dot.unknown {
+  background:#343b45!important;
+  color:#c5cdd6!important;
+  border-color:#788493!important;
+  fill:#c5cdd6!important;
+  stroke:#c5cdd6!important;
+  box-shadow:0 1px 5px #0006!important;
+  filter:none!important;
+}
