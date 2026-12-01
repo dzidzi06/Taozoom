@@ -31,8 +31,8 @@ Les deltas récents de `taozoom_health_history` (575 lignes) et `taozoom_collect
 
 ## Backend recovery preview
 - Branch: `backend-recovery`.
-- Tested commit: `a3369ec67dc02c054108aa2dae8bcadacd63bd21`.
-- Preview READY: https://taozoom-bv58vmaks-belgasmiramzi-1400.vercel.app/.
+- Tested commit: `2f55eba8deae14d05b8c997a292b764f8cc6f37d`.
+- Preview READY: https://taozoom-1wxmivz55-belgasmiramzi-1400.vercel.app/.
 - Active Node routes are present under `src/api/` (repository path, inside Vercel Root Directory `src`): `data.js`, `health.js`, `taoswap-summary.js`, `economics.js`.
 - The first three handlers are local source. `economics.js` remains a compatibility proxy to the older `taozoom-eh16rmn1p-belgasmiramzi-1400.vercel.app` deployment.
 - `src/vercel.json` no longer rewrites `/api/*` to the production backend.
