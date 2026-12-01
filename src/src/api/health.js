@@ -1,1 +1,23 @@
-bW9kdWxlLmV4cG9ydHMgPSBhc3luYyAocmVxLCByZXMpID0+IHsKICBpZiAocmVxLm1ldGhvZCAhPT0gIkdFVCIpIHJldHVybiByZXMuc3RhdHVzKDQwNSkuanNvbih7IGVycm9yOiAiTcODwql0aG9kZSBub24gYXV0b3Jpc8ODwqllIiB9KTsKICB0cnkgewogICAgY29uc3QgbmV0dWlkID0gcmVxLnF1ZXJ5ICYmIHJlcS5xdWVyeS5uZXR1aWQgIT09IHVuZGVmaW5lZCA/IFN0cmluZyhyZXEucXVlcnkubmV0dWlkKSA6ICIiOwogICAgaWYgKG5ldHVpZCAmJiAhL15cZHsxLDN9JC8udGVzdChuZXR1aWQpKSByZXR1cm4gcmVzLnN0YXR1cyg0MDApLmpzb24oeyBlcnJvcjogIm5ldHVpZCBpbnZhbGlkZSIgfSk7CiAgICBjb25zdCB1cmwgPSBuZXcgVVJMKCJodHRwczovL3BhdGh6YmZic2d6dHdnZGhrdnhwLnN1cGFiYXNlLmNvL2Z1bmN0aW9ucy92MS90YW96b29tLWhlYWx0aCIpOwogICAgaWYgKG5ldHVpZCkgdXJsLnNlYXJjaFBhcmFtcy5zZXQoIm5ldHVpZCIsIG5ldHVpZCk7CiAgICBjb25zdCB1cHN0cmVhbSA9IGF3YWl0IGZldGNoKHVybC50b1N0cmluZygpLCB7CiAgICAgIGhlYWRlcnM6IHsgYWNjZXB0OiAiYXBwbGljYXRpb24vanNvbiIsIGFwaWtleTogInNiX3B1Ymxpc2hhYmxlX2JUOE5vT0NxOWQ4dE5neG5SRWlvNndfUXRuVTh1ZW4iIH0sCiAgICAgIHNpZ25hbDogQWJvcnRTaWduYWwudGltZW91dCg5MDAwKQogICAgfSk7CiAgICBjb25zdCBib2R5ID0gYXdhaXQgdXBzdHJlYW0udGV4dCgpOwogICAgcmVzLnNldEhlYWRlcigiQ2FjaGUtQ29udHJvbCIsICJzLW1heGFnZT0zMCwgc3RhbGUtd2hpbGUtcmV2YWxpZGF0ZT05MCIpOwogICAgcmVzLnNldEhlYWRlcigiQ29udGVudC1UeXBlIiwgImFwcGxpY2F0aW9uL2pzb247IGNoYXJzZXQ9dXRmLTgiKTsKICAgIHJldHVybiByZXMuc3RhdHVzKHVwc3RyZWFtLnN0YXR1cykuc2VuZChib2R5KTsKICB9IGNhdGNoIChlcnJvcikgeyByZXR1cm4gcmVzLnN0YXR1cyg1MDIpLmpzb24oeyBlcnJvcjogIkluZGljYXRldXJzIHBhcnRhZ8ODwqlzIHRlbXBvcmFpcmVtZW50IGluZGlzcG9uaWJsZXMiIH0pOyB9Cn07
+module.exports = async (req, res) => {
+  if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
+  try {
+    const netuid = req.query && req.query.netuid !== undefined ? String(req.query.netuid) : "";
+    if (netuid && !/^\d{1,3}$/.test(netuid)) return res.status(400).json({ error: "netuid invalid" });
+
+    const base = process.env.SUPABASE_URL || "https://pathzbfbsgztwgdhkvxp.supabase.co";
+    const publicKey = process.env.SUPABASE_ANON_KEY || "sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen";
+    const url = new URL("/functions/v1/taozoom-health", base);
+    if (netuid) url.searchParams.set("netuid", netuid);
+
+    const upstream = await fetch(url.toString(), {
+      headers: { accept: "application/json", apikey: publicKey },
+      signal: AbortSignal.timeout(9000)
+    });
+    const body = await upstream.text();
+    res.setHeader("Cache-Control", "s-maxage=30, stale-while-revalidate=90");
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    return res.status(upstream.status).send(body);
+  } catch {
+    return res.status(502).json({ error: "Subnet health indicators temporarily unavailable" });
+  }
+};
