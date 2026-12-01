@@ -59,7 +59,7 @@ async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<strin
       lastError = e;
       const message = String(e);
       const rateLimited = /^Error: HTTP 429/.test(message);
-      const permanentHttp = /^Error: HTTP (?!408|425|500|502|503|504)\\d{3}/.test(message);
+      const permanentHttp = /^Error: HTTP (?!408|425|500|502|503|504)\d{3}/.test(message);
       if (rateLimited || permanentHttp || attempt === 2) throw e;
     }
     await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
@@ -560,7 +560,10 @@ Deno.serve(async (req: Request) => {
       const fieldCoverage = { alpha_burn_30d: burnAlpha !== null, buyback_tao_30d: buybackTao !== null, buyback_alpha_30d: buybackAlpha !== null, owner_pool_buys_tao_30d: ownerPoolBuysTao !== null, owner_pool_buys_alpha_30d: ownerPoolBuysAlpha !== null };
       const missingFields = Object.entries(fieldCoverage).filter(([, available]) => !available).map(([field]) => field);
       const complete = missingFields.length === 0;
-      // A buyback burn may be reported in TAO or Alpha; gross pool purchases are deliberately excluded.\n      const ownerBuybackPositive = (buybackTao !== null && buybackTao > 0) || (buybackAlpha !== null && buybackAlpha > 0);\n      const networkBurnPositive = burnAlpha !== null && burnAlpha > 0;\n      const positive = networkBurnPositive || ownerBuybackPositive;
+      // A buyback burn may be reported in TAO or Alpha; gross pool purchases are deliberately excluded.
+      const ownerBuybackPositive = (buybackTao !== null && buybackTao > 0) || (buybackAlpha !== null && buybackAlpha > 0);
+      const networkBurnPositive = burnAlpha !== null && burnAlpha > 0;
+      const positive = networkBurnPositive || ownerBuybackPositive;
       metrics.push({
         indicator: "burn",
         status: complete ? ((networkBurnPositive && ownerBuybackPositive) ? "green" : positive ? "yellow" : "red") : positive ? "yellow" : "unknown",
@@ -619,7 +622,7 @@ Deno.serve(async (req: Request) => {
           if (!cursor) { pageComplete = true; break; }
         }
         const parseRao = (raw: any): number | null => {
-          if (raw === null || raw === undefined || !/^\\d+$/.test(String(raw))) return null;
+          if (raw === null || raw === undefined || !/^\d+$/.test(String(raw))) return null;
           return Number(BigInt(String(raw))) / 1e9;
         };
         const matchingEvents = eventRows.filter((row: any) =>
