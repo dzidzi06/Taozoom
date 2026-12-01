@@ -73,7 +73,7 @@ Le détail des fichiers, des exclusions et des règles de restauration est dans 
 - `src/vercel.json` ne relaie plus `/api/*` vers le backend de production ; les trois routes restaurées sont locales au projet.
 - `economics.js` est pour l'instant un relais de compatibilité vers l'ancien endpoint `taozoom-eh16rmn1p-belgasmiramzi-1400.vercel.app`. Son implémentation complète n'a pas encore été récupérée : la reconstruction n'est donc pas encore totalement autonome.
 - Le dossier imbriqué `src/src/` reste une copie historique redondante ; ne pas l'utiliser comme racine Vercel.
-- Preview créée depuis le commit `a3369ec67dc02c054108aa2dae8bcadacd63bd21` : https://taozoom-bv58vmaks-belgasmiramzi-1400.vercel.app/ (READY).
+- Preview créée depuis le commit `2f55eba8deae14d05b8c997a292b764f8cc6f37d` : https://taozoom-1wxmivz55-belgasmiramzi-1400.vercel.app/ (READY).
 - La compilation Vercel est réussie. Les appels HTTP de contrôle des routes n'ont pas encore pu être exécutés depuis l'environnement de vérification ; le statut READY ne vaut pas validation fonctionnelle des quatre endpoints.
 - Aucun déploiement de production ni changement de domaine n'a été effectué.
 
