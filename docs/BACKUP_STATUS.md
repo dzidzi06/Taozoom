@@ -11,13 +11,13 @@ Dernière vérification : 2026-12-01.
 
 ## Données Supabase archivées
 Les données applicatives suivantes ont été exportées en JSON dans `supabase/backup/data/` au 1er décembre 2026 :
-- `taozoom_health_history` : 54 235 lignes, en 28 fichiers ordonnés par ID.
+- `taozoom_health_history` : 54 249 lignes, en 28 fichiers ordonnés par ID.
 - `taozoom_health_current` : 1 179 lignes, en 9 fichiers répartis par plage de netuid.
 - `taozoom_owner_capture_cache` : 127 lignes.
 - `taozoom_owner_identity_history` : 128 lignes.
 - `taozoom_social_account_map` : 115 lignes.
 - `taozoom_collector_runs` : 2 907 lignes au moment de l'export.
-- Total archivé : 58 691 lignes.
+- Total archivé : 58 705 lignes.
 
 Le détail des fichiers, des exclusions et des règles de restauration est dans `supabase/backup/manifest.json`.
 
