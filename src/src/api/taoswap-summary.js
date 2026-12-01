@@ -1,1 +1,27 @@
-bW9kdWxlLmV4cG9ydHMgPSBhc3luYyAocmVxLCByZXMpID0+IHsKICBpZiAocmVxLm1ldGhvZCAhPT0gIkdFVCIpIHJldHVybiByZXMuc3RhdHVzKDQwNSkuanNvbih7IGVycm9yOiAiTcODwql0aG9kZSBub24gYXV0b3Jpc8ODwqllIiB9KTsKICB0cnkgewogICAgY29uc3QgcSA9IHJlcS5xdWVyeSB8fCB7fSwgY29sZGtleSA9IFN0cmluZyhxLmNvbGRrZXkgfHwgIiIpLCBkYXRlRnJvbSA9IFN0cmluZyhxLmRhdGVfZnJvbSB8fCAiIiksIGRhdGVUbyA9IFN0cmluZyhxLmRhdGVfdG8gfHwgIiIpLCByZXNvbHV0aW9uID0gU3RyaW5nKHEucmVzb2x1dGlvbiB8fCAiZGF5Iik7CiAgICBjb25zdCBkYXRlUGF0dGVybiA9IC9eXGR7NH0tXGR7Mn0tXGR7Mn0oPzpUXGR7Mn06XGR7Mn06XGR7Mn0oPzpcLlxkezEsM30pPyg/Olp8WystXVxkezJ9OlxkezJ9KT8pPyQvOwogICAgaWYgKCEvXlsxLTlBLUhKLU5QLVphLWttLXpdezQwLDYwfSQvLnRlc3QoY29sZGtleSkpIHJldHVybiByZXMuc3RhdHVzKDQwMCkuanNvbih7IGVycm9yOiAiY29sZGtleSBpbnZhbGlkZSIgfSk7CiAgICBpZiAoIWRhdGVQYXR0ZXJuLnRlc3QoZGF0ZUZyb20pIHx8ICFkYXRlUGF0dGVybi50ZXN0KGRhdGVUbykgfHwgZGF0ZVRvIDw9IGRhdGVGcm9tKSByZXR1cm4gcmVzLnN0YXR1cyg0MDApLmpzb24oeyBlcnJvcjogIlDDg8KpcmlvZGUgaW52YWxpZGUiIH0pOwogICAgaWYgKCFbImhvdXIiLCJkYXkiLCJyYXciXS5pbmNsdWRlcyhyZXNvbHV0aW9uKSkgcmV0dXJuIHJlcy5zdGF0dXMoNDAwKS5qc29uKHsgZXJyb3I6ICJSw4PCqXNvbHV0aW9uIGludmFsaWRlIiB9KTsKICAgIGNvbnN0IHBhcmFtcyA9IG5ldyBVUkxTZWFyY2hQYXJhbXMoeyBjb2xka2V5LCBkYXRlX2Zyb206IGRhdGVGcm9tLCBkYXRlX3RvOiBkYXRlVG8sIHJlc29sdXRpb24gfSk7CiAgICBjb25zdCB1cHN0cmVhbSA9IGF3YWl0IGZldGNoKCJodHRwczovL2FwaS50YW9zd2FwLm9yZy90cmFkZXMvc3VtbWFyeS8/IiArIHBhcmFtcy50b1N0cmluZygpLCB7IGhlYWRlcnM6IHsgYWNjZXB0OiAiYXBwbGljYXRpb24vanNvbiIgfSwgc2lnbmFsOiBBYm9ydFNpZ25hbC50aW1lb3V0KDEyMDAwKSB9KTsKICAgIGNvbnN0IGJvZHkgPSBhd2FpdCB1cHN0cmVhbS50ZXh0KCk7CiAgICByZXMuc2V0SGVhZGVyKCJDYWNoZS1Db250cm9sIiwgInMtbWF4YWdlPTYwLCBzdGFsZS13aGlsZS1yZXZhbGlkYXRlPTEyMCIpOwogICAgcmVzLnNldEhlYWRlcigiQ29udGVudC1UeXBlIiwgImFwcGxpY2F0aW9uL2pzb247IGNoYXJzZXQ9dXRmLTgiKTsKICAgIHJldHVybiByZXMuc3RhdHVzKHVwc3RyZWFtLnN0YXR1cykuc2VuZChib2R5KTsKICB9IGNhdGNoIChlcnJvcikgeyByZXR1cm4gcmVzLnN0YXR1cyg1MDIpLmpzb24oeyBlcnJvcjogIlLDg8Kpc3Vtw4PCqSBkZXMgdHJhZGVzIHRlbXBvcmFpcmVtZW50IGluZGlzcG9uaWJsZSIgfSk7IH0KfTs=
+module.exports = async (req, res) => {
+  if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
+  try {
+    const q = req.query || {};
+    const coldkey = String(q.coldkey || "");
+    const dateFrom = String(q.date_from || "");
+    const dateTo = String(q.date_to || "");
+    const resolution = String(q.resolution || "day");
+    const datePattern = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})?)?$/;
+
+    if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(coldkey)) return res.status(400).json({ error: "coldkey invalid" });
+    if (!datePattern.test(dateFrom) || !datePattern.test(dateTo) || dateTo <= dateFrom) return res.status(400).json({ error: "Invalid period" });
+    if (!["hour", "day", "raw"].includes(resolution)) return res.status(400).json({ error: "Invalid resolution" });
+
+    const params = new URLSearchParams({ coldkey, date_from: dateFrom, date_to: dateTo, resolution });
+    const upstream = await fetch("https://api.taoswap.org/trades/summary/?" + params.toString(), {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(12000)
+    });
+    const body = await upstream.text();
+    res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=120");
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    return res.status(upstream.status).send(body);
+  } catch {
+    return res.status(502).json({ error: "Trade summary temporarily unavailable" });
+  }
+};
