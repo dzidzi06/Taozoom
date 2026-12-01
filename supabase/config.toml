@@ -14,13 +14,3 @@ verify_jwt = false
 
 [functions.taozoom-taoswap-proxy]
 verify_jwt = false
-
-# Retired endpoints kept for reproducibility; they return HTTP 410.
-[functions.taozoom-discord-public]
-verify_jwt = true
-
-[functions.taozoom-discord-config]
-verify_jwt = true
-
-[functions.taozoom-discord-collector]
-verify_jwt = true
