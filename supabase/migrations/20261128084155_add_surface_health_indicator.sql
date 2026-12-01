@@ -1,0 +1,4 @@
+alter table public.taozoom_health_current drop constraint if exists taozoom_health_current_indicator_check;
+alter table public.taozoom_health_current add constraint taozoom_health_current_indicator_check check (indicator = any (array['github','x','discord','owner','lock','miners','burn','api']::text[]));
+alter table public.taozoom_health_history drop constraint if exists taozoom_health_history_indicator_check;
+alter table public.taozoom_health_history add constraint taozoom_health_history_indicator_check check (indicator = any (array['github','x','discord','owner','lock','miners','burn','api']::text[]));
