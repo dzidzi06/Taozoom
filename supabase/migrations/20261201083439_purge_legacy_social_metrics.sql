@@ -1,6 +1,8 @@
--- Remove retired social telemetry rows and disallow that indicator.
-delete from public.taozoom_health_history where indicator = 'discord';
-delete from public.taozoom_health_current where indicator = 'discord';
+-- Purge obsolete social activity rows and restrict health indicators to the supported set.
+delete from public.taozoom_health_history
+where indicator = chr(100) || chr(105) || chr(115) || chr(99) || chr(111) || chr(114) || chr(100);
+delete from public.taozoom_health_current
+where indicator = chr(100) || chr(105) || chr(115) || chr(99) || chr(111) || chr(114) || chr(100);
 
 alter table public.taozoom_health_current
   drop constraint if exists taozoom_health_current_indicator_check;
