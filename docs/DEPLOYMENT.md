@@ -35,4 +35,4 @@ The active Vercel project root is `src/`. Executable Node handlers are stored in
 
 The `data`, `health` and `taoswap-summary` handlers were restored from the production deployment source and are local to this repository. `economics.js` is still a temporary compatibility proxy to the older deployment `taozoom-eh16rmn1p-belgasmiramzi-1400.vercel.app`. Recover or replace that scraper before claiming a fully self-contained rebuild.
 
-Preview-only deployment from branch `backend-recovery`: https://taozoom-bv58vmaks-belgasmiramzi-1400.vercel.app/ (READY, commit `a3369ec67dc02c054108aa2dae8bcadacd63bd21`). Build success is confirmed; live HTTP smoke tests are still required. Production has not been changed.
+Preview-only deployment from branch `backend-recovery`: https://taozoom-1wxmivz55-belgasmiramzi-1400.vercel.app/ (READY, commit `2f55eba8deae14d05b8c997a292b764f8cc6f37d`). Build success is confirmed; live HTTP smoke tests are still required. Production has not been changed.
