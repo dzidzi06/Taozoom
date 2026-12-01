@@ -2,7 +2,7 @@
 
 ## Vercel
 1. Connect the GitHub repository `dzidzi06/Taozoom`.
-2. Check the Vercel project's Root Directory before deploying. The deployed source inventory has used a nested `src/src/` path; compare the deployed tree with the GitHub tree and set the root directory to the directory containing the active `index.html`, `assets/`, `api/` and `vercel.json`.
+2. The exact deployed source tree observed in Vercel is mirrored under `src/src/`. Set the Vercel **Root Directory** to `src/src` if deploying this mirrored tree; it contains `index.html`, `assets/`, `api/` and `vercel.json`.
 3. Keep production deployment separate from preview until a preview build and browser test pass.
 4. Configure any required environment variables in Vercel's Environment Variables UI. No production values belong in this repository.
 
@@ -11,7 +11,7 @@
 2. Link project ref `pathzbfbsgztwgdhkvxp`.
 3. Review `supabase/config.toml` and the migration history before applying migrations.
 4. Deploy Edge Functions from `supabase/functions/<function-name>/` with the matching secrets configured in Supabase.
-5. The migration files in this repository are an export of the database's recorded migration statements. Review them before replaying on another database; they are not a command to reapply them to the live production project.
+5. The migration files are an export of the database's recorded migration statements. Review them before replaying on another database; do not reapply them to the live production project.
 
 ## Secret configuration
 Required names observed in deployed Edge Function source:
