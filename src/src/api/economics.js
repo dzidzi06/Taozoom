@@ -1,1 +1,33 @@
-bW9kdWxlLmV4cG9ydHMgPSBhc3luYyAocmVxLCByZXMpID0+IHsKICB0cnkgewogICAgY29uc3QgbmV0dWlkID0gcmVxLnF1ZXJ5ICYmIHJlcS5xdWVyeS5uZXR1aWQgPyBTdHJpbmcocmVxLnF1ZXJ5Lm5ldHVpZCkgOiAiIjsKICAgIGlmICghL15cZHsxLDN9JC8udGVzdChuZXR1aWQpKSByZXR1cm4gcmVzLnN0YXR1cyg0MDApLmpzb24oeyBlcnJvcjogIm5ldHVpZCBpbnZhbGlkZSIgfSk7CiAgICBjb25zdCBiYXNlVXJsID0gImh0dHBzOi8vdGFvem9vbS1laDE2cm1uMXAtYmVsZ2FzbWlyYW16aS0xNDAwLnZlcmNlbC5hcHAvYXBpL2Vjb25vbWljcz9uZXR1aWQ9IiArIGVuY29kZVVSSUNvbXBvbmVudChuZXR1aWQpOwogICAgY29uc3QgaGVhbHRoVXJsID0gImh0dHBzOi8vcGF0aHpiZmJzZ3p0d2dkaGt2eHAuc3VwYWJhc2UuY28vZnVuY3Rpb25zL3YxL3Rhb3pvb20taGVhbHRoP25ldHVpZD0iICsgZW5jb2RlVVJJQ29tcG9uZW50KG5ldHVpZCk7CiAgICBjb25zdCBtYXJrZXRVcmwgPSAiaHR0cHM6Ly90YW9zaXMuY29tL2FwaS9iYWNrZW5kL21hcmtldHMvc3VibmV0cy8iICsgZW5jb2RlVVJJQ29tcG9uZW50KG5ldHVpZCk7CiAgICBjb25zdCBoZWFkZXJzID0geyBhY2NlcHQ6ICJhcHBsaWNhdGlvbi9qc29uIiB9OwogICAgY29uc3QgW2Jhc2VSZXNwb25zZSwgaGVhbHRoUmVzcG9uc2UsIG1hcmtldFJlc3VsdF0gPSBhd2FpdCBQcm9taXNlLmFsbChbCiAgICAgIGZldGNoKGJhc2VVcmwsIHsgaGVhZGVycywgc2lnbmFsOiBBYm9ydFNpZ25hbC50aW1lb3V0KDkwMDApIH0pLAogICAgICBmZXRjaChoZWFsdGhVcmwsIHsgaGVhZGVyczogeyAuLi5oZWFkZXJzLCBhcGlrZXk6ICJzYl9wdWJsaXNoYWJsZV9iVDhOb09DcTlkOHROZ3huUkVpbzZ3X1F0blU4dWVuIiB9LCBzaWduYWw6IEFib3J0U2lnbmFsLnRpbWVvdXQoOTAwMCkgfSkuY2F0Y2goKCkgPT4gbnVsbCksCiAgICAgIGZldGNoKG1hcmtldFVybCwgeyBoZWFkZXJzLCBzaWduYWw6IEFib3J0U2lnbmFsLnRpbWVvdXQoOTAwMCkgfSkudGhlbihyZXNwb25zZSA9PiAoeyByZXNwb25zZSwgZXJyb3I6IG51bGwgfSkpLmNhdGNoKGVycm9yID0+ICh7IHJlc3BvbnNlOiBudWxsLCBlcnJvcjogU3RyaW5nKGVycm9yKS5zbGljZSgwLDI0MCkgfSkpCiAgICBdKTsKICAgIGlmICghYmFzZVJlc3BvbnNlLm9rKSByZXR1cm4gcmVzLnN0YXR1cyhiYXNlUmVzcG9uc2Uuc3RhdHVzKS5qc29uKHsgZXJyb3I6ICJTb3VyY2Ug6WNvbm9taXF1ZSB0YW8uZWNvIGluZGlzcG9uaWJsZSIgfSk7CiAgICBsZXQgcmVzdWx0ID0ge307CiAgICB0cnkgeyByZXN1bHQgPSBKU09OLnBhcnNlKGF3YWl0IGJhc2VSZXNwb25zZS50ZXh0KCkpOyB9IGNhdGNoIChfKSB7IHJldHVybiByZXMuc3RhdHVzKDUwMikuanNvbih7IGVycm9yOiAiUulwb25zZSDpY29ub21pcXVlIGludmFsaWRlIiB9KTsgfQogICAgbGV0IHJvd3MgPSBbXTsKICAgIGlmIChoZWFsdGhSZXNwb25zZSAmJiBoZWFsdGhSZXNwb25zZS5vaykg...[truncated]
+// Transitional compatibility handler.
+// The legacy tao.eco scraper is still hosted on this earlier deployment.
+// Keep this isolated so it can be replaced without affecting the other API routes.
+module.exports = async (req, res) => {
+  if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
+  const netuid = String((req.query && req.query.netuid) || "");
+  if (!/^\d{1,3}$/.test(netuid) || Number(netuid) < 1 || Number(netuid) > 255) {
+    return res.status(400).json({ error: "netuid invalid" });
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const url = new URL("https://taozoom-eh16rmn1p-belgasmiramzi-1400.vercel.app/api/economics");
+    url.searchParams.set("netuid", netuid);
+    const upstream = await fetch(url.toString(), {
+      headers: { accept: "application/json" },
+      signal: controller.signal
+    });
+    const body = await upstream.text();
+    res.setHeader("Content-Type", upstream.headers.get("content-type") || "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", upstream.ok ? "s-maxage=60, stale-while-revalidate=120" : "no-store");
+    return res.status(upstream.status).send(body);
+  } catch (error) {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(502).json({
+      error: "Economic data temporarily unavailable",
+      detail: error.name === "AbortError" ? "upstream timeout" : "upstream network error"
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+};
