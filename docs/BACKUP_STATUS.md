@@ -5,9 +5,11 @@ Dernière vérification : 2026-12-01.
 ## Dépôt GitHub
 - Dépôt : https://github.com/dzidzi06/Taozoom
 - Branche : main
-- Le dépôt contient le front-end, les routes API, les scripts, les configurations, les migrations conservées, les cinq sources Edge Functions actives et les documents de reconstruction.
+- Le dépôt contient le front-end, les routes API, les scripts, les configurations, les migrations conservées, les cinq sources Edge Functions actives, les instantanés de données et les documents de reconstruction.
+- Les 10 fichiers frontend publiés (HTML, CSS et 8 scripts JavaScript) ont été comparés au dernier aperçu Vercel vérifié : contenus identiques.
 - Les cinq sources Edge Functions ont été comparées au code déployé : identiques aux versions actives vérifiées (collector v51, health v5, owner-events v9, surface-health v1, taoswap-proxy v1).
 - Aucun chemin Discord ne subsiste dans l'arborescence GitHub vérifiée.
+- Le répertoire source Vercel complet est `src/` (index.html, assets, api et vercel.json). Ne pas sélectionner le sous-dossier redondant `src/src/`.
 
 ## Données Supabase archivées
 Les données applicatives suivantes ont été exportées en JSON dans `supabase/backup/data/` au 1er décembre 2026 :
@@ -34,7 +36,7 @@ Le détail des fichiers, des exclusions et des règles de restauration est dans 
 - Node : 26.x
 - Domaines observés : taozoom-belgasmiramzi-1400.vercel.app et taoflute-replica.vercel.app
 - Déploiement le plus récent vérifié : dpl_GG8ksP2nyZhFW6a6vXgjDtJUR4SM
-- Le Root Directory et les commandes de build n'ont pas été confirmés. Ils doivent être vérifiés dans Vercel > Settings > Build and Deployment avant une reconstruction.
+- Répertoire source complet sauvegardé : `src/`. Vérifier dans Vercel > Settings > Build and Deployment que Root Directory pointe sur `src` avant une reconstruction.
 
 ## Supabase — configuration
 - Projet : pathzbfbsgztwgdhkvxp
@@ -58,7 +60,7 @@ Le détail des fichiers, des exclusions et des règles de restauration est dans 
 4. Appliquer le schéma et les migrations nécessaires sans rejouer les migrations historiques retirées.
 5. Importer les fichiers JSON de `supabase/backup/data/` dans les tables correspondantes, en conservant les IDs et en réinitialisant les séquences.
 6. Recréer les tâches Cron à partir de `supabase/schema/cron-jobs.json`, après adaptation de l'URL et de la clé publique.
-7. Recréer le projet Vercel, vérifier Root Directory et domaines, puis connecter le dépôt.
+7. Recréer le projet Vercel, définir Root Directory sur `src`, puis connecter le dépôt.
 8. Déployer d'abord en Preview et tester API, fonctions, graphiques et collecte avant tout basculement de domaine.
 
 **Aucun changement n'a été apporté au site en production pendant cette sauvegarde.**
