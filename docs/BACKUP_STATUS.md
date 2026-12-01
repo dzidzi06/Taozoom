@@ -66,15 +66,18 @@ Le détail des fichiers, des exclusions et des règles de restauration est dans 
 **Aucun changement n'a été apporté au site en production pendant cette sauvegarde.**
 
 
-## API backend — réserve identifiée pendant le test de reconstruction
-Le frontend reconstruit doit utiliser `src/vercel.json` pour relayer `/api/*` vers le déploiement backend existant `taozoom-71ifpw5hs-belgasmiramzi-1400.vercel.app`. Les anciens fichiers exportés sous `src/api/` étaient des contenus encodés/tronqués, pas des sources Node valides ; ils ont été retirés de la racine active pour éviter de masquer les rewrites. Le code source complet de ces quatre handlers backend reste à récupérer pour rendre la reconstruction totalement autonome. Le backend actuellement en production répond correctement aux tests de données, santé et économie.
+## Récupération du backend API — 1 décembre 2026
 
+- Une branche isolée `backend-recovery` contient les handlers Node.js exécutables sous `src/api/` (chemin du dépôt, à l'intérieur de la racine Vercel `src/`).
+- Les routes `data.js`, `health.js` et `taoswap-summary.js` ont été restaurées à partir des sources du déploiement Vercel de production.
+- `src/vercel.json` ne relaie plus `/api/*` vers le backend de production ; les trois routes restaurées sont locales au projet.
+- `economics.js` est pour l'instant un relais de compatibilité vers l'ancien endpoint `taozoom-eh16rmn1p-belgasmiramzi-1400.vercel.app`. Son implémentation complète n'a pas encore été récupérée : la reconstruction n'est donc pas encore totalement autonome.
+- Le dossier imbriqué `src/src/` reste une copie historique redondante ; ne pas l'utiliser comme racine Vercel.
+- Preview créée depuis le commit `a3369ec67dc02c054108aa2dae8bcadacd63bd21` : https://taozoom-bv58vmaks-belgasmiramzi-1400.vercel.app/ (READY).
+- La compilation Vercel est réussie. Les appels HTTP de contrôle des routes n'ont pas encore pu être exécutés depuis l'environnement de vérification ; le statut READY ne vaut pas validation fonctionnelle des quatre endpoints.
+- Aucun déploiement de production ni changement de domaine n'a été effectué.
 
-## Vérification finale GitHub → Vercel
-- Branche `main` testée : `330a4af0dbbdb39c67d8320afe848c59b0ee417f`.
-- Preview reconstruite avec succès (READY) : https://taozoom-8orugzwcw-belgasmiramzi-1400.vercel.app/.
-- Frontend vérifié : HTML, CSS et JavaScript servis en texte normal.
-- API vérifiées en Preview : `/api/data`, `/api/health`, `/api/economics`, `/api/taoswap-summary` ; proxy Taoswap `/taoswap-api/network-metrics/`.
-- Le dépôt compte 100 fichiers et aucun chemin Discord.
-- Root Directory de reconstruction : `src`.
-- Aucun déploiement de production ni changement de domaine effectué.
+## Étapes restantes
+1. Récupérer ou réécrire le scraper `tao.eco` complet et supprimer la dépendance de `economics.js` à l'ancien déploiement.
+2. Exécuter des tests HTTP sur les quatre routes et vérifier leurs schémas de réponse depuis un navigateur.
+3. Mettre à jour la documentation après validation, puis seulement envisager une fusion vers `main`.
