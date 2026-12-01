@@ -1,0 +1,668 @@
+{
+  "exported_at": "2026-12-01",
+  "note": "Public subnet rotation cursor only; secrets and credentials excluded.",
+  "snapshot": {
+    "key": "subnet_cursor",
+    "cursor": 62,
+    "subnets": [
+      {
+        "name": "Apex",
+        "repo": "",
+        "netuid": 1
+      },
+      {
+        "name": "DaniLabs",
+        "repo": "",
+        "netuid": 2
+      },
+      {
+        "name": "Teutonic",
+        "repo": "",
+        "netuid": 3
+      },
+      {
+        "name": "Targon",
+        "repo": "",
+        "netuid": 4
+      },
+      {
+        "name": "Hone",
+        "repo": "",
+        "netuid": 5
+      },
+      {
+        "name": "Numinous",
+        "repo": "",
+        "netuid": 6
+      },
+      {
+        "name": "Tensorader",
+        "repo": "",
+        "netuid": 7
+      },
+      {
+        "name": "Vanta",
+        "repo": "",
+        "netuid": 8
+      },
+      {
+        "name": "iota",
+        "repo": "",
+        "netuid": 9
+      },
+      {
+        "name": "Pareton",
+        "repo": "",
+        "netuid": 10
+      },
+      {
+        "name": "TrajectoryRL",
+        "repo": "",
+        "netuid": 11
+      },
+      {
+        "name": "Compute Horde",
+        "repo": "",
+        "netuid": 12
+      },
+      {
+        "name": "Data Universe",
+        "repo": "",
+        "netuid": 13
+      },
+      {
+        "name": "Cacheon",
+        "repo": "",
+        "netuid": 14
+      },
+      {
+        "name": "ORO",
+        "repo": "",
+        "netuid": 15
+      },
+      {
+        "name": "bitads",
+        "repo": "",
+        "netuid": 16
+      },
+      {
+        "name": "404—GEN",
+        "repo": "",
+        "netuid": 17
+      },
+      {
+        "name": "Zeus",
+        "repo": "",
+        "netuid": 18
+      },
+      {
+        "name": "blockmachine",
+        "repo": "",
+        "netuid": 19
+      },
+      {
+        "name": "Witness",
+        "repo": "",
+        "netuid": 20
+      },
+      {
+        "name": "AdTAO",
+        "repo": "",
+        "netuid": 21
+      },
+      {
+        "name": "Desearch",
+        "repo": "",
+        "netuid": 22
+      },
+      {
+        "name": "Trishool",
+        "repo": "",
+        "netuid": 23
+      },
+      {
+        "name": "ms.computer",
+        "repo": "",
+        "netuid": 24
+      },
+      {
+        "name": "UR",
+        "repo": "",
+        "netuid": 25
+      },
+      {
+        "name": "Pocket",
+        "repo": "",
+        "netuid": 26
+      },
+      {
+        "name": "Komms",
+        "repo": "",
+        "netuid": 27
+      },
+      {
+        "name": "SayGM",
+        "repo": "",
+        "netuid": 28
+      },
+      {
+        "name": "hoτfloaτ",
+        "repo": "",
+        "netuid": 29
+      },
+      {
+        "name": "Endure Network",
+        "repo": "",
+        "netuid": 30
+      },
+      {
+        "name": "rec4ll",
+        "repo": "",
+        "netuid": 31
+      },
+      {
+        "name": "ItsAI",
+        "repo": "",
+        "netuid": 32
+      },
+      {
+        "name": "ReadyAI",
+        "repo": "",
+        "netuid": 33
+      },
+      {
+        "name": "Yugos",
+        "repo": "",
+        "netuid": 34
+      },
+      {
+        "name": "TTedu",
+        "repo": "",
+        "netuid": 35
+      },
+      {
+        "name": "Weir",
+        "repo": "",
+        "netuid": 36
+      },
+      {
+        "name": "Aurelius",
+        "repo": "",
+        "netuid": 37
+      },
+      {
+        "name": "ChronoLLM",
+        "repo": "",
+        "netuid": 38
+      },
+      {
+        "name": "Kokoah",
+        "repo": "",
+        "netuid": 39
+      },
+      {
+        "name": "Ralph",
+        "repo": "",
+        "netuid": 40
+      },
+      {
+        "name": "Almanac",
+        "repo": "",
+        "netuid": 41
+      },
+      {
+        "name": "CADmind",
+        "repo": "",
+        "netuid": 42
+      },
+      {
+        "name": "Graphite",
+        "repo": "",
+        "netuid": 43
+      },
+      {
+        "name": "Score",
+        "repo": "",
+        "netuid": 44
+      },
+      {
+        "name": "AlphaRidge.ai",
+        "repo": "",
+        "netuid": 45
+      },
+      {
+        "name": "Instant",
+        "repo": "",
+        "netuid": 46
+      },
+      {
+        "name": "Optia",
+        "repo": "",
+        "netuid": 47
+      },
+      {
+        "name": "Quantum Compute",
+        "repo": "",
+        "netuid": 48
+      },
+      {
+        "name": "Nepher Robotics",
+        "repo": "",
+        "netuid": 49
+      },
+      {
+        "name": "Synth",
+        "repo": "",
+        "netuid": 50
+      },
+      {
+        "name": "lium.io",
+        "repo": "",
+        "netuid": 51
+      },
+      {
+        "name": "Dojo",
+        "repo": "",
+        "netuid": 52
+      },
+      {
+        "name": "engy",
+        "repo": "",
+        "netuid": 53
+      },
+      {
+        "name": "Yanez",
+        "repo": "",
+        "netuid": 54
+      },
+      {
+        "name": "NIOME",
+        "repo": "",
+        "netuid": 55
+      },
+      {
+        "name": "Gradients",
+        "repo": "",
+        "netuid": 56
+      },
+      {
+        "name": "Roa",
+        "repo": "",
+        "netuid": 57
+      },
+      {
+        "name": "Attune",
+        "repo": "",
+        "netuid": 58
+      },
+      {
+        "name": "agent-arena",
+        "repo": "",
+        "netuid": 59
+      },
+      {
+        "name": "Bitsec.ai",
+        "repo": "",
+        "netuid": 60
+      },
+      {
+        "name": "RedTeam",
+        "repo": "",
+        "netuid": 61
+      },
+      {
+        "name": "Ridges",
+        "repo": "https://github.com/ridgesai/ridges",
+        "netuid": 62
+      },
+      {
+        "name": "Enigma",
+        "repo": "",
+        "netuid": 63
+      },
+      {
+        "name": "Chutes",
+        "repo": "",
+        "netuid": 64
+      },
+      {
+        "name": "True Performance Network",
+        "repo": "",
+        "netuid": 65
+      },
+      {
+        "name": "conjectures",
+        "repo": "",
+        "netuid": 66
+      },
+      {
+        "name": "Harnyx",
+        "repo": "",
+        "netuid": 67
+      },
+      {
+        "name": "NOVA",
+        "repo": "",
+        "netuid": 68
+      },
+      {
+        "name": "Herald",
+        "repo": "",
+        "netuid": 69
+      },
+      {
+        "name": "Fugal",
+        "repo": "",
+        "netuid": 70
+      },
+      {
+        "name": "Leadpoet",
+        "repo": "",
+        "netuid": 71
+      },
+      {
+        "name": "StreetVision by NATIX",
+        "repo": "",
+        "netuid": 72
+      },
+      {
+        "name": "Elenost",
+        "repo": "",
+        "netuid": 73
+      },
+      {
+        "name": "Gittensor",
+        "repo": "",
+        "netuid": 74
+      },
+      {
+        "name": "Hippius",
+        "repo": "",
+        "netuid": 75
+      },
+      {
+        "name": "Ormas",
+        "repo": "",
+        "netuid": 76
+      },
+      {
+        "name": "Liquidity",
+        "repo": "",
+        "netuid": 77
+      },
+      {
+        "name": "waw",
+        "repo": "",
+        "netuid": 78
+      },
+      {
+        "name": "MVTRX",
+        "repo": "",
+        "netuid": 79
+      },
+      {
+        "name": "OpenRoboto",
+        "repo": "",
+        "netuid": 80
+      },
+      {
+        "name": "Reliquary",
+        "repo": "",
+        "netuid": 81
+      },
+      {
+        "name": "Noah",
+        "repo": "",
+        "netuid": 82
+      },
+      {
+        "name": "CliqueAI",
+        "repo": "",
+        "netuid": 83
+      },
+      {
+        "name": "ansuz",
+        "repo": "",
+        "netuid": 84
+      },
+      {
+        "name": "Vidaio",
+        "repo": "",
+        "netuid": 85
+      },
+      {
+        "name": "OnSale",
+        "repo": "",
+        "netuid": 86
+      },
+      {
+        "name": "Provenonce",
+        "repo": "",
+        "netuid": 87
+      },
+      {
+        "name": "Investing",
+        "repo": "",
+        "netuid": 88
+      },
+      {
+        "name": "InfiniteQuant",
+        "repo": "",
+        "netuid": 89
+      },
+      {
+        "name": "KubeTEE",
+        "repo": "",
+        "netuid": 90
+      },
+      {
+        "name": "cascade",
+        "repo": "",
+        "netuid": 91
+      },
+      {
+        "name": "REAX",
+        "repo": "",
+        "netuid": 92
+      },
+      {
+        "name": "Bitcast",
+        "repo": "",
+        "netuid": 93
+      },
+      {
+        "name": "Cathedral",
+        "repo": "",
+        "netuid": 94
+      },
+      {
+        "name": "Actual",
+        "repo": "",
+        "netuid": 95
+      },
+      {
+        "name": "Verathos",
+        "repo": "",
+        "netuid": 96
+      },
+      {
+        "name": "Ingot",
+        "repo": "",
+        "netuid": 97
+      },
+      {
+        "name": "NeverPlayAlone",
+        "repo": "",
+        "netuid": 98
+      },
+      {
+        "name": "Axonry",
+        "repo": "",
+        "netuid": 99
+      },
+      {
+        "name": "Cortex",
+        "repo": "",
+        "netuid": 100
+      },
+      {
+        "name": "Tag101",
+        "repo": "",
+        "netuid": 101
+      },
+      {
+        "name": "ConnitoAI",
+        "repo": "",
+        "netuid": 102
+      },
+      {
+        "name": "Terza Inference",
+        "repo": "",
+        "netuid": 103
+      },
+      {
+        "name": "TAOstatus",
+        "repo": "",
+        "netuid": 104
+      },
+      {
+        "name": "Beam",
+        "repo": "",
+        "netuid": 105
+      },
+      {
+        "name": "Nodexo",
+        "repo": "",
+        "netuid": 106
+      },
+      {
+        "name": "Minos",
+        "repo": "",
+        "netuid": 107
+      },
+      {
+        "name": "ChipForge",
+        "repo": "",
+        "netuid": 108
+      },
+      {
+        "name": "armeni",
+        "repo": "",
+        "netuid": 109
+      },
+      {
+        "name": "Green Compute",
+        "repo": "",
+        "netuid": 110
+      },
+      {
+        "name": "Claims",
+        "repo": "",
+        "netuid": 111
+      },
+      {
+        "name": "THOR",
+        "repo": "",
+        "netuid": 112
+      },
+      {
+        "name": "Elo",
+        "repo": "",
+        "netuid": 113
+      },
+      {
+        "name": "Bitts",
+        "repo": "",
+        "netuid": 114
+      },
+      {
+        "name": "MoirAI",
+        "repo": "",
+        "netuid": 115
+      },
+      {
+        "name": "Carbon",
+        "repo": "",
+        "netuid": 116
+      },
+      {
+        "name": "everyframe.studio",
+        "repo": "",
+        "netuid": 117
+      },
+      {
+        "name": "Ditto",
+        "repo": "",
+        "netuid": 118
+      },
+      {
+        "name": "CapabilityForge Next",
+        "repo": "",
+        "netuid": 119
+      },
+      {
+        "name": "Affine",
+        "repo": "",
+        "netuid": 120
+      },
+      {
+        "name": "sundae_bar",
+        "repo": "",
+        "netuid": 121
+      },
+      {
+        "name": "CookingTAO",
+        "repo": "",
+        "netuid": 122
+      },
+      {
+        "name": "MANTIS",
+        "repo": "",
+        "netuid": 123
+      },
+      {
+        "name": "Swarm",
+        "repo": "",
+        "netuid": 124
+      },
+      {
+        "name": "Refinery",
+        "repo": "",
+        "netuid": 125
+      },
+      {
+        "name": "Attelier",
+        "repo": "",
+        "netuid": 126
+      },
+      {
+        "name": "Zils",
+        "repo": "",
+        "netuid": 127
+      },
+      {
+        "name": "ByteLeap",
+        "repo": "",
+        "netuid": 128
+      },
+      {
+        "name": "Microtensor",
+        "repo": "",
+        "netuid": 129
+      },
+      {
+        "name": "sha",
+        "repo": "",
+        "netuid": 130
+      },
+      {
+        "name": "Unidroid",
+        "repo": "",
+        "netuid": 131
+      }
+    ],
+    "last_netuid": 62,
+    "last_run_at": "2026-12-01T10:00:02.588Z",
+    "subnets_refreshed_at": "2026-12-01T10:00:02.588Z"
+  }
+}
