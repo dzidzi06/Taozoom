@@ -1,0 +1,21 @@
+{
+  "views": null,
+  "triggers": null,
+  "functions": [
+    {
+      "name": "taozoom_get_bittensor_api_key",
+      "schema": "public",
+      "arguments": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.taozoom_get_bittensor_api_key()\n RETURNS text\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$ select decrypted_secret from vault.decrypted_secrets where name = 'BITTENSOR_AI_API_KEY' limit 1 $function$\n",
+      "security_definer": true
+    },
+    {
+      "name": "taozoom_validate_collector_token",
+      "schema": "public",
+      "arguments": "candidate text",
+      "definition": "CREATE OR REPLACE FUNCTION public.taozoom_validate_collector_token(candidate text)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public', 'vault', 'pg_temp'\nAS $function$\n  select exists (\n    select 1\n    from vault.decrypted_secrets\n    where name = 'taozoom_collector_token'\n      and decrypted_secret = candidate\n  );\n$function$\n",
+      "security_definer": true
+    }
+  ],
+  "storage_buckets": null
+}
