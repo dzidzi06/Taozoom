@@ -15,12 +15,10 @@ The earlier `src/` copy is retained as a second readable backup. The Vercel proj
 - SQL migration history: `supabase/migrations/`
 - Current schema / RLS / indexes / cron inventory: `supabase/schema/current-catalog.json`
 - Active Edge Functions: health, owner-events, collector, surface-health and Taoswap proxy.
-- Discord Edge Function endpoints are archived but currently retired (HTTP 410).
 
-## Database inventory captured 2026-12-01
+## Database inventory
 - 10 public tables, all with RLS enabled.
-- 13 recorded migrations.
-- Two active cron jobs:
+- Current schema migrations and two active cron jobs:
   - `taozoom-health-collector`: every 2 minutes.
   - `taozoom-surface-health`: every 15 minutes.
 
