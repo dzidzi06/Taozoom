@@ -1,0 +1,21 @@
+{
+  "project_ref": "pathzbfbsgztwgdhkvxp",
+  "source": "Supabase migration history inspected directly",
+  "applied_migrations": [
+    {"version":"20261117170545","name":"create_arbos_data_tables","source_file_present":true},
+    {"version":"20261128084155","name":"add_surface_health_indicator","source_file_present":true},
+    {"version":"20261128090019","name":"add_owner_economics_health_indicators","source_file_present":true},
+    {"version":"20261128090110","name":"allow_owner_economics_health_history","source_file_present":true},
+    {"version":"20261128130950","name":"owner_identity_history","source_file_present":true},
+    {"version":"20261128132058","name":"discord_activity_counter_foundation","source_file_present":false,"note":"Historical migration; related Discord feature was retired."},
+    {"version":"20261128154142","name":"discord_owner_user_mapping","source_file_present":false,"note":"Historical migration; related Discord feature was retired."},
+    {"version":"20261128154157","name":"discord_collector_cursors_and_atomic_counts","source_file_present":false,"note":"Historical migration; related Discord feature was retired."},
+    {"version":"20261128154320","name":"extend_discord_subnet_slots_to_130","source_file_present":false,"note":"Historical migration; related Discord feature was retired."},
+    {"version":"20261128211149","name":"discord_multi_channel_tracking","source_file_present":false,"note":"Historical migration; related Discord feature was retired."},
+    {"version":"20261130194724","name":"secure_bittensor_ai_key_rpc","source_file_present":true},
+    {"version":"20261130213943","name":"remove_discord_telemetry","source_file_present":false,"note":"Historical migration; related Discord feature was retired."},
+    {"version":"20261130214302","name":"remove_discord_social_map_columns","source_file_present":false,"note":"Historical migration; related Discord feature was retired."},
+    {"version":"20261201083439","name":"purge_legacy_social_metrics","source_file_present":true}
+  ],
+  "warning": "Do not blindly replay this historical list against an already initialized database. Use the migrations folder and verify the target database migration state first."
+}
