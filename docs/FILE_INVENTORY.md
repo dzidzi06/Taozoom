@@ -29,10 +29,11 @@ L'arbre GitHub `main` a été relu. Les chemins source de l'application, les rou
 Les deltas récents de `taozoom_health_history` (575 lignes) et `taozoom_collector_runs` (31 lignes), ainsi que le curseur public de rotation, sont dans `supabase/backup/data/`. Voir `supabase/backup/manifest.json`.
 
 
-## Reconstruction Preview
-- Dernier commit testé : `6d157c1d4e6491ab886af9ff9214c636e983a376`.
-- Preview : https://taozoom-9hf15kd7t-belgasmiramzi-1400.vercel.app/ (READY).
-- Contrôles effectués : page HTML, CSS, JS, `/api/data`, `/api/health`, `/api/economics`, `/api/taoswap-summary`, `/taoswap-api/network-metrics/`.
-- Root Directory Vercel : `src`.
-- Backend `/api/*` encore relayé vers le déploiement backend existant ; son code source complet reste à récupérer pour une reconstruction totalement autonome.
-- Arborescence GitHub vérifiée : 100 fichiers, aucun chemin Discord, aucun fichier actif sous `src/api/`.
+## Backend recovery preview
+- Branch: `backend-recovery`.
+- Tested commit: `a3369ec67dc02c054108aa2dae8bcadacd63bd21`.
+- Preview READY: https://taozoom-bv58vmaks-belgasmiramzi-1400.vercel.app/.
+- Active Node routes are present under `src/api/` (repository path, inside Vercel Root Directory `src`): `data.js`, `health.js`, `taoswap-summary.js`, `economics.js`.
+- The first three handlers are local source. `economics.js` remains a compatibility proxy to the older `taozoom-eh16rmn1p-belgasmiramzi-1400.vercel.app` deployment.
+- `src/vercel.json` no longer rewrites `/api/*` to the production backend.
+- Build status READY; live HTTP endpoint tests still pending. Production remains untouched.
