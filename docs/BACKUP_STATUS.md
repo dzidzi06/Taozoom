@@ -64,3 +64,7 @@ Le détail des fichiers, des exclusions et des règles de restauration est dans 
 8. Déployer d'abord en Preview et tester API, fonctions, graphiques et collecte avant tout basculement de domaine.
 
 **Aucun changement n'a été apporté au site en production pendant cette sauvegarde.**
+
+
+## API backend — réserve identifiée pendant le test de reconstruction
+Le frontend reconstruit doit utiliser `src/vercel.json` pour relayer `/api/*` vers le déploiement backend existant `taozoom-71ifpw5hs-belgasmiramzi-1400.vercel.app`. Les anciens fichiers exportés sous `src/api/` étaient des contenus encodés/tronqués, pas des sources Node valides ; ils ont été retirés de la racine active pour éviter de masquer les rewrites. Le code source complet de ces quatre handlers backend reste à récupérer pour rendre la reconstruction totalement autonome. Le backend actuellement en production répond correctement aux tests de données, santé et économie.
