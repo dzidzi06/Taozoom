@@ -1,15 +1,21 @@
 {
   "project_ref": "pathzbfbsgztwgdhkvxp",
-  "exported_at": "2026-12-01",
+  "exported_at": "2026-12-01T10:00:00Z",
   "format": "JSON snapshots; health history split into ordered chunks of 2000 rows (last chunk 249 rows)",
   "files": {
     "taozoom_health_history": {
       "directory": "supabase/backup/data/",
       "pattern": "health-history-NNNNNN.json",
       "files": 28,
-      "rows_exported": 54249,
+      "rows_exported": 54824,
       "ordering": "id ascending",
-      "complete_at_export": true
+      "complete_at_export": true,
+      "delta_files": [
+        "health-history-delta-056266-056465.json",
+        "health-history-delta-056466-056665.json",
+        "health-history-delta-056666-056840.json"
+      ],
+      "latest_id": 56840
     },
     "taozoom_health_current": {
       "directory": "supabase/backup/data/",
@@ -19,10 +25,30 @@
       "ordering": "netuid, indicator",
       "complete_at_export": true
     },
-    "taozoom_owner_capture_cache": {"file":"taozoom_owner_capture_cache.json","rows_exported":127},
-    "taozoom_owner_identity_history": {"file":"taozoom_owner_identity_history.json","rows_exported":128},
-    "taozoom_social_account_map": {"file":"taozoom_social_account_map.json","rows_exported":115},
-    "taozoom_collector_runs": {"file":"taozoom_collector_runs.json","rows_exported":2907}
+    "taozoom_owner_capture_cache": {
+      "file": "taozoom_owner_capture_cache.json",
+      "rows_exported": 127
+    },
+    "taozoom_owner_identity_history": {
+      "file": "taozoom_owner_identity_history.json",
+      "rows_exported": 128
+    },
+    "taozoom_social_account_map": {
+      "file": "taozoom_social_account_map.json",
+      "rows_exported": 115
+    },
+    "taozoom_collector_runs": {
+      "file": "taozoom_collector_runs.json",
+      "rows_exported": 2938,
+      "complete_at_export": true,
+      "delta_file": "collector-runs-delta-002908-002938.json",
+      "latest_id": 2938
+    },
+    "taozoom_collector_state": {
+      "file": "collector-cursor-public.json",
+      "rows_exported": 1,
+      "scope": "sanitized public cursor fields only; no credentials"
+    }
   },
   "excluded": [
     "taozoom_collector_state: runtime cursor/state JSON intentionally excluded pending a field-level secret review",
@@ -36,6 +62,9 @@
     "Restore only after recreating the schema and checking table constraints.",
     "Insert in dependency-safe order and preserve IDs; reset identity sequences after import.",
     "Do not overwrite a live production database with this snapshot.",
-    "The collector is live, so row counts can increase after the snapshot timestamp."
+    "The collector is live, so row counts can increase after the snapshot timestamp.",
+    "The three health-history delta files add IDs 56266–56840 (575 rows) after the initial 54,249-row export; import them after the base chunks.",
+    "The collector-runs delta file adds IDs 2908–2938 (31 rows) after the initial export.",
+    "collector-cursor-public.json contains only the subnet rotation cursor, subnet list and timestamps; it can be used to resume the collector after a restore."
   ]
 }
