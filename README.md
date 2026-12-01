@@ -6,7 +6,7 @@ Tableau de bord public de suivi de l'écosystème Bittensor.
 - `src/index.html` : interface principale.
 - `src/assets/css/taozoom.css` : styles.
 - `src/assets/js/` : logique Subnets, santé, flux owners, Root Basket et métriques Taoswap.
-- `src/api/` : routes API Vercel (data, economics, health, taoswap-summary).
+- `src/vercel.json` : proxy des routes API vers le backend actuellement en service.
 - `src/vercel.json` : règles de proxy API.
 
 **Répertoire source à utiliser pour reconstruire le site : `src`.** Il contient directement `index.html`, `assets/`, `api/` et `vercel.json`. Le dossier imbriqué `src/src/` est une ancienne copie redondante et ne doit pas être sélectionné comme racine de déploiement.
