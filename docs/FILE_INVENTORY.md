@@ -24,3 +24,6 @@ Utiliser `src/` comme Root Directory Vercel. Le sous-dossier `src/src/` est une 
 
 ## Contrôle
 L'arbre GitHub `main` a été relu. Les chemins source de l'application, les routes API Vercel, les fonctions Edge actives, les migrations conservées, les instantanés de données et l'inventaire du schéma sont présents.
+
+## Complément d'export
+Les deltas récents de `taozoom_health_history` (575 lignes) et `taozoom_collector_runs` (31 lignes), ainsi que le curseur public de rotation, sont dans `supabase/backup/data/`. Voir `supabase/backup/manifest.json`.
