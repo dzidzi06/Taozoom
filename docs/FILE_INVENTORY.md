@@ -10,7 +10,7 @@
 - 3 documents d'architecture, déploiement et exploitation.
 - Fichiers racine : README, .gitignore et .env.example.
 
-Le dépôt contenait 61 fichiers au moment de ce contrôle.
+Le dépôt contient 62 fichiers après ajout de ce document.
 
 ## Éléments volontairement exclus
 - Données métier et historiques complets des tables Supabase : ce sont des données de production, pas du code source.
