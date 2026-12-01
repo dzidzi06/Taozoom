@@ -1,0 +1,1 @@
+alter table public.taozoom_health_current drop constraint taozoom_health_current_indicator_check; alter table public.taozoom_health_current add constraint taozoom_health_current_indicator_check check (indicator = any (array['github','x','discord','owner','lock','miners','burn','api','owner_economics','emission_split']::text[]));
