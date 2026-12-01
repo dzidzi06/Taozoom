@@ -2,9 +2,11 @@
 
 ## Vercel
 1. Connect the GitHub repository `dzidzi06/Taozoom`.
-2. The exact deployed source tree observed in Vercel is mirrored under `src/src/`. Set the Vercel **Root Directory** to `src/src` if deploying this mirrored tree; it contains `index.html`, `assets/`, `api/` and `vercel.json`.
+2. Set **Root Directory = `src`**. This directory directly contains `index.html`, `assets/`, `api/` and `vercel.json`.
 3. Keep production deployment separate from preview until a preview build and browser test pass.
-4. Configure any required environment variables in Vercel's Environment Variables UI. No production values belong in this repository.
+4. Configure required environment variables in Vercel. No production values belong in this repository.
+
+The nested `src/src/` directory is a redundant legacy copy from an earlier export. Do not use it as the deployment root.
 
 ## Supabase
 1. Install the Supabase CLI and authenticate.
@@ -25,4 +27,4 @@ Required names observed in deployed Edge Function source:
 Use placeholders in `.env.example`. Never export secret values into GitHub.
 
 ## Backup scope and limitations
-This repository stores source code, SQL migration history, configuration templates and a current database catalog snapshot. It does not contain production database rows, Supabase Vault contents, Vercel secret values, OAuth credentials, or external provider account data. Those require separate secure backups.
+This repository stores source code, SQL migration history, configuration templates, database catalog snapshots and exported application-table snapshots. It does not contain Supabase Vault contents, Vercel secret values, OAuth credentials, or external provider account data. Those require separate secure backups.
