@@ -29,5 +29,10 @@ Use placeholders in `.env.example`. Never export secret values into GitHub.
 ## Backup scope and limitations
 This repository stores source code, SQL migration history, configuration templates, database catalog snapshots and exported application-table snapshots. It does not contain Supabase Vault contents, Vercel secret values, OAuth credentials, or external provider account data. Those require separate secure backups.
 
-## API backend dependency
-`src/vercel.json` rewrites `/api/:path*` to the currently running Taozoom API deployment. The API handlers are not yet independently reproducible from this repository; keep that backend deployment available. The static frontend and Supabase Edge Functions are versioned here. Do not remove the rewrite until a replacement API implementation has been recovered and tested.
+## API backend status
+
+The active Vercel project root is `src/`. Executable Node handlers are stored in the repository at `src/api/`; `src/vercel.json` keeps only the Taoswap network-metrics rewrites and no longer proxies `/api/*` to production.
+
+The `data`, `health` and `taoswap-summary` handlers were restored from the production deployment source and are local to this repository. `economics.js` is still a temporary compatibility proxy to the older deployment `taozoom-eh16rmn1p-belgasmiramzi-1400.vercel.app`. Recover or replace that scraper before claiming a fully self-contained rebuild.
+
+Preview-only deployment from branch `backend-recovery`: https://taozoom-bv58vmaks-belgasmiramzi-1400.vercel.app/ (READY, commit `a3369ec67dc02c054108aa2dae8bcadacd63bd21`). Build success is confirmed; live HTTP smoke tests are still required. Production has not been changed.
