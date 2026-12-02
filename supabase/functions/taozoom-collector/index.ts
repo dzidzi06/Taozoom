@@ -588,7 +588,7 @@ Deno.serve(async (req: Request) => {
       }).sort((a: any, b: any) => a.window_days - b.window_days);
       const requiredEmissionComponents = ["miner_incentive", "validator_take", "nominator_dividend", "owner_cut", "root_take"];
       const isRecentWindowEnd = (day: any) => {
-        if (typeof day !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(day) ||
+        if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
             !Number.isFinite(Date.parse(day + "T00:00:00Z")) ||
             new Date(day + "T00:00:00Z").toISOString().slice(0, 10) !== day) return false;
         const ageDays = (Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - Date.parse(day + "T00:00:00Z")) / 86400000;
