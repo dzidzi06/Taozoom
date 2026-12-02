@@ -460,7 +460,7 @@ Deno.serve(async (req: Request) => {
       if (!Array.isArray(ownerPayload?.data)) throw new Error("Bittensor.ai revenue response has no data array");
       if (ownerMeta.netuid !== undefined && Number(ownerMeta.netuid) !== netuid) throw new Error("Bittensor.ai revenue netuid mismatch");
       const toAlpha = (raw: any): number | null => raw === null || raw === undefined || raw === "" || !Number.isFinite(Number(raw)) ? null : Number(raw) / 1e9;
-      const ownerSeries = ownerRows.map((row: any) => ({
+      const ownerSeriesRaw = ownerRows.map((row: any) => ({
         day: row?.day ?? null,
         day_end_height: row?.day_end_height ?? null,
         owner_cut_alpha_rao: row?.owner_cut_alpha_rao ?? null,
@@ -479,10 +479,23 @@ Deno.serve(async (req: Request) => {
         participant_emission_alpha: toAlpha(row?.participant_emission_alpha_rao),
         close_price_tao: row?.close_price_tao ?? null
       }));
+      // Normalize daily rows: one observation per calendar day, sorted oldest to newest.
+      // This prevents duplicate or reverse-ordered API rows from inflating coverage or mislabeling latest.
+      const ownerByDay = new Map<string, any>();
+      for (const row of ownerSeriesRaw) {
+        if (typeof row.day === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(row.day)) ownerByDay.set(row.day, row);
+      }
+      const ownerSeries = [...ownerByDay.values()].sort((a: any, b: any) => a.day.localeCompare(b.day));
       const ownerRowsWithCoreValues = ownerSeries.filter((row: any) =>
         row.owner_cut_alpha !== null && row.owner_validator_dividends_alpha !== null
       ).length;
-      const ownerCoverageComplete = ownerSeries.length >= 30 && ownerRowsWithCoreValues === ownerSeries.length;
+      const last30OwnerRows = ownerSeries.slice(-30);
+      const last30AreConsecutive = last30OwnerRows.length === 30 && last30OwnerRows.every((row: any, index: number, rows: any[]) =>
+        index === 0 || Date.parse(row.day + "T00:00:00Z") - Date.parse(rows[index - 1].day + "T00:00:00Z") === 86400000
+      );
+      const ownerCoverageComplete = last30AreConsecutive && last30OwnerRows.every((row: any) =>
+        row.owner_cut_alpha !== null && row.owner_validator_dividends_alpha !== null
+      );
       const ownerStatus = ownerCoverageComplete ? "green" : ownerSeries.length > 0 && ownerRowsWithCoreValues > 0 ? "yellow" : "unknown";
       metrics.push({
         indicator: "owner_economics",
