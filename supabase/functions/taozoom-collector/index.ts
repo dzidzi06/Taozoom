@@ -41,7 +41,8 @@ function unknownMetric(source: string, detail: string) {
 
 async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<string,string> = {}): Promise<{data:any,response:Response}> {
   // Retry transient upstream/network failures; avoid retrying permanent client errors.
-  const retryStatuses = new Set([408, 425, 429, 500, 502, 503, 504]);
+  // A 429 may represent a day-wide exhausted budget; retrying it multiplies wasted calls.
+  const retryStatuses = new Set([408, 425, 500, 502, 503, 504]);
   let lastError: any = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -50,13 +51,16 @@ async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<strin
         signal: AbortSignal.timeout(timeout),
       });
       if (response.ok) return { data: await response.json(), response };
-      const detail = "HTTP " + response.status;
+      const retryAfter = response.headers.get("Retry-After");
+      const detail = response.status === 429
+        ? "HTTP 429 (Retry-After " + (retryAfter || "unknown") + ")"
+        : "HTTP " + response.status;
       if (!retryStatuses.has(response.status) || attempt === 2) throw new Error(detail);
       lastError = new Error(detail);
     } catch (e) {
       lastError = e;
       const message = String(e);
-      const permanentHttp = /^Error: HTTP (?!408|425|429|500|502|503|504)\\d{3}/.test(message);
+      const permanentHttp = /^Error: HTTP (?!408|425|429|500|502|503|504)\d{3}/.test(message);
       if (permanentHttp || attempt === 2) throw e;
     }
     await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
@@ -203,7 +207,7 @@ Deno.serve(async (req: Request) => {
       51: "https://github.com/Datura-ai/lium-io",
       100: "https://github.com/CortexLM/cortex"
     };
-    if (!subnet.repo && verifiedRepoMap[netuid]) {
+    if (netuid !== null && !subnet.repo && verifiedRepoMap[netuid]) {
       subnet.repo = verifiedRepoMap[netuid];
       if (Array.isArray(state.subnets) && state.subnets[index]) state.subnets[index].repo = subnet.repo;
     }
@@ -373,6 +377,9 @@ Deno.serve(async (req: Request) => {
         const rawHoldersCount = topPayload?.count ?? topPayload?.data?.count ??
           topPayload?.pagination?.total ?? topPayload?.total_count ?? null;
         const holdersCount = rawHoldersCount === null ? null : Number(rawHoldersCount);
+        if (holdersCount === null || !Number.isInteger(holdersCount) || holdersCount < 0) {
+          throw new Error("Nombre de détenteurs absent ou invalide · count=" + String(rawHoldersCount));
+        }
         if (holdersCount === 0) {
           metrics.push({
             indicator: "owner",
@@ -381,11 +388,11 @@ Deno.serve(async (req: Request) => {
             source: "TaoMarketCap · subnet holders",
             verified_at: null
           });
-        } else if (!Number.isInteger(holdersCount) || holdersCount < 1 || topRows.length < Math.min(20, holdersCount)) {
+        } else if (topRows.length < Math.min(20, holdersCount)) {
           throw new Error("Réponse holders non exploitable · count=" + String(rawHoldersCount) + " · lignes=" + topRows.length + " · clés=" + Object.keys(topPayload || {}).join(",").slice(0, 100));
         }
 
-        if (holdersCount !== 0) {
+        if (holdersCount > 0) {
         const rankedTop = topRows.slice(0, Math.min(20, holdersCount));
         for (let i = 0; i < rankedTop.length; i++) {
           const rank = Number(rankedTop[i]?.rank);
@@ -446,100 +453,225 @@ Deno.serve(async (req: Request) => {
       // Preserve the last verified owner snapshot; never replace it with a false zero.
     }
 
-    // Owner economics: protocol cut (L1) and owner-held UID emission (L2).
-    // This is attribution/capture, NOT proof of what the operator ultimately keeps.
+    // One authenticated Bittensor.ai page request supplies buyback, revenue and net-emission.
+    // This avoids spending three quota units per subnet and keeps all three indicators on one snapshot.
+    let subnetAnalyticsPayload: any = null;
+    let subnetAnalyticsError: any = null;
     try {
-      let ownerRaw: any = null;
-      let ownerEndpoint = "owner-cut";
-      try {
-        ownerRaw = (await fetchJson("https://api.metagraph.sh/api/v1/subnets/" + netuid + "/owner-cut?window=30d", 15000)).data;
-      } catch (_) {
-        ownerEndpoint = "owner-capture";
-        ownerRaw = (await fetchJson("https://api.metagraph.sh/api/v1/subnets/" + netuid + "/owner-capture?window=30d", 15000)).data;
+      const analyticsResponse = await fetchJson(
+        "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?include=buyback,revenue,net_emission",
+        20000,
+        { Authorization: "Bearer " + bittensorApiKey, "X-API-Key": bittensorApiKey }
+      );
+      subnetAnalyticsPayload = analyticsResponse.data;
+      const responseNetuid = Number(subnetAnalyticsPayload?.meta?.netuid ?? subnetAnalyticsPayload?.data?.netuid);
+      if (Number.isFinite(responseNetuid) && responseNetuid !== netuid) {
+        throw new Error("Bittensor.ai subnet analytics netuid mismatch");
       }
-      const ownerPayload = ownerRaw?.data && typeof ownerRaw.data === "object" ? ownerRaw.data : ownerRaw;
-      if (!ownerPayload || typeof ownerPayload !== "object") throw new Error("Owner capture payload invalid");
-      const ownerPoints = Array.isArray(ownerPayload.points) ? ownerPayload.points : [];
-      const ownerPointCount = Number(ownerPayload.point_count ?? ownerPoints.length);
-      const ownerColdkey = ownerPayload.owner_coldkey ?? null;
-      const blindSpots = Array.isArray(ownerPayload.blind_spots) ? ownerPayload.blind_spots : [];
-      const latestOwnerPoint = ownerPoints[0] ?? null;
+    } catch (e) {
+      subnetAnalyticsError = e;
+    }
+
+    // Owner economics: Bittensor.ai chain-derived daily revenue, separated by economic leg.
+    // owner_cut is protocol revenue; owner-validator dividends are reported separately and never added to it.
+    try {
+      if (!subnetAnalyticsPayload) throw subnetAnalyticsError || new Error("Bittensor.ai subnet analytics unavailable");
+      const ownerPayload = subnetAnalyticsPayload;
+      const ownerSection = ownerPayload?.meta?.sections?.revenue || {};
+      const ownerRows = Array.isArray(ownerPayload?.data?.revenue) ? ownerPayload.data.revenue : [];
+      const ownerMeta = ownerSection.meta && typeof ownerSection.meta === "object" ? ownerSection.meta : {};
+      if (!Array.isArray(ownerPayload?.data?.revenue)) {
+        throw new Error("Bittensor.ai revenue section unavailable: " + String(ownerSection.unavailable_reason || "no data"));
+      }
+      if (ownerMeta.netuid !== undefined && Number(ownerMeta.netuid) !== netuid) throw new Error("Bittensor.ai revenue netuid mismatch");
+      const toAlpha = (raw: any): number | null => raw === null || raw === undefined || raw === "" || !Number.isFinite(Number(raw)) ? null : Number(raw) / 1e9;
+      const ownerSeriesRaw = ownerRows.map((row: any) => ({
+        day: row?.day ?? null,
+        day_end_height: row?.day_end_height ?? null,
+        owner_cut_alpha_rao: row?.owner_cut_alpha_rao ?? null,
+        owner_cut_alpha: toAlpha(row?.owner_cut_alpha_rao),
+        owner_cut_spot_tao_rao: row?.owner_cut_spot_tao_rao ?? null,
+        owner_cut_spot_tao: toAlpha(row?.owner_cut_spot_tao_rao),
+        owner_validator_dividends_alpha_rao: row?.owner_validator_dividends_alpha_rao ?? null,
+        owner_validator_dividends_alpha: toAlpha(row?.owner_validator_dividends_alpha_rao),
+        owner_validator_dividends_spot_tao_rao: row?.owner_validator_dividends_spot_tao_rao ?? null,
+        owner_validator_dividends_spot_tao: toAlpha(row?.owner_validator_dividends_spot_tao_rao),
+        recycled_registration_tao_rao: row?.recycled_registration_tao_rao ?? null,
+        recycled_registration_tao: toAlpha(row?.recycled_registration_tao_rao),
+        recycled_alpha_rao: row?.recycled_alpha_rao ?? null,
+        recycled_alpha: toAlpha(row?.recycled_alpha_rao),
+        participant_emission_alpha_rao: row?.participant_emission_alpha_rao ?? null,
+        participant_emission_alpha: toAlpha(row?.participant_emission_alpha_rao),
+        close_price_tao: row?.close_price_tao ?? null
+      }));
+      // Normalize daily rows: one observation per calendar day, sorted oldest to newest.
+      // This prevents duplicate or reverse-ordered API rows from inflating coverage or mislabeling latest.
+      const ownerByDay = new Map<string, any>();
+      for (const row of ownerSeriesRaw) {
+        if (typeof row.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(row.day) && Number.isFinite(Date.parse(row.day + "T00:00:00Z")) && new Date(row.day + "T00:00:00Z").toISOString().slice(0, 10) === row.day) ownerByDay.set(row.day, row);
+      }
+      const ownerSeries = [...ownerByDay.values()].sort((a: any, b: any) => a.day.localeCompare(b.day));
+      const ownerRowsWithCoreValues = ownerSeries.filter((row: any) =>
+        row.owner_cut_alpha !== null && row.owner_validator_dividends_alpha !== null
+      ).length;
+      const last30OwnerRows = ownerSeries.slice(-30);
+      const last30AreConsecutive = last30OwnerRows.length === 30 && last30OwnerRows.every((row: any, index: number, rows: any[]) =>
+        index === 0 || Date.parse(row.day + "T00:00:00Z") - Date.parse(rows[index - 1].day + "T00:00:00Z") === 86400000
+      );
+      const ownerLatestDay = ownerSeries.length ? ownerSeries[ownerSeries.length - 1].day : null;
+      const ownerLatestAgeDays = typeof ownerLatestDay === "string"
+        ? (Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - Date.parse(ownerLatestDay + "T00:00:00Z")) / 86400000
+        : Number.POSITIVE_INFINITY;
+      // Do not call an old 30-day history "healthy": the latest daily observation must be recent.
+      const ownerLatestFresh = ownerLatestAgeDays >= -1 && ownerLatestAgeDays <= 3;
+      const ownerCoverageComplete = last30AreConsecutive && ownerLatestFresh && last30OwnerRows.every((row: any) =>
+        row.owner_cut_alpha !== null && row.owner_validator_dividends_alpha !== null
+      );
+      const ownerStatus = ownerCoverageComplete ? "green" : ownerLatestFresh && ownerSeries.length > 0 && ownerRowsWithCoreValues > 0 ? "yellow" : "unknown";
       metrics.push({
         indicator: "owner_economics",
-        status: ownerPointCount > 0 ? "green" : "unknown",
+        status: ownerStatus,
         value: {
-          detail: ownerPointCount > 0
-            ? ownerPointCount + " point(s) d'émission owner sur 30 jours · cut protocole et émissions sur UID owner séparés"
-            : "Aucun historique d'émission owner mesuré sur cette fenêtre",
-          window: ownerPayload.window ?? "30d",
-          point_count: ownerPointCount,
-          owner_coldkey: ownerColdkey,
-          owner_uid_count: ownerPayload.owner_uid_count ?? null,
-          owner_uids: ownerPayload.owner_uids ?? [],
-          points: ownerPoints,
-          latest: latestOwnerPoint,
-          attribution: ownerPayload.attribution ?? [],
-          attribution_vocabulary: ownerPayload.attribution_vocabulary ?? [],
-          blind_spots: blindSpots,
-          field_sources: ownerPayload.field_sources ?? {},
-          schema_version: ownerPayload.schema_version ?? null,
-          endpoint: ownerEndpoint,
-          interpretation: "L1 owner cut + L2 emission vers UID détenus; ne mesure pas le montant finalement conservé par l'équipe (L3/L4)."
+          detail: ownerSeries.length
+            ? ownerRowsWithCoreValues + "/" + ownerSeries.length + " journées avec owner cut et dividendes owner mesurés · deux revenus conservés séparément"
+            : "Aucune journée de revenu owner disponible; aucune valeur assimilée à zéro",
+          window: "30d",
+          point_count: ownerSeries.length,
+          measured_days: ownerRowsWithCoreValues,
+          coverage_complete_30d: ownerCoverageComplete,
+          from_day: ownerMeta.from_day ?? null,
+          to_day: ownerMeta.to_day ?? null,
+          history_from_day: ownerMeta.history_from_day ?? null,
+          generation: ownerMeta.generation ?? null,
+          life_first_day: ownerMeta.life_first_day ?? null,
+          life_scoped: ownerMeta.life_scoped ?? null,
+          owner_hotkey: ownerMeta.owner_hotkey ?? null,
+          series: ownerSeries,
+          latest: ownerSeries.length ? ownerSeries[ownerSeries.length - 1] : null,
+          interpretation: "owner_cut = revenu protocolaire; owner_validator_dividends = validator_take + nominator_dividend crédités au hotkey owner actuel. Ces montants ne sont jamais additionnés. Les champs recyclés restent distincts."
         },
-        source: "Metagraphed · owner capture · " + ownerEndpoint,
+        source: "Bittensor.ai API v2 · /subnets/{netuid}?include=revenue",
         verified_at: nowIso
       });
     } catch (e) {
-      errors.push("SN " + netuid + " owner economics: " + String(e).slice(0, 140));
+      errors.push("SN " + netuid + " owner economics: " + String(e).slice(0, 160));
       metrics.push({
         indicator: "owner_economics", status: "unknown",
-        value: { detail: "Capture owner non disponible; aucune valeur assimilée à zéro", window: "30d" },
-        source: "Metagraphed owner capture API", verified_at: null
+        value: { detail: "Bittensor.ai revenue indisponible; dernière mesure conservée si elle existe, aucune valeur assimilée à zéro", window: "30d", stale: true },
+        source: "Bittensor.ai API v2 · revenue",
+        verified_at: null
       });
     }
 
-    // Measured miner/validator split and reconstructed owner leg are stored separately.
+    // Emission split: exact chain emission legs from the net-emission windows.
+    // Raw RAO strings are retained; converted alpha values are convenience fields only.
     try {
-      const splitRaw = (await fetchJson("https://api.metagraph.sh/api/v1/subnets/" + netuid + "/emission-split/history?window=30d")).data;
-      const splitPayload = splitRaw?.data && typeof splitRaw.data === "object" ? splitRaw.data : splitRaw;
-      if (!splitPayload || typeof splitPayload !== "object") throw new Error("Emission split payload invalid");
-      const splitPoints = Array.isArray(splitPayload.points) ? splitPayload.points : [];
-      const splitCount = Number(splitPayload.point_count ?? splitPoints.length);
+      if (!subnetAnalyticsPayload) throw subnetAnalyticsError || new Error("Bittensor.ai subnet analytics unavailable");
+      const splitPayload = subnetAnalyticsPayload;
+      const splitSection = splitPayload?.meta?.sections?.net_emission || {};
+      const splitRows = Array.isArray(splitPayload?.data?.net_emission) ? splitPayload.data.net_emission : [];
+      const splitMeta = splitSection.meta && typeof splitSection.meta === "object" ? splitSection.meta : {};
+      if (!Array.isArray(splitPayload?.data?.net_emission)) {
+        throw new Error("Bittensor.ai net-emission section unavailable: " + String(splitSection.unavailable_reason || "no data"));
+      }
+      if (splitMeta.netuid !== undefined && Number(splitMeta.netuid) !== netuid) throw new Error("Bittensor.ai net-emission netuid mismatch");
+      const toAlpha = (raw: any): number | null => raw === null || raw === undefined || raw === "" || !Number.isFinite(Number(raw)) ? null : Number(raw) / 1e9;
+      const splitWindows = splitRows.map((row: any) => {
+        const components = row?.emitted_by_component_alpha_rao && typeof row.emitted_by_component_alpha_rao === "object"
+          ? row.emitted_by_component_alpha_rao : {};
+        const componentsAlpha: Record<string, number> = {};
+        for (const [key, raw] of Object.entries(components)) {
+          const value = toAlpha(raw);
+          if (value !== null) componentsAlpha[key] = value;
+        }
+        return {
+          window_days: Number(row?.window_days),
+          from_day: row?.from_day ?? null,
+          to_day: row?.to_day ?? null,
+          days_available: row?.days_available ?? row?.days_built ?? null,
+          complete: row?.complete === true,
+          floored_at_life: row?.floored_at_life ?? null,
+          emitted_alpha_rao: row?.emitted_alpha_rao ?? null,
+          emitted_alpha: toAlpha(row?.emitted_alpha_rao),
+          emitted_participants_alpha_rao: row?.emitted_participants_alpha_rao ?? null,
+          emitted_participants_alpha: toAlpha(row?.emitted_participants_alpha_rao),
+          injected_alpha_rao: row?.injected_alpha_rao ?? null,
+          injected_alpha: toAlpha(row?.injected_alpha_rao),
+          burned_alpha_rao: row?.burned_alpha_rao ?? null,
+          burned_alpha: toAlpha(row?.burned_alpha_rao),
+          recycled_alpha_rao: row?.recycled_alpha_rao ?? null,
+          recycled_alpha: toAlpha(row?.recycled_alpha_rao),
+          net_alpha_rao: row?.net_alpha_rao ?? null,
+          net_alpha: toAlpha(row?.net_alpha_rao),
+          emitted_by_component_alpha_rao: components,
+          emitted_by_component_alpha: componentsAlpha
+        };
+      }).sort((a: any, b: any) => a.window_days - b.window_days);
+      const requiredEmissionComponents = ["miner_incentive", "validator_take", "nominator_dividend", "owner_cut", "root_take"];
+      const isRecentWindowEnd = (day: any) => {
+        if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+            !Number.isFinite(Date.parse(day + "T00:00:00Z")) ||
+            new Date(day + "T00:00:00Z").toISOString().slice(0, 10) !== day) return false;
+        const ageDays = (Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - Date.parse(day + "T00:00:00Z")) / 86400000;
+        return ageDays >= -1 && ageDays <= 3;
+      };
+      const hasCompleteWindow = (row: any, days: number) => {
+        const availableDays = Number(row.days_available);
+        if (row.window_days !== days || !row.complete || row.floored_at_life === true ||
+            !isRecentWindowEnd(row.to_day) ||
+            !Number.isFinite(availableDays) || availableDays < days ||
+            row.emitted_alpha === null || row.emitted_participants_alpha === null ||
+            row.injected_alpha === null || row.burned_alpha === null ||
+            row.recycled_alpha === null || row.net_alpha === null) return false;
+        return requiredEmissionComponents.every(component => {
+          const raw = row.emitted_by_component_alpha_rao?.[component];
+          return raw !== null && raw !== undefined && raw !== "" && Number.isFinite(Number(raw));
+        });
+      };
+      const validatedWindows = splitWindows.map((row: any) => ({
+        ...row,
+        validated_complete: hasCompleteWindow(row, row.window_days)
+      }));
+      const hasCompleteDay = validatedWindows.some((row: any) => row.window_days === 1 && row.validated_complete);
+      const allWindowsComplete = [1, 7, 30].every(days =>
+        validatedWindows.some((row: any) => row.window_days === days && row.validated_complete)
+      );
+      const splitStatus = allWindowsComplete ? "green" : hasCompleteDay ? "yellow" : "unknown";
       metrics.push({
         indicator: "emission_split",
-        status: splitCount > 0 ? "green" : "unknown",
+        status: splitStatus,
         value: {
-          detail: splitCount > 0
-            ? splitCount + " journée(s) de répartition owner / validateurs / mineurs sur 30 jours"
-            : "Historique de répartition des émissions non disponible",
-          window: splitPayload.window ?? "30d",
-          point_count: splitCount,
-          points: splitPoints,
-          field_sources: splitPayload.field_sources ?? {},
-          miner_earnings: splitPayload.miner_earnings ?? null,
-          schema_version: splitPayload.schema_version ?? null,
-          interpretation: "Parts validateurs/mineurs mesurées depuis les UID; part owner et montants absolus reconstruits lorsque le champ source le précise."
+          detail: validatedWindows.length
+            ? validatedWindows.map((row: any) => row.window_days + "j " + (row.validated_complete ? "couverture validée" : row.complete ? "réponse complète mais champs/couverture/actualité insuffisants" : "partiel")).join(" · ") + " · émissions par composante, injection, burn et recyclage séparés"
+            : "Aucune fenêtre d'émission disponible; aucune valeur assimilée à zéro",
+          windows: validatedWindows,
+          complete_windows: validatedWindows.filter((row: any) => row.validated_complete).map((row: any) => row.window_days),
+          last_day: splitMeta.last_day ?? null,
+          history_from_day: splitMeta.history_from_day ?? null,
+          generation: splitMeta.generation ?? null,
+          life_first_day: splitMeta.life_first_day ?? null,
+          life_scoped: splitMeta.life_scoped ?? null,
+          rule: "émission totale = émission participants + alpha injecté; net = émission totale - alpha brûlé - alpha recyclé. Les composantes owner, validateurs, mineurs, root et basket restent séparées."
         },
-        source: "Metagraphed · emission-split/history",
+        source: "Bittensor.ai API v2 · /subnets/{netuid}?include=net_emission",
         verified_at: nowIso
       });
     } catch (e) {
-      errors.push("SN " + netuid + " emission split: " + String(e).slice(0, 140));
+      errors.push("SN " + netuid + " emission split: " + String(e).slice(0, 160));
       metrics.push({
         indicator: "emission_split", status: "unknown",
-        value: { detail: "Répartition des émissions non disponible; aucune valeur assimilée à zéro", window: "30d" },
-        source: "Metagraphed emission split API", verified_at: null
+        value: { detail: "Bittensor.ai net-emission indisponible; dernière mesure conservée si elle existe, aucune valeur assimilée à zéro", stale: true },
+        source: "Bittensor.ai API v2 · net-emission",
+        verified_at: null
       });
     }
 
     // Prefer authenticated Bittensor.ai chain-level 30d burn and owner buyback metrics.
     // Rაო values are converted to TAO/alpha by dividing by 1e9. Gross owner pool buys remain separate.
+    let burnRefreshError: string | null = null;
     try {
-      const { data: btPayload } = await fetchJson(
-        "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?include=buyback",
-        12000,
-        { Authorization: "Bearer " + bittensorApiKey, "X-API-Key": bittensorApiKey }
-      );
+      const btPayload = subnetAnalyticsPayload;
+      if (!btPayload) throw subnetAnalyticsError || new Error("Bittensor.ai subnet analytics unavailable");
       const toUnits = (raw: any): number | null => {
         if (raw === null || raw === undefined || raw === "") return null;
         const n = Number(raw);
@@ -556,7 +688,10 @@ Deno.serve(async (req: Request) => {
       const fieldCoverage = { alpha_burn_30d: burnAlpha !== null, buyback_tao_30d: buybackTao !== null, buyback_alpha_30d: buybackAlpha !== null, owner_pool_buys_tao_30d: ownerPoolBuysTao !== null, owner_pool_buys_alpha_30d: ownerPoolBuysAlpha !== null };
       const missingFields = Object.entries(fieldCoverage).filter(([, available]) => !available).map(([field]) => field);
       const complete = missingFields.length === 0;
-      // A buyback burn may be reported in TAO or Alpha; gross pool purchases are deliberately excluded.\n      const ownerBuybackPositive = (buybackTao !== null && buybackTao > 0) || (buybackAlpha !== null && buybackAlpha > 0);\n      const networkBurnPositive = burnAlpha !== null && burnAlpha > 0;\n      const positive = networkBurnPositive || ownerBuybackPositive;
+      // A buyback burn may be reported in TAO or Alpha; gross pool purchases are deliberately excluded.
+      const ownerBuybackPositive = (buybackTao !== null && buybackTao > 0) || (buybackAlpha !== null && buybackAlpha > 0);
+      const networkBurnPositive = burnAlpha !== null && burnAlpha > 0;
+      const positive = networkBurnPositive || ownerBuybackPositive;
       metrics.push({
         indicator: "burn",
         status: complete ? ((networkBurnPositive && ownerBuybackPositive) ? "green" : positive ? "yellow" : "red") : positive ? "yellow" : "unknown",
@@ -575,47 +710,174 @@ Deno.serve(async (req: Request) => {
           zero_is_measured: true,
           source_fields: ["alpha_burned_30d_rao", "owner_buyback_burn_30d_tao_rao", "owner_buyback_burn_30d_alpha_rao", "owner_pool_buys_30d_tao_rao", "owner_pool_buys_30d_alpha_rao"]
         },
-        source: "Bittensor.ai API v2 · /subnets/{netuid}?include=buyback",
+        source: "Bittensor.ai API v2 · /subnets/{netuid}?include=buyback,revenue,net_emission",
         verified_at: nowIso
       });
     } catch (btError) {
-      // Preserve the previous public source as a fallback; never interpret missing values as zero.
+      burnRefreshError = String(btError).slice(0, 220);
+      errors.push("SN " + netuid + " Bittensor.ai burn source: " + burnRefreshError.slice(0, 120));
+
+      // Secondary chain evidence: AddStakeBurn events prove observed burn activity,
+      // but do NOT identify the owner/coldkey and are NOT equivalent to owner buybacks.
+      let eventFallbackSucceeded = false;
+      // The events endpoint uses the same Bittensor.ai plan quota as the subnet
+      // analytics endpoint. Do not spend a second request when the provider has
+      // explicitly returned 429; preserve the last verified snapshot instead.
+      const providerRateLimited = /\bHTTP 429\b/.test(String(btError));
       try {
-        const { data } = await fetchJson("https://taozoom-belgasmiramzi-1400.vercel.app/api/economics?netuid=" + netuid);
-        const parseOptionalMetric = (raw: any): number | null => {
-          if (raw === null || raw === undefined || raw === "") return null;
-          const value = Number(raw);
-          return Number.isFinite(value) ? value : null;
-        };
-        const burn = parseOptionalMetric(data?.alphaBurn30d?.value);
-        const buybacks = parseOptionalMetric(data?.buybacks30d?.value);
-        const hasBurnData = burn !== null;
-        const hasBuybackData = buybacks !== null;
-        if (!hasBurnData && !hasBuybackData) {
-          metrics.push({
-            indicator: "burn", status: "unknown",
-            value: { detail: "Bittensor.ai indisponible (" + String(btError).slice(0,90) + ") · aucune mesure publique exploitable", alpha_burn_30d: null, buybacks_30d: null, coverage: "none", source_scope: "aggregate_fallback_not_chain_verified" },
-            source: "Bittensor.ai + TaoZoom / tao.eco", verified_at: null
+        if (providerRateLimited) throw new Error("Bittensor.ai daily quota exhausted; events fallback skipped");
+        const fromTime = new Date(now.getTime() - 30 * 86400000).toISOString();
+        const query = new URLSearchParams({
+          event: "SubtensorModule.AddStakeBurn",
+          phase: "extrinsic",
+          netuid: String(netuid),
+          from_time: fromTime,
+          to_time: nowIso,
+          order: "desc",
+          limit: "1000"
+        });
+        const eventRows: any[] = [];
+        let cursor = "";
+        let pages = 0;
+        let coverage: any = null;
+        let pageComplete = false;
+        while (pages < 4) {
+          const pageUrl = "https://api.bittensor.ai/api/v2/events?" + query.toString() +
+            (cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
+          const eventResponse = await fetch(pageUrl, {
+            headers: { accept: "application/json", Authorization: "Bearer " + bittensorApiKey, "X-API-Key": bittensorApiKey },
+            signal: AbortSignal.timeout(15000)
           });
-        } else {
-          metrics.push({
-            indicator: "burn", status: "unknown",
-            value: {
-              detail: "Source secondaire tao.eco · mesures agrégées non assimilées aux champs chain-level Bittensor.ai · " + (hasBurnData ? "Burn Alpha 30j : " + burn + " α" : "Burn Alpha 30j : non publié") +
-                " · Buybacks 30j : " + (hasBuybackData ? buybacks + " τ" : "non publiés"),
-              alpha_burn_30d: null, buybacks_30d: null,
-              fallback_metrics: { alpha_burn_30d: burn, buybacks_30d: buybacks },
-              coverage: "partial", source_scope: "aggregate_fallback_not_chain_verified",
-              missing_fields: ["alpha_burn_30d", "buyback_tao_30d", "buyback_alpha_30d", "owner_pool_buys_tao_30d", "owner_pool_buys_alpha_30d"],
-              primary_source_error: String(btError).slice(0, 180)
-            },
-            source: "TaoZoom / tao.eco · agrégat secondaire, non chain-verified",
-            verified_at: null
-          });
+          if (!eventResponse.ok) throw new Error("Bittensor.ai events HTTP " + eventResponse.status);
+          const eventPayload = await eventResponse.json();
+          if (!Array.isArray(eventPayload?.data) || !eventPayload?.meta) throw new Error("Bittensor.ai events schema invalid");
+          eventRows.push(...eventPayload.data);
+          coverage = eventPayload.meta.coverage ?? coverage;
+          cursor = String(eventPayload.meta?.page?.next_cursor || "");
+          pages++;
+          if (!cursor) { pageComplete = true; break; }
         }
-      } catch (fallbackError) {
-        errors.push("SN " + netuid + " Bittensor.ai: " + String(btError).slice(0,100) + " · fallback: " + String(fallbackError).slice(0,80));
-        metrics.push({ indicator: "burn", status: "unknown", value: { detail: "Sources de burn/buyback indisponibles; aucune valeur assimilée à zéro", alpha_burn_30d: null, buybacks_30d: null, coverage: "unavailable" }, source: "Bittensor.ai + TaoZoom fallback", verified_at: null });
+        const parseRao = (raw: any): bigint | null => {
+          if (raw === null || raw === undefined || !/^\d+$/.test(String(raw))) return null;
+          return BigInt(String(raw));
+        };
+        const matchingEvents = eventRows.filter((row: any) =>
+          row?.event?.pallet === "SubtensorModule" &&
+          row?.event?.name === "AddStakeBurn" &&
+          row?.phase === "extrinsic" &&
+          row?.time && Date.parse(row.time) >= now.getTime() - 30 * 86400000 &&
+          Date.parse(row.time) < now.getTime()
+        );
+        const amounts = matchingEvents.map((row: any) => parseRao(row?.args?.amount));
+        const alphas = matchingEvents.map((row: any) => parseRao(row?.args?.alpha));
+        const fieldsValid = matchingEvents.length > 0 && amounts.every((v: any) => v !== null) && alphas.every((v: any) => v !== null);
+        if (matchingEvents.length > 0 && !fieldsValid) throw new Error("AddStakeBurn args.amount/alpha absent ou non numériques");
+        const completeHistory = coverage?.complete_from_genesis === true;
+        const exactEventWindow = completeHistory && pageComplete && fieldsValid;
+        const taoObservedRao = amounts.reduce((sum: bigint, value: any) => sum + value, 0n);
+        const alphaObservedRao = alphas.reduce((sum: bigint, value: any) => sum + value, 0n);
+        const taoObserved = Number(taoObservedRao) / 1e9;
+        const alphaObserved = Number(alphaObservedRao) / 1e9;
+
+        // Event rows also carry the signed extrinsic's top-level signer. Attribute
+        // an owner buyback only when that signer exactly matches the current owner
+        // coldkey from the subnet identity; never infer ownership from the event args.
+        const ownerCandidate = String(
+          subnetDetail?.subnet_data?.owner_coldkey ||
+          deepValue(subnetDetail, ["owner_coldkey"]) ||
+          deepValue(metagraphProfile, ["owner_coldkey"]) || ""
+        );
+        const ownerColdkey = /^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerCandidate) ? ownerCandidate.toLowerCase() : "";
+        const ownerEvents = ownerColdkey
+          ? matchingEvents.filter((row: any) => String(row?.signer || "").toLowerCase() === ownerColdkey)
+          : [];
+        const ownerAmounts = ownerEvents.map((row: any) => parseRao(row?.args?.amount));
+        const ownerAlphas = ownerEvents.map((row: any) => parseRao(row?.args?.alpha));
+        const ownerFieldsValid = ownerEvents.length > 0 && ownerAmounts.every((v: any) => v !== null) && ownerAlphas.every((v: any) => v !== null);
+        const ownerTaoRao = ownerFieldsValid ? ownerAmounts.reduce((sum: bigint, value: any) => sum + value, 0n) : null;
+        const ownerAlphaRao = ownerFieldsValid ? ownerAlphas.reduce((sum: bigint, value: any) => sum + value, 0n) : null;
+        const ownerTao = ownerTaoRao === null ? null : Number(ownerTaoRao) / 1e9;
+        const ownerAlpha = ownerAlphaRao === null ? null : Number(ownerAlphaRao) / 1e9;
+        if (matchingEvents.length > 0) {
+          const ownerAttributed = ownerFieldsValid && (ownerTao! > 0 || ownerAlpha! > 0);
+          metrics.push({
+            indicator: "burn",
+            status: ownerAttributed || taoObserved > 0 || alphaObserved > 0 ? "yellow" : "unknown",
+            value: {
+              detail: "Événements AddStakeBurn confirmés : " + matchingEvents.length +
+                " · TAO observés : " + taoObserved + " τ · Alpha observé : " + alphaObserved +
+                " α · " + (ownerAttributed
+                  ? "dont " + ownerEvents.length + " événement(s) signé(s) par le coldkey owner : " + ownerTao + " τ / " + ownerAlpha + " α"
+                  : "owner non attribué faute de correspondance exacte du signer") +
+                " · " + (exactEventWindow ? "historique complet pour cet événement" : "sous-total confirmé, couverture historique incomplète"),
+              alpha_burn_30d: null,
+              buybacks_30d: ownerAttributed ? ownerTao : null,
+              buyback_alpha_30d: ownerAttributed ? ownerAlpha : null,
+              owner_add_stake_burn_tao_30d_observed: ownerAttributed ? ownerTao : null,
+              owner_add_stake_burn_alpha_30d_observed: ownerAttributed ? ownerAlpha : null,
+              add_stake_burn_tao_30d_observed: taoObserved,
+              add_stake_burn_alpha_30d_observed: alphaObserved,
+              event_count_30d: matchingEvents.length,
+              owner_event_count_30d: ownerAttributed ? ownerEvents.length : 0,
+              event_ids: matchingEvents.map((row: any) => row.id).filter(Boolean),
+              owner_event_ids: ownerAttributed ? ownerEvents.map((row: any) => row.id).filter(Boolean) : [],
+              coverage: ownerAttributed ? "partial_owner_add_stake_burn" : exactEventWindow ? "complete_add_stake_burn_only" : "partial_add_stake_burn",
+              history_complete_from_genesis: completeHistory,
+              pagination_complete: pageComplete,
+              zero_is_measured: false,
+              actor_attribution: ownerAttributed ? "event_signer_matches_current_owner_coldkey" : "no_exact_owner_signer_match",
+              owner_coldkey_matched: ownerAttributed,
+              interpretation: "AddStakeBurn confirme un achat de TAO suivi d'un burn d'Alpha. L'attribution owner n'est retenue que si le signer de l'extrinsic correspond exactement au coldkey owner connu. Cette série ne remplace pas la mesure exhaustive des burns ni des buybacks."
+            },
+            source: "Bittensor.ai API v2 · events SubtensorModule.AddStakeBurn",
+            verified_at: nowIso
+          });
+          eventFallbackSucceeded = true;
+        }
+      } catch (eventError) {
+        burnRefreshError += " · events: " + String(eventError).slice(0, 100);
+      }
+
+      // Last resort: retain third-party aggregates as unverified context only.
+      if (!eventFallbackSucceeded) {
+        try {
+          const { data } = await fetchJson("https://taozoom-belgasmiramzi-1400.vercel.app/api/economics?netuid=" + netuid);
+          const parseOptionalMetric = (raw: any): number | null => {
+            if (raw === null || raw === undefined || raw === "") return null;
+            const value = Number(raw);
+            return Number.isFinite(value) ? value : null;
+          };
+          const burn = parseOptionalMetric(data?.alphaBurn30d?.value);
+          const buybacks = parseOptionalMetric(data?.buybacks30d?.value);
+          const hasBurnData = burn !== null;
+          const hasBuybackData = buybacks !== null;
+          if (!hasBurnData && !hasBuybackData) {
+            metrics.push({
+              indicator: "burn", status: "unknown",
+              value: { detail: "Bittensor.ai indisponible (" + String(btError).slice(0, 90) + ") · aucune mesure publique exploitable", alpha_burn_30d: null, buybacks_30d: null, coverage: "none", source_scope: "aggregate_fallback_not_chain_verified" },
+              source: "Bittensor.ai + TaoZoom / tao.eco", verified_at: null
+            });
+          } else {
+            metrics.push({
+              indicator: "burn", status: "unknown",
+              value: {
+                detail: "Source secondaire tao.eco · agrégats non assimilés à des mesures on-chain vérifiées · " +
+                  (hasBurnData ? "Burn Alpha 30j : " + burn + " α" : "Burn Alpha 30j : non publié") +
+                  " · Buybacks 30j : " + (hasBuybackData ? buybacks + " τ" : "non publiés"),
+                alpha_burn_30d: null, buybacks_30d: null,
+                fallback_metrics: { alpha_burn_30d: burn, buybacks_30d: buybacks },
+                coverage: "partial", source_scope: "aggregate_fallback_not_chain_verified",
+                missing_fields: ["alpha_burn_30d", "buyback_tao_30d", "buyback_alpha_30d", "owner_pool_buys_tao_30d", "owner_pool_buys_alpha_30d"],
+                primary_source_error: String(btError).slice(0, 180)
+              },
+              source: "TaoZoom / tao.eco · agrégat secondaire, non chain-verified",
+              verified_at: null
+            });
+          }
+        } catch (fallbackError) {
+          errors.push("SN " + netuid + " Bittensor.ai: " + String(btError).slice(0, 100) + " · fallback: " + String(fallbackError).slice(0, 80));
+          metrics.push({ indicator: "burn", status: "unknown", value: { detail: "Sources de burn/buyback indisponibles; aucune valeur assimilée à zéro", alpha_burn_30d: null, buybacks_30d: null, coverage: "unavailable" }, source: "Bittensor.ai + TaoZoom fallback", verified_at: null });
+        }
       }
     }
 
@@ -705,10 +967,14 @@ Deno.serve(async (req: Request) => {
     }
     const oldRows = await db("taozoom_health_current?netuid=eq." + netuid + "&select=indicator,status,value,source,observed_at,verified_at");
     const oldByIndicator = new Map((oldRows || []).map((r: any) => [r.indicator, r]));
-    // Keep the last measured Burn/Buyback figures when the live economics endpoint temporarily returns no values.
-    // The health status remains unknown (neutral grey), while the preserved figures are explicitly marked stale.
-    const burnMetric = metrics.find((m: any) => m.indicator === "burn");
-    let previousBurn: any = oldByIndicator.get("burn");
+    // Keep the last confirmed health state during a temporary upstream outage.
+    // Preserve its original verification timestamp; the health API will mark it aging/stale
+    // after the configured 14h/24h window. Never turn a source failure into a fresh zero.
+    const cacheWindowMs = 24 * 60 * 60 * 1000;
+    const verifiedTime = (row: any) => {
+      const timestamp = Date.parse(row?.verified_at || row?.observed_at || "");
+      return Number.isFinite(timestamp) ? timestamp : null;
+    };
     const hasMeasuredBurn = (row: any) => {
       const value = row?.value || {};
       const alpha = value.alpha_burn_30d;
@@ -716,37 +982,46 @@ Deno.serve(async (req: Request) => {
       return (alpha !== null && alpha !== undefined && alpha !== "" && Number.isFinite(Number(alpha))) ||
         (buybacks !== null && buybacks !== undefined && buybacks !== "" && Number.isFinite(Number(buybacks)));
     };
-    if (burnMetric && burnMetric.status === "unknown" && !hasMeasuredBurn(previousBurn)) {
-      // The current row may already have been overwritten by an earlier collector run.
-      // Recover the latest historical observation containing at least one real numeric value.
-      const burnHistory = await db("taozoom_health_history?netuid=eq." + netuid + "&indicator=eq.burn&select=status,value,source,observed_at&order=observed_at.desc&limit=50");
-      previousBurn = (burnHistory || []).find((row: any) => hasMeasuredBurn(row)) || previousBurn;
-    }
-    if (burnMetric && burnMetric.status === "unknown" && previousBurn?.value && hasMeasuredBurn(previousBurn)) {
-      const previousBurnValue = previousBurn.value;
-      const previousAlphaBurn = previousBurnValue.alpha_burn_30d;
-      const previousBuybacks = previousBurnValue.buybacks_30d;
-      const hasPreviousMeasurement =
-        (previousAlphaBurn !== null && previousAlphaBurn !== undefined && Number.isFinite(Number(previousAlphaBurn))) ||
-        (previousBuybacks !== null && previousBuybacks !== undefined && Number.isFinite(Number(previousBuybacks)));
-      if (hasPreviousMeasurement) {
-        const lastVerifiedAt = previousBurn.verified_at || previousBurn.observed_at || null;
-        const lastVerifiedLabel = lastVerifiedAt ? new Date(lastVerifiedAt).toLocaleString("fr-FR", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + " UTC" : "date non disponible";
-        burnMetric.status = "unknown";
-        burnMetric.value = {
-          ...previousBurnValue,
-          detail: "Dernière mesure conservée · Burn Alpha 30j : " +
-            (previousAlphaBurn ?? "non publié") + " α · buybacks 30j : " +
-            (previousBuybacks ?? "non publiés") + " τ · contrôle actuel sans données · mesure du " + lastVerifiedLabel,
-          coverage: "stale",
-          stale: true,
-          last_verified_at: lastVerifiedAt,
-          last_check_at: nowIso
-        };
-        burnMetric.source = (previousBurn.source || "TaoZoom / tao.eco") + " · dernière mesure conservée";
-        burnMetric.verified_at = lastVerifiedAt;
-      }
-    }
+    const preservePrevious = async (indicator: string, hasPayload: (row: any) => boolean, maxAgeMs = cacheWindowMs) => {
+      const metric: any = metrics.find((row: any) => row.indicator === indicator);
+      if (!metric || metric.status !== "unknown") return;
+      const history = await db("taozoom_health_history?netuid=eq." + netuid + "&indicator=eq." + indicator +
+        "&select=status,value,source,observed_at&order=observed_at.desc&limit=100");
+      const candidates = [oldByIndicator.get(indicator), ...(history || [])]
+        .filter((row: any) => hasPayload(row))
+        .sort((a: any, b: any) => (verifiedTime(b) || 0) - (verifiedTime(a) || 0));
+      const previous = candidates.find((row: any) => ["green", "yellow", "red"].includes(String(row.status)));
+      const cached = previous || candidates[0];
+      if (!cached) return;
+      const lastVerifiedAt = cached.verified_at || cached.observed_at || null;
+      const age = verifiedTime(cached) === null ? Infinity : now.getTime() - (verifiedTime(cached) as number);
+      const statusStillUsable = ["green", "yellow", "red"].includes(String(cached.status)) && age >= 0 && age <= maxAgeMs;
+      const sourceError = metric.value?.detail || "La source actuelle n'a pas fourni de nouvelle mesure";
+      metric.status = statusStillUsable ? cached.status : "unknown";
+      metric.value = {
+        ...cached.value,
+        detail: "Dernière mesure confirmée conservée · " + (statusStillUsable ? "statut maintenu jusqu'à expiration de la fraîcheur" : "mesure trop ancienne pour conserver une couleur") +
+          " · mesure du " + (lastVerifiedAt ? new Date(lastVerifiedAt).toLocaleString("fr-FR", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + " UTC" : "date non disponible"),
+        cached: true,
+        stale: !statusStillUsable,
+        last_verified_at: lastVerifiedAt,
+        last_check_at: nowIso,
+        last_refresh_error: sourceError
+      };
+      metric.source = (cached.source || metric.source) + " · dernière mesure confirmée conservée";
+      metric.verified_at = lastVerifiedAt;
+    };
+
+    await preservePrevious("burn", hasMeasuredBurn);
+    await preservePrevious("owner_economics", (row: any) => Array.isArray(row?.value?.series) && row.value.series.length > 0);
+    await preservePrevious("emission_split", (row: any) => Array.isArray(row?.value?.windows) && row.value.windows.length > 0);
+    // Keep verified API, GitHub and X results through short upstream outages, but
+    // respect each indicator's stricter freshness window.
+    await preservePrevious("api", (row: any) => Number(row?.value?.surfaces_verified) > 0, 2 * 60 * 60 * 1000);
+    await preservePrevious("github", (row: any) =>
+      typeof row?.value?.repository === "string" && Number.isFinite(Number(row?.value?.commits_30d)), 12 * 60 * 60 * 1000);
+    await preservePrevious("x", (row: any) =>
+      row?.value?.account_verified === true && Number.isFinite(Number(row?.value?.posts_30d)), 12 * 60 * 60 * 1000);
 
     const currentRows = metrics.map((m: any) => ({
       netuid,

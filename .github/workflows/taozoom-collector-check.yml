@@ -1,0 +1,32 @@
+name: TaoZoom collector validation
+
+on:
+  push:
+    branches:
+      - bittensor-economics-candidate
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "supabase/functions/taozoom-collector/**"
+      - "supabase/functions/taozoom-health/**"
+      - "supabase/migrations/*quota_safe_bittensor_collector_schedule.sql"
+      - ".github/workflows/taozoom-collector-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deno-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check collector
+        run: deno check supabase/functions/taozoom-collector/index.ts
+      - name: Type-check health API
+        run: deno check supabase/functions/taozoom-health/index.ts
