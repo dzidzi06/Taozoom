@@ -39,27 +39,21 @@ function deepNumber(obj: any, keys: string[]): number | null {
 
 function ownerAlphaFromHolder(row: any): number | null {
   if (!row || typeof row !== "object") return null;
-  // Prefer an explicit total. The public holders API also exposes free balance
-  // and staked Alpha separately; their sum is the owner's total Alpha position.
-  for (const key of ["total_alpha", "total_alpha_balance"]) {
-    const raw = row[key];
-    if (raw !== null && raw !== undefined && raw !== "") {
-      const value = Number(raw);
-      return Number.isFinite(value) && value >= 0 ? value : null;
-    }
+  // TaoMarketCap's total_alpha field is returned in Alpha RAO (1e9 RAO = 1 Alpha).
+  const totalRao = row.total_alpha_rao ?? row.total_alpha;
+  if (totalRao !== null && totalRao !== undefined && totalRao !== "") {
+    try {
+      const raw = String(totalRao);
+      if (/^[0-9]+$/.test(raw)) return Number(BigInt(raw)) / 1e9;
+    } catch (_) {}
+    return null;
   }
+  // Compatibility fallback for older responses exposing decimal Alpha balance and stake separately.
   const balance = Number(row.balance);
   const stake = Number(row.stake);
   if (row.balance !== undefined && row.balance !== null && row.stake !== undefined && row.stake !== null &&
       Number.isFinite(balance) && balance >= 0 && Number.isFinite(stake) && stake >= 0) {
     return balance + stake;
-  }
-  for (const key of ["total_alpha_rao", "total_alpha_balance_rao"]) {
-    const raw = row[key];
-    if (raw !== null && raw !== undefined && raw !== "") {
-      const value = Number(raw);
-      return Number.isFinite(value) && value >= 0 ? value / 1e9 : null;
-    }
   }
   return null;
 }
