@@ -291,7 +291,7 @@ Deno.serve(async (req: Request) => {
       51: "https://github.com/Datura-ai/lium-io",
       100: "https://github.com/CortexLM/cortex"
     };
-    if (!subnet.repo && verifiedRepoMap[netuid]) {
+    if (netuid !== null && !subnet.repo && verifiedRepoMap[netuid]) {
       subnet.repo = verifiedRepoMap[netuid];
       if (Array.isArray(state.subnets) && state.subnets[index]) state.subnets[index].repo = subnet.repo;
     }
@@ -412,7 +412,7 @@ Deno.serve(async (req: Request) => {
 
     // Owner lock health: read the actual Subtensor storage, never infer lock mode from conviction alone.
     try {
-      let ownerColdkey = String(subnetDetail?.subnet_data?.owner_coldkey || deepValue(metagraphedProfile, ["owner_coldkey", "ownerColdkey"]) || "");
+      let ownerColdkey = String(subnetDetail?.subnet_data?.owner_coldkey || deepValue(metagraphProfile, ["owner_coldkey", "ownerColdkey"]) || "");
       if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey)) {
         try {
           const capture = await fetchJson("https://api.metagraph.sh/api/v1/subnets/" + netuid + "/owner-capture", 10000);
@@ -433,6 +433,7 @@ Deno.serve(async (req: Request) => {
         throw new Error("Position Alpha de la coldkey owner non confirmée");
       }
       const ownerTotalAlpha = ownerAlphaFromHolder(holderRows[0]);
+      if (netuid === null) throw new Error("Netuid non résolu");
       const chain = await readOwnerLockChainState(netuid, ownerColdkey);
       const classified = classifyOwnerLockHealth({
         autoLock: chain.autoLock,
@@ -521,7 +522,7 @@ Deno.serve(async (req: Request) => {
             source: "TaoMarketCap · subnet holders",
             verified_at: null
           });
-        } else if (!Number.isInteger(holdersCount) || holdersCount < 1 || topRows.length < Math.min(20, holdersCount)) {
+        } else if (holdersCount === null || !Number.isInteger(holdersCount) || holdersCount < 1 || topRows.length < Math.min(20, holdersCount)) {
           throw new Error("Réponse holders non exploitable · count=" + String(rawHoldersCount) + " · lignes=" + topRows.length + " · clés=" + Object.keys(topPayload || {}).join(",").slice(0, 100));
         }
 
