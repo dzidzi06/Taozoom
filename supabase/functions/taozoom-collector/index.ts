@@ -849,10 +849,6 @@ Deno.serve(async (req: Request) => {
       const timestamp = Date.parse(row?.verified_at || row?.observed_at || "");
       return Number.isFinite(timestamp) ? timestamp : null;
     };
-    const recentEnough = (row: any) => {
-      const timestamp = verifiedTime(row);
-      return timestamp !== null && now.getTime() >= timestamp && now.getTime() - timestamp <= cacheWindowMs;
-    };
     const hasMeasuredBurn = (row: any) => {
       const value = row?.value || {};
       const alpha = value.alpha_burn_30d;
@@ -860,7 +856,7 @@ Deno.serve(async (req: Request) => {
       return (alpha !== null && alpha !== undefined && alpha !== "" && Number.isFinite(Number(alpha))) ||
         (buybacks !== null && buybacks !== undefined && buybacks !== "" && Number.isFinite(Number(buybacks)));
     };
-    const preservePrevious = async (indicator: string, hasPayload: (row: any) => boolean) => {
+    const preservePrevious = async (indicator: string, hasPayload: (row: any) => boolean, maxAgeMs = cacheWindowMs) => {
       const metric: any = metrics.find((row: any) => row.indicator === indicator);
       if (!metric || metric.status !== "unknown") return;
       const history = await db("taozoom_health_history?netuid=eq." + netuid + "&indicator=eq." + indicator +
@@ -873,7 +869,7 @@ Deno.serve(async (req: Request) => {
       if (!cached) return;
       const lastVerifiedAt = cached.verified_at || cached.observed_at || null;
       const age = verifiedTime(cached) === null ? Infinity : now.getTime() - (verifiedTime(cached) as number);
-      const statusStillUsable = ["green", "yellow", "red"].includes(String(cached.status)) && age >= 0 && age <= cacheWindowMs;
+      const statusStillUsable = ["green", "yellow", "red"].includes(String(cached.status)) && age >= 0 && age <= maxAgeMs;
       const sourceError = metric.value?.detail || "La source actuelle n'a pas fourni de nouvelle mesure";
       metric.status = statusStillUsable ? cached.status : "unknown";
       metric.value = {
@@ -893,6 +889,13 @@ Deno.serve(async (req: Request) => {
     await preservePrevious("burn", hasMeasuredBurn);
     await preservePrevious("owner_economics", (row: any) => Array.isArray(row?.value?.series) && row.value.series.length > 0);
     await preservePrevious("emission_split", (row: any) => Array.isArray(row?.value?.windows) && row.value.windows.length > 0);
+    // Keep verified API, GitHub and X results through short upstream outages, but
+    // respect each indicator's stricter freshness window.
+    await preservePrevious("api", (row: any) => Number(row?.value?.surfaces_verified) > 0, 2 * 60 * 60 * 1000);
+    await preservePrevious("github", (row: any) =>
+      typeof row?.value?.repository === "string" && Number.isFinite(Number(row?.value?.commits_30d)), 12 * 60 * 60 * 1000);
+    await preservePrevious("x", (row: any) =>
+      row?.value?.account_verified === true && Number.isFinite(Number(row?.value?.posts_30d)), 12 * 60 * 60 * 1000);
 
     const currentRows = metrics.map((m: any) => ({
       netuid,
