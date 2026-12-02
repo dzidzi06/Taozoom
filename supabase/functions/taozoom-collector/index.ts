@@ -39,16 +39,22 @@ function deepNumber(obj: any, keys: string[]): number | null {
 
 function ownerAlphaFromHolder(row: any): number | null {
   if (!row || typeof row !== "object") return null;
-  const direct = ["total_alpha", "total_alpha_balance", "alpha_balance", "balance"];
-  for (const key of direct) {
+  // Prefer an explicit total. The public holders API also exposes free balance
+  // and staked Alpha separately; their sum is the owner's total Alpha position.
+  for (const key of ["total_alpha", "total_alpha_balance"]) {
     const raw = row[key];
     if (raw !== null && raw !== undefined && raw !== "") {
       const value = Number(raw);
       return Number.isFinite(value) && value >= 0 ? value : null;
     }
   }
-  const rao = ["total_alpha_rao", "total_alpha_balance_rao", "alpha_balance_rao", "balance_alpha_rao"];
-  for (const key of rao) {
+  const balance = Number(row.balance);
+  const stake = Number(row.stake);
+  if (row.balance !== undefined && row.balance !== null && row.stake !== undefined && row.stake !== null &&
+      Number.isFinite(balance) && balance >= 0 && Number.isFinite(stake) && stake >= 0) {
+    return balance + stake;
+  }
+  for (const key of ["total_alpha_rao", "total_alpha_balance_rao"]) {
     const raw = row[key];
     if (raw !== null && raw !== undefined && raw !== "") {
       const value = Number(raw);
@@ -412,7 +418,13 @@ Deno.serve(async (req: Request) => {
 
     // Owner lock health: read the actual Subtensor storage, never infer lock mode from conviction alone.
     try {
-      let ownerColdkey = String(subnetDetail?.subnet_data?.owner_coldkey || deepValue(metagraphProfile, ["owner_coldkey", "ownerColdkey"]) || "");
+      let ownerColdkey = String(
+        subnetDetail?.owner?.coldkey ||
+        subnetDetail?.subnet_data?.owner_coldkey ||
+        deepValue(subnetDetail, ["owner_coldkey", "ownerColdkey"]) ||
+        deepValue(metagraphProfile, ["owner_coldkey", "ownerColdkey"]) ||
+        ""
+      );
       if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey)) {
         try {
           const capture = await fetchJson("https://api.metagraph.sh/api/v1/subnets/" + netuid + "/owner-capture", 10000);
