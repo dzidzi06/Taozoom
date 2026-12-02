@@ -41,7 +41,8 @@ function unknownMetric(source: string, detail: string) {
 
 async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<string,string> = {}): Promise<{data:any,response:Response}> {
   // Retry transient upstream/network failures; avoid retrying permanent client errors.
-  const retryStatuses = new Set([408, 425, 429, 500, 502, 503, 504]);
+  // A 429 may represent a day-wide exhausted budget; retrying it multiplies wasted calls.
+  const retryStatuses = new Set([408, 425, 500, 502, 503, 504]);
   let lastError: any = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -50,7 +51,10 @@ async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<strin
         signal: AbortSignal.timeout(timeout),
       });
       if (response.ok) return { data: await response.json(), response };
-      const detail = "HTTP " + response.status;
+      const retryAfter = response.headers.get("Retry-After");
+      const detail = response.status === 429
+        ? "HTTP 429 (Retry-After " + (retryAfter || "unknown") + ")"
+        : "HTTP " + response.status;
       if (!retryStatuses.has(response.status) || attempt === 2) throw new Error(detail);
       lastError = new Error(detail);
     } catch (e) {
@@ -449,18 +453,36 @@ Deno.serve(async (req: Request) => {
       // Preserve the last verified owner snapshot; never replace it with a false zero.
     }
 
+    // One authenticated Bittensor.ai page request supplies buyback, revenue and net-emission.
+    // This avoids spending three quota units per subnet and keeps all three indicators on one snapshot.
+    let subnetAnalyticsPayload: any = null;
+    let subnetAnalyticsError: any = null;
+    try {
+      const analyticsResponse = await fetchJson(
+        "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?include=buyback,revenue,net_emission",
+        20000,
+        { Authorization: "Bearer " + bittensorApiKey, "X-API-Key": bittensorApiKey }
+      );
+      subnetAnalyticsPayload = analyticsResponse.data;
+      const responseNetuid = Number(subnetAnalyticsPayload?.meta?.netuid ?? subnetAnalyticsPayload?.data?.netuid);
+      if (Number.isFinite(responseNetuid) && responseNetuid !== netuid) {
+        throw new Error("Bittensor.ai subnet analytics netuid mismatch");
+      }
+    } catch (e) {
+      subnetAnalyticsError = e;
+    }
+
     // Owner economics: Bittensor.ai chain-derived daily revenue, separated by economic leg.
     // owner_cut is protocol revenue; owner-validator dividends are reported separately and never added to it.
     try {
-      const ownerResponse = await fetchJson(
-        "https://api.bittensor.ai/api/v2/subnets/" + netuid + "/revenue",
-        15000,
-        { Authorization: "Bearer " + bittensorApiKey, "X-API-Key": bittensorApiKey }
-      );
-      const ownerPayload = ownerResponse.data;
-      const ownerRows = Array.isArray(ownerPayload?.data) ? ownerPayload.data : [];
-      const ownerMeta = ownerPayload?.meta && typeof ownerPayload.meta === "object" ? ownerPayload.meta : {};
-      if (!Array.isArray(ownerPayload?.data)) throw new Error("Bittensor.ai revenue response has no data array");
+      if (!subnetAnalyticsPayload) throw subnetAnalyticsError || new Error("Bittensor.ai subnet analytics unavailable");
+      const ownerPayload = subnetAnalyticsPayload;
+      const ownerSection = ownerPayload?.meta?.sections?.revenue || {};
+      const ownerRows = Array.isArray(ownerPayload?.data?.revenue) ? ownerPayload.data.revenue : [];
+      const ownerMeta = ownerSection.meta && typeof ownerSection.meta === "object" ? ownerSection.meta : {};
+      if (!Array.isArray(ownerPayload?.data?.revenue)) {
+        throw new Error("Bittensor.ai revenue section unavailable: " + String(ownerSection.unavailable_reason || "no data"));
+      }
       if (ownerMeta.netuid !== undefined && Number(ownerMeta.netuid) !== netuid) throw new Error("Bittensor.ai revenue netuid mismatch");
       const toAlpha = (raw: any): number | null => raw === null || raw === undefined || raw === "" || !Number.isFinite(Number(raw)) ? null : Number(raw) / 1e9;
       const ownerSeriesRaw = ownerRows.map((row: any) => ({
@@ -544,15 +566,14 @@ Deno.serve(async (req: Request) => {
     // Emission split: exact chain emission legs from the net-emission windows.
     // Raw RAO strings are retained; converted alpha values are convenience fields only.
     try {
-      const splitResponse = await fetchJson(
-        "https://api.bittensor.ai/api/v2/subnets/" + netuid + "/net-emission?windows=1,7,30",
-        15000,
-        { Authorization: "Bearer " + bittensorApiKey, "X-API-Key": bittensorApiKey }
-      );
-      const splitPayload = splitResponse.data;
-      const splitRows = Array.isArray(splitPayload?.data) ? splitPayload.data : [];
-      const splitMeta = splitPayload?.meta && typeof splitPayload.meta === "object" ? splitPayload.meta : {};
-      if (!Array.isArray(splitPayload?.data)) throw new Error("Bittensor.ai net-emission response has no data array");
+      if (!subnetAnalyticsPayload) throw subnetAnalyticsError || new Error("Bittensor.ai subnet analytics unavailable");
+      const splitPayload = subnetAnalyticsPayload;
+      const splitSection = splitPayload?.meta?.sections?.net_emission || {};
+      const splitRows = Array.isArray(splitPayload?.data?.net_emission) ? splitPayload.data.net_emission : [];
+      const splitMeta = splitSection.meta && typeof splitSection.meta === "object" ? splitSection.meta : {};
+      if (!Array.isArray(splitPayload?.data?.net_emission)) {
+        throw new Error("Bittensor.ai net-emission section unavailable: " + String(splitSection.unavailable_reason || "no data"));
+      }
       if (splitMeta.netuid !== undefined && Number(splitMeta.netuid) !== netuid) throw new Error("Bittensor.ai net-emission netuid mismatch");
       const toAlpha = (raw: any): number | null => raw === null || raw === undefined || raw === "" || !Number.isFinite(Number(raw)) ? null : Number(raw) / 1e9;
       const splitWindows = splitRows.map((row: any) => {
@@ -649,11 +670,8 @@ Deno.serve(async (req: Request) => {
     // Rაო values are converted to TAO/alpha by dividing by 1e9. Gross owner pool buys remain separate.
     let burnRefreshError: string | null = null;
     try {
-      const { data: btPayload } = await fetchJson(
-        "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?include=buyback",
-        12000,
-        { Authorization: "Bearer " + bittensorApiKey, "X-API-Key": bittensorApiKey }
-      );
+      const btPayload = subnetAnalyticsPayload;
+      if (!btPayload) throw subnetAnalyticsError || new Error("Bittensor.ai subnet analytics unavailable");
       const toUnits = (raw: any): number | null => {
         if (raw === null || raw === undefined || raw === "") return null;
         const n = Number(raw);
