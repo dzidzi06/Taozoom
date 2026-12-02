@@ -10,7 +10,7 @@ Deno.test("auto-lock enabled is green even with a low ratio", () => {
 Deno.test("decaying lock with positive locked Alpha overrides auto-lock", () => {
   assertStatus(classifyOwnerLockHealth({ autoLock: true, decaying: true, lockedAlpha: 60, ownerTotalAlpha: 100 }).status, "red", "exit priority");
 });
-Deno.test("decaying mode with zero locked Alpha falls back to ratio thresholds", () => {
+Deno.test("decaying mode without an active lock falls back to ratio thresholds", () => {
   assertStatus(classifyOwnerLockHealth({ autoLock: false, decaying: true, lockedAlpha: 20, ownerTotalAlpha: 100 }).status, "yellow", "no active decaying lock");
 });
 Deno.test("ratio below 10 percent is red", () => {
