@@ -753,7 +753,7 @@ Deno.serve(async (req: Request) => {
           if (!cursor) { pageComplete = true; break; }
         }
         const parseRao = (raw: any): bigint | null => {
-          if (raw === null || raw === undefined || !/^\\d+$/.test(String(raw))) return null;
+          if (raw === null || raw === undefined || !/^\d+$/.test(String(raw))) return null;
           return BigInt(String(raw));
         };
         const matchingEvents = eventRows.filter((row: any) =>
