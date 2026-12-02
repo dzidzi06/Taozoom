@@ -248,7 +248,7 @@ function externalHttpUrl(value){
  try{const u=new URL(raw);if(!['http:','https:'].includes(u.protocol))return null;return u.toString()}catch{return null}
 }
 function subnetSocialLinks(id,taoData){
- const x=all.find(s=>s.netuid===id),raw=x?.raw||{},sources=[taoData||{},raw];
+ const x=all.find(s=>s.netuid===id),raw=x?.raw||{},identities=[taoData?.identity,taoData?.subnet_identity,raw.identity,raw.subnet_identity,raw.subnetIdentity].filter(v=>v&&typeof v==='object'),sources=[taoData||{},raw,...identities];
  const github=externalHttpUrl(firstValue(sources,['repo_url','github_repo','github_url','github']));
  let xValue=firstValue(sources,['x_url','twitter_url','twitter','x','twitter_handle','x_handle','x_id']);
  let xUrl=externalHttpUrl(xValue);
