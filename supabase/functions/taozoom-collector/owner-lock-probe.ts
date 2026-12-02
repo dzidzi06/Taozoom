@@ -32,13 +32,16 @@ try {
   ]);
   const autoLock = autoCodec.toJSON() === true;
   const decaying = decayingCodec.isSome ? decayingCodec.unwrap().toJSON() !== false : true;
+  const lockStateSamples = lockEntries.slice(0, 3).map(([, state]: any) => state.toJSON());
   let lockedRao = 0n;
   for (const [, state] of lockEntries) {
-    const mass = state?.lockedMass ?? state?.locked_mass;
-    if (mass === undefined || mass === null || !/^\d+$/.test(mass.toString())) {
-      throw new Error("Invalid LockState.locked_mass");
+    const decoded = state?.toJSON?.() ?? {};
+    const mass = decoded?.lockedMass ?? decoded?.locked_mass ?? decoded?.locked_alpha_rao ?? decoded?.lockedAlphaRao;
+    if (mass === undefined || mass === null || !/^\\d+$/.test(String(mass))) {
+      console.log(JSON.stringify({ probe: "lock-state-shape", netuid, lockStateSamples }, null, 2));
+      throw new Error("LockState mass field not identified; see lock-state-shape output");
     }
-    lockedRao += BigInt(mass.toString());
+    lockedRao += BigInt(String(mass));
   }
 
   const holderUrl = "https://api.taomarketcap.com/public/v1/accounts/subnet-holders/" +
