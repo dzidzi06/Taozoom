@@ -236,7 +236,99 @@ function renderMarketActivity(raw,period){
  const cards=[['Volume acheteur',buy===null?'—':fmt(buy,3)+' τ'],['Volume vendeur',sell===null?'—':fmt(sell,3)+' τ'],['Flux net',net===null?'—':(net>0?'+':'')+fmt(net,3)+' τ'],['Nombre d’achats',buys===null?'—':fmt(buys,0)],['Nombre de ventes',sells===null?'—':fmt(sells,0)],['Acheteurs uniques',buyers===null?'—':fmt(buyers,0)],['Vendeurs uniques',sellers===null?'—':fmt(sellers,0)],['Traders uniques',traders===null?'—':fmt(traders,0)],['Volume total',total===null?'—':fmt(total,3)+' τ']];
  $('marketactivity').innerHTML='<div class="market-activity-grid">'+cards.map(([k,v],i)=>'<div class="detail"><span class="klabel">'+k+'</span><strong class="'+(i===2&&net!==null?(net>=0?'pos':'neg'):'')+'">'+v+'</strong></div>').join('')+'</div><div class="small market-source">Période glissante : '+(period==='24h'?'24 heures':period==='7d'?'7 jours':'30 jours')+' · Source : agrégats de trading TAO Public Data API. Les métriques non publiées restent à « — ».</div>';
 }
-async function openDetail(id){selected=id;loadMarketActivity(id,'24h');const x=all.find(s=>s.netuid===id),p=pools.find(p=>normPool(p)===id)||{},r=reserve(p),lp=Number(pick(p,['price_tao','alpha_price_tao','price'])),hc=Number.isFinite(lp)&&x.price>0?(lp/x.price-1)*100:null,v=volumeData(id),em=emissionFields(emissionData(id));$('modal').classList.add('open');$('detailtitle').textContent='SN '+id+' · '+x.name;$('detaildesc').textContent='Symbole '+x.symbol+' · Prix Alpha '+fmt(x.price,6)+' τ';$('repoarea').innerHTML='<div class="repo"><div><strong>GitHub</strong><div class="small">Chargement…</div></div></div>';$('gitgrid').innerHTML='<div class="detail"><span class="klabel">Commits · 7 jours</span><strong>…</strong></div><div class="detail"><span class="klabel">Commits · 30 jours</span><strong>…</strong></div><div class="detail"><span class="klabel">Big Commit (5 derniers)</span><strong>…</strong></div><div class="detail"><span class="klabel">Avg Lines (5 derniers)</span><strong>…</strong></div><div class="detail"><span class="klabel">Lines / Day (5 derniers)</span><strong>…</strong></div>';$('flowgrid').innerHTML='<div class="detail"><span class="klabel">Achats 24h</span><strong>'+fmt(v.buy,2)+' τ</strong></div><div class="detail"><span class="klabel">Ventes 24h</span><strong>'+fmt(v.sell,2)+' τ</strong></div><div class="detail"><span class="klabel">Flux net 24h</span><strong class="'+(v.net>0?'pos':v.net<0?'neg':'')+'">'+signed(v.net,2)+' τ</strong></div><div class="detail"><span class="klabel">Volume total 24h</span><strong>'+fmt(v.total,2)+' τ</strong></div><div class="detail"><span class="klabel">Émission TAO</span><strong>'+fmt(em.tao,5)+'</strong></div><div class="detail"><span class="klabel">Part émission</span><strong>'+(em.share===null?'—':fmt(em.share*100,3)+'%')+'</strong></div>';$('econarea').innerHTML='<div class="small">Chargement des données économiques publiques…</div>';loadEconomics(id);$('detailgrid').innerHTML='<div class="detail"><span class="klabel">Prix Alpha</span><strong>'+fmt(x.price,6)+' τ</strong></div><div class="detail"><span class="klabel">Variation 24h</span><strong>'+signed(x.change24)+'%</strong></div><div class="detail"><span class="klabel">Liq. Price</span><strong>'+fmt(lp,6)+' τ</strong></div><div class="detail"><span class="klabel">Réserve TAO</span><strong>'+(r===null?'—':fmt(r,2)+' τ')+'</strong></div><div class="detail"><span class="klabel">Haircut indicatif</span><strong>'+(hc===null?'—':fmt(hc,2)+'%')+'</strong></div><div class="detail"><span class="klabel">Variation 7j / 30j</span><strong>'+signed(x.change7)+'% / '+signed(x.change30)+'%</strong></div>';if(x.repo){const g=await ghRepo(x.repo);if(g&&!g.error){$('repoarea').innerHTML='<div class="repo"><div><a href="'+esc(g.url)+'" target="_blank" rel="noopener">'+esc(g.full)+'</a><div class="small">'+esc(g.description||'Dépôt GitHub')+' · '+(g.stars||0)+' stars · '+(g.forks||0)+' forks · '+esc(g.language||'langage non précisé')+'</div></div></div>';try{const [a,c]=await Promise.all([commitStats(x.repo),commitWindowStats(x.repo)]);setSubnetHealth(id,'github',c.d30===0?'bad':c.d30<5?'warn':'good',c.d30+' commit(s) sur 30 jours');$('gitgrid').innerHTML='<div class="detail"><span class="klabel">Commits · 7 jours</span><strong>'+fmt(c.d7,0)+'</strong></div><div class="detail"><span class="klabel">Commits · 30 jours</span><strong>'+fmt(c.d30,0)+'</strong></div><div class="detail"><span class="klabel">Big Commit (5 derniers)</span><strong>'+fmt(a.big,0)+' lignes</strong></div><div class="detail"><span class="klabel">Avg Lines (5 derniers)</span><strong>'+fmt(a.avg,0)+' lignes</strong></div><div class="detail"><span class="klabel">Lines / Day (5 derniers)</span><strong>'+fmt(a.perDay,0)+'</strong></div>'}catch(e){$('gitgrid').innerHTML='<div class="detail"><span class="klabel">Analyse GitHub</span><strong>Indisponible</strong><div class="small">'+esc(e.message)+'</div></div>'}}else{$('repoarea').innerHTML='<div class="repo"><strong>GitHub indisponible</strong><div class="small">'+esc(g?.error||'Dépôt inaccessible')+'</div></div>'}}else{$('repoarea').innerHTML='<div class="repo"><strong>Aucun dépôt GitHub associé dans la source.</strong></div>';$('gitgrid').innerHTML='<div class="detail"><span class="klabel">Analyse GitHub</span><strong>Non disponible</strong></div>'}await loadChainDetail(id);await drawChart('24h')}
+
+const taoswapSubnetCache=new Map();
+function numericValue(value){if(value===null||value===undefined||value===''||typeof value==='boolean')return null;const n=Number(value);return Number.isFinite(n)?n:null}
+function firstValue(objects,keys){for(const obj of objects){const v=pick(obj,keys);if(v!==null&&v!==undefined&&v!=='')return v}return null}
+function externalHttpUrl(value){
+ if(value&&typeof value==='object')value=value.url||value.href||value.value;
+ if(typeof value!=='string')return null;
+ let raw=value.trim();if(!raw)return null;
+ if(!/^https?:\/\//i.test(raw)){if(!/^[a-z0-9][a-z0-9.-]+\.[a-z]{2,}(?:[/:?#].*)?$/i.test(raw))return null;raw='https://'+raw}
+ try{const u=new URL(raw);if(!['http:','https:'].includes(u.protocol))return null;return u.toString()}catch{return null}
+}
+function subnetSocialLinks(id,taoData){
+ const x=all.find(s=>s.netuid===id),raw=x?.raw||{},sources=[taoData||{},raw];
+ const github=externalHttpUrl(firstValue(sources,['repo_url','github_repo','github_url','github']));
+ let xValue=firstValue(sources,['x_url','twitter_url','twitter','x','twitter_handle','x_handle','x_id']);
+ let xUrl=externalHttpUrl(xValue);
+ if(!xUrl&&typeof xValue==='string'){const handle=xValue.trim().replace(/^@/,'');if(/^[A-Za-z0-9_]{1,15}$/.test(handle))xUrl='https://x.com/'+encodeURIComponent(handle)}
+ const website=externalHttpUrl(firstValue(sources,['website_url','website','subnet_url','homepage','web','external_url','url']));
+ const link=(label,url,detail)=>'<a class="subnet-social-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer"><b>'+label+' ↗</b><span>'+esc(detail||url.replace(/^https?:\/\//,''))+'</span></a>';
+ const missing=label=>'<div class="subnet-social-link unavailable"><b>'+label+'</b><span>Non publié par les sources consultées</span></div>';
+ const box=$('socialarea');if(!box)return;
+ box.innerHTML='<div class="subnet-social-grid">'+(github?link('GitHub',github,'Dépôt public'):missing('GitHub'))+(xUrl?link('X',xUrl,'Compte officiel'):missing('X'))+(website?link('Site officiel',website,'Site du subnet'):missing('Site officiel'))+'</div>';
+}
+function emissionDailyTao(neuron){
+ const direct=numericValue(neuron?.daily_rewards);
+ if(direct!==null)return direct;
+ const alpha=numericValue(neuron?.daily_rewards_alpha),price=numericValue(neuron?.token_price);
+ return alpha!==null&&price!==null?alpha*price:null;
+}
+function renderTaoswapEmissionSplit(data){
+ const box=$('emissionsplit');if(!box)return;
+ const d=data||{},weights=d.emission_weights||{};
+ const frac=(v)=>{const n=numericValue(v);return n===null?null:n*100};
+ const neurons=Array.isArray(d.neurons)?d.neurons:[];
+ const roleAmount=(role)=>{
+  let sum=0,known=0;
+  for(const neuron of neurons){
+   const kind=String(neuron.type||neuron.role||'').toLowerCase();
+   const isRole=kind===role||(role==='validator'&&(neuron.is_validator===true||neuron.validator_permit===true));
+   if(!isRole||neuron.is_owner===true)continue;
+   const amount=emissionDailyTao(neuron);if(amount!==null){sum+=amount;known++}
+  }
+  return known?sum:null;
+ };
+ const tokenPrice=numericValue(d.token_price);
+ const ownerAlphaDay=numericValue(d.owner_emission_per_day);
+ const ownerTaoDay=ownerAlphaDay!==null&&tokenPrice!==null?ownerAlphaDay*tokenPrice:null;
+ const entries=[
+  {key:'owner',label:'Owner',pct:frac(weights.owner??d.owner_emission),tao:ownerTaoDay,cls:'owner'},
+  {key:'validator',label:'Validators (dont Root)',pct:frac(weights.validator??d.validator_emission),tao:roleAmount('validator'),cls:'validator'},
+  {key:'miner',label:'Miners',pct:frac(weights.miner??d.miner_emission),tao:roleAmount('miner'),cls:'miner'}
+ ];
+ const gamma=Array.isArray(d.gamma_emission_shares)?d.gamma_emission_shares:[];
+ gamma.forEach((g,i)=>entries.push({key:'gamma-'+i,label:'Gamma · SN'+(g.netuid??'?'),pct:frac(g.share),tao:numericValue(g.tao_per_day),cls:'gamma'}));
+ const knownPct=entries.reduce((s,e)=>s+(e.pct??0),0),pctKnown=entries.some(e=>e.pct!==null);
+ const fmtTao=v=>v===null?'—':fmt(v,4)+' τ / jour';
+ const fmtPct=v=>v===null?'—':fmt(v,2)+' %';
+ const barValid=pctKnown&&knownPct<=100.01;
+ const segments=barValid?entries.filter(e=>e.pct!==null&&e.pct>0).map(e=>'<span class="emission-split-segment '+e.cls+'" style="width:'+Math.min(100,e.pct)+'%" title="'+esc(e.label)+' · '+fmtPct(e.pct)+'"></span>').join('')+(knownPct<99.99?'<span class="emission-split-segment undisclosed" style="width:'+(100-knownPct)+'%" title="Part non publiée"></span>':''):'';
+ const rows=entries.map(e=>'<div class="emission-split-row"><span class="emission-split-name"><i class="'+e.cls+'"></i>'+esc(e.label)+'</span><strong>'+fmtPct(e.pct)+'</strong><span class="emission-split-tao">'+fmtTao(e.tao)+'</span></div>').join('');
+ const totalDaily=entries.reduce((s,e)=>s+(e.tao??0),0);
+ const totalKnown=entries.some(e=>e.tao!==null);
+ const notes=[];
+ if(!pctKnown)notes.push('Parts en pourcentage non publiées.');
+ if(knownPct>100.01)notes.push('Les parts retournées dépassent 100 % : graphique global masqué pour ne pas présenter une répartition incohérente.');
+ if(knownPct<99.99&&pctKnown)notes.push('La partie grise correspond au reliquat non ventilé par la source ; elle n’est pas assimilée à du burn ou du recycle.');
+ notes.push('Burn et recycle du split ne sont pas exposés séparément par cet endpoint. Les montants TAO/jour proviennent des récompenses quotidiennes des neurones et de la part owner publiée.');
+ box.innerHTML='<div class="emission-split-top"><div><span class="klabel">Émission quotidienne mesurée</span><strong>'+(totalKnown?fmt(totalDaily,4)+' τ / jour':'—')+'</strong></div><span class="tag">Bloc '+esc(d.as_of_block??'—')+'</span></div>'+(barValid?'<div class="emission-split-bar" role="img" aria-label="Répartition des émissions par rôle">'+segments+'</div>':'<div class="bubble-empty">Graphique indisponible : parts on-chain incomplètes ou incohérentes.</div>')+'<div class="emission-split-legend">'+rows+'</div><div class="small emission-split-note">'+notes.map(esc).join(' ')+'</div>';
+}
+async function loadTaoswapSubnet(id){
+ const social=$('socialarea'),split=$('emissionsplit');
+ if(social)social.innerHTML='<div class="bubble-empty">Lecture des liens GitHub, X et site officiel…</div>';
+ if(split)split.innerHTML='<div class="bubble-empty">Lecture de la répartition des émissions…</div>';
+ if(taoswapSubnetCache.has(id)){
+  const cached=taoswapSubnetCache.get(id);if(selected===id){subnetSocialLinks(id,cached);renderTaoswapEmissionSplit(cached)}return cached;
+ }
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ try{
+  const response=await fetch('https://api.taoswap.org/v2/subnets/'+encodeURIComponent(id)+'/?omit=conviction,hyperparameters',{headers:{Accept:'application/json'},cache:'no-store',signal:controller.signal});
+  if(!response.ok)throw new Error('TaoSwap HTTP '+response.status);
+  const payload=await response.json(),data=payload.data&&typeof payload.data==='object'?payload.data:payload;
+  if(!data||typeof data!=='object')throw new Error('Réponse TaoSwap invalide');
+  taoswapSubnetCache.set(id,data);
+  if(selected!==id)return data;
+  subnetSocialLinks(id,data);renderTaoswapEmissionSplit(data);
+  const x=all.find(s=>s.netuid===id),p=pools.find(p=>normPool(p)===id)||{},r=reserve(p),lp=Number(pick(p,['price_tao','alpha_price_tao','price'])),hc=Number.isFinite(lp)&&x?.price>0?(lp/x.price-1)*100:null,v=volumeData(id),em=emissionFields(emissionData(id));
+  $('flowgrid').innerHTML='<div class="detail"><span class="klabel">Achats 24h</span><strong>'+fmt(v.buy,2)+' τ</strong></div><div class="detail"><span class="klabel">Ventes 24h</span><strong>'+fmt(v.sell,2)+' τ</strong></div><div class="detail"><span class="klabel">Flux net 24h</span><strong class="'+(v.net>0?'pos':v.net<0?'neg':'')+'">'+signed(v.net,2)+' τ</strong></div><div class="detail"><span class="klabel">Volume total 24h · TAO API</span><strong>'+fmt(v.total,2)+' τ</strong></div><div class="detail"><span class="klabel">Volume 24h · TaoSwap</span><strong>'+(numericValue(data.volume_24h)===null?'—':fmt(data.volume_24h,2)+' τ')+'</strong></div><div class="detail"><span class="klabel">Émission TAO</span><strong>'+fmt(em.tao,5)+'</strong></div><div class="detail"><span class="klabel">Part émission réseau</span><strong>'+(em.share===null?'—':fmt(em.share*100,3)+'%')+'</strong></div>';
+ }catch(error){
+  if(selected===id){if(social)social.innerHTML='<div class="bubble-empty">Liens sociaux ou site non disponibles via TaoSwap : '+esc(error.message)+'</div>';if(split)split.innerHTML='<div class="bubble-empty">Répartition TaoSwap indisponible : '+esc(error.message)+'</div>'}
+ }finally{clearTimeout(timer)}
+}
+
+async function openDetail(id){selected=id;loadMarketActivity(id,'24h');const x=all.find(s=>s.netuid===id),p=pools.find(p=>normPool(p)===id)||{},r=reserve(p),lp=Number(pick(p,['price_tao','alpha_price_tao','price'])),hc=Number.isFinite(lp)&&x.price>0?(lp/x.price-1)*100:null,v=volumeData(id),em=emissionFields(emissionData(id));$('modal').classList.add('open');$('detailtitle').textContent='SN '+id+' · '+x.name;if($('socialarea'))$('socialarea').innerHTML='<div class="bubble-empty">Chargement des liens publics…</div>';if($('emissionsplit'))$('emissionsplit').innerHTML='<div class="bubble-empty">Chargement de la répartition…</div>';loadTaoswapSubnet(id);$('detaildesc').textContent='Symbole '+x.symbol+' · Prix Alpha '+fmt(x.price,6)+' τ';$('repoarea').innerHTML='<div class="repo"><div><strong>GitHub</strong><div class="small">Chargement…</div></div></div>';$('gitgrid').innerHTML='<div class="detail"><span class="klabel">Commits · 7 jours</span><strong>…</strong></div><div class="detail"><span class="klabel">Commits · 30 jours</span><strong>…</strong></div><div class="detail"><span class="klabel">Big Commit (5 derniers)</span><strong>…</strong></div><div class="detail"><span class="klabel">Avg Lines (5 derniers)</span><strong>…</strong></div><div class="detail"><span class="klabel">Lines / Day (5 derniers)</span><strong>…</strong></div>';$('flowgrid').innerHTML='<div class="detail"><span class="klabel">Achats 24h</span><strong>'+fmt(v.buy,2)+' τ</strong></div><div class="detail"><span class="klabel">Ventes 24h</span><strong>'+fmt(v.sell,2)+' τ</strong></div><div class="detail"><span class="klabel">Flux net 24h</span><strong class="'+(v.net>0?'pos':v.net<0?'neg':'')+'">'+signed(v.net,2)+' τ</strong></div><div class="detail"><span class="klabel">Volume total 24h</span><strong>'+fmt(v.total,2)+' τ</strong></div><div class="detail"><span class="klabel">Émission TAO</span><strong>'+fmt(em.tao,5)+'</strong></div><div class="detail"><span class="klabel">Part émission</span><strong>'+(em.share===null?'—':fmt(em.share*100,3)+'%')+'</strong></div>';$('econarea').innerHTML='<div class="small">Chargement des données économiques publiques…</div>';loadEconomics(id);$('detailgrid').innerHTML='<div class="detail"><span class="klabel">Prix Alpha</span><strong>'+fmt(x.price,6)+' τ</strong></div><div class="detail"><span class="klabel">Variation 24h</span><strong>'+signed(x.change24)+'%</strong></div><div class="detail"><span class="klabel">Liq. Price</span><strong>'+fmt(lp,6)+' τ</strong></div><div class="detail"><span class="klabel">Réserve TAO</span><strong>'+(r===null?'—':fmt(r,2)+' τ')+'</strong></div><div class="detail"><span class="klabel">Haircut indicatif</span><strong>'+(hc===null?'—':fmt(hc,2)+'%')+'</strong></div><div class="detail"><span class="klabel">Variation 7j / 30j</span><strong>'+signed(x.change7)+'% / '+signed(x.change30)+'%</strong></div>';if(x.repo){const g=await ghRepo(x.repo);if(g&&!g.error){$('repoarea').innerHTML='<div class="repo"><div><a href="'+esc(g.url)+'" target="_blank" rel="noopener">'+esc(g.full)+'</a><div class="small">'+esc(g.description||'Dépôt GitHub')+' · '+(g.stars||0)+' stars · '+(g.forks||0)+' forks · '+esc(g.language||'langage non précisé')+'</div></div></div>';try{const [a,c]=await Promise.all([commitStats(x.repo),commitWindowStats(x.repo)]);setSubnetHealth(id,'github',c.d30===0?'bad':c.d30<5?'warn':'good',c.d30+' commit(s) sur 30 jours');$('gitgrid').innerHTML='<div class="detail"><span class="klabel">Commits · 7 jours</span><strong>'+fmt(c.d7,0)+'</strong></div><div class="detail"><span class="klabel">Commits · 30 jours</span><strong>'+fmt(c.d30,0)+'</strong></div><div class="detail"><span class="klabel">Big Commit (5 derniers)</span><strong>'+fmt(a.big,0)+' lignes</strong></div><div class="detail"><span class="klabel">Avg Lines (5 derniers)</span><strong>'+fmt(a.avg,0)+' lignes</strong></div><div class="detail"><span class="klabel">Lines / Day (5 derniers)</span><strong>'+fmt(a.perDay,0)+'</strong></div>'}catch(e){$('gitgrid').innerHTML='<div class="detail"><span class="klabel">Analyse GitHub</span><strong>Indisponible</strong><div class="small">'+esc(e.message)+'</div></div>'}}else{$('repoarea').innerHTML='<div class="repo"><strong>GitHub indisponible</strong><div class="small">'+esc(g?.error||'Dépôt inaccessible')+'</div></div>'}}else{$('repoarea').innerHTML='<div class="repo"><strong>Aucun dépôt GitHub associé dans la source.</strong></div>';$('gitgrid').innerHTML='<div class="detail"><span class="klabel">Analyse GitHub</span><strong>Non disponible</strong></div>'}await loadChainDetail(id);await drawChart('24h')}
 
 let chainCache={},chainState={};
 const shortAddr=v=>v?String(v).slice(0,8)+'…'+String(v).slice(-6):'—';
