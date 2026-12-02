@@ -1,6 +1,6 @@
 -- Bittensor.ai plan allows a finite daily request budget.
 -- The collector now fetches buyback, revenue and net-emission in one request per subnet.
--- A five-minute rotation keeps the full 132-entry sweep near 11 hours and below the 500/day cap.
+-- It rotates 131 non-root subnets; a five-minute cadence completes a sweep in about 10 h 55 min.
 do $$
 declare
   job_record record;
