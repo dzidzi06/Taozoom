@@ -203,7 +203,7 @@ Deno.serve(async (req: Request) => {
       51: "https://github.com/Datura-ai/lium-io",
       100: "https://github.com/CortexLM/cortex"
     };
-    if (!subnet.repo && verifiedRepoMap[netuid]) {
+    if (netuid !== null && !subnet.repo && verifiedRepoMap[netuid]) {
       subnet.repo = verifiedRepoMap[netuid];
       if (Array.isArray(state.subnets) && state.subnets[index]) state.subnets[index].repo = subnet.repo;
     }
@@ -373,6 +373,9 @@ Deno.serve(async (req: Request) => {
         const rawHoldersCount = topPayload?.count ?? topPayload?.data?.count ??
           topPayload?.pagination?.total ?? topPayload?.total_count ?? null;
         const holdersCount = rawHoldersCount === null ? null : Number(rawHoldersCount);
+        if (holdersCount === null || !Number.isInteger(holdersCount) || holdersCount < 0) {
+          throw new Error("Nombre de détenteurs absent ou invalide · count=" + String(rawHoldersCount));
+        }
         if (holdersCount === 0) {
           metrics.push({
             indicator: "owner",
@@ -381,11 +384,11 @@ Deno.serve(async (req: Request) => {
             source: "TaoMarketCap · subnet holders",
             verified_at: null
           });
-        } else if (!Number.isInteger(holdersCount) || holdersCount < 1 || topRows.length < Math.min(20, holdersCount)) {
+        } else if (topRows.length < Math.min(20, holdersCount)) {
           throw new Error("Réponse holders non exploitable · count=" + String(rawHoldersCount) + " · lignes=" + topRows.length + " · clés=" + Object.keys(topPayload || {}).join(",").slice(0, 100));
         }
 
-        if (holdersCount !== 0) {
+        if (holdersCount > 0) {
         const rankedTop = topRows.slice(0, Math.min(20, holdersCount));
         for (let i = 0; i < rankedTop.length; i++) {
           const rank = Number(rankedTop[i]?.rank);
