@@ -35,6 +35,94 @@ function deepNumber(obj: any, keys: string[]): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+
+
+function ownerAlphaFromHolder(row: any): number | null {
+  if (!row || typeof row !== "object") return null;
+  const direct = ["total_alpha", "total_alpha_balance", "alpha_balance", "balance"];
+  for (const key of direct) {
+    const raw = row[key];
+    if (raw !== null && raw !== undefined && raw !== "") {
+      const value = Number(raw);
+      return Number.isFinite(value) && value >= 0 ? value : null;
+    }
+  }
+  const rao = ["total_alpha_rao", "total_alpha_balance_rao", "alpha_balance_rao", "balance_alpha_rao"];
+  for (const key of rao) {
+    const raw = row[key];
+    if (raw !== null && raw !== undefined && raw !== "") {
+      const value = Number(raw);
+      return Number.isFinite(value) && value >= 0 ? value / 1e9 : null;
+    }
+  }
+  return null;
+}
+
+function classifyOwnerLockHealth(input: {
+  autoLock: boolean | null;
+  decaying: boolean | null;
+  lockedAlpha: number | null;
+  ownerTotalAlpha: number | null;
+}): { status: string; ratioPct: number | null; detail: string } {
+  const ratioPct = input.lockedAlpha !== null && input.ownerTotalAlpha !== null && input.ownerTotalAlpha > 0
+    ? input.lockedAlpha / input.ownerTotalAlpha * 100
+    : null;
+  // A decaying mode is an exit signal only when an actual positive lock exists.
+  if (input.decaying === true && input.lockedAlpha !== null && input.lockedAlpha > 0) {
+    return { status: "red", ratioPct, detail: "Lock owner en mode décroissant · signal de sortie prioritaire" };
+  }
+  if (input.autoLock === true) {
+    return { status: "green", ratioPct, detail: "Auto-lock owner activé on-chain" };
+  }
+  if (ratioPct !== null) {
+    if (ratioPct > 50) return { status: "green", ratioPct, detail: "Alpha verrouillée : " + ratioPct.toFixed(2) + "% du total Alpha owner" };
+    if (ratioPct < 10) return { status: "red", ratioPct, detail: "Alpha verrouillée : " + ratioPct.toFixed(2) + "% du total Alpha owner" };
+    return { status: "yellow", ratioPct, detail: "Alpha verrouillée : " + ratioPct.toFixed(2) + "% du total Alpha owner" };
+  }
+  return { status: "unknown", ratioPct: null, detail: "Données owner lock incomplètes · couleur non vérifiée" };
+}
+
+async function readOwnerLockChainState(netuid: number, ownerColdkey: string): Promise<any> {
+  const { ApiPromise, WsProvider } = await import("npm:@polkadot/api@17.0.2");
+  const provider = new WsProvider("wss://entrypoint-finney.opentensor.ai:443");
+  let api: any = null;
+  try {
+    api = await ApiPromise.create({ provider, noInitWarn: true });
+    const query: any = api.query?.subtensorModule;
+    if (!query?.ownerCutAutoLockEnabled || !query?.decayingLock || !query?.lock) {
+      throw new Error("Storage SubtensorModule requis absent du runtime");
+    }
+    const [autoLockCodec, decayingCodec, lockEntries, header] = await Promise.all([
+      query.ownerCutAutoLockEnabled(netuid),
+      query.decayingLock(ownerColdkey, netuid),
+      query.lock.entries(ownerColdkey, netuid),
+      api.rpc.chain.getHeader()
+    ]);
+    const autoLock = autoLockCodec.toJSON() === true;
+    const decaying = decayingCodec.isSome ? decayingCodec.unwrap().toJSON() !== false : true;
+    let lockedRao = 0n;
+    for (const entry of lockEntries) {
+      const state = entry[1];
+      const mass = state?.lockedMass ?? state?.locked_mass;
+      if (mass === undefined || mass === null) throw new Error("LockState sans locked_mass");
+      const raw = mass.toString();
+      if (!/^\\d+$/.test(raw)) throw new Error("locked_mass invalide");
+      lockedRao += BigInt(raw);
+    }
+    return {
+      autoLock,
+      decaying,
+      lockedAlpha: Number(lockedRao) / 1e9,
+      lockedAlphaRao: lockedRao.toString(),
+      lockEntries: lockEntries.length,
+      block: header.number.toString()
+    };
+  } finally {
+    if (api) await api.disconnect().catch(() => {});
+    else await provider.disconnect().catch(() => {});
+  }
+}
+
 function unknownMetric(source: string, detail: string) {
   return { indicator: "", status: "unknown", value: { detail }, source, verified_at: null };
 }
@@ -322,18 +410,70 @@ Deno.serve(async (req: Request) => {
       metrics.push({indicator:"miners",status,value:{detail:complete?count+" coldkey(s) distincte(s) avec incentive mineur positif · rouge <20 / jaune 20–100 / vert >100":count+" coldkey(s) vérifiée(s) sur "+rewarded.length+" neurone(s) rémunéré(s) · couverture incomplète",miners:count,distinct_rewarded_coldkeys:count,rewarded_neurons:rewarded.length,total_neurons:neurons.length,coldkey_coverage:keys.length+"/"+rewarded.length,missing_coldkeys:missing,block_number:deepNumber(payload,["block_number","source_block","at_block"]),complete,thresholds:{red_max_exclusive:20,yellow_min:20,yellow_max:100,green_min_exclusive:100}},source:minerSource+" · coldkeys distinctes / incentive positif",verified_at:complete?nowIso:null});
     }catch(e){errors.push("SN "+netuid+" miners: "+String(e).slice(0,150));metrics.push({indicator:"miners",status:"unknown",value:{detail:"Aucune source n'a fourni un couple coldkey + incentive complet; zéro non supposé"},source:"TAO.app / TaoMarketCap / Metagraphed",verified_at:null});}
 
-    // Owner conviction from the public TAO data API.
+    // Owner lock health: read the actual Subtensor storage, never infer lock mode from conviction alone.
     try {
-      const { data } = await fetchJson("https://api.tao.com/data/v1/bittensor/subnets/" + netuid + "/conviction");
-      const ownerConviction = deepNumber(data, ["owner_conviction_alpha_rao", "owner_conviction_rao", "owner_conviction_alpha", "owner_conviction"]);
-      if (ownerConviction === null) {
-        metrics.push({ indicator: "lock", status: "unknown", value: { detail: "Conviction owner non publiée" }, source: "TAO Public Data API", verified_at: null });
-      } else {
-        metrics.push({ indicator: "lock", status: ownerConviction > 0 ? "green" : "red", value: { detail: ownerConviction > 0 ? ownerConviction + " α de conviction owner" : "Aucune conviction owner détectée", owner_conviction_alpha: ownerConviction }, source: "TAO Public Data API", verified_at: nowIso });
+      let ownerColdkey = String(subnetDetail?.subnet_data?.owner_coldkey || deepValue(metagraphedProfile, ["owner_coldkey", "ownerColdkey"]) || "");
+      if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey)) {
+        try {
+          const capture = await fetchJson("https://api.metagraph.sh/api/v1/subnets/" + netuid + "/owner-capture", 10000);
+          const data = capture.data?.data ?? capture.data;
+          const candidate = data?.owner_coldkey ?? data?.owner?.coldkey ?? null;
+          if (typeof candidate === "string" && /^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(candidate)) ownerColdkey = candidate;
+        } catch (_) {}
       }
+      if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey)) throw new Error("Coldkey owner absente ou invalide");
+
+      const holderUrl = "https://api.taomarketcap.com/public/v1/accounts/subnet-holders/" + netuid + "/?coldkey=" + encodeURIComponent(ownerColdkey) + "&limit=1&offset=0&order_by=total_alpha&sort=desc";
+      const holderResponse = await fetchJson(holderUrl, 12000);
+      const holderRows = Array.isArray(holderResponse.data?.results) ? holderResponse.data.results
+        : Array.isArray(holderResponse.data?.data?.results) ? holderResponse.data.data.results
+        : Array.isArray(holderResponse.data?.data) ? holderResponse.data.data
+        : Array.isArray(holderResponse.data?.holders) ? holderResponse.data.holders : [];
+      if (holderRows.length !== 1 || String(holderRows[0]?.coldkey || "").toLowerCase() !== ownerColdkey.toLowerCase()) {
+        throw new Error("Position Alpha de la coldkey owner non confirmée");
+      }
+      const ownerTotalAlpha = ownerAlphaFromHolder(holderRows[0]);
+      const chain = await readOwnerLockChainState(netuid, ownerColdkey);
+      const classified = classifyOwnerLockHealth({
+        autoLock: chain.autoLock,
+        decaying: chain.decaying,
+        lockedAlpha: chain.lockedAlpha,
+        ownerTotalAlpha
+      });
+      const detail = classified.detail +
+        (classified.ratioPct === null ? "" : " · " + chain.lockedAlpha.toFixed(4) + " / " + ownerTotalAlpha!.toFixed(4) + " α") +
+        " · auto-lock " + (chain.autoLock ? "activé" : "désactivé") +
+        " · mode " + (chain.decaying ? "décroissant" : "perpétuel");
+      metrics.push({
+        indicator: "lock",
+        status: classified.status,
+        value: {
+          detail,
+          owner_coldkey: ownerColdkey,
+          owner_cut_auto_lock_enabled: chain.autoLock,
+          owner_lock_decaying: chain.decaying,
+          owner_locked_alpha: chain.lockedAlpha,
+          owner_locked_alpha_rao: chain.lockedAlphaRao,
+          owner_total_alpha: ownerTotalAlpha,
+          owner_locked_ratio_pct: classified.ratioPct,
+          lock_entries: chain.lockEntries,
+          as_of_block: chain.block,
+          ratio_basis: "Alpha verrouillée du coldkey owner / Alpha totale de cette même coldkey sur le subnet",
+          thresholds: { red_below_pct: 10, orange_min_pct: 10, orange_max_pct: 50, green_above_pct: 50 },
+          decay_has_priority: true
+        },
+        source: "Subtensor on-chain · TaoMarketCap holder balance",
+        verified_at: nowIso
+      });
     } catch (e) {
-      errors.push("SN " + netuid + " conviction: " + String(e).slice(0, 120));
-      metrics.push({ indicator: "lock", status: "unknown", value: { detail: "Source conviction indisponible" }, source: "TAO Public Data API", verified_at: null });
+      errors.push("SN " + netuid + " owner lock: " + String(e).slice(0, 160));
+      metrics.push({
+        indicator: "lock",
+        status: "unknown",
+        value: { detail: "Auto-lock, mode et ratio owner non vérifiés · " + String(e).slice(0, 100) },
+        source: "Subtensor on-chain / TaoMarketCap",
+        verified_at: null
+      });
     }
 
     // Owner concentration: top 20 plus an exact coldkey lookup.
