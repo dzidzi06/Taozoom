@@ -37,7 +37,7 @@ try {
   for (const [, state] of lockEntries) {
     const decoded = state?.toJSON?.() ?? {};
     const mass = decoded?.lockedMass ?? decoded?.locked_mass ?? decoded?.locked_alpha_rao ?? decoded?.lockedAlphaRao;
-    if (mass === undefined || mass === null || !/^\\d+$/.test(String(mass))) {
+    if (mass === undefined || mass === null || !/^[0-9]+$/.test(String(mass))) {
       console.log(JSON.stringify({ probe: "lock-state-shape", netuid, lockStateSamples }, null, 2));
       throw new Error("LockState mass field not identified; see lock-state-shape output");
     }
