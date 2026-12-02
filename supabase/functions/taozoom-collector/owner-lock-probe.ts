@@ -57,13 +57,12 @@ try {
   if (rows.length !== 1 || String(rows[0]?.coldkey ?? "").toLowerCase() !== ownerColdkey.toLowerCase()) {
     throw new Error("TaoMarketCap did not return the exact on-chain owner coldkey");
   }
-  console.log(JSON.stringify({ probe: "holder-row-shape", keys: Object.keys(rows[0]), row: rows[0] }, null, 2));
-  const balance = Number(rows[0].balance);
-  const stake = Number(rows[0].stake);
-  if (!Number.isFinite(balance) || balance < 0 || !Number.isFinite(stake) || stake < 0) {
-    throw new Error("Holder Alpha balance/stake fields are missing or invalid");
+  const totalAlphaRao = rows[0].total_alpha_rao ?? rows[0].total_alpha;
+  if (totalAlphaRao === undefined || totalAlphaRao === null || !/^[0-9]+$/.test(String(totalAlphaRao))) {
+    console.log(JSON.stringify({ probe: "holder-row-shape", keys: Object.keys(rows[0]), row: rows[0] }, null, 2));
+    throw new Error("TaoMarketCap total_alpha RAO field is missing or invalid");
   }
-  const ownerTotalAlpha = balance + stake;
+  const ownerTotalAlpha = Number(BigInt(String(totalAlphaRao))) / 1e9;
   const lockedAlpha = Number(lockedRao) / 1e9;
   const ratioPct = ownerTotalAlpha > 0 ? lockedAlpha / ownerTotalAlpha * 100 : null;
   const status = decaying && lockedRao > 0n ? "red"
@@ -81,9 +80,8 @@ try {
     decaying,
     lockEntries: lockEntries.length,
     lockedAlpha,
-    ownerAlphaBalance: balance,
-    ownerAlphaStake: stake,
     ownerTotalAlpha,
+    ownerTotalAlphaRao: String(totalAlphaRao),
     ratioPct,
     status,
     holderApi: "TaoMarketCap public subnet-holders",
