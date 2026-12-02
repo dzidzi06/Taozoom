@@ -483,7 +483,7 @@ Deno.serve(async (req: Request) => {
       // This prevents duplicate or reverse-ordered API rows from inflating coverage or mislabeling latest.
       const ownerByDay = new Map<string, any>();
       for (const row of ownerSeriesRaw) {
-        if (typeof row.day === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(row.day)) ownerByDay.set(row.day, row);
+        if (typeof row.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(row.day)) ownerByDay.set(row.day, row);
       }
       const ownerSeries = [...ownerByDay.values()].sort((a: any, b: any) => a.day.localeCompare(b.day));
       const ownerRowsWithCoreValues = ownerSeries.filter((row: any) =>
