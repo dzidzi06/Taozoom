@@ -778,27 +778,56 @@ Deno.serve(async (req: Request) => {
         const alphaObservedRao = alphas.reduce((sum: bigint, value: any) => sum + value, 0n);
         const taoObserved = Number(taoObservedRao) / 1e9;
         const alphaObserved = Number(alphaObservedRao) / 1e9;
+
+        // Event rows also carry the signed extrinsic's top-level signer. Attribute
+        // an owner buyback only when that signer exactly matches the current owner
+        // coldkey from the subnet identity; never infer ownership from the event args.
+        const ownerCandidate = String(
+          subnetDetail?.subnet_data?.owner_coldkey ||
+          deepValue(subnetDetail, ["owner_coldkey"]) ||
+          deepValue(metagraphedProfile, ["owner_coldkey"]) || ""
+        );
+        const ownerColdkey = /^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerCandidate) ? ownerCandidate.toLowerCase() : "";
+        const ownerEvents = ownerColdkey
+          ? matchingEvents.filter((row: any) => String(row?.signer || "").toLowerCase() === ownerColdkey)
+          : [];
+        const ownerAmounts = ownerEvents.map((row: any) => parseRao(row?.args?.amount));
+        const ownerAlphas = ownerEvents.map((row: any) => parseRao(row?.args?.alpha));
+        const ownerFieldsValid = ownerEvents.length > 0 && ownerAmounts.every((v: any) => v !== null) && ownerAlphas.every((v: any) => v !== null);
+        const ownerTaoRao = ownerFieldsValid ? ownerAmounts.reduce((sum: bigint, value: any) => sum + value, 0n) : null;
+        const ownerAlphaRao = ownerFieldsValid ? ownerAlphas.reduce((sum: bigint, value: any) => sum + value, 0n) : null;
+        const ownerTao = ownerTaoRao === null ? null : Number(ownerTaoRao) / 1e9;
+        const ownerAlpha = ownerAlphaRao === null ? null : Number(ownerAlphaRao) / 1e9;
         if (matchingEvents.length > 0) {
+          const ownerAttributed = ownerFieldsValid && (ownerTao! > 0 || ownerAlpha! > 0);
           metrics.push({
             indicator: "burn",
-            status: taoObserved > 0 || alphaObserved > 0 ? "yellow" : "unknown",
+            status: ownerAttributed || taoObserved > 0 || alphaObserved > 0 ? "yellow" : "unknown",
             value: {
               detail: "Événements AddStakeBurn confirmés : " + matchingEvents.length +
                 " · TAO observés : " + taoObserved + " τ · Alpha observé : " + alphaObserved +
-                " α · " + (exactEventWindow ? "historique complet pour cet événement" : "sous-total confirmé, couverture historique incomplète"),
+                " α · " + (ownerAttributed
+                  ? "dont " + ownerEvents.length + " événement(s) signé(s) par le coldkey owner : " + ownerTao + " τ / " + ownerAlpha + " α"
+                  : "owner non attribué faute de correspondance exacte du signer") +
+                " · " + (exactEventWindow ? "historique complet pour cet événement" : "sous-total confirmé, couverture historique incomplète"),
               alpha_burn_30d: null,
-              buybacks_30d: null,
-              buyback_alpha_30d: null,
+              buybacks_30d: ownerAttributed ? ownerTao : null,
+              buyback_alpha_30d: ownerAttributed ? ownerAlpha : null,
+              owner_add_stake_burn_tao_30d_observed: ownerAttributed ? ownerTao : null,
+              owner_add_stake_burn_alpha_30d_observed: ownerAttributed ? ownerAlpha : null,
               add_stake_burn_tao_30d_observed: taoObserved,
               add_stake_burn_alpha_30d_observed: alphaObserved,
               event_count_30d: matchingEvents.length,
+              owner_event_count_30d: ownerAttributed ? ownerEvents.length : 0,
               event_ids: matchingEvents.map((row: any) => row.id).filter(Boolean),
-              coverage: exactEventWindow ? "complete_add_stake_burn_only" : "partial_add_stake_burn",
+              owner_event_ids: ownerAttributed ? ownerEvents.map((row: any) => row.id).filter(Boolean) : [],
+              coverage: ownerAttributed ? "partial_owner_add_stake_burn" : exactEventWindow ? "complete_add_stake_burn_only" : "partial_add_stake_burn",
               history_complete_from_genesis: completeHistory,
               pagination_complete: pageComplete,
               zero_is_measured: false,
-              actor_attribution: "event_does_not_identify_coldkey",
-              interpretation: "AddStakeBurn confirme une activité d'achat puis burn d'Alpha. L'événement seul ne permet pas d'attribuer le mouvement à l'owner; il ne mesure pas tous les burns ni les buybacks owner."
+              actor_attribution: ownerAttributed ? "event_signer_matches_current_owner_coldkey" : "no_exact_owner_signer_match",
+              owner_coldkey_matched: ownerAttributed,
+              interpretation: "AddStakeBurn confirme un achat de TAO suivi d'un burn d'Alpha. L'attribution owner n'est retenue que si le signer de l'extrinsic correspond exactement au coldkey owner connu. Cette série ne remplace pas la mesure exhaustive des burns ni des buybacks."
             },
             source: "Bittensor.ai API v2 · events SubtensorModule.AddStakeBurn",
             verified_at: nowIso
