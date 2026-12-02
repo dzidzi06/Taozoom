@@ -233,8 +233,21 @@ function renderMarketActivity(raw,period){
  const sellers=activityValue(raw,['unique_sellers','sellers_count','seller_count','distinct_sellers']);
  const traders=activityValue(raw,['unique_traders','traders_count','distinct_traders']);
  const net=buy!==null&&sell!==null?buy-sell:null,total=buy!==null&&sell!==null?buy+sell:null;
- const cards=[['Volume acheteur',buy===null?'—':fmt(buy,3)+' τ'],['Volume vendeur',sell===null?'—':fmt(sell,3)+' τ'],['Flux net',net===null?'—':(net>0?'+':'')+fmt(net,3)+' τ'],['Nombre d’achats',buys===null?'—':fmt(buys,0)],['Nombre de ventes',sells===null?'—':fmt(sells,0)],['Acheteurs uniques',buyers===null?'—':fmt(buyers,0)],['Vendeurs uniques',sellers===null?'—':fmt(sellers,0)],['Traders uniques',traders===null?'—':fmt(traders,0)],['Volume total',total===null?'—':fmt(total,3)+' τ']];
- $('marketactivity').innerHTML='<div class="market-activity-grid">'+cards.map(([k,v],i)=>'<div class="detail"><span class="klabel">'+k+'</span><strong class="'+(i===2&&net!==null?(net>=0?'pos':'neg'):'')+'">'+v+'</strong></div>').join('')+'</div><div class="small market-source">Période glissante : '+(period==='24h'?'24 heures':period==='7d'?'7 jours':'30 jours')+' · Source : agrégats de trading TAO Public Data API. Les métriques non publiées restent à « — ».</div>';
+ const cards=[['Flux net',net===null?'—':(net>0?'+':'')+fmt(net,3)+' τ'],['Acheteurs uniques',buyers===null?'—':fmt(buyers,0)],['Vendeurs uniques',sellers===null?'—':fmt(sellers,0)],['Traders uniques',traders===null?'—':fmt(traders,0)],['Volume total',total===null?'—':fmt(total,3)+' τ']];
+ $('marketactivity').innerHTML='<div class="market-comparisons">'+comparisonBar(buy,sell,['Volume achats','Volume ventes'],[buy===null?'—':fmt(buy,3)+' τ',sell===null?'—':fmt(sell,3)+' τ'])+comparisonBar(buys,sells,['Achats','Ventes'],[buys===null?'—':fmt(buys,0),sells===null?'—':fmt(sells,0)])+'</div><div class="market-activity-grid">'+cards.map(([k,v],i)=>'<div class="detail"><span class="klabel">'+k+'</span><strong class="'+(i===0&&net!==null?(net>=0?'pos':'neg'):'')+'">'+v+'</strong></div>').join('')+'</div><div class="small market-source">Période glissante : '+(period==='24h'?'24 heures':period==='7d'?'7 jours':'30 jours')+' · Source : agrégats de trading TAO Public Data API. Les métriques non publiées restent à « — ».</div>';
+}
+
+
+function comparisonBar(buy,sell,labels=['Achats','Ventes'],values=null){
+ const a=numericValue(buy),b=numericValue(sell),sum=(a??0)+(b??0),valid=a!==null&&b!==null&&sum>0;
+ const left=valid?a/sum*100:0,right=valid?b/sum*100:0;
+ const shown=values||[a===null?'—':fmt(a,2),b===null?'—':fmt(b,2)];
+ return '<div class="comparison-bar-block"><div class="comparison-bar-labels"><span><b>'+esc(labels[0])+'</b><strong>'+(valid?shown[0]:'—')+'</strong></span><span><b>'+esc(labels[1])+'</b><strong>'+(valid?shown[1]:'—')+'</strong></span></div><div class="comparison-bar-track" role="img" aria-label="'+esc(labels[0]+' '+shown[0]+' ; '+labels[1]+' '+shown[1])+'">'+(valid?'<span class="comparison-bar-buy" style="width:'+left+'%"></span><span class="comparison-bar-sell" style="width:'+right+'%"></span>':'<span class="comparison-bar-unknown"></span>')+'</div></div>';
+}
+function progressBar(value,label){
+ const n=numericValue(value);if(n===null)return '';
+ const pct=Math.max(0,Math.min(100,n>1?n:n*100));
+ return '<div class="percentage-progress"><div><span>'+esc(label)+'</span><strong>'+fmt(pct,2)+'%</strong></div><div class="percentage-progress-track"><span style="width:'+pct+'%"></span></div></div>';
 }
 
 const taoswapSubnetCache=new Map();
@@ -322,7 +335,7 @@ async function loadTaoswapSubnet(id){
   if(selected!==id)return data;
   subnetSocialLinks(id,data);renderTaoswapEmissionSplit(data);
   const x=all.find(s=>s.netuid===id),p=pools.find(p=>normPool(p)===id)||{},r=reserve(p),lp=Number(pick(p,['price_tao','alpha_price_tao','price'])),hc=Number.isFinite(lp)&&x?.price>0?(lp/x.price-1)*100:null,v=volumeData(id),em=emissionFields(emissionData(id));
-  $('flowgrid').innerHTML='<div class="detail"><span class="klabel">Achats 24h</span><strong>'+fmt(v.buy,2)+' τ</strong></div><div class="detail"><span class="klabel">Ventes 24h</span><strong>'+fmt(v.sell,2)+' τ</strong></div><div class="detail"><span class="klabel">Flux net 24h</span><strong class="'+(v.net>0?'pos':v.net<0?'neg':'')+'">'+signed(v.net,2)+' τ</strong></div><div class="detail"><span class="klabel">Volume total 24h · TAO API</span><strong>'+fmt(v.total,2)+' τ</strong></div><div class="detail"><span class="klabel">Volume 24h · TaoSwap</span><strong>'+(numericValue(data.volume_24h)===null?'—':fmt(data.volume_24h,2)+' τ')+'</strong></div><div class="detail"><span class="klabel">Émission TAO</span><strong>'+fmt(em.tao,5)+'</strong></div><div class="detail"><span class="klabel">Part émission réseau</span><strong>'+(em.share===null?'—':fmt(em.share*100,3)+'%')+'</strong></div>';
+  $('flowgrid').innerHTML='<div class="market-comparisons">'+comparisonBar(v.buy,v.sell,['Achats 24h','Ventes 24h'],[v.buy===null?'—':fmt(v.buy,2)+' τ',v.sell===null?'—':fmt(v.sell,2)+' τ'])+'</div><div class="detail"><span class="klabel">Flux net 24h</span><strong class="'+(v.net>0?'pos':v.net<0?'neg':'')+'">'+signed(v.net,2)+' τ</strong></div><div class="detail"><span class="klabel">Volume total 24h · TAO API</span><strong>'+fmt(v.total,2)+' τ</strong></div><div class="detail"><span class="klabel">Volume 24h · TaoSwap</span><strong>'+(numericValue(data.volume_24h)===null?'—':fmt(data.volume_24h,2)+' τ')+'</strong></div><div class="detail"><span class="klabel">Émission TAO</span><strong>'+fmt(em.tao,5)+'</strong></div><div class="detail"><span class="klabel">Part émission réseau</span><strong>'+(em.share===null?'—':fmt(em.share*100,3)+'%')+'</strong></div>'+(em.share===null?'':progressBar(em.share,'Part émission réseau'))+progressBar(firstValue([data],['miner_burn','miner_burn_percent','miner_burn_percentage']),'Miner burn')+progressBar(firstValue([data],['root_proportion','root_emission_proportion','root_percentage']),'Root proportion');
  }catch(error){
   if(selected===id){subnetSocialLinks(id,{});if(social)social.innerHTML+='<div class="small">Complément TaoSwap indisponible : '+esc(error.message)+'. Les liens issus des métadonnées publiques restent affichés.</div>';if(split)split.innerHTML='<div class="bubble-empty">Répartition TaoSwap indisponible : '+esc(error.message)+'</div>'}
  }finally{clearTimeout(timer)}
