@@ -446,94 +446,162 @@ Deno.serve(async (req: Request) => {
       // Preserve the last verified owner snapshot; never replace it with a false zero.
     }
 
-    // Owner economics: protocol cut (L1) and owner-held UID emission (L2).
-    // This is attribution/capture, NOT proof of what the operator ultimately keeps.
+    // Owner economics: Bittensor.ai chain-derived daily revenue, separated by economic leg.
+    // owner_cut is protocol revenue; owner-validator dividends are reported separately and never added to it.
     try {
-      let ownerRaw: any = null;
-      let ownerEndpoint = "owner-cut";
-      try {
-        ownerRaw = (await fetchJson("https://api.metagraph.sh/api/v1/subnets/" + netuid + "/owner-cut?window=30d", 15000)).data;
-      } catch (_) {
-        ownerEndpoint = "owner-capture";
-        ownerRaw = (await fetchJson("https://api.metagraph.sh/api/v1/subnets/" + netuid + "/owner-capture?window=30d", 15000)).data;
-      }
-      const ownerPayload = ownerRaw?.data && typeof ownerRaw.data === "object" ? ownerRaw.data : ownerRaw;
-      if (!ownerPayload || typeof ownerPayload !== "object") throw new Error("Owner capture payload invalid");
-      const ownerPoints = Array.isArray(ownerPayload.points) ? ownerPayload.points : [];
-      const ownerPointCount = Number(ownerPayload.point_count ?? ownerPoints.length);
-      const ownerColdkey = ownerPayload.owner_coldkey ?? null;
-      const blindSpots = Array.isArray(ownerPayload.blind_spots) ? ownerPayload.blind_spots : [];
-      const latestOwnerPoint = ownerPoints[0] ?? null;
+      const ownerResponse = await fetchJson(
+        "https://api.bittensor.ai/api/v2/subnets/" + netuid + "/revenue",
+        15000,
+        { Authorization: "Bearer " + bittensorApiKey, "X-API-Key": bittensorApiKey }
+      );
+      const ownerPayload = ownerResponse.data;
+      const ownerRows = Array.isArray(ownerPayload?.data) ? ownerPayload.data : [];
+      const ownerMeta = ownerPayload?.meta && typeof ownerPayload.meta === "object" ? ownerPayload.meta : {};
+      if (!Array.isArray(ownerPayload?.data)) throw new Error("Bittensor.ai revenue response has no data array");
+      if (ownerMeta.netuid !== undefined && Number(ownerMeta.netuid) !== netuid) throw new Error("Bittensor.ai revenue netuid mismatch");
+      const toAlpha = (raw: any): number | null => raw === null || raw === undefined || raw === "" || !Number.isFinite(Number(raw)) ? null : Number(raw) / 1e9;
+      const ownerSeries = ownerRows.map((row: any) => ({
+        day: row?.day ?? null,
+        day_end_height: row?.day_end_height ?? null,
+        owner_cut_alpha_rao: row?.owner_cut_alpha_rao ?? null,
+        owner_cut_alpha: toAlpha(row?.owner_cut_alpha_rao),
+        owner_cut_spot_tao_rao: row?.owner_cut_spot_tao_rao ?? null,
+        owner_cut_spot_tao: toAlpha(row?.owner_cut_spot_tao_rao),
+        owner_validator_dividends_alpha_rao: row?.owner_validator_dividends_alpha_rao ?? null,
+        owner_validator_dividends_alpha: toAlpha(row?.owner_validator_dividends_alpha_rao),
+        owner_validator_dividends_spot_tao_rao: row?.owner_validator_dividends_spot_tao_rao ?? null,
+        owner_validator_dividends_spot_tao: toAlpha(row?.owner_validator_dividends_spot_tao_rao),
+        recycled_registration_tao_rao: row?.recycled_registration_tao_rao ?? null,
+        recycled_registration_tao: toAlpha(row?.recycled_registration_tao_rao),
+        recycled_alpha_rao: row?.recycled_alpha_rao ?? null,
+        recycled_alpha: toAlpha(row?.recycled_alpha_rao),
+        participant_emission_alpha_rao: row?.participant_emission_alpha_rao ?? null,
+        participant_emission_alpha: toAlpha(row?.participant_emission_alpha_rao),
+        close_price_tao: row?.close_price_tao ?? null
+      }));
+      const ownerRowsWithCoreValues = ownerSeries.filter((row: any) =>
+        row.owner_cut_alpha !== null && row.owner_validator_dividends_alpha !== null
+      ).length;
+      const ownerCoverageComplete = ownerSeries.length >= 30 && ownerRowsWithCoreValues === ownerSeries.length;
+      const ownerStatus = ownerCoverageComplete ? "green" : ownerSeries.length > 0 && ownerRowsWithCoreValues > 0 ? "yellow" : "unknown";
       metrics.push({
         indicator: "owner_economics",
-        status: ownerPointCount > 0 ? "green" : "unknown",
+        status: ownerStatus,
         value: {
-          detail: ownerPointCount > 0
-            ? ownerPointCount + " point(s) d'émission owner sur 30 jours · cut protocole et émissions sur UID owner séparés"
-            : "Aucun historique d'émission owner mesuré sur cette fenêtre",
-          window: ownerPayload.window ?? "30d",
-          point_count: ownerPointCount,
-          owner_coldkey: ownerColdkey,
-          owner_uid_count: ownerPayload.owner_uid_count ?? null,
-          owner_uids: ownerPayload.owner_uids ?? [],
-          points: ownerPoints,
-          latest: latestOwnerPoint,
-          attribution: ownerPayload.attribution ?? [],
-          attribution_vocabulary: ownerPayload.attribution_vocabulary ?? [],
-          blind_spots: blindSpots,
-          field_sources: ownerPayload.field_sources ?? {},
-          schema_version: ownerPayload.schema_version ?? null,
-          endpoint: ownerEndpoint,
-          interpretation: "L1 owner cut + L2 emission vers UID détenus; ne mesure pas le montant finalement conservé par l'équipe (L3/L4)."
+          detail: ownerSeries.length
+            ? ownerRowsWithCoreValues + "/" + ownerSeries.length + " journées avec owner cut et dividendes owner mesurés · deux revenus conservés séparément"
+            : "Aucune journée de revenu owner disponible; aucune valeur assimilée à zéro",
+          window: "30d",
+          point_count: ownerSeries.length,
+          measured_days: ownerRowsWithCoreValues,
+          coverage_complete_30d: ownerCoverageComplete,
+          from_day: ownerMeta.from_day ?? null,
+          to_day: ownerMeta.to_day ?? null,
+          history_from_day: ownerMeta.history_from_day ?? null,
+          generation: ownerMeta.generation ?? null,
+          life_first_day: ownerMeta.life_first_day ?? null,
+          life_scoped: ownerMeta.life_scoped ?? null,
+          owner_hotkey: ownerMeta.owner_hotkey ?? null,
+          series: ownerSeries,
+          latest: ownerSeries.length ? ownerSeries[ownerSeries.length - 1] : null,
+          interpretation: "owner_cut = revenu protocolaire; owner_validator_dividends = validator_take + nominator_dividend crédités au hotkey owner actuel. Ces montants ne sont jamais additionnés. Les champs recyclés restent distincts."
         },
-        source: "Metagraphed · owner capture · " + ownerEndpoint,
+        source: "Bittensor.ai API v2 · /subnets/{netuid}/revenue",
         verified_at: nowIso
       });
     } catch (e) {
-      errors.push("SN " + netuid + " owner economics: " + String(e).slice(0, 140));
+      errors.push("SN " + netuid + " owner economics: " + String(e).slice(0, 160));
       metrics.push({
         indicator: "owner_economics", status: "unknown",
-        value: { detail: "Capture owner non disponible; aucune valeur assimilée à zéro", window: "30d" },
-        source: "Metagraphed owner capture API", verified_at: null
+        value: { detail: "Bittensor.ai revenue indisponible; dernière mesure conservée si elle existe, aucune valeur assimilée à zéro", window: "30d", stale: true },
+        source: "Bittensor.ai API v2 · revenue",
+        verified_at: null
       });
     }
 
-    // Measured miner/validator split and reconstructed owner leg are stored separately.
+    // Emission split: exact chain emission legs from the net-emission windows.
+    // Raw RAO strings are retained; converted alpha values are convenience fields only.
     try {
-      const splitRaw = (await fetchJson("https://api.metagraph.sh/api/v1/subnets/" + netuid + "/emission-split/history?window=30d")).data;
-      const splitPayload = splitRaw?.data && typeof splitRaw.data === "object" ? splitRaw.data : splitRaw;
-      if (!splitPayload || typeof splitPayload !== "object") throw new Error("Emission split payload invalid");
-      const splitPoints = Array.isArray(splitPayload.points) ? splitPayload.points : [];
-      const splitCount = Number(splitPayload.point_count ?? splitPoints.length);
+      const splitResponse = await fetchJson(
+        "https://api.bittensor.ai/api/v2/subnets/" + netuid + "/net-emission?windows=1,7,30",
+        15000,
+        { Authorization: "Bearer " + bittensorApiKey, "X-API-Key": bittensorApiKey }
+      );
+      const splitPayload = splitResponse.data;
+      const splitRows = Array.isArray(splitPayload?.data) ? splitPayload.data : [];
+      const splitMeta = splitPayload?.meta && typeof splitPayload.meta === "object" ? splitPayload.meta : {};
+      if (!Array.isArray(splitPayload?.data)) throw new Error("Bittensor.ai net-emission response has no data array");
+      if (splitMeta.netuid !== undefined && Number(splitMeta.netuid) !== netuid) throw new Error("Bittensor.ai net-emission netuid mismatch");
+      const toAlpha = (raw: any): number | null => raw === null || raw === undefined || raw === "" || !Number.isFinite(Number(raw)) ? null : Number(raw) / 1e9;
+      const splitWindows = splitRows.map((row: any) => {
+        const components = row?.emitted_by_component_alpha_rao && typeof row.emitted_by_component_alpha_rao === "object"
+          ? row.emitted_by_component_alpha_rao : {};
+        const componentsAlpha: Record<string, number> = {};
+        for (const [key, raw] of Object.entries(components)) {
+          const value = toAlpha(raw);
+          if (value !== null) componentsAlpha[key] = value;
+        }
+        return {
+          window_days: Number(row?.window_days),
+          from_day: row?.from_day ?? null,
+          to_day: row?.to_day ?? null,
+          days_available: row?.days_available ?? row?.days_built ?? null,
+          complete: row?.complete === true,
+          floored_at_life: row?.floored_at_life ?? null,
+          emitted_alpha_rao: row?.emitted_alpha_rao ?? null,
+          emitted_alpha: toAlpha(row?.emitted_alpha_rao),
+          emitted_participants_alpha_rao: row?.emitted_participants_alpha_rao ?? null,
+          emitted_participants_alpha: toAlpha(row?.emitted_participants_alpha_rao),
+          injected_alpha_rao: row?.injected_alpha_rao ?? null,
+          injected_alpha: toAlpha(row?.injected_alpha_rao),
+          burned_alpha_rao: row?.burned_alpha_rao ?? null,
+          burned_alpha: toAlpha(row?.burned_alpha_rao),
+          recycled_alpha_rao: row?.recycled_alpha_rao ?? null,
+          recycled_alpha: toAlpha(row?.recycled_alpha_rao),
+          net_alpha_rao: row?.net_alpha_rao ?? null,
+          net_alpha: toAlpha(row?.net_alpha_rao),
+          emitted_by_component_alpha_rao: components,
+          emitted_by_component_alpha: componentsAlpha
+        };
+      }).sort((a: any, b: any) => a.window_days - b.window_days);
+      const hasCompleteDay = splitWindows.some((row: any) => row.window_days === 1 && row.complete);
+      const allWindowsComplete = [1, 7, 30].every(days => splitWindows.some((row: any) =>
+        row.window_days === days && row.complete && row.emitted_alpha !== null &&
+        row.burned_alpha !== null && row.recycled_alpha !== null && row.net_alpha !== null
+      ));
+      const splitStatus = allWindowsComplete ? "green" : hasCompleteDay ? "yellow" : "unknown";
       metrics.push({
         indicator: "emission_split",
-        status: splitCount > 0 ? "green" : "unknown",
+        status: splitStatus,
         value: {
-          detail: splitCount > 0
-            ? splitCount + " journée(s) de répartition owner / validateurs / mineurs sur 30 jours"
-            : "Historique de répartition des émissions non disponible",
-          window: splitPayload.window ?? "30d",
-          point_count: splitCount,
-          points: splitPoints,
-          field_sources: splitPayload.field_sources ?? {},
-          miner_earnings: splitPayload.miner_earnings ?? null,
-          schema_version: splitPayload.schema_version ?? null,
-          interpretation: "Parts validateurs/mineurs mesurées depuis les UID; part owner et montants absolus reconstruits lorsque le champ source le précise."
+          detail: splitWindows.length
+            ? splitWindows.map((row: any) => row.window_days + "j " + (row.complete ? "complet" : "partiel")).join(" · ") + " · émissions par composante, injection, burn et recyclage séparés"
+            : "Aucune fenêtre d'émission disponible; aucune valeur assimilée à zéro",
+          windows: splitWindows,
+          complete_windows: splitWindows.filter((row: any) => row.complete).map((row: any) => row.window_days),
+          last_day: splitMeta.last_day ?? null,
+          history_from_day: splitMeta.history_from_day ?? null,
+          generation: splitMeta.generation ?? null,
+          life_first_day: splitMeta.life_first_day ?? null,
+          life_scoped: splitMeta.life_scoped ?? null,
+          rule: "émission totale = émission participants + alpha injecté; net = émission totale - alpha brûlé - alpha recyclé. Les composantes owner, validateurs, mineurs, root et basket restent séparées."
         },
-        source: "Metagraphed · emission-split/history",
+        source: "Bittensor.ai API v2 · /subnets/{netuid}/net-emission",
         verified_at: nowIso
       });
     } catch (e) {
-      errors.push("SN " + netuid + " emission split: " + String(e).slice(0, 140));
+      errors.push("SN " + netuid + " emission split: " + String(e).slice(0, 160));
       metrics.push({
         indicator: "emission_split", status: "unknown",
-        value: { detail: "Répartition des émissions non disponible; aucune valeur assimilée à zéro", window: "30d" },
-        source: "Metagraphed emission split API", verified_at: null
+        value: { detail: "Bittensor.ai net-emission indisponible; dernière mesure conservée si elle existe, aucune valeur assimilée à zéro", stale: true },
+        source: "Bittensor.ai API v2 · net-emission",
+        verified_at: null
       });
     }
 
     // Prefer authenticated Bittensor.ai chain-level 30d burn and owner buyback metrics.
     // Rაო values are converted to TAO/alpha by dividing by 1e9. Gross owner pool buys remain separate.
+    let burnRefreshError: string | null = null;
     try {
       const { data: btPayload } = await fetchJson(
         "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?include=buyback",
@@ -556,7 +624,10 @@ Deno.serve(async (req: Request) => {
       const fieldCoverage = { alpha_burn_30d: burnAlpha !== null, buyback_tao_30d: buybackTao !== null, buyback_alpha_30d: buybackAlpha !== null, owner_pool_buys_tao_30d: ownerPoolBuysTao !== null, owner_pool_buys_alpha_30d: ownerPoolBuysAlpha !== null };
       const missingFields = Object.entries(fieldCoverage).filter(([, available]) => !available).map(([field]) => field);
       const complete = missingFields.length === 0;
-      // A buyback burn may be reported in TAO or Alpha; gross pool purchases are deliberately excluded.\n      const ownerBuybackPositive = (buybackTao !== null && buybackTao > 0) || (buybackAlpha !== null && buybackAlpha > 0);\n      const networkBurnPositive = burnAlpha !== null && burnAlpha > 0;\n      const positive = networkBurnPositive || ownerBuybackPositive;
+      // A buyback burn may be reported in TAO or Alpha; gross pool purchases are deliberately excluded.
+      const ownerBuybackPositive = (buybackTao !== null && buybackTao > 0) || (buybackAlpha !== null && buybackAlpha > 0);
+      const networkBurnPositive = burnAlpha !== null && burnAlpha > 0;
+      const positive = networkBurnPositive || ownerBuybackPositive;
       metrics.push({
         indicator: "burn",
         status: complete ? ((networkBurnPositive && ownerBuybackPositive) ? "green" : positive ? "yellow" : "red") : positive ? "yellow" : "unknown",
@@ -579,6 +650,7 @@ Deno.serve(async (req: Request) => {
         verified_at: nowIso
       });
     } catch (btError) {
+      burnRefreshError = String(btError).slice(0, 220);
       // Preserve the previous public source as a fallback; never interpret missing values as zero.
       try {
         const { data } = await fetchJson("https://taozoom-belgasmiramzi-1400.vercel.app/api/economics?netuid=" + netuid);
@@ -741,10 +813,41 @@ Deno.serve(async (req: Request) => {
           coverage: "stale",
           stale: true,
           last_verified_at: lastVerifiedAt,
-          last_check_at: nowIso
+          last_check_at: nowIso,
+          last_refresh_error: burnRefreshError || "La source primaire n'a pas renvoyé de mesure exploitable"
         };
         burnMetric.source = (previousBurn.source || "TaoZoom / tao.eco") + " · dernière mesure conservée";
         burnMetric.verified_at = lastVerifiedAt;
+      }
+    }
+
+    // On source failure, keep the last verified economics payload but neutralize its health state.
+    // A cached figure is explicitly stale and is never presented as a fresh zero.
+    for (const indicator of ["owner_economics", "emission_split"]) {
+      const metric: any = metrics.find((row: any) => row.indicator === indicator);
+      if (!metric || metric.status !== "unknown") continue;
+      const hasPayload = (row: any) => indicator === "owner_economics"
+        ? Array.isArray(row?.value?.series) && row.value.series.length > 0
+        : Array.isArray(row?.value?.windows) && row.value.windows.length > 0;
+      let previous: any = oldByIndicator.get(indicator);
+      if (!hasPayload(previous)) {
+        const history = await db("taozoom_health_history?netuid=eq." + netuid + "&indicator=eq." + indicator + "&select=status,value,source,observed_at&order=observed_at.desc&limit=100");
+        previous = (history || []).find((row: any) => hasPayload(row)) || previous;
+      }
+      if (hasPayload(previous)) {
+        const lastVerifiedAt = previous.verified_at || previous.observed_at || null;
+        const label = lastVerifiedAt
+          ? new Date(lastVerifiedAt).toLocaleString("fr-FR", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + " UTC"
+          : "date non disponible";
+        metric.value = {
+          ...previous.value,
+          detail: "Dernière mesure conservée · source actuelle indisponible · mesure du " + label,
+          stale: true,
+          last_verified_at: lastVerifiedAt,
+          last_check_at: nowIso
+        };
+        metric.source = (previous.source || metric.source) + " · dernière mesure conservée";
+        metric.verified_at = lastVerifiedAt;
       }
     }
 
