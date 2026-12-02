@@ -88,22 +88,31 @@ function classifyOwnerLockHealth(input: {
   return { status: "unknown", ratioPct: null, detail: "Données owner lock incomplètes · couleur non vérifiée" };
 }
 
-async function readOwnerLockChainState(netuid: number, ownerColdkey: string): Promise<any> {
+async function readOwnerLockChainState(netuid: number): Promise<any> {
   const { ApiPromise, WsProvider } = await import("npm:@polkadot/api@17.0.2");
   const provider = new WsProvider("wss://entrypoint-finney.opentensor.ai:443");
   let api: any = null;
   try {
     api = await ApiPromise.create({ provider, noInitWarn: true });
     const query: any = api.query?.subtensorModule;
-    if (!query?.ownerCutAutoLockEnabled || !query?.decayingLock || !query?.lock) {
+    if (!query?.subnetOwner || !query?.ownerCutAutoLockEnabled || !query?.decayingLock || !query?.lock) {
       throw new Error("Storage SubtensorModule requis absent du runtime");
     }
-    const [autoLockCodec, decayingCodec, lockEntries, header] = await Promise.all([
+    const [ownerCodec, autoLockCodec, header] = await Promise.all([
+      query.subnetOwner(netuid),
       query.ownerCutAutoLockEnabled(netuid),
-      query.decayingLock(ownerColdkey, netuid),
-      query.lock.entries(ownerColdkey, netuid),
       api.rpc.chain.getHeader()
     ]);
+    const ownerColdkey = ownerCodec.toString();
+    if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey) || /^5C4hrSA[1-9A-HJ-NP-Za-km-z]*$/.test(ownerColdkey)) {
+      throw new Error("SubnetOwner on-chain absent ou invalide");
+    }
+    const [decayingCodec, lockEntries] = await Promise.all([
+      query.decayingLock(ownerColdkey, netuid),
+      query.lock.entries(ownerColdkey, netuid)
+    ]);
+    // DecayingLock is Optional<bool>: an explicit false means perpetual;
+    // a missing entry means decaying by protocol default.
     const autoLock = autoLockCodec.toJSON() === true;
     const decaying = decayingCodec.isSome ? decayingCodec.unwrap().toJSON() !== false : true;
     let lockedRao = 0n;
@@ -116,6 +125,7 @@ async function readOwnerLockChainState(netuid: number, ownerColdkey: string): Pr
       lockedRao += BigInt(raw);
     }
     return {
+      ownerColdkey,
       autoLock,
       decaying,
       lockedAlpha: Number(lockedRao) / 1e9,
@@ -418,22 +428,8 @@ Deno.serve(async (req: Request) => {
 
     // Owner lock health: read the actual Subtensor storage, never infer lock mode from conviction alone.
     try {
-      let ownerColdkey = String(
-        subnetDetail?.owner?.coldkey ||
-        subnetDetail?.subnet_data?.owner_coldkey ||
-        deepValue(subnetDetail, ["owner_coldkey", "ownerColdkey"]) ||
-        deepValue(metagraphProfile, ["owner_coldkey", "ownerColdkey"]) ||
-        ""
-      );
-      if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey)) {
-        try {
-          const capture = await fetchJson("https://api.metagraph.sh/api/v1/subnets/" + netuid + "/owner-capture", 10000);
-          const data = capture.data?.data ?? capture.data;
-          const candidate = data?.owner_coldkey ?? data?.owner?.coldkey ?? null;
-          if (typeof candidate === "string" && /^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(candidate)) ownerColdkey = candidate;
-        } catch (_) {}
-      }
-      if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey)) throw new Error("Coldkey owner absente ou invalide");
+      const chain = await readOwnerLockChainState(netuid);
+      const ownerColdkey = chain.ownerColdkey;
 
       const holderUrl = "https://api.taomarketcap.com/public/v1/accounts/subnet-holders/" + netuid + "/?coldkey=" + encodeURIComponent(ownerColdkey) + "&limit=1&offset=0&order_by=total_alpha&sort=desc";
       const holderResponse = await fetchJson(holderUrl, 12000);
@@ -446,7 +442,6 @@ Deno.serve(async (req: Request) => {
       }
       const ownerTotalAlpha = ownerAlphaFromHolder(holderRows[0]);
       if (netuid === null) throw new Error("Netuid non résolu");
-      const chain = await readOwnerLockChainState(netuid, ownerColdkey);
       const classified = classifyOwnerLockHealth({
         autoLock: chain.autoLock,
         decaying: chain.decaying,
