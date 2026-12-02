@@ -577,11 +577,17 @@ Deno.serve(async (req: Request) => {
           emitted_by_component_alpha: componentsAlpha
         };
       }).sort((a: any, b: any) => a.window_days - b.window_days);
+      const requiredEmissionComponents = ["miner_incentive", "validator_take", "nominator_dividend", "owner_cut", "root_take"];
       const hasCompleteDay = splitWindows.some((row: any) => row.window_days === 1 && row.complete);
-      const allWindowsComplete = [1, 7, 30].every(days => splitWindows.some((row: any) =>
-        row.window_days === days && row.complete && row.emitted_alpha !== null &&
-        row.burned_alpha !== null && row.recycled_alpha !== null && row.net_alpha !== null
-      ));
+      const allWindowsComplete = [1, 7, 30].every(days => splitWindows.some((row: any) => {
+        if (row.window_days !== days || !row.complete || row.emitted_alpha === null ||
+            row.emitted_participants_alpha === null || row.injected_alpha === null ||
+            row.burned_alpha === null || row.recycled_alpha === null || row.net_alpha === null) return false;
+        return requiredEmissionComponents.every(component => {
+          const raw = row.emitted_by_component_alpha_rao?.[component];
+          return raw !== null && raw !== undefined && raw !== "" && Number.isFinite(Number(raw));
+        });
+      }));
       const splitStatus = allWindowsComplete ? "green" : hasCompleteDay ? "yellow" : "unknown";
       metrics.push({
         indicator: "emission_split",
