@@ -403,3 +403,37 @@
 #marketactivity .market-comparisons .comparison-bar-block:nth-child(2) .comparison-bar-track{height:20px}
 .dialog{width:min(1280px,100%)}
 @media(max-width:650px){.modal{padding:8px}.dialog{padding:14px}}
+
+/* Emission split: make percentage and TAO/day explicit side-by-side */
+.emission-split-columns{
+ display:grid;
+ grid-template-columns:minmax(0,1fr) minmax(88px,auto) minmax(125px,auto);
+ gap:8px;
+ padding:0 10px 6px;
+ color:#93a6bf;
+ font-size:10px;
+ text-transform:uppercase;
+ letter-spacing:.035em;
+}
+.emission-split-columns span:nth-child(2),
+.emission-split-columns span:nth-child(3){text-align:right}
+.emission-split-row{
+ grid-template-columns:minmax(0,1fr) minmax(88px,auto) minmax(125px,auto);
+ align-items:center;
+ gap:8px;
+}
+.emission-split-row>strong{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.emission-split-tao{
+ grid-column:auto;
+ color:#e4edf8;
+ font-size:13px;
+ font-weight:650;
+ text-align:right;
+ white-space:nowrap;
+ font-variant-numeric:tabular-nums;
+}
+@media(max-width:650px){
+ .emission-split-columns{grid-template-columns:minmax(0,1fr) 76px 112px;font-size:9px;gap:5px;padding-inline:7px}
+ .emission-split-row{grid-template-columns:minmax(0,1fr) 76px 112px;gap:5px;padding:8px 7px}
+ .emission-split-row>strong,.emission-split-tao{font-size:11px}
+}
