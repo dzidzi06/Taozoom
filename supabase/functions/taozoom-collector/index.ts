@@ -593,20 +593,24 @@ Deno.serve(async (req: Request) => {
           return raw !== null && raw !== undefined && raw !== "" && Number.isFinite(Number(raw));
         });
       };
-      const hasCompleteDay = splitWindows.some((row: any) => hasCompleteWindow(row, 1));
+      const validatedWindows = splitWindows.map((row: any) => ({
+        ...row,
+        validated_complete: hasCompleteWindow(row, row.window_days)
+      }));
+      const hasCompleteDay = validatedWindows.some((row: any) => row.window_days === 1 && row.validated_complete);
       const allWindowsComplete = [1, 7, 30].every(days =>
-        splitWindows.some((row: any) => hasCompleteWindow(row, days))
+        validatedWindows.some((row: any) => row.window_days === days && row.validated_complete)
       );
       const splitStatus = allWindowsComplete ? "green" : hasCompleteDay ? "yellow" : "unknown";
       metrics.push({
         indicator: "emission_split",
         status: splitStatus,
         value: {
-          detail: splitWindows.length
-            ? splitWindows.map((row: any) => row.window_days + "j " + (row.complete ? "complet" : "partiel")).join(" · ") + " · émissions par composante, injection, burn et recyclage séparés"
+          detail: validatedWindows.length
+            ? validatedWindows.map((row: any) => row.window_days + "j " + (row.validated_complete ? "couverture validée" : row.complete ? "réponse complète mais champs/couverture insuffisants" : "partiel")).join(" · ") + " · émissions par composante, injection, burn et recyclage séparés"
             : "Aucune fenêtre d'émission disponible; aucune valeur assimilée à zéro",
-          windows: splitWindows,
-          complete_windows: splitWindows.filter((row: any) => row.complete).map((row: any) => row.window_days),
+          windows: validatedWindows,
+          complete_windows: validatedWindows.filter((row: any) => row.validated_complete).map((row: any) => row.window_days),
           last_day: splitMeta.last_day ?? null,
           history_from_day: splitMeta.history_from_day ?? null,
           generation: splitMeta.generation ?? null,
