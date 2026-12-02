@@ -596,8 +596,10 @@ Deno.serve(async (req: Request) => {
         const baseUrl = "https://api.bittensor.ai/api/v2/events";
         const query = new URLSearchParams({
           event: "SubtensorModule.AddStakeBurn",
+          phase: "extrinsic",
           netuid: String(netuid),
           from_time: fromTime,
+          to_time: nowIso,
           order: "desc",
           limit: "1000"
         });
@@ -621,24 +623,29 @@ Deno.serve(async (req: Request) => {
           pages++;
           if (!cursor) { pageComplete = true; break; }
         }
-        const parseRao = (raw: any): number | null => {
+        // AddStakeBurn event fields are netuid, hotkey, amount (TAO-RAO), alpha (Alpha-RAO).
+        // Keep integer base units as BigInt until the final conversion to avoid rounding each event.
+        const parseRao = (raw: any): bigint | null => {
           if (raw === null || raw === undefined || !/^\d+$/.test(String(raw))) return null;
-          return Number(BigInt(String(raw))) / 1e9;
+          return BigInt(String(raw));
         };
         const matchingEvents = eventRows.filter((row: any) =>
           row?.event?.pallet === "SubtensorModule" &&
           row?.event?.name === "AddStakeBurn" &&
           row?.phase === "extrinsic" &&
           row?.time && Date.parse(row.time) >= now.getTime() - 30 * 86400000 &&
-          Date.parse(row.time) <= now.getTime()
+          Date.parse(row.time) < now.getTime()
         );
         const amounts = matchingEvents.map((row: any) => parseRao(row?.args?.amount));
         const alphas = matchingEvents.map((row: any) => parseRao(row?.args?.alpha));
         const fieldsValid = matchingEvents.length > 0 && amounts.every((v: any) => v !== null) && alphas.every((v: any) => v !== null);
+        if (matchingEvents.length > 0 && !fieldsValid) throw new Error("AddStakeBurn args.amount/alpha absent ou non numériques");
         const completeHistory = coverage?.complete_from_genesis === true;
         const exactWindow = completeHistory && pageComplete && fieldsValid;
-        const taoObserved = amounts.reduce((sum: number, value: any) => sum + (value ?? 0), 0);
-        const alphaObserved = alphas.reduce((sum: number, value: any) => sum + (value ?? 0), 0);
+        const taoObservedRao = amounts.reduce((sum: bigint, value: any) => sum + value, 0n);
+        const alphaObservedRao = alphas.reduce((sum: bigint, value: any) => sum + value, 0n);
+        const taoObserved = Number(taoObservedRao) / 1e9;
+        const alphaObserved = Number(alphaObservedRao) / 1e9;
         if (matchingEvents.length > 0) {
           metrics.push({
             indicator: "burn",
