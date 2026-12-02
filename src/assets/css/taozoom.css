@@ -64,11 +64,11 @@
 .health-dot.warn{background:#423719;border-color:#9c7a32;color:#f2cb68}
 .health-dot.bad{background:#421f2a;border-color:#a44c60;color:#ff8798}
 .health-dot.unknown{background:#182334;border-color:#46556b;color:#8796aa}
-.health-icons{display:flex;align-items:center;justify-content:flex-start;gap:4px;min-width:210px}
+.health-icons{display:flex;align-items:center;justify-content:flex-start;gap:4px;min-width:252px}
 .health-icons .health-dot{width:24px;height:24px;min-width:24px}
 .health-th{text-align:left!important}
 .health-note{font-size:10px;color:var(--muted);margin:7px 0 0;line-height:1.5}
-@media(max-width:700px){.health-legend{gap:8px}.health-icons{gap:3px}.health-icons .health-dot{width:22px;height:22px;min-width:22px;font-size:12px}}
+@media(max-width:700px){.health-legend{gap:8px}.health-icons{gap:3px;min-width:222px}.health-icons .health-dot{width:22px;height:22px;min-width:22px;font-size:12px}}
 
 .emission-role-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;margin:10px 0}
 .emission-role-card{background:#0d1928;border:1px solid #2a4058;border-radius:10px;padding:12px;min-width:0}
