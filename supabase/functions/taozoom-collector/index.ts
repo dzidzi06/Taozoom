@@ -841,10 +841,18 @@ Deno.serve(async (req: Request) => {
     }
     const oldRows = await db("taozoom_health_current?netuid=eq." + netuid + "&select=indicator,status,value,source,observed_at,verified_at");
     const oldByIndicator = new Map((oldRows || []).map((r: any) => [r.indicator, r]));
-    // Keep the last measured Burn/Buyback figures when the live economics endpoint temporarily returns no values.
-    // The health status remains unknown (neutral grey), while the preserved figures are explicitly marked stale.
-    const burnMetric = metrics.find((m: any) => m.indicator === "burn");
-    let previousBurn: any = oldByIndicator.get("burn");
+    // Keep the last confirmed health state during a temporary upstream outage.
+    // Preserve its original verification timestamp; the health API will mark it aging/stale
+    // after the configured 14h/24h window. Never turn a source failure into a fresh zero.
+    const cacheWindowMs = 24 * 60 * 60 * 1000;
+    const verifiedTime = (row: any) => {
+      const timestamp = Date.parse(row?.verified_at || row?.observed_at || "");
+      return Number.isFinite(timestamp) ? timestamp : null;
+    };
+    const recentEnough = (row: any) => {
+      const timestamp = verifiedTime(row);
+      return timestamp !== null && now.getTime() >= timestamp && now.getTime() - timestamp <= cacheWindowMs;
+    };
     const hasMeasuredBurn = (row: any) => {
       const value = row?.value || {};
       const alpha = value.alpha_burn_30d;
@@ -852,68 +860,39 @@ Deno.serve(async (req: Request) => {
       return (alpha !== null && alpha !== undefined && alpha !== "" && Number.isFinite(Number(alpha))) ||
         (buybacks !== null && buybacks !== undefined && buybacks !== "" && Number.isFinite(Number(buybacks)));
     };
-    if (burnMetric && burnMetric.status === "unknown" && !hasMeasuredBurn(previousBurn)) {
-      // The current row may already have been overwritten by an earlier collector run.
-      // Recover the latest historical observation containing at least one real numeric value.
-      const burnHistory = await db("taozoom_health_history?netuid=eq." + netuid + "&indicator=eq.burn&select=status,value,source,observed_at&order=observed_at.desc&limit=50");
-      previousBurn = (burnHistory || []).find((row: any) => hasMeasuredBurn(row)) || previousBurn;
-    }
-    if (burnMetric && burnMetric.status === "unknown" && previousBurn?.value && hasMeasuredBurn(previousBurn)) {
-      const previousBurnValue = previousBurn.value;
-      const previousAlphaBurn = previousBurnValue.alpha_burn_30d;
-      const previousBuybacks = previousBurnValue.buybacks_30d;
-      const hasPreviousMeasurement =
-        (previousAlphaBurn !== null && previousAlphaBurn !== undefined && Number.isFinite(Number(previousAlphaBurn))) ||
-        (previousBuybacks !== null && previousBuybacks !== undefined && Number.isFinite(Number(previousBuybacks)));
-      if (hasPreviousMeasurement) {
-        const lastVerifiedAt = previousBurn.verified_at || previousBurn.observed_at || null;
-        const lastVerifiedLabel = lastVerifiedAt ? new Date(lastVerifiedAt).toLocaleString("fr-FR", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + " UTC" : "date non disponible";
-        burnMetric.status = "unknown";
-        burnMetric.value = {
-          ...previousBurnValue,
-          detail: "Dernière mesure conservée · Burn Alpha 30j : " +
-            (previousAlphaBurn ?? "non publié") + " α · buybacks 30j : " +
-            (previousBuybacks ?? "non publiés") + " τ · contrôle actuel sans données · mesure du " + lastVerifiedLabel,
-          coverage: "stale",
-          stale: true,
-          last_verified_at: lastVerifiedAt,
-          last_check_at: nowIso,
-          last_refresh_error: burnRefreshError || "La source primaire n'a pas renvoyé de mesure exploitable"
-        };
-        burnMetric.source = (previousBurn.source || "TaoZoom / tao.eco") + " · dernière mesure conservée";
-        burnMetric.verified_at = lastVerifiedAt;
-      }
-    }
-
-    // On source failure, keep the last verified economics payload but neutralize its health state.
-    // A cached figure is explicitly stale and is never presented as a fresh zero.
-    for (const indicator of ["owner_economics", "emission_split"]) {
+    const preservePrevious = async (indicator: string, hasPayload: (row: any) => boolean) => {
       const metric: any = metrics.find((row: any) => row.indicator === indicator);
-      if (!metric || metric.status !== "unknown") continue;
-      const hasPayload = (row: any) => indicator === "owner_economics"
-        ? Array.isArray(row?.value?.series) && row.value.series.length > 0
-        : Array.isArray(row?.value?.windows) && row.value.windows.length > 0;
-      let previous: any = oldByIndicator.get(indicator);
-      if (!hasPayload(previous)) {
-        const history = await db("taozoom_health_history?netuid=eq." + netuid + "&indicator=eq." + indicator + "&select=status,value,source,observed_at&order=observed_at.desc&limit=100");
-        previous = (history || []).find((row: any) => hasPayload(row)) || previous;
-      }
-      if (hasPayload(previous)) {
-        const lastVerifiedAt = previous.verified_at || previous.observed_at || null;
-        const label = lastVerifiedAt
-          ? new Date(lastVerifiedAt).toLocaleString("fr-FR", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + " UTC"
-          : "date non disponible";
-        metric.value = {
-          ...previous.value,
-          detail: "Dernière mesure conservée · source actuelle indisponible · mesure du " + label,
-          stale: true,
-          last_verified_at: lastVerifiedAt,
-          last_check_at: nowIso
-        };
-        metric.source = (previous.source || metric.source) + " · dernière mesure conservée";
-        metric.verified_at = lastVerifiedAt;
-      }
-    }
+      if (!metric || metric.status !== "unknown") return;
+      const history = await db("taozoom_health_history?netuid=eq." + netuid + "&indicator=eq." + indicator +
+        "&select=status,value,source,observed_at&order=observed_at.desc&limit=100");
+      const candidates = [oldByIndicator.get(indicator), ...(history || [])]
+        .filter((row: any) => hasPayload(row))
+        .sort((a: any, b: any) => (verifiedTime(b) || 0) - (verifiedTime(a) || 0));
+      const previous = candidates.find((row: any) => ["green", "yellow", "red"].includes(String(row.status)));
+      const cached = previous || candidates[0];
+      if (!cached) return;
+      const lastVerifiedAt = cached.verified_at || cached.observed_at || null;
+      const age = verifiedTime(cached) === null ? Infinity : now.getTime() - (verifiedTime(cached) as number);
+      const statusStillUsable = ["green", "yellow", "red"].includes(String(cached.status)) && age >= 0 && age <= cacheWindowMs;
+      const sourceError = metric.value?.detail || "La source actuelle n'a pas fourni de nouvelle mesure";
+      metric.status = statusStillUsable ? cached.status : "unknown";
+      metric.value = {
+        ...cached.value,
+        detail: "Dernière mesure confirmée conservée · " + (statusStillUsable ? "statut maintenu jusqu'à expiration de la fraîcheur" : "mesure trop ancienne pour conserver une couleur") +
+          " · mesure du " + (lastVerifiedAt ? new Date(lastVerifiedAt).toLocaleString("fr-FR", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + " UTC" : "date non disponible"),
+        cached: true,
+        stale: !statusStillUsable,
+        last_verified_at: lastVerifiedAt,
+        last_check_at: nowIso,
+        last_refresh_error: sourceError
+      };
+      metric.source = (cached.source || metric.source) + " · dernière mesure confirmée conservée";
+      metric.verified_at = lastVerifiedAt;
+    };
+
+    await preservePrevious("burn", hasMeasuredBurn);
+    await preservePrevious("owner_economics", (row: any) => Array.isArray(row?.value?.series) && row.value.series.length > 0);
+    await preservePrevious("emission_split", (row: any) => Array.isArray(row?.value?.windows) && row.value.windows.length > 0);
 
     const currentRows = metrics.map((m: any) => ({
       netuid,
