@@ -119,9 +119,10 @@ async function readOwnerLockChainState(netuid: number): Promise<any> {
     let lockedRao = 0n;
     for (const entry of lockEntries) {
       const state = entry[1];
-      const mass = state?.lockedMass ?? state?.locked_mass;
+      const decoded = state?.toJSON?.() ?? state;
+      const mass = decoded?.locked_mass ?? decoded?.lockedMass;
       if (mass === undefined || mass === null) throw new Error("LockState sans locked_mass");
-      const raw = mass.toString();
+      const raw = String(mass);
       if (!/^[0-9]+$/.test(raw)) throw new Error("locked_mass invalide");
       lockedRao += BigInt(raw);
     }
