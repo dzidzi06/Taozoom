@@ -785,7 +785,7 @@ Deno.serve(async (req: Request) => {
         const ownerCandidate = String(
           subnetDetail?.subnet_data?.owner_coldkey ||
           deepValue(subnetDetail, ["owner_coldkey"]) ||
-          deepValue(metagraphedProfile, ["owner_coldkey"]) || ""
+          deepValue(metagraphProfile, ["owner_coldkey"]) || ""
         );
         const ownerColdkey = /^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerCandidate) ? ownerCandidate.toLowerCase() : "";
         const ownerEvents = ownerColdkey
