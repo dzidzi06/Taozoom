@@ -720,7 +720,12 @@ Deno.serve(async (req: Request) => {
       // Secondary chain evidence: AddStakeBurn events prove observed burn activity,
       // but do NOT identify the owner/coldkey and are NOT equivalent to owner buybacks.
       let eventFallbackSucceeded = false;
+      // The events endpoint uses the same Bittensor.ai plan quota as the subnet
+      // analytics endpoint. Do not spend a second request when the provider has
+      // explicitly returned 429; preserve the last verified snapshot instead.
+      const providerRateLimited = /\\bHTTP 429\\b/.test(String(btError));
       try {
+        if (providerRateLimited) throw new Error("Bittensor.ai daily quota exhausted; events fallback skipped");
         const fromTime = new Date(now.getTime() - 30 * 86400000).toISOString();
         const query = new URLSearchParams({
           event: "SubtensorModule.AddStakeBurn",
