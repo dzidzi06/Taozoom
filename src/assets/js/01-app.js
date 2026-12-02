@@ -557,7 +557,13 @@ function renderConviction(conv,econ){
   const econLatest=econPoints.length?econPoints[econPoints.length-1]:econ;
   const market=deepNumber(econLatest,['market_cap_usd','marketcap_usd','market_cap']);
   const taoPool=deepNumber(econLatest,['tao_in_pool_tao','tao_in_pool','tao_reserve','tao_in_tao','tao_pool']);
-  const items=[['Alpha verrouillée',locked===null?'—':fmt(locked,2)+' α'+alphaTaoLabel(locked)],['Alpha déverrouillée',unlocked===null?'—':fmt(unlocked,2)+' α'+alphaTaoLabel(unlocked)],['Conviction totale',total===null?'—':fmt(total,2)+' α'+alphaTaoLabel(total)],['Conviction owner',owner===null?'—':fmt(owner,2)+' α'+alphaTaoLabel(owner)],['Concentration leader',leader===null?'—':fmt(leader,2)+'%'],['Market cap',market===null?'—':money(market)],['TAO dans le pool',taoPool===null?'—':fmt(taoPool,2)+' τ']];
+  const lockHealth=readSubnetHealth(selected).lock?.value||{};
+  const lockAuto=typeof lockHealth.owner_cut_auto_lock_enabled==='boolean'?(lockHealth.owner_cut_auto_lock_enabled?'Activé':'Désactivé'):'Non vérifié';
+  const lockMode=typeof lockHealth.owner_lock_decaying==='boolean'?(lockHealth.owner_lock_decaying?'Décroissant · sortie':'Perpétuel'):'Non vérifié';
+  const lockRatio=Number.isFinite(Number(lockHealth.owner_locked_ratio_pct))?fmt(lockHealth.owner_locked_ratio_pct,2)+'%':'—';
+  const lockAmount=Number.isFinite(Number(lockHealth.owner_locked_alpha))?fmt(lockHealth.owner_locked_alpha,4)+' α':'—';
+  const ownerAmount=Number.isFinite(Number(lockHealth.owner_total_alpha))?fmt(lockHealth.owner_total_alpha,4)+' α':'—';
+  const items=[['Alpha verrouillée',locked===null?'—':fmt(locked,2)+' α'+alphaTaoLabel(locked)],['Alpha déverrouillée',unlocked===null?'—':fmt(unlocked,2)+' α'+alphaTaoLabel(unlocked)],['Conviction totale',total===null?'—':fmt(total,2)+' α'+alphaTaoLabel(total)],['Conviction owner',owner===null?'—':fmt(owner,2)+' α'+alphaTaoLabel(owner)],['Auto-lock owner',lockAuto],['Mode du lock owner',lockMode],['Lock / Alpha owner',lockRatio],['Montant verrouillé owner',lockAmount],['Alpha totale owner',ownerAmount],['Concentration leader',leader===null?'—':fmt(leader,2)+'%'],['Market cap',market===null?'—':money(market)],['TAO dans le pool',taoPool===null?'—':fmt(taoPool,2)+' τ']];
   $('convictionstats').innerHTML=items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
 }
 function ownerTradeCards(trades,ownerKey){
