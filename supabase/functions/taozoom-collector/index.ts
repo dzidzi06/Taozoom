@@ -429,6 +429,7 @@ Deno.serve(async (req: Request) => {
 
     // Owner lock health: read the actual Subtensor storage, never infer lock mode from conviction alone.
     try {
+      if (netuid === null) throw new Error("Netuid non résolu");
       const chain = await readOwnerLockChainState(netuid);
       const ownerColdkey = chain.ownerColdkey;
 
@@ -442,7 +443,6 @@ Deno.serve(async (req: Request) => {
         throw new Error("Position Alpha de la coldkey owner non confirmée");
       }
       const ownerTotalAlpha = ownerAlphaFromHolder(holderRows[0]);
-      if (netuid === null) throw new Error("Netuid non résolu");
       const classified = classifyOwnerLockHealth({
         autoLock: chain.autoLock,
         decaying: chain.decaying,
