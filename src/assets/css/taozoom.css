@@ -437,3 +437,10 @@
  .emission-split-row{grid-template-columns:minmax(0,1fr) 76px 112px;gap:5px;padding:8px 7px}
  .emission-split-row>strong,.emission-split-tao{font-size:11px}
 }
+
+/* Subnet Explorer: deterministic visual marks when no verified official logo exists */
+.subnet-identity{display:flex;align-items:center;gap:11px;min-width:190px}
+.subnet-mark{display:inline-flex;flex:0 0 36px;width:36px;height:36px;align-items:center;justify-content:center;border-radius:11px;border:1px solid hsl(var(--subnet-hue) 58% 48% / .65);background:linear-gradient(145deg,hsl(var(--subnet-hue) 58% 27% / .92),hsl(var(--subnet-hue) 52% 15% / .96));color:hsl(var(--subnet-hue) 88% 86%);font-size:12px;font-weight:850;letter-spacing:.02em;box-shadow:inset 0 1px 0 #ffffff18}
+.subnet-identity-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.subnet-identity-copy .ticker{white-space:normal;line-height:1.25;max-width:180px}
+@media(max-width:700px){.subnet-identity{min-width:170px;gap:8px}.subnet-mark{width:32px;height:32px;flex-basis:32px;border-radius:9px}}
