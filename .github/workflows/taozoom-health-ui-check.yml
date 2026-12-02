@@ -14,6 +14,8 @@ on:
       - "src/index.html"
       - "supabase/functions/taozoom-collector/index.ts"
       - "supabase/functions/taozoom-collector/owner-lock-probe.ts"
+      - "supabase/functions/taozoom-collector/owner-lock-health.ts"
+      - "supabase/functions/taozoom-collector/owner-lock-health.test.ts"
       - ".github/workflows/taozoom-health-ui-check.yml"
 
 permissions:
@@ -37,5 +39,7 @@ jobs:
         run: deno check --no-lock supabase/functions/taozoom-collector/index.ts
       - name: Type-check read-only owner lock probe
         run: deno check --no-lock supabase/functions/taozoom-collector/owner-lock-probe.ts
+      - name: Run owner lock classification tests
+        run: deno test --no-check supabase/functions/taozoom-collector/owner-lock-health.test.ts
       - name: Probe live owner lock data for SN46 (read-only)
         run: deno run --no-check --allow-net --allow-env supabase/functions/taozoom-collector/owner-lock-probe.ts 46
