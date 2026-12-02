@@ -56,7 +56,7 @@ async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<strin
     } catch (e) {
       lastError = e;
       const message = String(e);
-      const permanentHttp = /^Error: HTTP (?!408|425|429|500|502|503|504)\\d{3}/.test(message);
+      const permanentHttp = /^Error: HTTP (?!408|425|429|500|502|503|504)\d{3}/.test(message);
       if (permanentHttp || attempt === 2) throw e;
     }
     await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
@@ -483,7 +483,7 @@ Deno.serve(async (req: Request) => {
       // This prevents duplicate or reverse-ordered API rows from inflating coverage or mislabeling latest.
       const ownerByDay = new Map<string, any>();
       for (const row of ownerSeriesRaw) {
-        if (typeof row.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(row.day)) ownerByDay.set(row.day, row);
+        if (typeof row.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(row.day) && Number.isFinite(Date.parse(row.day + "T00:00:00Z")) && new Date(row.day + "T00:00:00Z").toISOString().slice(0, 10) === row.day) ownerByDay.set(row.day, row);
       }
       const ownerSeries = [...ownerByDay.values()].sort((a: any, b: any) => a.day.localeCompare(b.day));
       const ownerRowsWithCoreValues = ownerSeries.filter((row: any) =>
@@ -578,16 +578,22 @@ Deno.serve(async (req: Request) => {
         };
       }).sort((a: any, b: any) => a.window_days - b.window_days);
       const requiredEmissionComponents = ["miner_incentive", "validator_take", "nominator_dividend", "owner_cut", "root_take"];
-      const hasCompleteDay = splitWindows.some((row: any) => row.window_days === 1 && row.complete);
-      const allWindowsComplete = [1, 7, 30].every(days => splitWindows.some((row: any) => {
-        if (row.window_days !== days || !row.complete || row.emitted_alpha === null ||
-            row.emitted_participants_alpha === null || row.injected_alpha === null ||
-            row.burned_alpha === null || row.recycled_alpha === null || row.net_alpha === null) return false;
+      const hasCompleteWindow = (row: any, days: number) => {
+        const availableDays = Number(row.days_available);
+        if (row.window_days !== days || !row.complete || row.floored_at_life === true ||
+            !Number.isFinite(availableDays) || availableDays < days ||
+            row.emitted_alpha === null || row.emitted_participants_alpha === null ||
+            row.injected_alpha === null || row.burned_alpha === null ||
+            row.recycled_alpha === null || row.net_alpha === null) return false;
         return requiredEmissionComponents.every(component => {
           const raw = row.emitted_by_component_alpha_rao?.[component];
           return raw !== null && raw !== undefined && raw !== "" && Number.isFinite(Number(raw));
         });
-      }));
+      };
+      const hasCompleteDay = splitWindows.some((row: any) => hasCompleteWindow(row, 1));
+      const allWindowsComplete = [1, 7, 30].every(days =>
+        splitWindows.some((row: any) => hasCompleteWindow(row, days))
+      );
       const splitStatus = allWindowsComplete ? "green" : hasCompleteDay ? "yellow" : "unknown";
       metrics.push({
         indicator: "emission_split",
