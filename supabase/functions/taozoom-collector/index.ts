@@ -661,13 +661,14 @@ Deno.serve(async (req: Request) => {
               observed_buyback_alpha_30d_min: alphaObserved,
               event_count_30d: matchingEvents.length,
               event_ids: matchingEvents.map((row: any) => row.id).filter(Boolean),
-              coverage: exactWindow ? "complete_owner_add_stake_burn_only" : "partial",
+              coverage: exactWindow ? "complete_add_stake_burn_only" : "partial",
               history_complete_from_genesis: completeHistory,
               pagination_complete: pageComplete,
               owner_pool_buys_tao_30d: null,
               owner_pool_buys_alpha_30d: null,
               zero_is_measured: false,
-              interpretation: "AddStakeBurn prouve un achat puis burn d'Alpha. Ne mesure pas les achats conservés ni les autres catégories de burn."
+              actor_attribution: "event_does_not_identify_coldkey",
+              interpretation: "AddStakeBurn confirme un achat puis burn d'Alpha. L'événement seul n'identifie pas le coldkey signataire; ne mesure pas les achats conservés ni les autres catégories de burn."
             },
             source: "Bittensor.ai API v2 · events SubtensorModule.AddStakeBurn",
             verified_at: nowIso
@@ -683,7 +684,7 @@ Deno.serve(async (req: Request) => {
               buybacks_30d: 0,
               buyback_alpha_30d: 0,
               event_count_30d: 0,
-              coverage: "complete_owner_add_stake_burn_only",
+              coverage: "complete_add_stake_burn_only",
               history_complete_from_genesis: true,
               pagination_complete: true,
               zero_is_measured: true
