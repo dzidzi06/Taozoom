@@ -496,10 +496,16 @@ Deno.serve(async (req: Request) => {
       const last30AreConsecutive = last30OwnerRows.length === 30 && last30OwnerRows.every((row: any, index: number, rows: any[]) =>
         index === 0 || Date.parse(row.day + "T00:00:00Z") - Date.parse(rows[index - 1].day + "T00:00:00Z") === 86400000
       );
-      const ownerCoverageComplete = last30AreConsecutive && last30OwnerRows.every((row: any) =>
+      const ownerLatestDay = ownerSeries.length ? ownerSeries[ownerSeries.length - 1].day : null;
+      const ownerLatestAgeDays = typeof ownerLatestDay === "string"
+        ? (Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - Date.parse(ownerLatestDay + "T00:00:00Z")) / 86400000
+        : Number.POSITIVE_INFINITY;
+      // Do not call an old 30-day history "healthy": the latest daily observation must be recent.
+      const ownerLatestFresh = ownerLatestAgeDays >= -1 && ownerLatestAgeDays <= 3;
+      const ownerCoverageComplete = last30AreConsecutive && ownerLatestFresh && last30OwnerRows.every((row: any) =>
         row.owner_cut_alpha !== null && row.owner_validator_dividends_alpha !== null
       );
-      const ownerStatus = ownerCoverageComplete ? "green" : ownerSeries.length > 0 && ownerRowsWithCoreValues > 0 ? "yellow" : "unknown";
+      const ownerStatus = ownerCoverageComplete ? "green" : ownerLatestFresh && ownerSeries.length > 0 && ownerRowsWithCoreValues > 0 ? "yellow" : "unknown";
       metrics.push({
         indicator: "owner_economics",
         status: ownerStatus,
@@ -581,9 +587,17 @@ Deno.serve(async (req: Request) => {
         };
       }).sort((a: any, b: any) => a.window_days - b.window_days);
       const requiredEmissionComponents = ["miner_incentive", "validator_take", "nominator_dividend", "owner_cut", "root_take"];
+      const isRecentWindowEnd = (day: any) => {
+        if (typeof day !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(day) ||
+            !Number.isFinite(Date.parse(day + "T00:00:00Z")) ||
+            new Date(day + "T00:00:00Z").toISOString().slice(0, 10) !== day) return false;
+        const ageDays = (Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - Date.parse(day + "T00:00:00Z")) / 86400000;
+        return ageDays >= -1 && ageDays <= 3;
+      };
       const hasCompleteWindow = (row: any, days: number) => {
         const availableDays = Number(row.days_available);
         if (row.window_days !== days || !row.complete || row.floored_at_life === true ||
+            !isRecentWindowEnd(row.to_day) ||
             !Number.isFinite(availableDays) || availableDays < days ||
             row.emitted_alpha === null || row.emitted_participants_alpha === null ||
             row.injected_alpha === null || row.burned_alpha === null ||
@@ -607,7 +621,7 @@ Deno.serve(async (req: Request) => {
         status: splitStatus,
         value: {
           detail: validatedWindows.length
-            ? validatedWindows.map((row: any) => row.window_days + "j " + (row.validated_complete ? "couverture validée" : row.complete ? "réponse complète mais champs/couverture insuffisants" : "partiel")).join(" · ") + " · émissions par composante, injection, burn et recyclage séparés"
+            ? validatedWindows.map((row: any) => row.window_days + "j " + (row.validated_complete ? "couverture validée" : row.complete ? "réponse complète mais champs/couverture/actualité insuffisants" : "partiel")).join(" · ") + " · émissions par composante, injection, burn et recyclage séparés"
             : "Aucune fenêtre d'émission disponible; aucune valeur assimilée à zéro",
           windows: validatedWindows,
           complete_windows: validatedWindows.filter((row: any) => row.validated_complete).map((row: any) => row.window_days),
