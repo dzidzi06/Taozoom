@@ -38,4 +38,4 @@ jobs:
       - name: Type-check read-only owner lock probe
         run: deno check --no-lock supabase/functions/taozoom-collector/owner-lock-probe.ts
       - name: Probe live owner lock data for SN46 (read-only)
-        run: deno run --no-check --allow-net supabase/functions/taozoom-collector/owner-lock-probe.ts 46
+        run: deno run --no-check --allow-net --allow-env supabase/functions/taozoom-collector/owner-lock-probe.ts 46
