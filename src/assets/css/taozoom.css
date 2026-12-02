@@ -297,3 +297,30 @@
   box-shadow:0 1px 5px #0006!important;
   filter:none!important;
 }
+
+
+/* Subnet links and Taoswap emission split */
+.subnet-social-links{margin:12px 0}
+.subnet-social-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.subnet-social-link{display:flex;flex-direction:column;gap:5px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:9px;background:#0b1421;text-decoration:none}
+.subnet-social-link b{font-size:12px;color:var(--txt)}
+.subnet-social-link span{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.subnet-social-link.unavailable{opacity:.65}
+.emission-split-panel{margin:10px 0 16px;padding:14px;border:1px solid var(--line);border-radius:11px;background:#0d1726}
+.emission-split-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.emission-split-top strong{display:block;font-size:19px;margin-top:4px}
+.emission-split-bar{display:flex;width:100%;height:13px;overflow:hidden;border-radius:20px;background:#202c3b;margin:10px 0 14px}
+.emission-split-segment{display:block;height:100%;min-width:1px}
+.emission-split-segment.owner,.emission-split-name i.owner{background:#e7b45b}
+.emission-split-segment.validator,.emission-split-name i.validator{background:#79b8ff}
+.emission-split-segment.miner,.emission-split-name i.miner{background:#55d6a0}
+.emission-split-segment.gamma,.emission-split-name i.gamma{background:#b69cff}
+.emission-split-segment.undisclosed,.emission-split-name i.undisclosed{background:#657386}
+.emission-split-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.emission-split-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:9px;border:1px solid #26384d;border-radius:8px;background:#101d2c;min-width:0}
+.emission-split-name{display:flex;align-items:center;gap:7px;font-size:11px;min-width:0}
+.emission-split-name i{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#657386}
+.emission-split-row>strong{font-size:11px}
+.emission-split-tao{grid-column:1/-1;color:#aabbd0;font-size:11px}
+.emission-split-note{margin-top:11px;line-height:1.55}
+@media(max-width:650px){.subnet-social-grid{grid-template-columns:1fr}.emission-split-legend{grid-template-columns:1fr}.emission-split-top strong{font-size:16px}}
