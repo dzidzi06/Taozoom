@@ -136,7 +136,7 @@ function healthTitle(key,item){
  const labels={github:'GitHub',x:'X',api:'Disponibilité des interfaces publiques',owner:'Concentration de l’owner',lock:'Conviction owner',miners:'Mineurs rémunérés',burn:'Burns / buybacks',owner_economics:'Économie owner',emission_split:'Répartition des émissions'};
  if(!item)return labels[key]+': non vérifié · aucune donnée exploitable';
  const when=new Date(item.at||Date.now()).toLocaleString('fr-FR');
- const states={green:'VERT · seuil atteint',good:'VERT · seuil atteint',yellow:'ORANGE · seuil intermédiaire',warn:'ORANGE · seuil intermédiaire',red:'ROUGE · seuil défavorable',bad:'ROUGE · seuil défavorable',unknown:'NON VÉRIFIÉ'};
+ const states={green:'VERT · seuil atteint',good:'VERT · seuil atteint',yellow:'JAUNE · seuil intermédiaire',warn:'JAUNE · seuil intermédiaire',red:'ROUGE · seuil défavorable',bad:'ROUGE · seuil défavorable',unknown:'NON VÉRIFIÉ'};
  const raw=String(item.status||'unknown');
  const freshness={fresh:'donnée fraîche',aging:'donnée à actualiser',stale:'donnée périmée',unverified:'fraîcheur non vérifiée'}[item.freshness||'unverified'];
  const age=Number.isFinite(Number(item.age_seconds))&&item.age_seconds!==null?' · âge '+(item.age_seconds<3600?Math.round(item.age_seconds/60)+' min':Math.round(item.age_seconds/3600)+' h'):'';
