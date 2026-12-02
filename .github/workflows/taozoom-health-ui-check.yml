@@ -1,0 +1,29 @@
+name: TaoZoom health UI validation
+
+on:
+  push:
+    branches:
+      - health-candidate
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/assets/js/01-app.js"
+      - "src/assets/js/03-taozoom-investor-health-script.js"
+      - "src/assets/css/taozoom.css"
+      - "src/index.html"
+      - ".github/workflows/taozoom-health-ui-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  javascript-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate main application JavaScript
+        run: node --check src/assets/js/01-app.js
+      - name: Validate health help JavaScript
+        run: node --check src/assets/js/03-taozoom-investor-health-script.js
