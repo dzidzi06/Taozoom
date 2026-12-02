@@ -697,7 +697,10 @@ Deno.serve(async (req: Request) => {
       const fieldCoverage = { alpha_burn_30d: burnAlpha !== null, buyback_tao_30d: buybackTao !== null, buyback_alpha_30d: buybackAlpha !== null, owner_pool_buys_tao_30d: ownerPoolBuysTao !== null, owner_pool_buys_alpha_30d: ownerPoolBuysAlpha !== null };
       const missingFields = Object.entries(fieldCoverage).filter(([, available]) => !available).map(([field]) => field);
       const complete = missingFields.length === 0;
-      // A buyback burn may be reported in TAO or Alpha; gross pool purchases are deliberately excluded.\n      const ownerBuybackPositive = (buybackTao !== null && buybackTao > 0) || (buybackAlpha !== null && buybackAlpha > 0);\n      const networkBurnPositive = burnAlpha !== null && burnAlpha > 0;\n      const positive = networkBurnPositive || ownerBuybackPositive;
+      // A buyback burn may be reported in TAO or Alpha; gross pool purchases are deliberately excluded.
+      const ownerBuybackPositive = (buybackTao !== null && buybackTao > 0) || (buybackAlpha !== null && buybackAlpha > 0);
+      const networkBurnPositive = burnAlpha !== null && burnAlpha > 0;
+      const positive = networkBurnPositive || ownerBuybackPositive;
       metrics.push({
         indicator: "burn",
         status: complete ? ((networkBurnPositive && ownerBuybackPositive) ? "green" : positive ? "yellow" : "red") : positive ? "yellow" : "unknown",
