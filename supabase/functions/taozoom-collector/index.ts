@@ -715,43 +715,135 @@ Deno.serve(async (req: Request) => {
       });
     } catch (btError) {
       burnRefreshError = String(btError).slice(0, 220);
-      // Preserve the previous public source as a fallback; never interpret missing values as zero.
+      errors.push("SN " + netuid + " Bittensor.ai burn source: " + burnRefreshError.slice(0, 120));
+
+      // Secondary chain evidence: AddStakeBurn events prove observed burn activity,
+      // but do NOT identify the owner/coldkey and are NOT equivalent to owner buybacks.
+      let eventFallbackSucceeded = false;
       try {
-        const { data } = await fetchJson("https://taozoom-belgasmiramzi-1400.vercel.app/api/economics?netuid=" + netuid);
-        const parseOptionalMetric = (raw: any): number | null => {
-          if (raw === null || raw === undefined || raw === "") return null;
-          const value = Number(raw);
-          return Number.isFinite(value) ? value : null;
-        };
-        const burn = parseOptionalMetric(data?.alphaBurn30d?.value);
-        const buybacks = parseOptionalMetric(data?.buybacks30d?.value);
-        const hasBurnData = burn !== null;
-        const hasBuybackData = buybacks !== null;
-        if (!hasBurnData && !hasBuybackData) {
-          metrics.push({
-            indicator: "burn", status: "unknown",
-            value: { detail: "Bittensor.ai indisponible (" + String(btError).slice(0,90) + ") · aucune mesure publique exploitable", alpha_burn_30d: null, buybacks_30d: null, coverage: "none", source_scope: "aggregate_fallback_not_chain_verified" },
-            source: "Bittensor.ai + TaoZoom / tao.eco", verified_at: null
+        const fromTime = new Date(now.getTime() - 30 * 86400000).toISOString();
+        const query = new URLSearchParams({
+          event: "SubtensorModule.AddStakeBurn",
+          phase: "extrinsic",
+          netuid: String(netuid),
+          from_time: fromTime,
+          to_time: nowIso,
+          order: "desc",
+          limit: "1000"
+        });
+        const eventRows: any[] = [];
+        let cursor = "";
+        let pages = 0;
+        let coverage: any = null;
+        let pageComplete = false;
+        while (pages < 4) {
+          const pageUrl = "https://api.bittensor.ai/api/v2/events?" + query.toString() +
+            (cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
+          const eventResponse = await fetch(pageUrl, {
+            headers: { accept: "application/json", Authorization: "Bearer " + bittensorApiKey, "X-API-Key": bittensorApiKey },
+            signal: AbortSignal.timeout(15000)
           });
-        } else {
-          metrics.push({
-            indicator: "burn", status: "unknown",
-            value: {
-              detail: "Source secondaire tao.eco · mesures agrégées non assimilées aux champs chain-level Bittensor.ai · " + (hasBurnData ? "Burn Alpha 30j : " + burn + " α" : "Burn Alpha 30j : non publié") +
-                " · Buybacks 30j : " + (hasBuybackData ? buybacks + " τ" : "non publiés"),
-              alpha_burn_30d: null, buybacks_30d: null,
-              fallback_metrics: { alpha_burn_30d: burn, buybacks_30d: buybacks },
-              coverage: "partial", source_scope: "aggregate_fallback_not_chain_verified",
-              missing_fields: ["alpha_burn_30d", "buyback_tao_30d", "buyback_alpha_30d", "owner_pool_buys_tao_30d", "owner_pool_buys_alpha_30d"],
-              primary_source_error: String(btError).slice(0, 180)
-            },
-            source: "TaoZoom / tao.eco · agrégat secondaire, non chain-verified",
-            verified_at: null
-          });
+          if (!eventResponse.ok) throw new Error("Bittensor.ai events HTTP " + eventResponse.status);
+          const eventPayload = await eventResponse.json();
+          if (!Array.isArray(eventPayload?.data) || !eventPayload?.meta) throw new Error("Bittensor.ai events schema invalid");
+          eventRows.push(...eventPayload.data);
+          coverage = eventPayload.meta.coverage ?? coverage;
+          cursor = String(eventPayload.meta?.page?.next_cursor || "");
+          pages++;
+          if (!cursor) { pageComplete = true; break; }
         }
-      } catch (fallbackError) {
-        errors.push("SN " + netuid + " Bittensor.ai: " + String(btError).slice(0,100) + " · fallback: " + String(fallbackError).slice(0,80));
-        metrics.push({ indicator: "burn", status: "unknown", value: { detail: "Sources de burn/buyback indisponibles; aucune valeur assimilée à zéro", alpha_burn_30d: null, buybacks_30d: null, coverage: "unavailable" }, source: "Bittensor.ai + TaoZoom fallback", verified_at: null });
+        const parseRao = (raw: any): bigint | null => {
+          if (raw === null || raw === undefined || !/^\\d+$/.test(String(raw))) return null;
+          return BigInt(String(raw));
+        };
+        const matchingEvents = eventRows.filter((row: any) =>
+          row?.event?.pallet === "SubtensorModule" &&
+          row?.event?.name === "AddStakeBurn" &&
+          row?.phase === "extrinsic" &&
+          row?.time && Date.parse(row.time) >= now.getTime() - 30 * 86400000 &&
+          Date.parse(row.time) < now.getTime()
+        );
+        const amounts = matchingEvents.map((row: any) => parseRao(row?.args?.amount));
+        const alphas = matchingEvents.map((row: any) => parseRao(row?.args?.alpha));
+        const fieldsValid = matchingEvents.length > 0 && amounts.every((v: any) => v !== null) && alphas.every((v: any) => v !== null);
+        if (matchingEvents.length > 0 && !fieldsValid) throw new Error("AddStakeBurn args.amount/alpha absent ou non numériques");
+        const completeHistory = coverage?.complete_from_genesis === true;
+        const exactEventWindow = completeHistory && pageComplete && fieldsValid;
+        const taoObservedRao = amounts.reduce((sum: bigint, value: any) => sum + value, 0n);
+        const alphaObservedRao = alphas.reduce((sum: bigint, value: any) => sum + value, 0n);
+        const taoObserved = Number(taoObservedRao) / 1e9;
+        const alphaObserved = Number(alphaObservedRao) / 1e9;
+        if (matchingEvents.length > 0) {
+          metrics.push({
+            indicator: "burn",
+            status: taoObserved > 0 || alphaObserved > 0 ? "yellow" : "unknown",
+            value: {
+              detail: "Événements AddStakeBurn confirmés : " + matchingEvents.length +
+                " · TAO observés : " + taoObserved + " τ · Alpha observé : " + alphaObserved +
+                " α · " + (exactEventWindow ? "historique complet pour cet événement" : "sous-total confirmé, couverture historique incomplète"),
+              alpha_burn_30d: null,
+              buybacks_30d: null,
+              buyback_alpha_30d: null,
+              add_stake_burn_tao_30d_observed: taoObserved,
+              add_stake_burn_alpha_30d_observed: alphaObserved,
+              event_count_30d: matchingEvents.length,
+              event_ids: matchingEvents.map((row: any) => row.id).filter(Boolean),
+              coverage: exactEventWindow ? "complete_add_stake_burn_only" : "partial_add_stake_burn",
+              history_complete_from_genesis: completeHistory,
+              pagination_complete: pageComplete,
+              zero_is_measured: false,
+              actor_attribution: "event_does_not_identify_coldkey",
+              interpretation: "AddStakeBurn confirme une activité d'achat puis burn d'Alpha. L'événement seul ne permet pas d'attribuer le mouvement à l'owner; il ne mesure pas tous les burns ni les buybacks owner."
+            },
+            source: "Bittensor.ai API v2 · events SubtensorModule.AddStakeBurn",
+            verified_at: nowIso
+          });
+          eventFallbackSucceeded = true;
+        }
+      } catch (eventError) {
+        burnRefreshError += " · events: " + String(eventError).slice(0, 100);
+      }
+
+      // Last resort: retain third-party aggregates as unverified context only.
+      if (!eventFallbackSucceeded) {
+        try {
+          const { data } = await fetchJson("https://taozoom-belgasmiramzi-1400.vercel.app/api/economics?netuid=" + netuid);
+          const parseOptionalMetric = (raw: any): number | null => {
+            if (raw === null || raw === undefined || raw === "") return null;
+            const value = Number(raw);
+            return Number.isFinite(value) ? value : null;
+          };
+          const burn = parseOptionalMetric(data?.alphaBurn30d?.value);
+          const buybacks = parseOptionalMetric(data?.buybacks30d?.value);
+          const hasBurnData = burn !== null;
+          const hasBuybackData = buybacks !== null;
+          if (!hasBurnData && !hasBuybackData) {
+            metrics.push({
+              indicator: "burn", status: "unknown",
+              value: { detail: "Bittensor.ai indisponible (" + String(btError).slice(0, 90) + ") · aucune mesure publique exploitable", alpha_burn_30d: null, buybacks_30d: null, coverage: "none", source_scope: "aggregate_fallback_not_chain_verified" },
+              source: "Bittensor.ai + TaoZoom / tao.eco", verified_at: null
+            });
+          } else {
+            metrics.push({
+              indicator: "burn", status: "unknown",
+              value: {
+                detail: "Source secondaire tao.eco · agrégats non assimilés à des mesures on-chain vérifiées · " +
+                  (hasBurnData ? "Burn Alpha 30j : " + burn + " α" : "Burn Alpha 30j : non publié") +
+                  " · Buybacks 30j : " + (hasBuybackData ? buybacks + " τ" : "non publiés"),
+                alpha_burn_30d: null, buybacks_30d: null,
+                fallback_metrics: { alpha_burn_30d: burn, buybacks_30d: buybacks },
+                coverage: "partial", source_scope: "aggregate_fallback_not_chain_verified",
+                missing_fields: ["alpha_burn_30d", "buyback_tao_30d", "buyback_alpha_30d", "owner_pool_buys_tao_30d", "owner_pool_buys_alpha_30d"],
+                primary_source_error: String(btError).slice(0, 180)
+              },
+              source: "TaoZoom / tao.eco · agrégat secondaire, non chain-verified",
+              verified_at: null
+            });
+          }
+        } catch (fallbackError) {
+          errors.push("SN " + netuid + " Bittensor.ai: " + String(btError).slice(0, 100) + " · fallback: " + String(fallbackError).slice(0, 80));
+          metrics.push({ indicator: "burn", status: "unknown", value: { detail: "Sources de burn/buyback indisponibles; aucune valeur assimilée à zéro", alpha_burn_30d: null, buybacks_30d: null, coverage: "unavailable" }, source: "Bittensor.ai + TaoZoom fallback", verified_at: null });
+        }
       }
     }
 
