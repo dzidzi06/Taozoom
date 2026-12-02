@@ -550,7 +550,7 @@ Deno.serve(async (req: Request) => {
           latest: ownerSeries.length ? ownerSeries[ownerSeries.length - 1] : null,
           interpretation: "owner_cut = revenu protocolaire; owner_validator_dividends = validator_take + nominator_dividend crédités au hotkey owner actuel. Ces montants ne sont jamais additionnés. Les champs recyclés restent distincts."
         },
-        source: "Bittensor.ai API v2 · /subnets/{netuid}/revenue",
+        source: "Bittensor.ai API v2 · /subnets/{netuid}?include=revenue",
         verified_at: nowIso
       });
     } catch (e) {
@@ -653,7 +653,7 @@ Deno.serve(async (req: Request) => {
           life_scoped: splitMeta.life_scoped ?? null,
           rule: "émission totale = émission participants + alpha injecté; net = émission totale - alpha brûlé - alpha recyclé. Les composantes owner, validateurs, mineurs, root et basket restent séparées."
         },
-        source: "Bittensor.ai API v2 · /subnets/{netuid}/net-emission",
+        source: "Bittensor.ai API v2 · /subnets/{netuid}?include=net_emission",
         verified_at: nowIso
       });
     } catch (e) {
@@ -710,7 +710,7 @@ Deno.serve(async (req: Request) => {
           zero_is_measured: true,
           source_fields: ["alpha_burned_30d_rao", "owner_buyback_burn_30d_tao_rao", "owner_buyback_burn_30d_alpha_rao", "owner_pool_buys_30d_tao_rao", "owner_pool_buys_30d_alpha_rao"]
         },
-        source: "Bittensor.ai API v2 · /subnets/{netuid}?include=buyback",
+        source: "Bittensor.ai API v2 · /subnets/{netuid}?include=buyback,revenue,net_emission",
         verified_at: nowIso
       });
     } catch (btError) {
