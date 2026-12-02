@@ -7,10 +7,13 @@ const corsHeaders = {
 };
 
 function freshnessLimits(indicator: string) {
-  // Collector cadence: public surface probes every 15 min; subnet metrics rotate
-  // one subnet every 2 min (~4.4 h full sweep); owner concentration is refreshed daily.
+  // Public surface probes every 15 min. The subnet collector rotates one subnet
+  // every 5 min (~11 h for 132 entries); daily chain economics stay fresh through a full sweep.
   if (indicator === "api") return { fresh: 30 * 60, aging: 2 * 60 * 60 };
   if (indicator === "owner") return { fresh: 30 * 60 * 60, aging: 48 * 60 * 60 };
+  if (["burn", "owner_economics", "emission_split"].includes(indicator)) {
+    return { fresh: 14 * 60 * 60, aging: 24 * 60 * 60 };
+  }
   return { fresh: 6 * 60 * 60, aging: 12 * 60 * 60 };
 }
 
@@ -74,6 +77,7 @@ Deno.serve(async (req: Request) => {
         basis: "verified_at; unknown/null verification is unverified",
         api: { fresh_max_minutes: 30, aging_max_hours: 2, stale_after_hours: 2 },
         subnet_metrics: { fresh_max_hours: 6, aging_max_hours: 12, stale_after_hours: 12 },
+        economics_metrics: { fresh_max_hours: 14, aging_max_hours: 24, stale_after_hours: 24 },
         owner_concentration: { refresh_target_hours: 24, fresh_max_hours: 30, aging_max_hours: 48, stale_after_hours: 48 }
       },
       freshness_summary: freshnessSummary,
