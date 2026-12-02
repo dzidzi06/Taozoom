@@ -70,7 +70,7 @@ async function load(){
   if($('count'))$('count').textContent='Mise à jour…';
   const previousCount=all.length;
   try{
-    const results=await Promise.allSettled([get('/subnets/latest'),get('/subnet-pools/latest'),get('/tao/price/latest'),get('/subnet-emissions/latest')]);
+    const results=await Promise.allSettled([get('/subnets/latest'),get('/subnet-pools/latest'),get('/tao/price/latest'),get('/subnet-emissions/latest'),loadOwnerEmissionOverview()]);
     const val=i=>results[i].status==='fulfilled'?results[i].value:null;
     const sr=val(0),pr=val(1),tr=val(2),er=val(3);
     if(sr){const next=embedded(sr).map(normSub).filter(x=>Number.isFinite(x.netuid));if(next.length)all=next.filter(x=>Number.isInteger(x.netuid)&&x.netuid>=1)}
@@ -251,6 +251,22 @@ function progressBar(value,label){
 }
 
 const taoswapSubnetCache=new Map();
+const ownerEmissionOverview=new Map();let ownerEmissionOverviewLoaded=false;
+async function loadOwnerEmissionOverview(){
+ if(ownerEmissionOverviewLoaded)return;ownerEmissionOverviewLoaded=true;
+ try{
+  const response=await fetch('https://api.taoswap.org/v2/subnets/?omit=conviction,hyperparameters',{headers:{Accept:'application/json'},cache:'no-store'});
+  if(!response.ok)throw new Error('Taoswap '+response.status);
+  const payload=await response.json();
+  const rows=embedded(payload);
+  for(const row of rows){
+   const id=Number(pick(row,['netuid','subnet_id','id']));
+   const alphaDay=numericValue(row.owner_emission_per_day),price=numericValue(row.token_price);
+   if(Number.isInteger(id)&&id>=1&&alphaDay!==null&&price!==null)ownerEmissionOverview.set(id,alphaDay*price);
+  }
+ }catch(error){ownerEmissionOverviewLoaded=false;console.warn('Owner emission overview unavailable:',error.message)}
+}
+function ownerEmissionTaoDay(id){return ownerEmissionOverview.has(Number(id))?ownerEmissionOverview.get(Number(id)):null;}
 function numericValue(value){if(value===null||value===undefined||value===''||typeof value==='boolean')return null;const n=Number(value);return Number.isFinite(n)?n:null}
 function firstValue(objects,keys){for(const obj of objects){const v=pick(obj,keys);if(v!==null&&v!==undefined&&v!=='')return v}return null}
 function externalHttpUrl(value){
