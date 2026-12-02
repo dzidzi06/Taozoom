@@ -12,6 +12,7 @@ on:
       - "src/assets/js/03-taozoom-investor-health-script.js"
       - "src/assets/css/taozoom.css"
       - "src/index.html"
+      - "supabase/functions/taozoom-collector/index.ts"
       - ".github/workflows/taozoom-health-ui-check.yml"
 
 permissions:
@@ -27,3 +28,9 @@ jobs:
         run: node --check src/assets/js/01-app.js
       - name: Validate health help JavaScript
         run: node --check src/assets/js/03-taozoom-investor-health-script.js
+      - name: Set up Deno for collector type-check
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase collector
+        run: deno check --no-lock supabase/functions/taozoom-collector/index.ts
