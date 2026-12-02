@@ -57,6 +57,7 @@ try {
   if (rows.length !== 1 || String(rows[0]?.coldkey ?? "").toLowerCase() !== ownerColdkey.toLowerCase()) {
     throw new Error("TaoMarketCap did not return the exact on-chain owner coldkey");
   }
+  console.log(JSON.stringify({ probe: "holder-row-shape", keys: Object.keys(rows[0]), row: rows[0] }, null, 2));
   const balance = Number(rows[0].balance);
   const stake = Number(rows[0].stake);
   if (!Number.isFinite(balance) || balance < 0 || !Number.isFinite(stake) || stake < 0) {
