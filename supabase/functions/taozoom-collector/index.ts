@@ -104,7 +104,8 @@ async function readOwnerLockChainState(netuid: number): Promise<any> {
       api.rpc.chain.getHeader()
     ]);
     const ownerColdkey = ownerCodec.toString();
-    if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey) || /^5C4hrSA[1-9A-HJ-NP-Za-km-z]*$/.test(ownerColdkey)) {
+    const ownerHex = ownerCodec.toHex();
+    if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey) || /^0x0{64}$/i.test(ownerHex)) {
       throw new Error("SubnetOwner on-chain absent ou invalide");
     }
     const [decayingCodec, lockEntries] = await Promise.all([
