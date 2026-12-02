@@ -441,7 +441,7 @@ Deno.serve(async (req: Request) => {
           lock_entries: chain.lockEntries,
           as_of_block: chain.block,
           ratio_basis: "Alpha verrouillée du coldkey owner / Alpha totale de cette même coldkey sur le subnet",
-          thresholds: { red_below_pct: 10, orange_min_pct: 10, orange_max_pct: 50, green_above_pct: 50 },
+          thresholds: { red_below_pct: 10, yellow_min_pct: 10, yellow_max_pct: 50, green_above_pct: 50 },
           decay_has_priority: true
         },
         source: "Subtensor on-chain · TaoMarketCap holder balance",
