@@ -2,13 +2,13 @@
  const $=id=>document.getElementById(id);
  const body=$('tz-rb-rows'),status=$('tz-rb-status');
  if(!body||!status)return;
- const endpoint='/api/data?path=',fmt=(n,d=2)=>Number.isFinite(n)?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';
+ const endpoint='/taoswap-api/',fmt=(n,d=2)=>Number.isFinite(n)?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const now=()=>Date.now(),windows={net1h:3600000,net24:86400000,net7d:604800000};
  let rows=[],sortBy='capital',lastLoaded=0,loading=false;
  const setText=(id,value)=>{const e=$(id);if(e)e.textContent=value};
  async function get(path){
-  const r=await fetch(endpoint+encodeURIComponent('taoswap/'+path),{cache:'no-store'});
+  const r=await fetch(endpoint+path,{cache:'no-store'});
   if(!r.ok)throw Error('Taoswap '+r.status);
   return r.json();
  }
