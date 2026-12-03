@@ -60,57 +60,41 @@ function ownerAlphaFromHolder(row: any): number | null {
 }
 
 
-async function readOwnerLockChainState(netuid: number): Promise<any> {
-  const { ApiPromise, WsProvider } = await import("https://esm.sh/@polkadot/api@17.0.2?bundle&target=deno");
-  const provider = new WsProvider("wss://entrypoint-finney.opentensor.ai:443");
-  let api: any = null;
-  try {
-    api = await ApiPromise.create({ provider, noInitWarn: true });
-    const query: any = api.query?.subtensorModule;
-    if (!query?.subnetOwner || !query?.ownerCutAutoLockEnabled || !query?.decayingLock || !query?.lock) {
-      throw new Error("Storage SubtensorModule requis absent du runtime");
-    }
-    const [ownerCodec, autoLockCodec, header] = await Promise.all([
-      query.subnetOwner(netuid),
-      query.ownerCutAutoLockEnabled(netuid),
-      api.rpc.chain.getHeader()
-    ]);
-    const ownerColdkey = ownerCodec.toString();
-    const ownerHex = ownerCodec.toHex();
-    if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey) || /^0x0{64}$/i.test(ownerHex)) {
-      throw new Error("SubnetOwner on-chain absent ou invalide");
-    }
-    const [decayingCodec, lockEntries] = await Promise.all([
-      query.decayingLock(ownerColdkey, netuid),
-      query.lock.entries(ownerColdkey, netuid)
-    ]);
-    // DecayingLock is Optional<bool>: an explicit false means perpetual;
-    // a missing entry means decaying by protocol default.
-    const autoLock = autoLockCodec.toJSON() === true;
-    const decaying = decayingCodec.isSome ? decayingCodec.unwrap().toJSON() !== false : true;
-    let lockedRao = 0n;
-    for (const entry of lockEntries) {
-      const state = entry[1];
-      const decoded = state?.toJSON?.() ?? state;
-      const mass = state?.lockedMass ?? decoded?.lockedMass ?? decoded?.locked_mass;
-      if (mass === undefined || mass === null) throw new Error("LockState sans locked_mass");
-      const raw = mass.toString();
-      if (!/^[0-9]+$/.test(raw)) throw new Error("locked_mass invalide");
-      lockedRao += BigInt(raw);
-    }
-    return {
-      ownerColdkey,
-      autoLock,
-      decaying,
-      lockedAlpha: Number(lockedRao) / 1e9,
-      lockedAlphaRao: lockedRao.toString(),
-      lockEntries: lockEntries.length,
-      block: header.number.toString()
-    };
-  } finally {
-    if (api) await api.disconnect().catch(() => {});
-    else await provider.disconnect().catch(() => {});
-  }
+async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<any> {
+  if (!apiKey || apiKey.length < 20) throw new Error("Clé Bittensor.ai indisponible");
+  const { data: payload } = await fetchJson(
+    "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?include=state",
+    15000,
+    { Authorization: "Bearer " + apiKey }
+  );
+  const data = payload?.data;
+  const owner = data?.state?.owner;
+  const block = payload?.meta?.at?.height ?? data?.state_height ?? null;
+  if (!owner || typeof owner !== "object") throw new Error("État owner on-chain absent de Bittensor.ai");
+  const ownerColdkey = String(owner.coldkey || "");
+  if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey)) throw new Error("SubnetOwner on-chain absent ou invalide");
+  if (typeof owner.cut_auto_lock !== "boolean") throw new Error("OwnerCutAutoLockEnabled non vérifié");
+  const parseRao = (value: any, field: string): bigint => {
+    if (value === null || value === undefined) return 0n;
+    const raw = String(value);
+    if (!/^[0-9]+$/.test(raw)) throw new Error(field + " invalide");
+    return BigInt(raw);
+  };
+  const perpetualRao = parseRao(owner.locked_alpha_rao, "locked_alpha_rao");
+  const decayingRao = parseRao(owner.decaying_locked_alpha_rao, "decaying_locked_alpha_rao");
+  const lockedRao = perpetualRao + decayingRao;
+  if (block === null || !Number.isFinite(Number(block))) throw new Error("Bloc de lecture on-chain absent");
+  return {
+    ownerColdkey,
+    autoLock: owner.cut_auto_lock,
+    decaying: decayingRao > 0n,
+    lockedAlpha: Number(lockedRao) / 1e9,
+    lockedAlphaRao: lockedRao.toString(),
+    perpetualLockedAlphaRao: perpetualRao.toString(),
+    decayingLockedAlphaRao: decayingRao.toString(),
+    lockEntries: (perpetualRao > 0n ? 1 : 0) + (decayingRao > 0n ? 1 : 0),
+    block: String(block)
+  };
 }
 
 function unknownMetric(source: string, detail: string) {
@@ -420,7 +404,7 @@ Deno.serve(async (req: Request) => {
     // Owner lock health: read the actual Subtensor storage, never infer lock mode from conviction alone.
     try {
       if (netuid === null) throw new Error("Netuid non résolu");
-      const chain = await readOwnerLockChainState(netuid);
+      const chain = await readOwnerLockChainState(netuid, bittensorApiKey);
       const ownerColdkey = chain.ownerColdkey;
 
       const holderUrl = "https://api.taomarketcap.com/public/v1/accounts/subnet-holders/" + netuid + "/?coldkey=" + encodeURIComponent(ownerColdkey) + "&limit=1&offset=0&order_by=total_alpha&sort=desc";
