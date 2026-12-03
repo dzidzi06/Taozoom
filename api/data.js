@@ -10,10 +10,10 @@ module.exports = async function handler(req,res){
    const isDirectory=p.length===1&&p[0]==='subnets';
    const isFunds=p.length===3&&p[0]==='subnets'&&/^\\d+$/.test(p[1])&&Number(p[1])>0&&p[2]==='funds';
    if(!isDirectory&&!isFunds){res.status(404).json({error:'Not found'});return;}
-   if(!process.env.BITTENSOR_AI_API_KEY){res.status(503).json({error:'Bittensor.ai API key is not configured'});return;}
+   if(!process.env.BITTENSOR_AI_API_KEY&&!process.env.BITTENSOR_AI_API_KEY_2){res.status(503).json({error:'No Bittensor.ai API key is configured'});return;}
    const allowed=isDirectory?['include','sort','order','limit','cursor']:['sort'];
    for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}
-   authHeaders.authorization='Bearer '+process.env.BITTENSOR_AI_API_KEY;
+   authHeaders.authorization='Bearer '+(process.env.BITTENSOR_AI_API_KEY||process.env.BITTENSOR_AI_API_KEY_2);
    upstream=parsed;
    cacheHeader=isFunds?'s-maxage=28800, stale-while-revalidate=3600':'s-maxage=1800, stale-while-revalidate=300';
   }else if(raw.startsWith('taoswap/')){
@@ -40,14 +40,26 @@ module.exports = async function handler(req,res){
    upstream=parsed;
   }
  }catch(e){res.status(400).json({error:'Invalid path'});return;}
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+ const keys=raw.startsWith('bittensor-ai/')?[process.env.BITTENSOR_AI_API_KEY,process.env.BITTENSOR_AI_API_KEY_2].filter(Boolean):[];
+ let response;
  try{
-  const response=await fetch(upstream.toString(),{headers:authHeaders,signal:controller.signal});
+  if(keys.length){
+   for(let i=0;i<keys.length;i++){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+    try{
+     response=await fetch(upstream.toString(),{headers:{...authHeaders,authorization:'Bearer '+keys[i]},signal:controller.signal});
+    }finally{clearTimeout(timer);}
+    if(response.status!==429||i===keys.length-1)break;
+   }
+  }else{
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+   try{response=await fetch(upstream.toString(),{headers:authHeaders,signal:controller.signal});}
+   finally{clearTimeout(timer);}
+  }
   const body=await response.text();
   res.setHeader('Content-Type',response.headers.get('content-type')||'application/json');
   res.setHeader('Cache-Control',response.ok?cacheHeader:'no-store');
   for(const name of ['retry-after','x-ratelimit-limit','x-ratelimit-remaining','x-ratelimit-reset','ratelimit']){const value=response.headers.get(name);if(value)res.setHeader(name,value);}
   res.status(response.status).send(body);
  }catch(e){res.setHeader('Cache-Control','no-store');res.status(502).json({error:'Upstream API unavailable',detail:e.name==='AbortError'?'upstream timeout':'upstream network error'});}
- finally{clearTimeout(timer);}
 };
