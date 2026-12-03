@@ -57,9 +57,10 @@ function drawAll(raw,period){
  makeChart('tm-basket-funds-chart',r,series.basketFunds,{decimals:0,zero:true});
 }
 function sum24(rows,key,period){
- const cut=Date.now()-86400000,expected=['90d','1y'].includes(period)?6:period==='all'?1:24;
- const window=rows.filter(x=>Date.parse(x.time)>=cut),vals=window.map(x=>x[key]);
- return window.length>=expected&&vals.length>=expected&&vals.every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)))?vals.reduce((s,v)=>s+Number(v),0):null;
+ if(period==='all')return null;
+ const step=['90d','1y'].includes(period)?14400000:3600000,expected=86400000/step,end=Math.floor(Date.now()/step)*step;
+ const window=rows.filter(x=>Date.parse(x.time)<end).slice(-expected),vals=window.map(x=>x[key]);
+ return window.length===expected&&vals.every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)))?vals.reduce((s,v)=>s+Number(v),0):null;
 }
 function kpis(h,rows,period){
  const last=[...rows].reverse().find(x=>x.root_stake_tao!=null||x.subnets_stake_tao!=null)||{};
