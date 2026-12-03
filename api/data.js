@@ -6,7 +6,7 @@ module.exports = async function handler(req,res){
   if(raw.startsWith('bittensor-ai/')){
    const route=raw.slice('bittensor-ai/'.length);
    const parsed=new URL('https://api.bittensor.ai/api/v2/'+route);
-   const p=parsed.pathname.split('/').filter(Boolean);
+   const p=parsed.pathname.slice('/api/v2/'.length).split('/').filter(Boolean);
    const isDirectory=p.length===1&&p[0]==='subnets';
    const isFunds=p.length===3&&p[0]==='subnets'&&/^\\d+$/.test(p[1])&&Number(p[1])>0&&p[2]==='funds';
    if(!isDirectory&&!isFunds){res.status(404).json({error:'Not found'});return;}
