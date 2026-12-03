@@ -89,8 +89,9 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
   const hotkeySubnets = hotkeyData?.subnets;
   if (!hotkeyData) throw new Error("Réponse hotkey owner absente");
   if (!Array.isArray(hotkeySubnets)) throw new Error("Section subnets hotkey absente · clés=" + Object.keys(hotkeyData).join(",").slice(0,120));
-  if (hotkeyBlock === null || hotkeyBlock === undefined || Number(hotkeyBlock) !== Number(block)) {
-    throw new Error("Bloc hotkey différent · subnet=" + String(block) + " · hotkey=" + String(hotkeyBlock));
+  const blockDelta = Math.abs(Number(hotkeyBlock) - Number(block));
+  if (hotkeyBlock === null || hotkeyBlock === undefined || !Number.isFinite(blockDelta) || blockDelta > 10) {
+    throw new Error("Blocs subnet / hotkey trop éloignés · subnet=" + String(block) + " · hotkey=" + String(hotkeyBlock));
   }
   const subnetStake = hotkeySubnets.find((row: any) => Number(row?.netuid) === netuid);
   if (!subnetStake) throw new Error("Stake du hotkey owner absent sur ce subnet");
@@ -120,6 +121,8 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
     ownerTotalAlpha: Number(totalRao) / 1e9,
     ownerTotalAlphaRao: totalRao.toString(),
     ownerTotalAlphaBasis: "TotalHotkeyAlpha · owner hotkey + nominators",
+    hotkeyBlock: String(hotkeyBlock),
+    blockDelta,
     lockEntries: (perpetualRao > 0n ? 1 : 0) + (decayingRao > 0n ? 1 : 0),
     block: String(block)
   };
