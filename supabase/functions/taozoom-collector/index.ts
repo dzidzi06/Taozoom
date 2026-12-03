@@ -82,7 +82,7 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
   // OwnerLock is attached to the owner's hotkey. Its denominator must therefore
   // be TotalHotkeyAlpha (owner + nominators), not the owner's coldkey positions.
   const hotkeyUrl = "https://api.bittensor.ai/api/v2/hotkeys/" + encodeURIComponent(ownerHotkey) +
-    "?at=" + encodeURIComponent(String(block)) + "&include=subnets";
+    "?include=subnets";
   const hotkeyResult = await fetchJson(hotkeyUrl, 15000, headers);
   const hotkeyData = hotkeyResult.data?.data;
   const hotkeyBlock = hotkeyResult.data?.meta?.at?.height;
