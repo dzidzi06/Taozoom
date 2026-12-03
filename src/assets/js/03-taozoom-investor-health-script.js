@@ -9,8 +9,8 @@
  ['Miners','Nombre de coldkeys distinctes rémunérées, pas le nombre brut de lignes miners.','Vert : plus de 100 coldkeys. Jaune : de 20 à 99. Rouge : moins de 20.'],
  ['Burn / Buyback','Burn Alpha du réseau et buyback owner mesurés séparément. Les achats bruts du pool sont affichés à part.','Vert : burn Alpha et buyback owner actifs. Jaune : un seul est actif. Rouge : les deux sont mesurés à zéro. Un achat dans le pool ne compte pas comme un burn. Gris : données indisponibles.'],
 
- ['Économie owner','Owner cut protocolaire et dividendes de validation/nominator crédités au hotkey owner, affichés séparément.','Vert : 30 jours consécutifs mesurés et récents. Jaune : couverture partielle récente. Gris : données absentes ou trop anciennes.'],
- ['Répartition des émissions','Émissions participants, injection, mineurs, validateurs, nominateurs, owner, Root, burn et recyclage suivis séparément.','Vert : fenêtres 1j, 7j et 30j complètes et récentes. Jaune : fenêtre 1j validée mais historique incomplet. Gris : couverture non vérifiée ou trop ancienne.']
+ ['Économie owner','Vérifie le cut protocolaire destiné à l’owner et les émissions supplémentaires attribuées aux UID détenus par son coldkey.','Vert : aucune émission supplémentaire détectée au-delà du cut protocolaire. Rouge : l’owner reçoit aussi des émissions de la part destinée aux participants via ses UID. Jaune : couverture partielle récente. Gris : données absentes ou trop anciennes.'],
+
  ];
  function mount(){
   document.querySelectorAll('.health-icons .health-dot[title]').forEach(e=>e.removeAttribute('title'));
