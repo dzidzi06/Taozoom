@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const fmt=(v,d=2)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('fr-FR',{maximumFractionDigits:d});
 const signed=(v,d=2)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':(Number(v)>0?'+':'')+fmt(v,d);
 const colors={blue:'#79b8ff',green:'#55d6a0',violet:'#b69cff',gold:'#e7b45b',red:'#ff7185',cyan:'#54d5df'};
-const charts={};let loaded=false,requestNo=0,activeRows=[],activePeriod='24h';
+const charts={};let loaded=false,requestNo=0,activeRows=[],activePeriod='1d';
 async function ensureChart(){if(window.Chart)return;await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js';script.onload=resolve;script.onerror=()=>reject(Error('Chart.js ne peut être chargé depuis les sources disponibles'));document.head.appendChild(script)});if(!window.Chart)throw Error('Chart.js indisponible');}
 const series={
  allocation:[['root_stake_tao','Root',colors.violet],['subnets_stake_tao','Pools subnet',colors.green],['outside_pools_tao','Hors pools',colors.gold],['available_tao','Disponible',colors.blue]],
@@ -24,9 +24,9 @@ const series={
  basketFootprint:[['basket_root_pct','NAV des baskets / stake Root',colors.gold]],
  basketFunds:[['basket_funds','Fonds Beta suivis',colors.cyan]]
 };
-const additive=new Set(['pools_from_chain_tao','pools_from_miners_tao','pools_from_owners_tao','pools_from_stakers_tao','pools_from_root_claims_tao','pools_from_protocol_tao','volume_tao','cumulative_volume_tao','net_flow_tao','stake_trades']);
+const additive=new Set(['pools_from_chain_tao','pools_from_miners_tao','pools_from_owners_tao','pools_from_stakers_tao','pools_from_root_claims_tao','pools_from_protocol_tao','volume_tao','net_flow_tao','stake_trades']);
 function dateLabel(s,full=false,period=activePeriod){const d=new Date(s);if(Number.isNaN(d.getTime()))return String(s??'');const options=full?{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}:period==='all'?{day:'2-digit',month:'2-digit'}:{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'};return d.toLocaleString('fr-FR',options)}
-function dateWindow(p){const now=new Date(),to=now.toISOString();if(p==='all')return{from:'2025-02-13T00:00:00Z',to,resolution:'day'};const hours={'6h':6,'12h':12,'24h':24,'7d':168,'30d':720};if(hours[p])return{from:new Date(now.getTime()-hours[p]*3600000).toISOString(),to,resolution:'hour'};const days=p==='90d'?90:365;return{from:new Date(now.getTime()-days*86400000).toISOString(),to,resolution:'4h'}}
+function dateWindow(p){const now=new Date(),to=now.toISOString();if(p==='all')return{from:'2025-02-13T00:00:00Z',to,resolution:'day'};const hours={'1h':1,'4h':4,'1d':24,'7d':168,'14d':336,'30d':720};if(hours[p])return{from:new Date(now.getTime()-hours[p]*3600000).toISOString(),to,resolution:'hour'};if(p==='3m')return{from:new Date(now.getTime()-90*86400000).toISOString(),to,resolution:'4h'};return{from:new Date(now.getTime()-365*86400000).toISOString(),to,resolution:'day'}}
 async function getJSON(path,params,signal){const q=new URLSearchParams(params||{});const route='taoswap/'+path+(q.size?'?'+q.toString():'');const url=PROXY+encodeURIComponent(route);const r=await fetch(url,{method:'GET',headers:{Accept:'application/json'},cache:'no-store',signal});if(!r.ok){let msg='HTTP '+r.status;try{const j=await r.json();msg=j.detail||j.message||j.error||msg}catch{}throw Error(msg)}return r.json()}
 function chartRows(rows){return rows}
 function tooltipTitle(items){const i=items?.[0]?.dataIndex;return i==null?'':dateLabel(activeRows[i]?.time,true)}
@@ -56,10 +56,9 @@ function drawAll(raw,period){
  makeChart('tm-basket-footprint-chart',r,series.basketFootprint,{percent:true,decimals:2});
  makeChart('tm-basket-funds-chart',r,series.basketFunds,{decimals:0,zero:true});
 }
-function sum24(rows,key,period){
- if(period==='all')return null;
- const expected=['90d','1y'].includes(period)?6:24,window=rows.slice(-expected),vals=window.map(x=>x[key]);
- return window.length===expected&&vals.every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)))?vals.reduce((s,v)=>s+Number(v),0):null;
+function sumPeriod(rows,key){
+ const vals=rows.map(x=>x[key]);
+ return vals.length&&vals.every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)))?vals.reduce((s,v)=>s+Number(v),0):null;
 }
 function kpis(h,rows,period){
  const last=[...rows].reverse().find(x=>x.root_stake_tao!=null||x.subnets_stake_tao!=null)||{};
@@ -69,11 +68,11 @@ function kpis(h,rows,period){
  $('tm-marketcap').textContent='Capitalisation '+(h.market_cap_usd==null?'—':'$'+fmt(h.market_cap_usd,0));
  $('tm-root').textContent=fmt(last.root_stake_tao,0)+' τ';
  $('tm-subnets').textContent=fmt(last.subnets_stake_tao,0)+' τ';
- $('tm-volume').textContent=fmt(sum24(rows,'volume_tao',period),0)+' τ';
- $('tm-netflow').textContent=signed(sum24(rows,'net_flow_tao',period),0)+' τ';
+ $('tm-volume').textContent=fmt(sumPeriod(rows,'volume_tao'),0)+' τ';
+ $('tm-netflow').textContent=signed(sumPeriod(rows,'net_flow_tao'),0)+' τ';
 }
 async function load(force=false){
- const seq=++requestNo,period=$('tz-metrics-period').value,oldText=$('tz-metrics-updated').textContent;
+ const seq=++requestNo,period=activePeriod,oldText=$('tz-metrics-updated').textContent;
  $('tz-metrics-error').style.display='none';$('tz-metrics-updated').textContent='Chargement des données Taoswap…';
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
  try{
@@ -101,6 +100,8 @@ async function load(force=false){
  }finally{clearTimeout(timeout);}
 }
 window.tzLoadTaoswapMetrics=()=>load(false);
-$('tz-metrics-period').addEventListener('change',()=>load(true));
+const periodBar=$('tz-metrics-periods');
+function setPeriod(period){activePeriod=period;periodBar?.querySelectorAll('[data-period]').forEach(button=>{const active=button.dataset.period===period;button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',active?'true':'false')});load(true)}
+periodBar?.addEventListener('click',event=>{const button=event.target.closest('[data-period]');if(button&&!button.disabled&&button.dataset.period!==activePeriod)setPeriod(button.dataset.period)});
 $('tz-metrics-refresh').addEventListener('click',()=>load(true));
 })();
