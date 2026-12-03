@@ -355,7 +355,7 @@ Deno.serve(async (req: Request) => {
     try {
       const match = String(subnet.repo || "").match(/^https?:\/\/github\.com\/([^/]+)\/([^/#?]+)/i);
       if (!match) {
-        metrics.push({ indicator: "github", status: "unknown", value: { detail: "Dépôt GitHub officiel non identifié" }, source: "GitHub API", verified_at: null });
+        metrics.push({ indicator: "github", status: "red", value: { detail: "Aucun dépôt GitHub officiel communiqué dans les fiches publiques vérifiées (Bittensor.ai, Tao.com, TaoMarketCap et profil metagraph)" }, source: "Répertoires publics · identité subnet", verified_at: nowIso });
       } else {
         const countCommits = async (days: number): Promise<number> => {
           const since = new Date(now.getTime() - days * 86400000).toISOString();
@@ -863,8 +863,9 @@ Deno.serve(async (req: Request) => {
         thresholds:{red:0,yellow_min:1,yellow_max:3,green_min:4}
       },source:"Taosis RSS · catégorie official · auteur exact",verified_at:complete?nowIso:null});
     }catch(e){
-      if(!String(e).includes("aucun compte X officiel attribuable"))errors.push("SN "+netuid+" X RSS: "+String(e).slice(0,120));
-      metrics.push({indicator:"x",status:"unknown",value:{detail:"Compte ou flux X non attribuable sur 30 jours · "+String(e).slice(0,90),account_verified:false,account_url:null,window_days:30},source:"Taosis public RSS · X",verified_at:null});
+      const noOfficialAccount=String(e).includes("aucun compte X officiel attribuable");
+      if(!noOfficialAccount)errors.push("SN "+netuid+" X RSS: "+String(e).slice(0,120));
+      metrics.push({indicator:"x",status:noOfficialAccount?"red":"unknown",value:{detail:noOfficialAccount?"Aucun compte X officiel communiqué dans les fiches publiques vérifiées ni attribuable dans le flux Taosis":"Compte ou flux X non vérifiable actuellement · "+String(e).slice(0,90),account_verified:false,account_url:null,window_days:30,absence_confirmed:noOfficialAccount},source:"Répertoires publics + Taosis RSS · X",verified_at:noOfficialAccount?nowIso:null});
     }
     const oldRows = await db("taozoom_health_current?netuid=eq." + netuid + "&select=indicator,status,value,source,observed_at,verified_at");
     const oldByIndicator = new Map((oldRows || []).map((r: any) => [r.indicator, r]));
