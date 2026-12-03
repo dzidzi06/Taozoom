@@ -87,9 +87,10 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
   const hotkeyData = hotkeyResult.data?.data;
   const hotkeyBlock = hotkeyResult.data?.meta?.at?.height;
   const hotkeySubnets = hotkeyData?.subnets;
-  if (!hotkeyData || !Array.isArray(hotkeySubnets) || hotkeyBlock === null || hotkeyBlock === undefined ||
-      Number(hotkeyBlock) !== Number(block)) {
-    throw new Error("Stake du hotkey owner absent ou non aligné au bloc subnet");
+  if (!hotkeyData) throw new Error("Réponse hotkey owner absente");
+  if (!Array.isArray(hotkeySubnets)) throw new Error("Section subnets hotkey absente · clés=" + Object.keys(hotkeyData).join(",").slice(0,120));
+  if (hotkeyBlock === null || hotkeyBlock === undefined || Number(hotkeyBlock) !== Number(block)) {
+    throw new Error("Bloc hotkey différent · subnet=" + String(block) + " · hotkey=" + String(hotkeyBlock));
   }
   const subnetStake = hotkeySubnets.find((row: any) => Number(row?.netuid) === netuid);
   if (!subnetStake) throw new Error("Stake du hotkey owner absent sur ce subnet");
