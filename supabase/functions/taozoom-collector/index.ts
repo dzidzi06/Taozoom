@@ -602,13 +602,35 @@ Deno.serve(async (req: Request) => {
       const ownerColdkey = ownerPayload.owner_coldkey ?? null;
       const blindSpots = Array.isArray(ownerPayload.blind_spots) ? ownerPayload.blind_spots : [];
       const latestOwnerPoint = ownerPoints[0] ?? null;
+      // The protocol owner cut is the intended owner allocation. Emission paid to
+      // UIDs held by the owner's coldkey is an additional capture from participant
+      // emissions (validator/miner leg), and is flagged red per the health rule.
+      const ownerUidAlpha30d = ownerPoints.reduce((sum: number, point: any) => {
+        const amount = Number(point?.owner_uid_alpha ?? 0);
+        return sum + (Number.isFinite(amount) && amount > 0 ? amount : 0);
+      }, 0);
+      const ownerAttributedShare30d = ownerPoints.reduce((sum: number, point: any) => {
+        const share = Number(point?.owner_attributed_share ?? 0);
+        return sum + (Number.isFinite(share) && share > 0 ? share : 0);
+      }, 0);
+      const ownerExtraEmissionDetected = ownerUidAlpha30d > 1e-12 || ownerAttributedShare30d > 1e-12;
+      const ownerCutAlpha30d = ownerPoints.reduce((sum: number, point: any) => {
+        const amount = Number(point?.owner_cut_alpha ?? 0);
+        return sum + (Number.isFinite(amount) && amount > 0 ? amount : 0);
+      }, 0);
       metrics.push({
         indicator: "owner_economics",
-        status: ownerPointCount > 0 ? "green" : "unknown",
+        status: ownerExtraEmissionDetected ? "red" : ownerPointCount > 0 ? "green" : "unknown",
         value: {
-          detail: ownerPointCount > 0
-            ? ownerPointCount + " point(s) d'émission owner sur 30 jours · cut protocole et émissions sur UID owner séparés"
-            : "Aucun historique d'émission owner mesuré sur cette fenêtre",
+          detail: ownerExtraEmissionDetected
+            ? "ALERTE : émission supplémentaire attribuée à des UID détenus par l'owner, en plus de son cut protocolaire"
+            : ownerPointCount > 0
+              ? ownerPointCount + " point(s) mesuré(s) · aucune émission supplémentaire détectée sur les UID détenus par l'owner"
+              : "Aucun historique d'émission owner mesuré sur cette fenêtre",
+          owner_extra_emission_detected: ownerExtraEmissionDetected,
+          owner_extra_emission_alpha_30d: ownerUidAlpha30d,
+          owner_extra_emission_share_sum_30d: ownerAttributedShare30d,
+          owner_protocol_cut_alpha_30d: ownerCutAlpha30d,
           window: ownerPayload.window ?? "30d",
           point_count: ownerPointCount,
           owner_coldkey: ownerColdkey,
