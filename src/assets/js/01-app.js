@@ -100,6 +100,14 @@ function emissionFields(e){if(!e)return {tao:null,share:null};return {tao:metric
 function updateBreadth(){const up=all.filter(x=>x.change24>0).length,down=all.filter(x=>x.change24<0).length,positive=all.filter(x=>volumeData(x.netuid).net>0).length,negative=all.filter(x=>volumeData(x.netuid).net<0).length;$('breadthup').textContent=up;$('breadthdown').textContent=down;$('breadthin').textContent=positive;$('breadthout').textContent=negative;}
 const subnetHealth=new Map();
 const sharedHealth=new Map();let sharedHealthLoading=false;
+function normalizeOwnerEconomicsRow(row){
+ if(row?.indicator!=="owner_economics"||!row.value||typeof row.value!=="object")return row;
+ const points=Array.isArray(row.value.points)?row.value.points:[];
+ const extraAlpha=points.reduce((sum,p)=>{const n=Number(p?.owner_uid_alpha??0);return sum+(Number.isFinite(n)&&n>0?n:0)},0);
+ const extraShare=points.reduce((sum,p)=>{const n=Number(p?.owner_attributed_share??0);return sum+(Number.isFinite(n)&&n>0?n:0)},0);
+ if(extraAlpha<=1e-12&&extraShare<=1e-12)return row;
+ return {...row,status:"red",value:{...row.value,owner_extra_emission_detected:true,owner_extra_emission_alpha_30d:extraAlpha,owner_extra_emission_share_sum_30d:extraShare,detail:"ALERTE : émission supplémentaire attribuée à des UID détenus par l'owner, en plus de son cut protocolaire"}};
+}
 async function loadSharedHealth(){
  if(sharedHealthLoading)return;sharedHealthLoading=true;
  try{
@@ -107,7 +115,8 @@ async function loadSharedHealth(){
   if(!response.ok)throw new Error('shared health unavailable');
   const payload=await response.json();const next=new Map();
   const statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};
-  for(const row of (payload.data||[])){
+  for(const rawRow of (payload.data||[])){
+   const row=normalizeOwnerEconomicsRow(rawRow);
    const id=Number(row.netuid);if(!Number.isInteger(id))continue;
    const items=next.get(id)||{};
    const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();
@@ -123,7 +132,7 @@ async function loadSharedHealth(){
   if(next.size)render();
  }catch(e){}finally{sharedHealthLoading=false}
 }
-async function loadSubnetHealth(id){const current=sharedHealth.get(Number(id))||{};if(current.github?.value&&Number.isFinite(Number(current.github.value.commits_30d)))return current.github;try{const response=await fetch('/api/health?netuid='+encodeURIComponent(id),{headers:{accept:'application/json'},cache:'no-store'});if(!response.ok)throw new Error('Health API '+response.status);const payload=await response.json(),items={...current},statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};for(const row of payload.data||[]){if(Number(row.netuid)!==Number(id))continue;const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();items[row.indicator]={status:statusMap[row.status]||'unknown',detail:row.value?.detail||'',at,source:row.source||'',value:row.value||null,freshness:row.freshness||'unverified',age_seconds:row.age_seconds??null}}sharedHealth.set(Number(id),items);return items.github||null}catch(error){console.warn('Subnet health unavailable for SN'+id,error.message);return current.github||null}}
+async function loadSubnetHealth(id){const current=sharedHealth.get(Number(id))||{};if(current.github?.value&&Number.isFinite(Number(current.github.value.commits_30d)))return current.github;try{const response=await fetch('/api/health?netuid='+encodeURIComponent(id),{headers:{accept:'application/json'},cache:'no-store'});if(!response.ok)throw new Error('Health API '+response.status);const payload=await response.json(),items={...current},statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};for(const rawRow of payload.data||[]){const row=normalizeOwnerEconomicsRow(rawRow);if(Number(row.netuid)!==Number(id))continue;const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();items[row.indicator]={status:statusMap[row.status]||'unknown',detail:row.value?.detail||'',at,source:row.source||'',value:row.value||null,freshness:row.freshness||'unverified',age_seconds:row.age_seconds??null}}sharedHealth.set(Number(id),items);return items.github||null}catch(error){console.warn('Subnet health unavailable for SN'+id,error.message);return current.github||null}}
 function readSubnetHealth(id){
  let local={};
  try{const x=JSON.parse(localStorage.getItem('taozoom:health:'+id)||'null');if(x&&Date.now()-x.savedAt<=7*86400000)local=x.items||{}}catch(e){}
