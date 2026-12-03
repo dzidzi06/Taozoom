@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const fmt=(v,d=2)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('fr-FR',{maximumFractionDigits:d});
 const signed=(v,d=2)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':(Number(v)>0?'+':'')+fmt(v,d);
 const colors={blue:'#79b8ff',green:'#55d6a0',violet:'#b69cff',gold:'#e7b45b',red:'#ff7185',cyan:'#54d5df'};
-const charts={};let loaded=false,requestNo=0,activeRows=[];
+const charts={};let loaded=false,requestNo=0,activeRows=[],activePeriod='24h';
 async function ensureChart(){if(window.Chart)return;await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js';script.onload=resolve;script.onerror=()=>reject(Error('Chart.js ne peut être chargé depuis les sources disponibles'));document.head.appendChild(script)});if(!window.Chart)throw Error('Chart.js indisponible');}
 const series={
  allocation:[['root_stake_tao','Root',colors.violet],['subnets_stake_tao','Pools subnet',colors.green],['outside_pools_tao','Hors pools',colors.gold],['available_tao','Disponible',colors.blue]],
@@ -25,7 +25,7 @@ const series={
  basketFunds:[['basket_funds','Fonds Beta suivis',colors.cyan]]
 };
 const additive=new Set(['pools_from_chain_tao','pools_from_miners_tao','pools_from_owners_tao','pools_from_stakers_tao','pools_from_root_claims_tao','pools_from_protocol_tao','volume_tao','cumulative_volume_tao','net_flow_tao','stake_trades']);
-function dateLabel(s,full=false){const d=new Date(s);if(Number.isNaN(d.getTime()))return String(s??'');return d.toLocaleString('fr-FR',full?{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}:{day:'2-digit',month:'2-digit'})}
+function dateLabel(s,full=false,period=activePeriod){const d=new Date(s);if(Number.isNaN(d.getTime()))return String(s??'');const options=full?{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}:period==='all'?{day:'2-digit',month:'2-digit'}:{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'};return d.toLocaleString('fr-FR',options)}
 function dateWindow(p){const now=new Date(),to=now.toISOString();if(p==='all')return{from:'2025-02-13T00:00:00Z',to,resolution:'day'};const hours={'6h':6,'12h':12,'24h':24,'7d':168,'30d':720};if(hours[p])return{from:new Date(now.getTime()-hours[p]*3600000).toISOString(),to,resolution:'hour'};const days=p==='90d'?90:365;return{from:new Date(now.getTime()-days*86400000).toISOString(),to,resolution:'4h'}}
 async function getJSON(path,params,signal){const q=new URLSearchParams(params||{});const route='taoswap/'+path+(q.size?'?'+q.toString():'');const url=PROXY+encodeURIComponent(route);const r=await fetch(url,{method:'GET',headers:{Accept:'application/json'},cache:'no-store',signal});if(!r.ok){let msg='HTTP '+r.status;try{const j=await r.json();msg=j.detail||j.message||j.error||msg}catch{}throw Error(msg)}return r.json()}
 function chartRows(rows){return rows}
@@ -37,7 +37,7 @@ charts[id]=new Chart(cv.getContext('2d'),{type:opts.type||'line',data:{labels,da
 }
 
 function drawAll(raw,period){
- const r=chartRows(raw);activeRows=r;
+ const r=chartRows(raw);activeRows=r;activePeriod=period;
  makeChart('tm-allocation-chart',r,series.allocation,{decimals:0,unit:'τ'});
  makeChart('tm-flows-chart',r,series.flows,{type:'bar',zero:true,decimals:1,unit:'τ'});
  makeChart('tm-volume-chart',r,[['volume_tao','Volume échangé',colors.blue],['net_flow_tao','Flux net',colors.green]],{type:'line',zero:true,decimals:1,unit:'τ',dual:true});
@@ -58,8 +58,7 @@ function drawAll(raw,period){
 }
 function sum24(rows,key,period){
  if(period==='all')return null;
- const step=['90d','1y'].includes(period)?14400000:3600000,expected=86400000/step,end=Math.floor(Date.now()/step)*step;
- const window=rows.filter(x=>Date.parse(x.time)<end).slice(-expected),vals=window.map(x=>x[key]);
+ const expected=['90d','1y'].includes(period)?6:24,window=rows.slice(-expected),vals=window.map(x=>x[key]);
  return window.length===expected&&vals.every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)))?vals.reduce((s,v)=>s+Number(v),0):null;
 }
 function kpis(h,rows,period){
