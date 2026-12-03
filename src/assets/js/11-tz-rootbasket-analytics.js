@@ -1,8 +1,8 @@
 (()=>{
  const $=id=>document.getElementById(id),body=$('tz-rb-rows'),status=$('tz-rb-status');
  if(!body||!status)return;
- const endpoint='/api/data?path=',cacheKey='tz-root-basket-btai-v1',ttl=8*60*60*1000,requestGap=7500;
- let lastRequestAt=0;
+ const endpoint='/api/data?path=',cacheKey='tz-root-basket-btai-v1',ttl=8*60*60*1000,requestGap=3300;
+ let lastRequestAt=0,nextKeySlot=0;
  const fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const setText=(id,v)=>{const e=$(id);if(e)e.textContent=v};
@@ -13,10 +13,11 @@
  window.tzRootFundsBySubnet=window.tzRootFundsBySubnet||{};
  for(const [id,x] of Object.entries(cache)){if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};}
  async function get(path){
+  const slot=nextKeySlot;nextKeySlot=1-nextKeySlot;
   const elapsed=Date.now()-lastRequestAt;
   if(lastRequestAt&&elapsed<requestGap)await wait(requestGap-elapsed);
   lastRequestAt=Date.now();
-  const r=await fetch(endpoint+encodeURIComponent('bittensor-ai/'+path),{headers:{Accept:'application/json'},cache:'default'});
+  const r=await fetch(endpoint+encodeURIComponent('bittensor-ai/'+path+(path.includes('?')?'&':'?')+'key_slot='+slot),{headers:{Accept:'application/json'},cache:'default'});
   const j=await r.json().catch(()=>({}));
   if(!r.ok){const e=Error(j.detail||j.title||j.error||j.code||('HTTP '+r.status));e.apiCode=j.code||(r.status===429?'RATE_LIMITED':'');e.retryAfter=Number(j.retry_after_s||r.headers.get('retry-after')||0);throw e;}
   if(j&&j.error)throw Error(j.error);return j;
@@ -56,7 +57,7 @@
    const stale=ids.filter(id=>force||!fresh.has(id));
    render();
    if(!stale.length){complete=rows.length===ids.length;render();status.textContent='Données Bittensor.ai en cache · '+rows.length+'/'+ids.length+' subnets · actualisation possible après expiration du cache.';return;}
-   status.textContent='Positions Bittensor.ai : '+rows.length+'/'+ids.length+' subnets déjà disponibles. Actualisation séquentielle (1 requête toutes les 7,5 secondes) pour respecter le quota de 10/minute.';
+   status.textContent='Positions Bittensor.ai : '+rows.length+'/'+ids.length+' subnets déjà disponibles. Actualisation séquentielle avec alternance des deux clés API pour accélérer le chargement tout en respectant le quota de chacune.';
    for(let i=0;i<stale.length;i++){
     const id=stale[i];let row=null;
     for(let attempt=0;attempt<2;attempt++){
