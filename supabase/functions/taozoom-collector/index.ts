@@ -60,8 +60,57 @@ function ownerAlphaFromHolder(row: any): number | null {
 }
 
 
-async function readOwnerLockChainState(_netuid: number): Promise<any> {
-  throw new Error("Lecture on-chain owner lock temporairement indisponible");
+async function readOwnerLockChainState(netuid: number): Promise<any> {
+  const { ApiPromise, WsProvider } = await import("https://esm.sh/@polkadot/api@17.0.2?bundle&target=deno");
+  const provider = new WsProvider("wss://entrypoint-finney.opentensor.ai:443");
+  let api: any = null;
+  try {
+    api = await ApiPromise.create({ provider, noInitWarn: true });
+    const query: any = api.query?.subtensorModule;
+    if (!query?.subnetOwner || !query?.ownerCutAutoLockEnabled || !query?.decayingLock || !query?.lock) {
+      throw new Error("Storage SubtensorModule requis absent du runtime");
+    }
+    const [ownerCodec, autoLockCodec, header] = await Promise.all([
+      query.subnetOwner(netuid),
+      query.ownerCutAutoLockEnabled(netuid),
+      api.rpc.chain.getHeader()
+    ]);
+    const ownerColdkey = ownerCodec.toString();
+    const ownerHex = ownerCodec.toHex();
+    if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey) || /^0x0{64}$/i.test(ownerHex)) {
+      throw new Error("SubnetOwner on-chain absent ou invalide");
+    }
+    const [decayingCodec, lockEntries] = await Promise.all([
+      query.decayingLock(ownerColdkey, netuid),
+      query.lock.entries(ownerColdkey, netuid)
+    ]);
+    // DecayingLock is Optional<bool>: an explicit false means perpetual;
+    // a missing entry means decaying by protocol default.
+    const autoLock = autoLockCodec.toJSON() === true;
+    const decaying = decayingCodec.isSome ? decayingCodec.unwrap().toJSON() !== false : true;
+    let lockedRao = 0n;
+    for (const entry of lockEntries) {
+      const state = entry[1];
+      const decoded = state?.toJSON?.() ?? state;
+      const mass = state?.lockedMass ?? decoded?.lockedMass ?? decoded?.locked_mass;
+      if (mass === undefined || mass === null) throw new Error("LockState sans locked_mass");
+      const raw = mass.toString();
+      if (!/^[0-9]+$/.test(raw)) throw new Error("locked_mass invalide");
+      lockedRao += BigInt(raw);
+    }
+    return {
+      ownerColdkey,
+      autoLock,
+      decaying,
+      lockedAlpha: Number(lockedRao) / 1e9,
+      lockedAlphaRao: lockedRao.toString(),
+      lockEntries: lockEntries.length,
+      block: header.number.toString()
+    };
+  } finally {
+    if (api) await api.disconnect().catch(() => {});
+    else await provider.disconnect().catch(() => {});
+  }
 }
 
 function unknownMetric(source: string, detail: string) {
