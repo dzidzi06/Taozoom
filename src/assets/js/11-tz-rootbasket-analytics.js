@@ -8,7 +8,9 @@
  let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,failed=0,loaded=0,totalSubnets=0;
  const readCache=()=>{try{return JSON.parse(localStorage.getItem(cacheKey)||'{}')}catch{return {}}};
  const writeCache=v=>{try{localStorage.setItem(cacheKey,JSON.stringify(v))}catch{}};
- let cache=readCache();\n window.tzRootFundsBySubnet=window.tzRootFundsBySubnet||{};\n for(const [id,x] of Object.entries(cache)){if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};}
+ let cache=readCache();
+ window.tzRootFundsBySubnet=window.tzRootFundsBySubnet||{};
+ for(const [id,x] of Object.entries(cache)){if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};}
  async function get(path){
   const r=await fetch(endpoint+encodeURIComponent('bittensor-ai/'+path),{headers:{Accept:'application/json'},cache:'default'});
   const j=await r.json().catch(()=>({}));
