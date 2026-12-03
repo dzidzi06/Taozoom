@@ -70,7 +70,7 @@
    const f=r.flows||{};
    const cell=k=>r.flowError?'—':(f[k]?.accum??0)+' / '+(f[k]?.active??0);
    const net=k=>r.flowError?'—':(Number.isFinite(f[k]?.net)?(f[k].net>0?'+':'')+fmt(f[k].net,3)+' τ':'—');
-   return '<tr><td>'+(i+1)+'</td><td><b>SN'+r.netuid+'</b><div class="small">'+esc(r.name||'Subnet')+'</div></td><td>'+fmt(r.capital,2)+' τ</td><td>'+fmt(r.funds,0)+'</td><td>'+fmt(r.share,2)+' %</td><td>'+cell('net1h')+'</td><td>'+net('net1h')+'</td><td>'+cell('net24')+'</td><td>'+net('net24')+'</td><td>'+cell('net7d')+'</td><td>'+net('net7d')+'</td></tr>';
+   return '<tr><td>'+(i+1)+'</td><td><b>SN'+r.netuid+'</b><div class="small">'+esc(r.name||'Subnet')+'</div></td><td>'+(Number.isFinite(r.capital)?fmt(r.capital,2)+' τ':'—')+'</td><td>'+fmt(r.funds,0)+'</td><td>'+(Number.isFinite(r.share)?fmt(r.share,2)+' %':'—')+'</td><td>'+cell('net1h')+'</td><td>'+net('net1h')+'</td><td>'+cell('net24')+'</td><td>'+net('net24')+'</td><td>'+cell('net7d')+'</td><td>'+net('net7d')+'</td></tr>';
   }).join('')||'<tr><td colspan="11">Aucune position Beta disponible dans la réponse de Taoswap.</td></tr>';
   const totalFunds=rows.reduce((m,r)=>Math.max(m,r.funds||0),0);
   setText('tz-rb-subnets',fmt(rows.length,0));
@@ -107,12 +107,12 @@
    const meta=subnets.meta||{};
    rows=subRows.filter(x=>Number(x.netuid)>0).map(x=>{
     const f=aggregate(events,Number(x.netuid));
-    return {netuid:Number(x.netuid),name:x.subnet_name||x.symbol||'',capital:Number(x.realizable_tao),funds:Number(x.funds),share:Number(x.nav_pct),flows:f,flowError:failed>0};
+    return {netuid:Number(x.netuid),name:x.subnet_name||x.symbol||'',capital:x.realizable_tao==null?NaN:Number(x.realizable_tao),funds:x.funds==null?0:Number(x.funds),share:x.nav_pct==null?NaN:Number(x.nav_pct),flows:f,flowError:failed>0};
    });
    setText('tz-rb-validators',fmt(totalFunds,0));
    setText('tz-rb-updated',new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
    setText('tz-updated','Taoswap · bloc '+(meta.as_of_block??'—'));
-   const totalNav=Number(meta.total_nav_tao);
+   const totalNav=meta.total_nav_tao==null?NaN:Number(meta.total_nav_tao);
    if(Number.isFinite(totalNav))setText('tz-rb-capital',fmt(totalNav,2)+' τ');
    const missing=failed>0||partial;
    status.textContent='Source : Taoswap Beta Baskets · '+funds.length+'/'+totalFunds+' fonds chargés · '+selected.length+'/'+active.length+' fonds avec rééquilibrages interrogés · '+events.length+' mouvements lus'+(missing?' · couverture partielle : certains flux peuvent manquer.':' · couverture complète sur les fonds retournés.');
