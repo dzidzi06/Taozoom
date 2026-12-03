@@ -327,12 +327,13 @@ Deno.serve(async (req: Request) => {
       const degradedCount = known.filter((row: any) => String(row.status).toLowerCase() === "degraded").length;
       const failedCount = known.filter((row: any) => String(row.status).toLowerCase() === "failed").length;
       const kinds = [...new Set(surfaces.map((row: any) => String(row?.kind || "surface inconnue")))];
-      const status = !known.length ? "unknown" : failedCount === known.length ? "red" : (degradedCount || failedCount) ? "yellow" : "green";
+      const noPublicSurface = surfaces.length === 0;
+      const status = noPublicSurface ? "red" : !known.length ? "unknown" : failedCount === known.length ? "red" : (degradedCount || failedCount) ? "yellow" : "green";
       metrics.push({
         indicator: "api",
         status,
         value: {
-          detail: !known.length ? "Aucune interface publique vérifiée dans le registre" :
+          detail: noPublicSurface ? "Aucune interface publique déclarée et suivie dans le registre contrôlé" : !known.length ? "Interfaces déclarées mais état non vérifiable" :
             okCount + " interface(s) OK · " + degradedCount + " dégradée(s) · " + failedCount + " en échec",
           surfaces_total: surfaces.length,
           surfaces_verified: known.length,
