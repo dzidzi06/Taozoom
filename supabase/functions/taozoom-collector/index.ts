@@ -62,37 +62,58 @@ function ownerAlphaFromHolder(row: any): number | null {
 
 async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<any> {
   if (!apiKey || apiKey.length < 20) throw new Error("Clé Bittensor.ai indisponible");
-  const { data: payload } = await fetchJson(
+  const subnetResult = await fetchJson(
     "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?include=state",
     15000,
     { Authorization: "Bearer " + apiKey }
   );
-  const data = payload?.data;
-  const owner = data?.state?.owner;
-  const block = payload?.meta?.at?.height ?? data?.state_height ?? null;
+  const subnetData = subnetResult.data?.data;
+  const owner = subnetData?.state?.owner;
+  const subnetBlock = subnetResult.data?.meta?.at?.height ?? null;
   if (!owner || typeof owner !== "object") throw new Error("État owner on-chain absent de Bittensor.ai");
   const ownerColdkey = String(owner.coldkey || "");
   if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey)) throw new Error("SubnetOwner on-chain absent ou invalide");
   if (typeof owner.cut_auto_lock !== "boolean") throw new Error("OwnerCutAutoLockEnabled non vérifié");
-  const parseRao = (value: any, field: string): bigint => {
-    if (value === null || value === undefined) return 0n;
-    const raw = String(value);
-    if (!/^[0-9]+$/.test(raw)) throw new Error(field + " invalide");
-    return BigInt(raw);
-  };
-  const perpetualRao = parseRao(owner.locked_alpha_rao, "locked_alpha_rao");
-  const decayingRao = parseRao(owner.decaying_locked_alpha_rao, "decaying_locked_alpha_rao");
-  const lockedRao = perpetualRao + decayingRao;
+
+  const accountResult = await fetchJson(
+    "https://api.bittensor.ai/api/v2/accounts/" + encodeURIComponent(ownerColdkey) + "?include=positions",
+    15000,
+    { Authorization: "Bearer " + apiKey }
+  );
+  const account = accountResult.data?.data;
+  if (!account || account.locks_known !== true || !Array.isArray(account.positions) || !Array.isArray(account.subnet_locks)) {
+    throw new Error("Positions ou conviction locks owner non vérifiables");
+  }
+  const positions = account.positions.filter((row: any) => Number(row?.netuid) === netuid);
+  let totalRao = 0n;
+  for (const position of positions) {
+    const raw = String(position?.alpha_rao ?? "");
+    if (!/^[0-9]+$/.test(raw)) throw new Error("Position Alpha owner invalide");
+    totalRao += BigInt(raw);
+  }
+  const lock = account.subnet_locks.find((row: any) => Number(row?.netuid) === netuid) || null;
+  let lockedRao = 0n;
+  if (lock) {
+    const raw = String(lock.locked_alpha_rao ?? "");
+    if (!/^[0-9]+$/.test(raw)) throw new Error("Conviction lock Alpha invalide");
+    lockedRao = BigInt(raw);
+    const lockTotal = String(lock.subnet_alpha_rao ?? "");
+    if (!/^[0-9]+$/.test(lockTotal)) throw new Error("Total Alpha du subnet non vérifié dans le lock");
+    if (BigInt(lockTotal) !== totalRao) throw new Error("Désaccord entre total Alpha positions et subnet_locks");
+  }
+  const block = accountResult.data?.meta?.at?.height ?? subnetBlock;
   if (block === null || !Number.isFinite(Number(block))) throw new Error("Bloc de lecture on-chain absent");
   return {
     ownerColdkey,
     autoLock: owner.cut_auto_lock,
-    decaying: decayingRao > 0n,
+    decaying: Boolean(lock && lock.perpetual === false && lockedRao > 0n),
     lockedAlpha: Number(lockedRao) / 1e9,
     lockedAlphaRao: lockedRao.toString(),
-    perpetualLockedAlphaRao: perpetualRao.toString(),
-    decayingLockedAlphaRao: decayingRao.toString(),
-    lockEntries: (perpetualRao > 0n ? 1 : 0) + (decayingRao > 0n ? 1 : 0),
+    perpetualLockedAlphaRao: lock?.perpetual === true ? lockedRao.toString() : "0",
+    decayingLockedAlphaRao: lock?.perpetual === false ? lockedRao.toString() : "0",
+    ownerTotalAlpha: Number(totalRao) / 1e9,
+    ownerTotalAlphaRao: totalRao.toString(),
+    lockEntries: lock ? 1 : 0,
     block: String(block)
   };
 }
@@ -407,16 +428,8 @@ Deno.serve(async (req: Request) => {
       const chain = await readOwnerLockChainState(netuid, bittensorApiKey);
       const ownerColdkey = chain.ownerColdkey;
 
-      const holderUrl = "https://api.taomarketcap.com/public/v1/accounts/subnet-holders/" + netuid + "/?coldkey=" + encodeURIComponent(ownerColdkey) + "&limit=1&offset=0&order_by=total_alpha&sort=desc";
-      const holderResponse = await fetchJson(holderUrl, 12000);
-      const holderRows = Array.isArray(holderResponse.data?.results) ? holderResponse.data.results
-        : Array.isArray(holderResponse.data?.data?.results) ? holderResponse.data.data.results
-        : Array.isArray(holderResponse.data?.data) ? holderResponse.data.data
-        : Array.isArray(holderResponse.data?.holders) ? holderResponse.data.holders : [];
-      if (holderRows.length !== 1 || String(holderRows[0]?.coldkey || "").toLowerCase() !== ownerColdkey.toLowerCase()) {
-        throw new Error("Position Alpha de la coldkey owner non confirmée");
-      }
-      const ownerTotalAlpha = ownerAlphaFromHolder(holderRows[0]);
+      const ownerTotalAlpha = chain.ownerTotalAlpha;
+      if (!Number.isFinite(ownerTotalAlpha) || ownerTotalAlpha <= 0) throw new Error("Alpha totale owner absente ou nulle");
       const classified = classifyOwnerLockHealth({
         autoLock: chain.autoLock,
         decaying: chain.decaying,
@@ -447,7 +460,7 @@ Deno.serve(async (req: Request) => {
           thresholds: { red_below_pct: 10, yellow_min_pct: 10, yellow_max_pct: 50, green_above_pct: 50 },
           decay_has_priority: true
         },
-        source: "Bittensor.ai · Subtensor on-chain + TaoMarketCap holder balance",
+        source: "Bittensor.ai · Subtensor on-chain · account positions + subnet locks",
         verified_at: nowIso
       });
     } catch (e) {
