@@ -71,12 +71,21 @@ function kpis(h,rows,period){
  $('tm-volume').textContent=fmt(sumPeriod(rows,'volume_tao'),0)+' τ';
  $('tm-netflow').textContent=signed(sumPeriod(rows,'net_flow_tao'),0)+' τ';
 }
+function renderFallback(rows){
+ let box=$('tz-metrics-data-fallback');
+ if(!box){box=document.createElement('div');box.id='tz-metrics-data-fallback';box.className='tz-metrics-fallback';$('tz-metrics-error').after(box)}
+ const cols=[['time','Snapshot'],['tao_price_usd','TAO / USD'],['volume_tao','Volume τ'],['net_flow_tao','Flux net τ'],['root_stake_tao','Root τ'],['subnets_stake_tao','Pools τ'],['median_alpha_price','Prix médian α'],['priced_subnets','Subnets actifs'],['basket_nav_tao','NAV baskets τ']];
+ const head=cols.map(x=>'<th>'+x[1]+'</th>').join('');
+ const body=rows.slice(-24).reverse().map(row=>{const cells=cols.map(([key])=>'<td>'+(key==='time'?dateLabel(row[key],true):fmt(row[key],key==='median_alpha_price'?7:2))+'</td>').join('');return '<tr>'+cells+'</tr>'}).join('');
+ box.innerHTML='<div class="tz-metrics-card-head"><div><h3>Données réseau brutes</h3><p>Snapshots Taoswap reçus — affichage de secours si les graphiques ne peuvent pas être initialisés</p></div><span>'+rows.length+' points</span></div><div style="overflow-x:auto"><table class="tz-table"><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>';
+ box.style.display='block';
+}
 async function load(force=false){
  const seq=++requestNo,period=activePeriod,oldText=$('tz-metrics-updated').textContent;
  $('tz-metrics-error').style.display='none';$('tz-metrics-updated').textContent='Chargement des données Taoswap…';
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
  try{
-  await ensureChart();const w=dateWindow(period);
+  const w=dateWindow(period);
   const [h,d]=await Promise.all([
    getJSON('network-metrics/',{},controller.signal),
    getJSON('network-metrics/history/',{date_from:w.from,date_to:w.to,resolution:w.resolution},controller.signal)
@@ -89,8 +98,18 @@ async function load(force=false){
    const t=Date.parse(row.time);return Number.isFinite(t)&&t>=from&&t<=to;
   });
   if(!rows.length)throw Error('Aucun historique réseau retourné pour cette période');
-  kpis(h,rows,period);drawAll(rows,period);
-  $('tz-metrics-updated').textContent='Taoswap · '+rows.length+' points affichés · '+w.resolution+' · actualisé '+new Date().toLocaleTimeString('fr-FR');
+  kpis(h,rows,period);
+  try{
+   await ensureChart();drawAll(rows,period);
+   const fallback=$('tz-metrics-data-fallback');if(fallback)fallback.style.display='none';
+   $('tz-metrics-error').style.display='none';
+   $('tz-metrics-updated').textContent='Taoswap · '+rows.length+' points affichés · '+w.resolution+' · actualisé '+new Date().toLocaleTimeString('fr-FR');
+  }catch(chartError){
+   renderFallback(rows);
+   $('tz-metrics-error').textContent='Les données Taoswap sont reçues, mais les graphiques ne se sont pas initialisés : '+chartError.message+'. Les valeurs restent consultables dans le tableau ci-dessous.';
+   $('tz-metrics-error').style.display='block';
+   $('tz-metrics-updated').textContent='Taoswap · '+rows.length+' points reçus · graphiques indisponibles';
+  }
   loaded=true;
  }catch(e){
   if(seq!==requestNo)return;
