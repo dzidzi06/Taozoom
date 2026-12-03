@@ -12,7 +12,7 @@
  async function get(path){
   const r=await fetch(endpoint+encodeURIComponent('bittensor-ai/'+path),{headers:{Accept:'application/json'},cache:'default'});
   const j=await r.json().catch(()=>({}));
-  if(!r.ok)throw Error(j.detail||j.title||j.error||j.code||('HTTP '+r.status));
+  if(!r.ok){const e=Error(j.detail||j.title||j.error||j.code||('HTTP '+r.status));e.apiCode=j.code||'';e.retryAfter=Number(j.retry_after_s||r.headers.get('retry-after')||0);throw e;}
   if(j&&j.error)throw Error(j.error);return j;
  }
  function cachedRow(id){const x=cache[id];if(!x)return null;if(x.row)return {...x.row,savedAt:x.savedAt||0};if(x.data)return normalize(id,x.data,x.savedAt||0);return null}
@@ -67,7 +67,7 @@
    complete=rows.length===ids.length&&failed===0;render();
    status.textContent=complete?'Répartition complète : '+rows.length+' subnets · capital liquidable et nombre de fonds validés. Les flux Root 24 h / 7 j nécessitent un historique de snapshots distinct.':'Couverture partielle : '+rows.length+'/'+ids.length+' subnets chargés · '+failed+' erreurs. Réessayer plus tard pour les positions manquantes.';
   }catch(e){
-   status.textContent='API Bittensor.ai indisponible : '+e.message+'. Vérifier la clé secrète et les droits data:read.';
+   if(e.apiCode==='RATE_LIMITED'){const h=Math.floor(e.retryAfter/3600),m=Math.ceil((e.retryAfter%3600)/60);status.textContent='Clé Bittensor.ai reconnue, mais quota journalier épuisé (500 requêtes). Réinitialisation estimée dans '+h+' h '+m+' min. Aucune requête supplémentaire ne sera lancée avant le prochain chargement.';}else{status.textContent='API Bittensor.ai indisponible : '+e.message+'. Vérifier la clé secrète et les droits data:read.';}
   }finally{loading=false;if(refresh)refresh.disabled=false;}
  }
  const sort=$('tz-rb-sort'),refresh=$('tz-rb-refresh'),tab=$('tz-root-tab');
