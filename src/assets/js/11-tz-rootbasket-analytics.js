@@ -15,7 +15,7 @@
  if(rows.length)status.textContent='Mode cache : '+rows.length+'/131 subnets affichés immédiatement · vérification de la source en cours…';
  for(const [id,x] of Object.entries(cache)){if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};}
  async function get(path){
-  const slot=nextKeySlot;nextKeySlot=1-nextKeySlot;
+  const slot=nextKeySlot;nextKeySlot=(nextKeySlot+1)%3;
   const elapsed=Date.now()-lastRequestAt;
   if(lastRequestAt&&elapsed<requestGap)await wait(requestGap-elapsed);
   lastRequestAt=Date.now();
@@ -59,7 +59,7 @@
    const stale=ids.filter(id=>force||!fresh.has(id)).sort((a,b)=>(Number(cache[b]?.row?.capital)||0)-(Number(cache[a]?.row?.capital)||0));
    render();
    if(!stale.length){complete=rows.length===ids.length;render();status.textContent='Données Bittensor.ai en cache · '+rows.length+'/'+ids.length+' subnets · actualisation possible après expiration du cache.';return;}
-   status.textContent='Positions Bittensor.ai : '+rows.length+'/'+ids.length+' subnets déjà disponibles. Actualisation séquentielle avec alternance des deux clés API pour accélérer le chargement tout en respectant le quota de chacune.';
+   status.textContent='Positions Bittensor.ai : '+rows.length+'/'+ids.length+' subnets déjà disponibles. Actualisation séquentielle avec alternance des trois clés API pour accélérer le chargement tout en respectant le quota de chacune.';
    for(let i=0;i<stale.length;i++){
     const id=stale[i];let row=null;
     for(let attempt=0;attempt<2;attempt++){
