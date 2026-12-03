@@ -207,8 +207,8 @@ function unknownMetric(source: string, detail: string) {
 }
 
 async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<string,string> = {}): Promise<{data:any,response:Response}> {
-  // Retry transient upstream/network failures; avoid retrying permanent client errors.
-  const retryStatuses = new Set([408, 425, 429, 500, 502, 503, 504]);
+  // Retry only transient upstream failures. A 429 may mean the daily budget is exhausted.
+  const retryStatuses = new Set([408, 425, 500, 502, 503, 504]);
   let lastError: any = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -217,13 +217,20 @@ async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<strin
         signal: AbortSignal.timeout(timeout),
       });
       if (response.ok) return { data: await response.json(), response };
-      const detail = "HTTP " + response.status;
+      const responseText = await response.text().catch(() => "");
+      const responseDetail = [400, 404, 422].includes(response.status)
+        ? " · " + responseText.replace(/\\s+/g, " ").slice(0, 180)
+        : "";
+      const retryAfter = response.headers.get("Retry-After");
+      const detail = response.status === 429
+        ? "HTTP 429 (Retry-After " + (retryAfter || "unknown") + ")"
+        : "HTTP " + response.status + responseDetail;
       if (!retryStatuses.has(response.status) || attempt === 2) throw new Error(detail);
       lastError = new Error(detail);
     } catch (e) {
       lastError = e;
       const message = String(e);
-      const permanentHttp = /^Error: HTTP (?!408|425|429|500|502|503|504)\\d{3}/.test(message);
+      const permanentHttp = /^Error: HTTP (?!408|425|500|502|503|504)\\d{3}/.test(message);
       if (permanentHttp || attempt === 2) throw e;
     }
     await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
