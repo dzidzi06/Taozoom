@@ -3,7 +3,7 @@
  const descriptions=[
  ['GitHub','Présence du dépôt GitHub officiel dans les répertoires publics, puis activité du code sur 30 jours.','Vert : plus de 10 commits. Jaune : 1 à 10 commits. Rouge : aucun commit ou aucun dépôt officiel communiqué.'],
  ['X','Présence du compte X officiel dans les répertoires publics, puis communication de l’équipe sur 30 jours.','Vert : activité récente régulière. Jaune : activité faible ou ancienne. Rouge : aucun compte officiel communiqué ou aucune publication détectée sur 30 jours.'],
- ['API / Produit','Disponibilité des interfaces ou du produit suivis.','Vert : interfaces suivies opérationnelles. Jaune : service partiellement dégradé. Rouge : panne confirmée.'],
+ ['API / Produit','Disponibilité des interfaces ou du produit suivis.','Vert : interfaces suivies opérationnelles. Jaune : service partiellement dégradé ou état incomplet. Rouge : panne confirmée ou aucune interface publique déclarée dans le registre contrôlé.'],
  ['Owner','Part de supply détenue par le propriétaire.','Vert : 10 % ou moins. Jaune : plus de 10 % jusqu’à 30 %. Rouge : plus de 30 %.'],
  ['Lock','Présence d’un mécanisme de verrouillage / conviction vérifié.','Vert : verrouillage confirmé. Rouge : absence confirmée. Gris : information non vérifiée.'],
  ['Miners','Nombre de coldkeys distinctes rémunérées, pas le nombre brut de lignes miners.','Vert : plus de 100 coldkeys. Jaune : de 20 à 99. Rouge : moins de 20.'],
