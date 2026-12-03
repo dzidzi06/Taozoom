@@ -18,9 +18,14 @@ async function load(){
  $('tz-count').textContent=fmt(rows.length,0);
  $('tz-updated').textContent='Bloc '+(v.block_number||v.as_of_block||'—');
  render();
+ if(volr.status==='fulfilled'&&volr.value.current){$('tz-buy').textContent=fmt(Number(volr.value.current.buy_volume_tao),1)+' τ';$('tz-sell').textContent=fmt(Number(volr.value.current.sell_volume_tao),1)+' τ'}else{$('tz-buy').textContent='—';$('tz-sell').textContent='—'}
  if(tr.status==='rejected'){
-  $('tz-buy').textContent='—';$('tz-sell').textContent='—';
   $('tz-trades').innerHTML='<tr><td colspan="6">Historique des mouvements temporairement indisponible</td></tr>';
+  $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · '+(volr.status==='fulfilled'?'volumes 24 h agrégés':'volumes 24 h indisponibles')+' · historique des transactions indisponible.';
+  return;
+ }
+ const t=tr.value,trades=t._embedded?.trades||t.data||[];
+ $('tz-trades').innerHTML='<tr><td colspan="6">Historique des mouvements temporairement indisponible</td></tr>';
   $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs. Mouvements indisponibles : '+tr.reason.message;
   return;
  }
