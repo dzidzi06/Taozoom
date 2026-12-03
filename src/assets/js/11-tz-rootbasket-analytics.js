@@ -15,7 +15,7 @@
   if(!r.ok)throw Error(j.detail||j.title||j.error||j.code||('HTTP '+r.status));
   if(j&&j.error)throw Error(j.error);return j;
  }
- function cachedRow(id){const x=cache[id];if(!x||!x.data)return null;return normalize(id,x.data,x.savedAt||0)}
+ function cachedRow(id){const x=cache[id];if(!x)return null;if(x.row)return {...x.row,savedAt:x.savedAt||0};if(x.data)return normalize(id,x.data,x.savedAt||0);return null}
  function normalize(id,payload,savedAt){
   const data=payload.data||[],meta=payload.meta||{},funds=Array.isArray(data)?data:[];
   const capitalRaw=meta.totals?.realizable_tao_rao;
@@ -56,7 +56,7 @@
     const results=await Promise.all(batch.map(async id=>{
      try{
       const payload=await get('subnets/'+id+'/funds');
-      cache[id]={data:payload,savedAt:Date.now()};loaded++;return normalize(id,payload,cache[id].savedAt);
+      const savedAt=Date.now(),row=normalize(id,payload,savedAt);cache[id]={row,savedAt};loaded++;return row;
      }catch(e){failed++;return null;}
     }));
     results.filter(Boolean).forEach(r=>{const ix=rows.findIndex(x=>x.netuid===r.netuid);if(ix>=0)rows[ix]=r;else rows.push(r)});
