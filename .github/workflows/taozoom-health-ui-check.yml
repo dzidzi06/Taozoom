@@ -7,8 +7,10 @@ on:
   pull_request:
     branches:
       - main
+      - health-candidate
     paths:
       - "src/assets/js/01-app.js"
+      - "src/assets/js/11-tz-rootbasket-analytics.js"
       - "src/assets/js/03-taozoom-investor-health-script.js"
       - "src/assets/css/taozoom.css"
       - "src/index.html"
@@ -30,6 +32,8 @@ jobs:
         run: node --check src/assets/js/01-app.js
       - name: Validate health help JavaScript
         run: node --check src/assets/js/03-taozoom-investor-health-script.js
+      - name: Validate Root Basket analytics JavaScript
+        run: node --check src/assets/js/11-tz-rootbasket-analytics.js
       - name: Set up Deno for collector type-check
         uses: denoland/setup-deno@v2
         with:
