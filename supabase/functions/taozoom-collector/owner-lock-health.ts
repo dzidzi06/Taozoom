@@ -13,10 +13,10 @@ export function classifyOwnerLockHealth(input: {
   }
   if (ratioPct !== null) {
     if (ratioPct > 50 && input.autoLock === true) {
-      return { status: "green", ratioPct, detail: "Auto-lock activé · Alpha verrouillée : " + ratioPct.toFixed(2) + "% du total Alpha owner" };
+      return { status: "green", ratioPct, detail: "Auto-lock activé · Alpha verrouillée : " + ratioPct.toFixed(2) + "% du stake total du hotkey owner" };
     }
-    if (ratioPct < 10) return { status: "red", ratioPct, detail: "Alpha verrouillée : " + ratioPct.toFixed(2) + "% du total Alpha owner" };
-    return { status: "yellow", ratioPct, detail: (input.autoLock === true ? "Auto-lock activé · " : "Auto-lock désactivé · ") + "Alpha verrouillée : " + ratioPct.toFixed(2) + "% du total Alpha owner" };
+    if (ratioPct < 10) return { status: "red", ratioPct, detail: "Alpha verrouillée : " + ratioPct.toFixed(2) + "% du stake total du hotkey owner" };
+    return { status: "yellow", ratioPct, detail: (input.autoLock === true ? "Auto-lock activé · " : "Auto-lock désactivé · ") + "Alpha verrouillée : " + ratioPct.toFixed(2) + "% du stake total du hotkey owner" };
   }
   return { status: "unknown", ratioPct: null, detail: "Données owner lock incomplètes · couleur non vérifiée" };
 }
