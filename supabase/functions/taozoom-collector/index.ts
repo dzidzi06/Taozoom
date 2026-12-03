@@ -73,27 +73,29 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
   const block = subnetResult.data?.meta?.at?.height;
   if (!owner || typeof owner !== "object") throw new Error("État owner on-chain absent de Bittensor.ai");
   const ownerColdkey = String(owner.coldkey || "");
+  const ownerHotkey = String(owner.hotkey || "");
   if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey)) throw new Error("SubnetOwner coldkey absent ou invalide");
+  if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerHotkey)) throw new Error("SubnetOwner hotkey absent ou invalide");
   if (typeof owner.cut_auto_lock !== "boolean") throw new Error("OwnerCutAutoLock non vérifié");
   if (block === null || block === undefined || !Number.isFinite(Number(block))) throw new Error("Bloc subnet absent");
 
-  const accountUrl = "https://api.bittensor.ai/api/v2/accounts/" + encodeURIComponent(ownerColdkey) +
-    "?at=" + encodeURIComponent(String(block)) + "&include=positions&child_limit=1000";
-  const accountResult = await fetchJson(accountUrl, 15000, headers);
-  const account = accountResult.data?.data;
-  const accountBlock = accountResult.data?.meta?.at?.height;
-  const positionsSection = accountResult.data?.meta?.sections?.positions;
-  if (!account || !Array.isArray(account.positions) || accountBlock === null || accountBlock === undefined ||
-      Number(accountBlock) !== Number(block) || positionsSection?.truncated === true) {
-    throw new Error("Positions owner absentes, tronquées ou non alignées au bloc subnet");
+  // OwnerLock is attached to the owner's hotkey. Its denominator must therefore
+  // be TotalHotkeyAlpha (owner + nominators), not the owner's coldkey positions.
+  const hotkeyUrl = "https://api.bittensor.ai/api/v2/hotkeys/" + encodeURIComponent(ownerHotkey) +
+    "?at=" + encodeURIComponent(String(block)) + "&include=subnets";
+  const hotkeyResult = await fetchJson(hotkeyUrl, 15000, headers);
+  const hotkeyData = hotkeyResult.data?.data;
+  const hotkeyBlock = hotkeyResult.data?.meta?.at?.height;
+  const hotkeySubnets = hotkeyData?.subnets;
+  if (!hotkeyData || !Array.isArray(hotkeySubnets) || hotkeyBlock === null || hotkeyBlock === undefined ||
+      Number(hotkeyBlock) !== Number(block)) {
+    throw new Error("Stake du hotkey owner absent ou non aligné au bloc subnet");
   }
-  let totalRao = 0n;
-  for (const position of account.positions) {
-    if (Number(position?.netuid) !== netuid) continue;
-    const raw = String(position?.alpha_rao ?? "");
-    if (!/^[0-9]+$/.test(raw)) throw new Error("Position Alpha owner invalide");
-    totalRao += BigInt(raw);
-  }
+  const subnetStake = hotkeySubnets.find((row: any) => Number(row?.netuid) === netuid);
+  if (!subnetStake) throw new Error("Stake du hotkey owner absent sur ce subnet");
+  const totalRaw = String(subnetStake.stake_alpha_rao ?? "");
+  if (!/^[0-9]+$/.test(totalRaw)) throw new Error("TotalHotkeyAlpha invalide");
+  const totalRao = BigInt(totalRaw);
 
   const parseLock = (value: any, field: string): bigint => {
     if (value === null || value === undefined) return 0n;
@@ -104,9 +106,10 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
   const perpetualRao = parseLock(owner.locked_alpha_rao, "OwnerLock locked_alpha_rao");
   const decayingRao = parseLock(owner.decaying_locked_alpha_rao, "DecayingOwnerLock locked_alpha_rao");
   const lockedRao = perpetualRao + decayingRao;
-  if (totalRao <= 0n) throw new Error("Alpha totale owner nulle ou non détenue sur ce subnet");
+  if (totalRao <= 0n) throw new Error("TotalHotkeyAlpha nul ou non détenu sur ce subnet");
   return {
     ownerColdkey,
+    ownerHotkey,
     autoLock: owner.cut_auto_lock,
     decaying: decayingRao > 0n,
     lockedAlpha: Number(lockedRao) / 1e9,
@@ -115,6 +118,7 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
     decayingLockedAlphaRao: decayingRao.toString(),
     ownerTotalAlpha: Number(totalRao) / 1e9,
     ownerTotalAlphaRao: totalRao.toString(),
+    ownerTotalAlphaBasis: "TotalHotkeyAlpha · owner hotkey + nominators",
     lockEntries: (perpetualRao > 0n ? 1 : 0) + (decayingRao > 0n ? 1 : 0),
     block: String(block)
   };
