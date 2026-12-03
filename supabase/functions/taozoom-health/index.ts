@@ -65,7 +65,34 @@ Deno.serve(async (req: Request) => {
     const { data: stateRow, error: stateError } = await supabase.from("taozoom_collector_state")
       .select("value").eq("key", "subnet_cursor").maybeSingle();
     if (stateError) throw stateError;
-    const savedLogos = Array.isArray(stateRow?.value?.subnet_logos) ? stateRow.value.subnet_logos : [];
+    const stateValue = stateRow?.value && typeof stateRow.value === "object" ? stateRow.value : {};
+    let savedLogos = Array.isArray(stateValue.subnet_logos) ? stateValue.subnet_logos : [];
+    const logoSnapshotAge = stateValue.subnet_logos_refreshed_at ? Date.now() - Date.parse(stateValue.subnet_logos_refreshed_at) : Infinity;
+    if (!savedLogos.length || !Number.isFinite(logoSnapshotAge) || logoSnapshotAge > 30 * 60 * 1000) {
+      try {
+        const { data: apiKey, error: keyError } = await supabase.rpc("taozoom_get_bittensor_api_key");
+        if (keyError) throw keyError;
+        if (typeof apiKey !== "string" || apiKey.length < 20) throw new Error("Bittensor.ai key unavailable");
+        const response = await fetch("https://api.bittensor.ai/api/v2/subnets/names", {
+          headers: { accept: "application/json", Authorization: "Bearer " + apiKey },
+          signal: AbortSignal.timeout(10000)
+        });
+        if (!response.ok) throw new Error("Bittensor.ai HTTP " + response.status);
+        const payload = await response.json();
+        const rows = Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.results) ? payload.results : Array.isArray(payload?.items) ? payload.items : [];
+        const freshLogos = rows.map((row: any) => ({
+          netuid: Number(row.netuid), name: row.name == null ? null : String(row.name),
+          symbol: row.symbol == null ? null : String(row.symbol),
+          logo_url: typeof row.logo_url === "string" && /^https:\/\//i.test(row.logo_url) ? row.logo_url : null
+        })).filter((row: any) => Number.isInteger(row.netuid) && row.netuid >= 0 && row.netuid <= 999);
+        if (freshLogos.length) {
+          const nextState = { ...stateValue, subnet_logos: freshLogos, subnet_logos_refreshed_at: new Date().toISOString() };
+          const { error: saveError } = await supabase.from("taozoom_collector_state").update({ value: nextState }).eq("key", "subnet_cursor");
+          if (saveError) throw saveError;
+          savedLogos = freshLogos;
+        }
+      } catch (_) { /* Keep the last known logo snapshot; health metrics remain available. */ }
+    }
     const logos = savedLogos.filter((row: any) => Number.isInteger(Number(row?.netuid)) && Number(row.netuid) >= 0 &&
       Number(row.netuid) <= 999 && typeof row.logo_url === "string" && /^https:\/\//i.test(row.logo_url))
       .map((row: any) => ({ netuid: Number(row.netuid), logo_url: row.logo_url, name: row.name, symbol: row.symbol }));
