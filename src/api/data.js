@@ -23,8 +23,12 @@ module.exports = async function handler(req,res){
    const isList=parts.length===2&&parts[0]==='v1'&&parts[1]==='beta-baskets';
    const isSubnets=parts.length===3&&parts[0]==='v1'&&parts[1]==='beta-baskets'&&parts[2]==='subnets';
    const isSwaps=parts.length===4&&parts[0]==='v1'&&parts[1]==='beta-baskets'&&/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(parts[2])&&parts[3]==='swaps';
-   if(!isList&&!isSubnets&&!isSwaps){res.status(404).json({error:'Not found'});return;}
+   const isMetrics=parts.length===1&&parts[0]==='network-metrics';
+   const isMetricsHistory=parts.length===2&&parts[0]==='network-metrics'&&parts[1]==='history';
+   if(!isList&&!isSubnets&&!isSwaps&&!isMetrics&&!isMetricsHistory){res.status(404).json({error:'Not found'});return;}
+   if(isMetricsHistory){for(const key of parsed.searchParams.keys())if(!['date_from','date_to','resolution'].includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}}
    upstream=parsed;
+   if(isMetrics||isMetricsHistory)cacheHeader='s-maxage=60, stale-while-revalidate=300';
   }else{
    const route=raw.startsWith('data/v1/')?raw.slice(8):raw;
    const parsed=new URL('https://api.tao.com/data/v1/'+route);
