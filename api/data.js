@@ -8,7 +8,7 @@ module.exports = async function handler(req,res){
    const parsed=new URL('https://api.bittensor.ai/api/v2/'+route);
    const p=parsed.pathname.slice('/api/v2/'.length).split('/').filter(Boolean);
    const isDirectory=p.length===1&&p[0]==='subnets';
-   const isFunds=p.length===3&&p[0]==='subnets'&&/^\\d+$/.test(p[1])&&Number(p[1])>0&&p[2]==='funds';
+   const isFunds=p.length===3&&p[0]==='subnets'&&/^\d+$/.test(p[1])&&Number(p[1])>0&&p[2]==='funds';
    if(!isDirectory&&!isFunds){res.status(404).json({error:'Not found'});return;}
    if(!process.env.BITTENSOR_AI_API_KEY&&!process.env.BITTENSOR_AI_API_KEY_2){res.status(503).json({error:'No Bittensor.ai API key is configured'});return;}
    const allowed=isDirectory?['include','sort','order','limit','cursor']:['sort'];
@@ -33,9 +33,9 @@ module.exports = async function handler(req,res){
     ||(p.length===2&&p[0]==='subnet-pools'&&p[1]==='latest')
     ||(p.length===3&&p[0]==='tao'&&p[1]==='price'&&p[2]==='latest')
     ||(p.length===2&&p[0]==='subnet-emissions'&&p[1]==='latest');
-   const validNetuid=p[0]==='subnets'&&/^\\d+$/.test(p[1]);
+   const validNetuid=p[0]==='subnets'&&/^\d+$/.test(p[1]);
    const isSubnet=validNetuid&&((p.length===3&&p[2]==='metagraph')||(p.length===4&&p[2]==='validators'&&p[3]==='latest')||(p.length===4&&p[2]==='holders'&&p[3]==='top'));
-   const isBittensor=p.length===4&&p[0]==='bittensor'&&p[1]==='subnets'&&/^\\d+$/.test(p[2])&&['trades','trading-volume','economics','conviction','prices'].includes(p[3]);
+   const isBittensor=p.length===4&&p[0]==='bittensor'&&p[1]==='subnets'&&/^\d+$/.test(p[2])&&['trades','trading-volume','economics','conviction','prices'].includes(p[3]);
    if(!isNetwork&&!isSubnet&&!isBittensor){res.status(404).json({error:'Not found'});return;}
    upstream=parsed;
   }
