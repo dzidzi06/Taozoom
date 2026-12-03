@@ -83,9 +83,15 @@ async function load(force=false){
    getJSON('network-metrics/history/',{date_from:w.from,date_to:w.to,resolution:w.resolution},controller.signal)
   ]);
   if(seq!==requestNo)return;
-  if(!Array.isArray(d.results)||!d.results.length)throw Error('Aucun historique réseau retourné pour cette période');
-  kpis(h,d.results,period);drawAll(d.results,period);
-  $('tz-metrics-updated').textContent='Taoswap · '+d.results.length+' points source · '+w.resolution+' · actualisé '+new Date().toLocaleTimeString('fr-FR');
+  // The API accepts ISO instants but currently returns the full UTC day;
+  // apply the exact rolling window locally so 6h/12h/24h are genuinely short.
+  const from=Date.parse(w.from),to=Date.parse(w.to);
+  const rows=(Array.isArray(d.results)?d.results:[]).filter(row=>{
+   const t=Date.parse(row.time);return Number.isFinite(t)&&t>=from&&t<=to;
+  });
+  if(!rows.length)throw Error('Aucun historique réseau retourné pour cette période');
+  kpis(h,rows,period);drawAll(rows,period);
+  $('tz-metrics-updated').textContent='Taoswap · '+rows.length+' points affichés · '+w.resolution+' · actualisé '+new Date().toLocaleTimeString('fr-FR');
   loaded=true;
  }catch(e){
   if(seq!==requestNo)return;
