@@ -1,123 +1,79 @@
 (()=>{
- const $=id=>document.getElementById(id);
- const body=$('tz-rb-rows'),status=$('tz-rb-status');
+ const $=id=>document.getElementById(id),body=$('tz-rb-rows'),status=$('tz-rb-status');
  if(!body||!status)return;
- const endpoint='/api/data?path=taoswap/',windows={net1h:3600000,net24:86400000,net7d:604800000};
+ const endpoint='/api/data?path=',cacheKey='tz-root-basket-btai-v1',ttl=8*60*60*1000,batchSize=9,batchDelay=65000;
  const fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const now=()=>Date.now();let rows=[],sortBy='capital',lastLoaded=0,loading=false,flowState='pending';
+ const setText=(id,v)=>{const e=$(id);if(e)e.textContent=v};
+ let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,failed=0,loaded=0,totalSubnets=0;
+ const readCache=()=>{try{return JSON.parse(localStorage.getItem(cacheKey)||'{}')}catch{return {}}};
+ const writeCache=v=>{try{localStorage.setItem(cacheKey,JSON.stringify(v))}catch{}};
+ let cache=readCache();
  async function get(path){
-  const r=await fetch(endpoint+encodeURIComponent(path),{headers:{Accept:'application/json'},cache:'no-store'});
-  if(!r.ok){let detail='';try{const j=await r.json();detail=j.message||j.detail||j.code||''}catch{}throw Error('HTTP '+r.status+(detail?' · '+detail:''));}
-  const j=await r.json();if(j&&j.error)throw Error(j.message||j.code||'Réponse API en erreur');return j;
+  const r=await fetch(endpoint+encodeURIComponent('bittensor-ai/'+path),{headers:{Accept:'application/json'},cache:'default'});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(j.detail||j.title||j.error||j.code||('HTTP '+r.status));
+  if(j&&j.error)throw Error(j.error);return j;
  }
- function setText(id,value){const e=$(id);if(e)e.textContent=value}
- function flowCell(f,key,kind){
-  if(flowState!=='ready')return '—';
-  const x=f?.[key];if(!x)return '—';
-  if(kind==='count')return x.accum+' / '+x.active;
-  return (x.net>0?'+':'')+fmt(x.net,3)+' τ';
+ function cachedRow(id){const x=cache[id];if(!x||!x.data)return null;return normalize(id,x.data,x.savedAt||0)}
+ function normalize(id,payload,savedAt){
+  const data=payload.data||[],meta=payload.meta||{},funds=Array.isArray(data)?data:[];
+  const capitalRaw=meta.totals?.realizable_tao_rao;
+  const capital=capitalRaw==null?funds.reduce((s,f)=>s+Number(f.realizable_tao_rao||0),0)/1e9:Number(capitalRaw)/1e9;
+  const anchor=funds.reduce((m,f)=>Math.max(m,Number(f.anchor_height||0)),0);
+  return {netuid:Number(id),name:names.get(Number(id))||'Subnet',capital,funds:funds.filter(f=>Number(f.realizable_tao_rao||0)>0).length,validators:funds.filter(f=>f.hotkey).length,hotkeys:funds.map(f=>f.hotkey).filter(Boolean),anchor,savedAt};
  }
  function render(){
-  const sorted=[...rows].sort((a,b)=>{
-   const av=sortBy==='capital'?a.capital:a.flows?.[sortBy]?.net;
-   const bv=sortBy==='capital'?b.capital:b.flows?.[sortBy]?.net;
-   return (Number.isFinite(Number(bv))?Number(bv):-Infinity)-(Number.isFinite(Number(av))?Number(av):-Infinity);
-  });
-  body.innerHTML=sorted.map((r,i)=>{
-   const f=r.flows||{};
-   return '<tr><td>'+(i+1)+'</td><td><b>SN'+r.netuid+'</b><div class="small">'+esc(r.name||'Subnet')+'</div></td><td>'+(r.capital==null?'—':fmt(r.capital,2)+' τ')+'</td><td>'+(r.funds==null?'—':fmt(r.funds,0))+'</td><td>'+(r.share==null?'—':fmt(r.share,2)+' %')+'</td><td>'+flowCell(f,'net1h','count')+'</td><td>'+flowCell(f,'net1h','net')+'</td><td>'+flowCell(f,'net24','count')+'</td><td>'+flowCell(f,'net24','net')+'</td><td>'+flowCell(f,'net7d','count')+'</td><td>'+flowCell(f,'net7d','net')+'</td></tr>';
-  }).join('')||'<tr><td colspan="11">L’API Taoswap n’a retourné aucune position de subnet.</td></tr>';
+  const total=rows.reduce((s,r)=>s+(Number(r.capital)||0),0),unique=new Set(rows.flatMap(r=>r.hotkeys||[]));
+  const sorted=[...rows].sort((a,b)=>(Number(b.capital)||0)-(Number(a.capital)||0));
+  body.innerHTML=sorted.map((r,i)=>'<tr><td>'+(i+1)+'</td><td><b>SN'+r.netuid+'</b><div class="small">'+esc(r.name)+'</div></td><td>'+fmt(r.capital,3)+' τ</td><td>'+fmt(r.validators,0)+'</td><td>'+(complete&&total>0?fmt(r.capital/total*100,2)+' %':'—')+'</td><td>'+(r.anchor?fmt(r.anchor,0):'—')+'</td></tr>').join('')||'<tr><td colspan="6">En attente des premières positions Root Basket.</td></tr>';
+  setText('tz-rb-validators',complete?fmt(unique.size,0):fmt(unique.size,0)+' · partiel');
+  setText('tz-rb-subnets',rows.length+' / '+(totalSubnets||131));
+  setText('tz-rb-capital',(complete?'':'≥ ')+fmt(total,2)+' τ');
+  setText('tz-rb-updated',new Date().toLocaleTimeString('fr-FR'));
+  setText('tz-updated','Bittensor.ai · positions des fonds');
  }
- async function allFunds(){
-  let out=[],page=1,total=null,complete=true;
-  for(;page<=10;page++){
-   const d=await get('v1/beta-baskets/?page='+page+'&page_size=200&sort_by=nav_tao&sort_dir=desc');
-   if(!Array.isArray(d.results))throw Error('Format inattendu pour la liste des fonds Beta');
-   out.push(...d.results);total=Number(d.pagination?.total_count??total??out.length);
-   if(!d.pagination?.has_next)break;
-  }
-  if(page>10||(total!==null&&out.length<total))complete=false;
-  return {funds:out,total,complete};
- }
- async function mapLimit(items,limit,fn){
-  let index=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{
-   while(index<items.length){const i=index++;await fn(items[i],i)}
-  }));
- }
- function summarize(events,netuid){
-  const out={};for(const [key,ms] of Object.entries(windows)){
-   const perFund=new Map();let net=0;
-   for(const e of events){
-    const t=Date.parse(e.timestamp||'');if(!Number.isFinite(t))continue;
-    const age=now()-t;if(age<0||age>ms)continue;
-    const amount=Number(e.tao_mid);if(!Number.isFinite(amount)||amount<0)continue;
-    let delta=0;if(Number(e.destination_netuid)===netuid)delta=amount;else if(Number(e.origin_netuid)===netuid)delta=-amount;else continue;
-    net+=delta;perFund.set(e.__hotkey,(perFund.get(e.__hotkey)||0)+delta);
-   }
-   const values=[...perFund.values()];
-   out[key]={net,active:values.length,accum:values.filter(v=>v>0).length,distrib:values.filter(v=>v<0).length};
-  }return out;
- }
+ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function load(force=false){
-  if(loading||(!force&&now()-lastLoaded<300000))return;
-  loading=true;flowState='pending';
-  status.textContent='Chargement prioritaire du capital par subnet…';
-  body.innerHTML='<tr><td colspan="11">Lecture des positions Beta Taoswap…</td></tr>';
-  for(const id of ['tz-rb-refresh','tz-rb-sort'])if($(id))$(id).disabled=true;
+  if(loading)return;loading=true;failed=0;loaded=0;complete=false;
+  const refresh=$('tz-rb-refresh');if(refresh)refresh.disabled=true;
   try{
-   // Phase 1: the allocation table depends only on the aggregate subnet endpoint.
-   const d=await get('v1/beta-baskets/subnets/');
-   if(!Array.isArray(d.results))throw Error('Format inattendu pour les positions agrégées');
-   const meta=d.meta||{};
-   rows=d.results.filter(x=>Number(x.netuid)>0).map(x=>({
-    netuid:Number(x.netuid),name:x.subnet_name||x.symbol||'',
-    capital:x.realizable_tao==null?null:Number(x.realizable_tao),
-    funds:x.funds==null?null:Number(x.funds),
-    share:x.nav_pct==null?null:Number(x.nav_pct),flows:null
-   }));
-   const totalNav=meta.total_nav_tao==null?null:Number(meta.total_nav_tao);
-   setText('tz-rb-validators',meta.funds==null?'—':fmt(meta.funds,0));
-   setText('tz-rb-subnets',fmt(rows.length,0));
-   setText('tz-rb-capital',totalNav==null?'—':fmt(totalNav,2)+' τ');
-   setText('tz-rb-updated',new Date().toLocaleTimeString('fr-FR'));
-   setText('tz-updated','Taoswap · bloc '+(meta.as_of_block??'—'));
+   status.textContent='Connexion sécurisée à Bittensor.ai…';
+   const directory=await get('subnets');
+   const subnetRows=Array.isArray(directory.data)?directory.data:[];
+   const ids=subnetRows.map(x=>Number(x.netuid)).filter(n=>Number.isInteger(n)&&n>0&&n<=131).sort((a,b)=>a-b);
+   totalSubnets=ids.length||131;
+   for(const x of subnetRows){const n=Number(x.netuid);if(n>0)names.set(n,x.name||x.subnet_name||x.symbol||x.meta?.name||('Subnet '+n));}
+   if(!ids.length)for(let n=1;n<=131;n++)ids.push(n);
+   rows=ids.map(cachedRow).filter(Boolean);
+   const fresh=new Set(rows.filter(r=>Date.now()-r.savedAt<ttl).map(r=>r.netuid));
+   const stale=ids.filter(id=>force||!fresh.has(id));
    render();
-   status.textContent='Capital chargé : '+rows.length+' subnets · '+(meta.funds??'—')+' fonds Beta · '+(meta.as_of_block?'bloc '+meta.as_of_block:'bloc non communiqué')+'. Calcul des flux en cours…';
-   // Phase 2: movement history is supplementary and must never block the capital display.
-   let fundPage;
-   try{fundPage=await allFunds()}catch(e){
-    flowState='unavailable';render();status.textContent='Capital Root affiché. Flux indisponibles : liste des fonds Beta inaccessible ('+e.message+').';lastLoaded=now();return;
+   if(!stale.length){complete=rows.length===ids.length;render();status.textContent='Données Bittensor.ai en cache · '+rows.length+'/'+ids.length+' subnets · actualisation possible après expiration du cache.';return;}
+   status.textContent='Positions Bittensor.ai : '+rows.length+'/'+ids.length+' subnets déjà disponibles. Actualisation progressive limitée à 9 requêtes par minute pour préserver le quota gratuit.';
+   for(let i=0;i<stale.length;i+=batchSize){
+    const batch=stale.slice(i,i+batchSize);
+    const results=await Promise.all(batch.map(async id=>{
+     try{
+      const payload=await get('subnets/'+id+'/funds');
+      cache[id]={data:payload,savedAt:Date.now()};loaded++;return normalize(id,payload,cache[id].savedAt);
+     }catch(e){failed++;return null;}
+    }));
+    results.filter(Boolean).forEach(r=>{const ix=rows.findIndex(x=>x.netuid===r.netuid);if(ix>=0)rows[ix]=r;else rows.push(r)});
+    writeCache(cache);render();
+    status.textContent='Positions Root Basket chargées : '+rows.length+'/'+ids.length+' subnets · '+loaded+' actualisés pendant cette session · '+failed+' erreurs. Les flux historiques 24 h / 7 j ne sont pas fournis par cet endpoint.';
+    if(i+batchSize<stale.length)await wait(batchDelay);
    }
-   const active=fundPage.funds.filter(f=>Number(f.swaps_7d)>0&&f.hotkey);
-   const selected=active.slice(0,240),events=[];let failed=0,partial=!fundPage.complete||active.length>selected.length;
-   await mapLimit(selected,3,async fund=>{
-    try{
-     let cursor='',pages=0;
-     do{
-      const url='v1/beta-baskets/'+encodeURIComponent(fund.hotkey)+'/swaps/?page=1&page_size=200'+(cursor?'&after='+encodeURIComponent(cursor):'');
-      const page=await get(url);if(!Array.isArray(page.results))throw Error('Format swaps invalide');
-      for(const e of page.results)events.push({...e,__hotkey:fund.hotkey});
-      cursor=page.pagination?.next_cursor||'';pages++;
-      if(pages>=3&&page.pagination?.has_next){partial=true;break;}
-     }while(cursor);
-    }catch(e){failed++;}
-   });
-   for(const r of rows)r.flows=summarize(events,r.netuid);
-   flowState=failed>0?'partial':'ready';render();
-   status.textContent='Capital Taoswap chargé · '+fundPage.funds.length+'/'+(fundPage.total??fundPage.funds.length)+' fonds lus · '+selected.length+'/'+active.length+' fonds actifs analysés · '+events.length+' rééquilibrages lus'+(partial||failed?' · couverture des flux partielle ('+failed+' erreurs).':' · flux complets sur les fonds retournés.');
-   lastLoaded=now();
+   complete=rows.length===ids.length&&failed===0;render();
+   status.textContent=complete?'Répartition complète : '+rows.length+' subnets · capital liquidable et nombre de fonds validés. Les flux Root 24 h / 7 j nécessitent un historique de snapshots distinct.':'Couverture partielle : '+rows.length+'/'+ids.length+' subnets chargés · '+failed+' erreurs. Réessayer plus tard pour les positions manquantes.';
   }catch(e){
-   if(rows.length){status.textContent='Capital déjà chargé ; actualisation impossible : '+e.message;flowState='unavailable';render();}
-   else{status.textContent='Impossible de lire la répartition Taoswap : '+e.message;body.innerHTML='<tr><td colspan="11">Erreur de chargement : '+esc(e.message)+'</td></tr>';setText('tz-rb-validators','—');setText('tz-rb-subnets','—');setText('tz-rb-capital','—');setText('tz-rb-updated','—');}
-  }finally{
-   loading=false;for(const id of ['tz-rb-refresh','tz-rb-sort'])if($(id))$(id).disabled=false;
-  }
+   status.textContent='API Bittensor.ai indisponible : '+e.message+'. Vérifier la clé secrète et les droits data:read.';
+  }finally{loading=false;if(refresh)refresh.disabled=false;}
  }
  const sort=$('tz-rb-sort'),refresh=$('tz-rb-refresh'),tab=$('tz-root-tab');
- if(sort)sort.addEventListener('change',()=>{sortBy=sort.value;render()});
+ if(sort){sort.innerHTML='<option value="capital">Capital Root ↓</option>';sort.addEventListener('change',()=>{sortBy=sort.value;render()})}
  if(refresh)refresh.addEventListener('click',()=>load(true));
- if(tab)tab.addEventListener('click',()=>load());
+ if(tab)tab.addEventListener('click',()=>{if(!rows.length)load()});
  if(tab&&tab.classList.contains('active'))load();
  window.tzLoadRootBasketAnalytics=load;
 })();
