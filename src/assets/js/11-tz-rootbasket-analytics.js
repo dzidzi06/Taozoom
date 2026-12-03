@@ -1,8 +1,8 @@
 (()=>{
  const $=id=>document.getElementById(id),body=$('tz-rb-rows'),status=$('tz-rb-status');
  if(!body||!status)return;
- const endpoint='/api/data?path=',cacheKey='tz-root-basket-btai-v1',ttl=8*60*60*1000,requestGap=3300;
- let lastRequestAt=0,nextKeySlot=0;
+ const endpoint='/api/data?path=',cacheKey='tz-root-basket-btai-v1',ttl=4*60*60*1000,requestGap=2000;
+ let lastRequestAt=0;
  const fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const setText=(id,v)=>{const e=$(id);if(e)e.textContent=v};
@@ -15,11 +15,10 @@
  if(rows.length)status.textContent='Mode cache : '+rows.length+'/131 subnets affichés immédiatement · vérification de la source en cours…';
  for(const [id,x] of Object.entries(cache)){if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};}
  async function get(path){
-  const slot=nextKeySlot;nextKeySlot=(nextKeySlot+1)%3;
   const elapsed=Date.now()-lastRequestAt;
   if(lastRequestAt&&elapsed<requestGap)await wait(requestGap-elapsed);
   lastRequestAt=Date.now();
-  const r=await fetch(endpoint+encodeURIComponent('bittensor-ai/'+path+(path.includes('?')?'&':'?')+'key_slot='+slot),{headers:{Accept:'application/json'},cache:'default'});
+  const r=await fetch(endpoint+encodeURIComponent('bittensor-ai/'+path),{headers:{Accept:'application/json'},cache:'default'});
   const j=await r.json().catch(()=>({}));
   if(!r.ok){const e=Error(j.detail||j.title||j.error||j.code||('HTTP '+r.status));e.apiCode=j.code||(r.status===429?'RATE_LIMITED':'');const reset=Number(r.headers.get('x-ratelimit-reset')||0);e.retryAfter=Number(j.retry_after_s||r.headers.get('retry-after')||0)||(reset>Date.now()/1000?reset-Date.now()/1000:0);throw e;}
   if(j&&j.error)throw Error(j.error);return j;
