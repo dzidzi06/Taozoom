@@ -108,6 +108,14 @@ function healthFreshness(row){
  const age=Date.now()-stamp;
  return age<=36*3600000?"fresh":age<=7*86400000?"aging":"stale";
 }
+function normalizeConfirmedMissingLinksRow(row){
+ if(!row||!row.value||typeof row.value!=="object")return row;
+ const detail=String(row.value.detail||"").toLowerCase();
+ const missingGithub=row.indicator==="github"&&(detail.includes("dépôt github officiel non identifié")||detail.includes("aucun dépôt github officiel communiqué"));
+ const missingX=row.indicator==="x"&&(detail.includes("aucun compte x officiel attribuable")||detail.includes("aucun compte x officiel communiqué"));
+ if(!missingGithub&&!missingX)return row;
+ return {...row,status:"red",verified_at:row.verified_at||row.updated_at||row.observed_at||null,value:{...row.value,absence_confirmed:true,detail:missingGithub?"Aucun dépôt GitHub officiel trouvé dans les répertoires publics contrôlés": "Aucun compte X officiel trouvé dans les répertoires publics contrôlés"}};
+}
 function normalizeOwnerEconomicsRow(row){
  if(row?.indicator!=="owner_economics"||!row.value||typeof row.value!=="object")return row;
  const points=Array.isArray(row.value.points)?row.value.points:[];
@@ -124,7 +132,7 @@ async function loadSharedHealth(){
   const payload=await response.json();const next=new Map();
   const statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};
   for(const rawRow of (payload.data||[])){
-   const row=normalizeOwnerEconomicsRow(rawRow);
+   const row=normalizeOwnerEconomicsRow(normalizeConfirmedMissingLinksRow(rawRow));
    const id=Number(row.netuid);if(!Number.isInteger(id))continue;
    const items=next.get(id)||{};
    const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();
