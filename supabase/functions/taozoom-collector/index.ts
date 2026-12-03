@@ -117,35 +117,42 @@ async function readOwnerConcentrationBittensor(netuid: number, apiKey: string): 
 async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<any> {
   if (!apiKey || apiKey.length < 20) throw new Error("Clé Bittensor.ai indisponible");
   const headers = { Authorization: "Bearer " + apiKey };
-  const subnetResult = await fetchJson(
+  const initialSubnet = await fetchJson(
     "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?include=state",
-    15000,
-    headers
+    15000, headers
   );
-  const subnetData = subnetResult.data?.data;
-  const owner = subnetData?.state?.owner;
-  const block = subnetResult.data?.meta?.at?.height;
-  if (!owner || typeof owner !== "object") throw new Error("État owner on-chain absent de Bittensor.ai");
-  const ownerColdkey = String(owner.coldkey || "");
-  const ownerHotkey = String(owner.hotkey || "");
-  if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey)) throw new Error("SubnetOwner coldkey absent ou invalide");
-  if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerHotkey)) throw new Error("SubnetOwner hotkey absent ou invalide");
-  if (typeof owner.cut_auto_lock !== "boolean") throw new Error("OwnerCutAutoLock non vérifié");
-  if (block === null || block === undefined || !Number.isFinite(Number(block))) throw new Error("Bloc subnet absent");
+  const initialOwner = initialSubnet.data?.data?.state?.owner;
+  const ownerHotkey = String(initialOwner?.hotkey || "");
+  const initialColdkey = String(initialOwner?.coldkey || "");
+  if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerHotkey) ||
+      !/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(initialColdkey)) {
+    throw new Error("SubnetOwner hotkey/coldkey absent ou invalide");
+  }
 
-  // OwnerLock is attached to the owner's hotkey. Its denominator must therefore
-  // be TotalHotkeyAlpha (owner + nominators), not the owner's coldkey positions.
-  const hotkeyUrl = "https://api.bittensor.ai/api/v2/hotkeys/" + encodeURIComponent(ownerHotkey) +
-    "?include=subnets";
-  const hotkeyResult = await fetchJson(hotkeyUrl, 15000, headers);
+  // The hotkey route is head-only. Read it first, then pin subnet state to
+  // precisely the same block so OwnerLock and TotalHotkeyAlpha are comparable.
+  const hotkeyResult = await fetchJson(
+    "https://api.bittensor.ai/api/v2/hotkeys/" + encodeURIComponent(ownerHotkey) + "?include=subnets",
+    15000, headers
+  );
   const hotkeyData = hotkeyResult.data?.data;
-  const hotkeyBlock = hotkeyResult.data?.meta?.at?.height;
+  const hotkeyBlock = Number(hotkeyResult.data?.meta?.at?.height);
   const hotkeySubnets = hotkeyData?.subnets;
-  if (!hotkeyData) throw new Error("Réponse hotkey owner absente");
-  if (!Array.isArray(hotkeySubnets)) throw new Error("Section subnets hotkey absente · clés=" + Object.keys(hotkeyData).join(",").slice(0,120));
-  const blockDelta = Math.abs(Number(hotkeyBlock) - Number(block));
-  if (hotkeyBlock === null || hotkeyBlock === undefined || !Number.isFinite(blockDelta) || blockDelta > 10) {
-    throw new Error("Blocs subnet / hotkey trop éloignés · subnet=" + String(block) + " · hotkey=" + String(hotkeyBlock));
+  if (!hotkeyData || !Array.isArray(hotkeySubnets) || !Number.isSafeInteger(hotkeyBlock) || hotkeyBlock <= 0) {
+    throw new Error("Snapshot hotkey owner incomplet");
+  }
+  const alignedSubnet = await fetchJson(
+    "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?at=" + hotkeyBlock + "&include=state",
+    15000, headers
+  );
+  const subnetData = alignedSubnet.data?.data;
+  const owner = subnetData?.state?.owner;
+  const subnetBlock = Number(alignedSubnet.data?.meta?.at?.height);
+  const ownerColdkey = String(owner?.coldkey || "");
+  const alignedHotkey = String(owner?.hotkey || "");
+  if (subnetBlock !== hotkeyBlock || ownerColdkey.toLowerCase() !== initialColdkey.toLowerCase() ||
+      alignedHotkey.toLowerCase() !== ownerHotkey.toLowerCase() || typeof owner?.cut_auto_lock !== "boolean") {
+    throw new Error("Owner ou bloc subnet non aligné au snapshot hotkey");
   }
   const subnetStake = hotkeySubnets.find((row: any) => Number(row?.netuid) === netuid);
   if (!subnetStake) throw new Error("Stake du hotkey owner absent sur ce subnet");
@@ -176,9 +183,9 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
     ownerTotalAlphaRao: totalRao.toString(),
     ownerTotalAlphaBasis: "TotalHotkeyAlpha · owner hotkey + nominators",
     hotkeyBlock: String(hotkeyBlock),
-    blockDelta,
+    blockDelta: 0,
     lockEntries: (perpetualRao > 0n ? 1 : 0) + (decayingRao > 0n ? 1 : 0),
-    block: String(block)
+    block: String(hotkeyBlock)
   };
 }
 
