@@ -121,7 +121,7 @@ function normalizeConfirmedMissingLinksRow(row){
 function normalizeOwnerLockRow(row){
  if(row?.indicator!=="lock"||!row.value||typeof row.value!=="object")return row;
  const source=String(row.source||"").toLowerCase();
- if(source.includes("ownerlock + decayingownerlock + owner hotkey totalhotkeyalpha"))return row;
+ if(source.includes("hotkeylock + decayinghotkeylock + totalhotkeyalpha"))return row;
  return {...row,status:"unknown",verified_at:null,value:{...row.value,detail:"Ancienne mesure owner lock non alignée sur le TotalHotkeyAlpha du hotkey owner (owner + nominators) · nouvelle vérification en attente",revalidation_required:true}};
 }
 function normalizeOwnerEconomicsRow(row){
