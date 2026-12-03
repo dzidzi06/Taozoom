@@ -118,6 +118,12 @@ function normalizeConfirmedMissingLinksRow(row){
  const confirmedDetail=missingGithub?"Aucun dépôt GitHub officiel trouvé dans les répertoires publics contrôlés":missingX?"Aucun compte X officiel trouvé dans les répertoires publics contrôlés":"Aucune interface publique déclarée et suivie dans le registre contrôlé";
  return {...row,status:"red",verified_at:row.verified_at||row.updated_at||row.observed_at||null,value:{...row.value,absence_confirmed:true,detail:confirmedDetail}};
 }
+function normalizeOwnerLockRow(row){
+ if(row?.indicator!=="lock"||!row.value||typeof row.value!=="object")return row;
+ const source=String(row.source||"").toLowerCase();
+ if(source.includes("account positions + subnet locks"))return row;
+ return {...row,status:"unknown",verified_at:null,value:{...row.value,detail:"Ancienne mesure owner lock non comparable · nouvelle vérification Bittensor.ai en attente",revalidation_required:true}};
+}
 function normalizeOwnerEconomicsRow(row){
  if(row?.indicator!=="owner_economics"||!row.value||typeof row.value!=="object")return row;
  const points=Array.isArray(row.value.points)?row.value.points:[];
@@ -134,7 +140,7 @@ async function loadSharedHealth(){
   const payload=await response.json();const next=new Map();
   const statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};
   for(const rawRow of (payload.data||[])){
-   const row=normalizeOwnerEconomicsRow(normalizeConfirmedMissingLinksRow(rawRow));
+   const row=normalizeOwnerLockRow(normalizeOwnerEconomicsRow(normalizeConfirmedMissingLinksRow(rawRow)));
    const id=Number(row.netuid);if(!Number.isInteger(id))continue;
    const items=next.get(id)||{};
    const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();
