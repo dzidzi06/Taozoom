@@ -1,24 +1,8 @@
 {
   "rewrites": [
     {
-      "source": "/taoswap-api/v1/beta-baskets/",
-      "destination": "https://api.taoswap.org/v1/beta-baskets/"
-    },
-    {
-      "source": "/taoswap-api/v1/beta-baskets/subnets/",
-      "destination": "https://api.taoswap.org/v1/beta-baskets/subnets/"
-    },
-    {
-      "source": "/taoswap-api/v1/beta-baskets/:hotkey/swaps/",
-      "destination": "https://api.taoswap.org/v1/beta-baskets/:hotkey/swaps/"
-    },
-    {
-      "source": "/taoswap-api/network-metrics/",
-      "destination": "https://api.taoswap.org/network-metrics/"
-    },
-    {
-      "source": "/taoswap-api/network-metrics/history/",
-      "destination": "https://api.taoswap.org/network-metrics/history/"
+      "source": "/taoswap-api/:path*",
+      "destination": "https://api.taoswap.org/:path*"
     },
     {
       "source": "/api/:path*",
