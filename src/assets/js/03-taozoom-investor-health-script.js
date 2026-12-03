@@ -5,7 +5,7 @@
  ['X','Présence du compte X officiel dans les répertoires publics, puis communication de l’équipe sur 30 jours.','Vert : activité récente régulière. Jaune : activité faible ou ancienne. Rouge : aucun compte officiel communiqué ou aucune publication détectée sur 30 jours.'],
  ['API / Produit','Disponibilité des interfaces ou du produit suivis.','Vert : interfaces suivies opérationnelles. Jaune : service partiellement dégradé ou état incomplet. Rouge : panne confirmée ou aucune interface publique déclarée dans le registre contrôlé.'],
  ['Owner','Part de supply détenue par le propriétaire.','Vert : 10 % ou moins. Jaune : plus de 10 % jusqu’à 30 %. Rouge : plus de 30 %.'],
- ['Lock','Présence d’un mécanisme de verrouillage / conviction vérifié.','Vert : verrouillage confirmé. Rouge : absence confirmée. Gris : information non vérifiée.'],
+ ['Lock','Vérifie les deux verrous owner du protocole (OwnerLock et DecayingOwnerLock), l’auto-lock et la part d’Alpha réellement verrouillée sur le total détenu par l’owner.','Vert : auto-lock activé et plus de 50 % de l’Alpha owner verrouillée. Jaune : de 10 à 50 %, ou plus de 50 % sans auto-lock. Rouge : moins de 10 %, ou verrouillage décroissant positif. Gris : données on-chain non vérifiées.'],
  ['Miners','Nombre de coldkeys distinctes rémunérées, pas le nombre brut de lignes miners.','Vert : plus de 100 coldkeys. Jaune : de 20 à 99. Rouge : moins de 20.'],
  ['Burn / Buyback','Burn Alpha du réseau et buyback owner mesurés séparément. Les achats bruts du pool sont affichés à part.','Vert : burn Alpha et buyback owner actifs. Jaune : un seul est actif. Rouge : les deux sont mesurés à zéro. Un achat dans le pool ne compte pas comme un burn. Gris : données indisponibles.'],
 
