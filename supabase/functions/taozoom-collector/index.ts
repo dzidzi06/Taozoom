@@ -60,6 +60,60 @@ function ownerAlphaFromHolder(row: any): number | null {
 }
 
 
+async function readOwnerConcentrationBittensor(netuid: number, apiKey: string): Promise<any> {
+  if (!apiKey || apiKey.length < 20) throw new Error("Clé Bittensor.ai indisponible");
+  const headers = { Authorization: "Bearer " + apiKey };
+  const dailyResponse = await fetchJson(
+    "https://api.bittensor.ai/api/v2/subnets/" + netuid + "/holders/daily?days=1",
+    15000, headers
+  );
+  const dailyRows = dailyResponse.data?.data;
+  if (!Array.isArray(dailyRows)) throw new Error("Historique holders journalier absent");
+  const subnetRow = dailyRows.find((row: any) => Number(row?.netuid) === netuid) || dailyRows[0];
+  const days = Array.isArray(subnetRow?.days) ? subnetRow.days : [];
+  const day = days[days.length - 1];
+  if (!day || Number(day.netuid ?? netuid) !== netuid) throw new Error("Snapshot journalier subnet absent");
+  const height = Number(day.height ?? day.day_end_height);
+  const totalRao = String(day.total_alpha_rao ?? "");
+  if (!Number.isSafeInteger(height) || height <= 0 || !/^[0-9]+$/.test(totalRao) || BigInt(totalRao) <= 0n) {
+    throw new Error("Total Alpha journalier ou bloc invalide");
+  }
+  const subnetResponse = await fetchJson(
+    "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?at=" + height + "&include=state",
+    15000, headers
+  );
+  const owner = subnetResponse.data?.data?.state?.owner;
+  const subnetBlock = Number(subnetResponse.data?.meta?.at?.height);
+  const ownerColdkey = String(owner?.coldkey || "");
+  if (subnetBlock !== height || !/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey)) {
+    throw new Error("Coldkey owner non confirmée au bloc du snapshot holders");
+  }
+  const positionsResponse = await fetchJson(
+    "https://api.bittensor.ai/api/v2/accounts/" + encodeURIComponent(ownerColdkey) +
+      "/positions?at=" + height,
+    15000, headers
+  );
+  const positions = positionsResponse.data?.data;
+  const positionsBlock = Number(positionsResponse.data?.meta?.at?.height);
+  if (!Array.isArray(positions) || positionsBlock !== height) {
+    throw new Error("Positions owner non alignées au bloc holders");
+  }
+  let ownerRao = 0n;
+  for (const position of positions) {
+    if (Number(position?.netuid) !== netuid) continue;
+    const raw = String(position?.alpha_rao ?? "");
+    if (!/^[0-9]+$/.test(raw)) throw new Error("Position Alpha owner invalide");
+    ownerRao += BigInt(raw);
+  }
+  const total = BigInt(totalRao);
+  if (ownerRao > total) throw new Error("Alpha owner supérieure à la supply holders");
+  const ownerPct = Number(ownerRao) / Number(total) * 100;
+  return {
+    ownerColdkey, ownerPct, ownerAlpha: Number(ownerRao) / 1e9,
+    totalAlpha: Number(total) / 1e9, height, day: String(day.day || "")
+  };
+}
+
 async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<any> {
   if (!apiKey || apiKey.length < 20) throw new Error("Clé Bittensor.ai indisponible");
   const headers = { Authorization: "Bearer " + apiKey };
@@ -539,12 +593,28 @@ Deno.serve(async (req: Request) => {
           topPayload?.pagination?.total ?? topPayload?.total_count ?? null;
         const holdersCount = rawHoldersCount === null ? null : Number(rawHoldersCount);
         if (holdersCount === 0) {
+          const concentration = await readOwnerConcentrationBittensor(netuid, bittensorApiKey);
+          const ownerStatus = concentration.ownerPct > 30 ? "red" : concentration.ownerPct > 11 ? "yellow" : "green";
           metrics.push({
             indicator: "owner",
-            status: "unknown",
-            value: { detail: "Aucun détenteur Alpha publié par TaoMarketCap pour ce subnet · concentration non calculable", holders_count: 0, coverage: "empty_source" },
-            source: "TaoMarketCap · subnet holders",
-            verified_at: null
+            status: ownerStatus,
+            value: {
+              detail: "Owner " + concentration.ownerPct.toFixed(2) + "% de la supply Alpha · snapshot journalier Bittensor.ai · rang Top 20 non publié",
+              owner_pct: concentration.ownerPct,
+              owner_alpha: concentration.ownerAlpha,
+              total_alpha: concentration.totalAlpha,
+              owner_rank: null,
+              owner_coldkey: concentration.ownerColdkey,
+              holders_count: null,
+              top5_pct: null,
+              top10_pct: null,
+              top20_pct: null,
+              snapshot_day: concentration.day,
+              as_of_block: concentration.height,
+              percentage_basis: "Alpha owner / total_alpha_rao Bittensor.ai au même bloc"
+            },
+            source: "Bittensor.ai · holders daily + owner positions",
+            verified_at: nowIso
           });
         } else if (holdersCount === null || !Number.isInteger(holdersCount) || holdersCount < 1 || topRows.length < Math.min(20, holdersCount)) {
           throw new Error("Réponse holders non exploitable · count=" + String(rawHoldersCount) + " · lignes=" + topRows.length + " · clés=" + Object.keys(topPayload || {}).join(",").slice(0, 100));
