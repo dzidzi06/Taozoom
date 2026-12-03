@@ -112,9 +112,11 @@ function normalizeConfirmedMissingLinksRow(row){
  if(!row||!row.value||typeof row.value!=="object")return row;
  const detail=String(row.value.detail||"").toLowerCase();
  const missingGithub=row.indicator==="github"&&(detail.includes("dépôt github officiel non identifié")||detail.includes("aucun dépôt github officiel communiqué"));
- const missingX=row.indicator==="x"&&(detail.includes("aucun compte x officiel attribuable")||detail.includes("aucun compte x officiel communiqué"));
- if(!missingGithub&&!missingX)return row;
- return {...row,status:"red",verified_at:row.verified_at||row.updated_at||row.observed_at||null,value:{...row.value,absence_confirmed:true,detail:missingGithub?"Aucun dépôt GitHub officiel trouvé dans les répertoires publics contrôlés": "Aucun compte X officiel trouvé dans les répertoires publics contrôlés"}};
+ const missingX=row.indicator==="x"&&(detail.includes("aucun compte x officiel attribuable")||detail.includes("aucun compte x officiel communiqué")||detail.includes("compte ou flux x non attribuable"));
+ const missingApi=row.indicator==="api"&&(detail.includes("aucune interface publique suivie par le registre")||detail.includes("aucune interface publique vérifiée dans le registre"));
+ if(!missingGithub&&!missingX&&!missingApi)return row;
+ const confirmedDetail=missingGithub?"Aucun dépôt GitHub officiel trouvé dans les répertoires publics contrôlés":missingX?"Aucun compte X officiel trouvé dans les répertoires publics contrôlés":"Aucune interface publique déclarée et suivie dans le registre contrôlé";
+ return {...row,status:"red",verified_at:row.verified_at||row.updated_at||row.observed_at||null,value:{...row.value,absence_confirmed:true,detail:confirmedDetail}};
 }
 function normalizeOwnerEconomicsRow(row){
  if(row?.indicator!=="owner_economics"||!row.value||typeof row.value!=="object")return row;
