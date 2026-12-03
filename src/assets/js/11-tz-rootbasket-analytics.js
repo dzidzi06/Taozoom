@@ -10,9 +10,9 @@
  const readCache=()=>{try{return JSON.parse(localStorage.getItem(cacheKey)||'{}')}catch{return {}}};
  const writeCache=v=>{try{localStorage.setItem(cacheKey,JSON.stringify(v))}catch{}};
  let cache=readCache();
+ window.tzRootFundsBySubnet=window.tzRootFundsBySubnet||{};
  rows=Object.keys(cache).map(id=>cachedRow(Number(id))).filter(Boolean);render();
  if(rows.length)status.textContent='Mode cache : '+rows.length+'/131 subnets affichés immédiatement · vérification de la source en cours…';
- window.tzRootFundsBySubnet=window.tzRootFundsBySubnet||{};
  for(const [id,x] of Object.entries(cache)){if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};}
  async function get(path){
   const slot=nextKeySlot;nextKeySlot=1-nextKeySlot;
@@ -39,7 +39,7 @@
   setText('tz-rb-validators',complete?fmt(unique.size,0):fmt(unique.size,0)+' · partiel');
   setText('tz-rb-subnets',rows.length+' / '+(totalSubnets||131));
   setText('tz-rb-capital',(complete?'':'≥ ')+fmt(total,2)+' τ');
-  setText('tz-rb-updated',new Date().toLocaleTimeString('fr-FR'));
+  const newest=Math.max(0,...rows.map(r=>Number(r.savedAt)||0));setText('tz-rb-updated',newest?new Date(newest).toLocaleString('fr-FR'):'—');
   setText('tz-updated','Bittensor.ai · positions des fonds');
  }
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
