@@ -4,7 +4,7 @@ window.tzSetMainTab=tab;$('tz-overview').onclick=()=>tab('overview');$('tz-root-
 function render(){let q=$('tz-search').value.toLowerCase(),a=rows.filter(v=>(v.name||'').toLowerCase().includes(q)||(v.hotkey||'').toLowerCase().includes(q)).slice(0,lim);$('tz-validators').innerHTML=a.map(v=>'<tr data-hk="'+esc(v.hotkey)+'" class="'+(selected===v.hotkey?'sel':'')+'"><td>'+v.rank+'</td><td><b>'+esc(v.name||short(v.hotkey))+'</b><div class="tz-muted">'+esc(short(v.hotkey))+'</div></td><td>'+fmt(v.tao,2)+' τ</td><td>'+fmt(v.share,2)+' %</td><td>'+fmt(v.nominator_count??v.nominators,0)+'</td></tr>').join('')||'<tr><td colspan="5">Aucun résultat</td></tr>';document.querySelectorAll('#tz-validators tr[data-hk]').forEach(x=>x.onclick=()=>select(x.dataset.hk))}
 async function load(){
  $('tz-status').textContent='Récupération du classement et des mouvements Root…';
- const [vr,tr]=await Promise.allSettled([get('subnets/0/validators/latest'),get('bittensor/subnets/0/trades?limit=100')]);
+ const now=Date.now(),start=new Date(now-86400000).toISOString(),end=new Date(now).toISOString();\n const [vr,tr,volr]=await Promise.allSettled([get('subnets/0/validators/latest'),get('bittensor/subnets/0/trades?limit=100'),get('bittensor/subnets/0/trading-volume?start='+encodeURIComponent(start)+'&end='+encodeURIComponent(end)+'&resolution=1h')]);
  if(vr.status==='rejected'){
   $('tz-status').textContent='Classement Root indisponible : '+vr.reason.message+'. Les autres sections restent accessibles.';
   return;
@@ -29,7 +29,7 @@ async function load(){
  recent.forEach(x=>{let a=(x.action||x.side||'').toLowerCase(),n=Number(x.value_tao??(x.tao_rao?Number(x.tao_rao)/1e9:0));if(['buy','stake'].includes(a))buy+=n;if(['sell','unstake'].includes(a))sell+=n});
  $('tz-buy').textContent=fmt(buy,1)+' τ';$('tz-sell').textContent=fmt(sell,1)+' τ';
  $('tz-trades').innerHTML=trades.slice(0,50).map(x=>'<tr><td>'+esc(x.timestamp||x.time?new Date(x.timestamp||x.time).toLocaleString('fr-FR'):'—')+'</td><td>'+esc(x.action||x.side||'—')+'</td><td>'+fmt(x.value_tao??(x.tao_rao?Number(x.tao_rao)/1e9:NaN),4)+' τ</td><td>'+esc(short(x.wallet||x.coldkey||x.signer))+'</td><td>'+esc(short(x.validator||x.hotkey))+'</td><td>'+fmt(x.block_number||x.height,0)+'</td></tr>').join('')||'<tr><td colspan="6">Aucun mouvement</td></tr>';
- $('tz-status').textContent='Données chargées · '+rows.length+' validateurs · '+trades.length+' événements Root.';
+ $('tz-status').textContent='Données chargées · '+rows.length+' validateurs · '+trades.length+' dernières transactions · '+(volr.status==='fulfilled'?'volumes 24 h agrégés':'volumes 24 h indisponibles')+'.';
 }
 function select(hk){selected=hk;render();let v=rows.find(x=>x.hotkey===hk);$('tz-detail-title').textContent='Basket · '+(v?.name||short(hk));const book=window.tzRootFundsBySubnet||{},ids=Object.keys(book),found=[];let verified=0;for(const [id,item] of Object.entries(book)){if(!Array.isArray(item.funds))continue;verified++;const fund=item.funds.find(x=>x.hotkey===hk);if(fund){const n=Number(fund.realizable_tao_rao);found.push({n:Number(id),name:'SN'+id,tao:Number.isFinite(n)?n/1e9:null,anchor:fund.anchor_height||null})}}found.sort((a,b)=>(b.tao??-1)-(a.tao??-1));const data={found,failed:0,requested:131,seen:verified,complete:verified>=131};cache.set(hk,data);draw(data);if(!data.complete)$('tz-detail-note').textContent+=' · positions en cours de chargement, ce résultat sera actualisé automatiquement.'}
 window.addEventListener('tz-root-funds-updated',()=>{if(selected)select(selected)});
