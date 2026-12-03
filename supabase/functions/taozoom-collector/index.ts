@@ -540,7 +540,7 @@ Deno.serve(async (req: Request) => {
           owner_locked_ratio_pct: classified.ratioPct,
           lock_entries: chain.lockEntries,
           as_of_block: chain.block,
-          ratio_basis: "Alpha verrouillée du coldkey owner / Alpha totale de cette même coldkey sur le subnet",
+          ratio_basis: "OwnerLock + DecayingOwnerLock / TotalHotkeyAlpha du hotkey owner (owner + nominators), au bloc de lecture",
           thresholds: { red_below_pct: 10, yellow_min_pct: 10, yellow_max_pct: 50, green_above_pct: 50 },
           decay_has_priority: true
         },
@@ -613,6 +613,7 @@ Deno.serve(async (req: Request) => {
           topPayload?.pagination?.total ?? topPayload?.total_count ?? null;
         const holdersCount = rawHoldersCount === null ? null : Number(rawHoldersCount);
         if (holdersCount === 0) {
+          if (netuid === null) throw new Error("Netuid non résolu pour le fallback owner concentration");
           const concentration = await readOwnerConcentrationBittensor(netuid, bittensorApiKey);
           const ownerStatus = concentration.ownerPct > 30 ? "red" : concentration.ownerPct > 11 ? "yellow" : "green";
           metrics.push({
