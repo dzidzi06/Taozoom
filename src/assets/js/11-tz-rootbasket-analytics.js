@@ -6,10 +6,12 @@
  const fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const setText=(id,v)=>{const e=$(id);if(e)e.textContent=v};
- let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,failed=0,loaded=0,totalSubnets=0;
+ let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,failed=0,loaded=0,totalSubnets=131,quotaBlocked=false;
  const readCache=()=>{try{return JSON.parse(localStorage.getItem(cacheKey)||'{}')}catch{return {}}};
  const writeCache=v=>{try{localStorage.setItem(cacheKey,JSON.stringify(v))}catch{}};
  let cache=readCache();
+ rows=Object.keys(cache).map(id=>cachedRow(Number(id))).filter(Boolean);render();
+ if(rows.length)status.textContent='Mode cache : '+rows.length+'/131 subnets affichés immédiatement · vérification de la source en cours…';
  window.tzRootFundsBySubnet=window.tzRootFundsBySubnet||{};
  for(const [id,x] of Object.entries(cache)){if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};}
  async function get(path){
@@ -19,7 +21,7 @@
   lastRequestAt=Date.now();
   const r=await fetch(endpoint+encodeURIComponent('bittensor-ai/'+path+(path.includes('?')?'&':'?')+'key_slot='+slot),{headers:{Accept:'application/json'},cache:'default'});
   const j=await r.json().catch(()=>({}));
-  if(!r.ok){const e=Error(j.detail||j.title||j.error||j.code||('HTTP '+r.status));e.apiCode=j.code||(r.status===429?'RATE_LIMITED':'');e.retryAfter=Number(j.retry_after_s||r.headers.get('retry-after')||0);throw e;}
+  if(!r.ok){const e=Error(j.detail||j.title||j.error||j.code||('HTTP '+r.status));e.apiCode=j.code||(r.status===429?'RATE_LIMITED':'');const reset=Number(r.headers.get('x-ratelimit-reset')||0);e.retryAfter=Number(j.retry_after_s||r.headers.get('retry-after')||0)||(reset>Date.now()/1000?reset-Date.now()/1000:0);throw e;}
   if(j&&j.error)throw Error(j.error);return j;
  }
  function cachedRow(id){const x=cache[id];if(!x)return null;if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};if(x.row)return {...x.row,savedAt:x.savedAt||0};if(x.data)return normalize(id,x.data,x.savedAt||0);return null}
@@ -54,7 +56,7 @@
    if(!ids.length)for(let n=1;n<=131;n++)ids.push(n);
    rows=ids.map(cachedRow).filter(Boolean);
    const fresh=new Set(rows.filter(r=>Date.now()-r.savedAt<ttl&&Array.isArray(cache[r.netuid]?.funds)).map(r=>r.netuid));
-   const stale=ids.filter(id=>force||!fresh.has(id));
+   const stale=ids.filter(id=>force||!fresh.has(id)).sort((a,b)=>(Number(cache[b]?.row?.capital)||0)-(Number(cache[a]?.row?.capital)||0));
    render();
    if(!stale.length){complete=rows.length===ids.length;render();status.textContent='Données Bittensor.ai en cache · '+rows.length+'/'+ids.length+' subnets · actualisation possible après expiration du cache.';return;}
    status.textContent='Positions Bittensor.ai : '+rows.length+'/'+ids.length+' subnets déjà disponibles. Actualisation séquentielle avec alternance des deux clés API pour accélérer le chargement tout en respectant le quota de chacune.';
@@ -65,18 +67,20 @@
       const payload=await get('subnets/'+id+'/funds');
       const savedAt=Date.now(),funds=Array.isArray(payload.data)?payload.data:[];row=normalize(id,payload,savedAt);cache[id]={row,savedAt,funds};window.tzRootFundsBySubnet[id]={funds,savedAt};loaded++;break;
      }catch(e){
-      if(e.apiCode==='RATE_LIMITED'&&attempt===0){const pause=Math.max(65000,e.retryAfter*1000);status.textContent='Limite Bittensor.ai atteinte : pause de '+Math.ceil(pause/1000)+' s avant une nouvelle tentative sur SN'+id+'…';await wait(pause);continue;}
+      if(e.apiCode==='RATE_LIMITED'&&attempt===0){if(e.retryAfter>3600){quotaBlocked=true;const h=Math.floor(e.retryAfter/3600),m=Math.ceil((e.retryAfter%3600)/60);status.textContent='Quota API épuisé. Mode cache activé : '+rows.length+'/'+ids.length+' subnets conservés. Réinitialisation estimée dans '+h+' h '+m+' min. Aucune nouvelle requête ne sera lancée.';break;}const pause=Math.max(65000,e.retryAfter*1000);status.textContent='Limite temporaire : pause de '+Math.ceil(pause/1000)+' s avant reprise…';await wait(pause);continue;}
       break;
      }
     }
     if(row){const ix=rows.findIndex(x=>x.netuid===id);if(ix>=0)rows[ix]=row;else rows.push(row);}else failed++;
     writeCache(cache);render();window.dispatchEvent(new Event('tz-root-funds-updated'));
+    if(quotaBlocked)break;
     status.textContent='Positions Root Basket : '+rows.length+'/'+ids.length+' subnets chargés · '+loaded+' actualisés pendant cette session · '+failed+' erreurs · progression séquentielle.';
    }
    complete=rows.length===ids.length&&failed===0;render();
+   if(quotaBlocked)return;
    status.textContent=complete?'Répartition complète : '+rows.length+' subnets · capital liquidable et nombre de fonds validés. Les flux Root 24 h / 7 j nécessitent un historique de snapshots distinct.':'Couverture partielle : '+rows.length+'/'+ids.length+' subnets chargés · '+failed+' erreurs. Les erreurs restantes sont conservées comme données manquantes, jamais comme zéro.';
   }catch(e){
-   if(e.apiCode==='RATE_LIMITED'){const h=Math.floor(e.retryAfter/3600),m=Math.ceil((e.retryAfter%3600)/60);status.textContent='Clé Bittensor.ai reconnue, mais quota journalier épuisé (500 requêtes). Réinitialisation estimée dans '+h+' h '+m+' min. Aucune requête supplémentaire ne sera lancée avant le prochain chargement.';}else{status.textContent='API Bittensor.ai indisponible : '+e.message+'. Vérifier la clé secrète et les droits data:read.';}
+   if(e.apiCode==='RATE_LIMITED'){const h=Math.floor(e.retryAfter/3600),m=Math.ceil((e.retryAfter%3600)/60);status.textContent='Quota API atteint. Mode cache : '+rows.length+'/'+(totalSubnets||131)+' subnets conservés. Réinitialisation estimée dans '+h+' h '+m+' min.';}else{status.textContent='API Bittensor.ai indisponible : '+e.message+'. '+(rows.length?'Dernières positions conservées en cache.':'Aucune position locale disponible pour le moment.')+' Vérifier la clé et les droits data:read.';}
   }finally{loading=false;if(refresh)refresh.disabled=false;}
  }
  const sort=$('tz-rb-sort'),refresh=$('tz-rb-refresh'),tab=$('tz-root-tab');
