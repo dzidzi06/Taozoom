@@ -6,13 +6,12 @@ module.exports = async function handler(req,res){
   if(raw.startsWith('bittensor-ai/')){
    const route=raw.slice('bittensor-ai/'.length);
    const parsed=new URL('https://api.bittensor.ai/api/v2/'+route);
-   const p=parsed.pathname.split('/').filter(Boolean);
+   const p=parsed.pathname.slice('/api/v2/'.length).split('/').filter(Boolean);
    const isDirectory=p.length===1&&p[0]==='subnets';
    const isFunds=p.length===3&&p[0]==='subnets'&&/^\\d+$/.test(p[1])&&Number(p[1])>0&&p[2]==='funds';
-   const isFlows=p.length===2&&p[0]==='subnets'&&p[1]==='stake-flows';
-   if(!isDirectory&&!isFunds&&!isFlows){res.status(404).json({error:'Not found'});return;}
+   if(!isDirectory&&!isFunds){res.status(404).json({error:'Not found'});return;}
    if(!process.env.BITTENSOR_AI_API_KEY){res.status(503).json({error:'Bittensor.ai API key is not configured'});return;}
-   const allowed=isDirectory?['include','sort','order','limit','cursor']:isFunds?['sort']:['days','netuids','from_day','to_day','cursor'];
+   const allowed=isDirectory?['include','sort','order','limit','cursor']:['sort'];
    for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}
    authHeaders.authorization='Bearer '+process.env.BITTENSOR_AI_API_KEY;
    upstream=parsed;
