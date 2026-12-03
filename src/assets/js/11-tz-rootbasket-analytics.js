@@ -2,12 +2,12 @@
  const $=id=>document.getElementById(id);
  const body=$('tz-rb-rows'),status=$('tz-rb-status');
  if(!body||!status)return;
- const endpoint='/taoswap-api/',windows={net1h:3600000,net24:86400000,net7d:604800000};
+ const endpoint='/api/data?path=taoswap/',windows={net1h:3600000,net24:86400000,net7d:604800000};
  const fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const now=()=>Date.now();let rows=[],sortBy='capital',lastLoaded=0,loading=false,flowState='pending';
  async function get(path){
-  const r=await fetch(endpoint+path,{headers:{Accept:'application/json'},cache:'no-store'});
+  const r=await fetch(endpoint+encodeURIComponent(path),{headers:{Accept:'application/json'},cache:'no-store'});
   if(!r.ok){let detail='';try{const j=await r.json();detail=j.message||j.detail||j.code||''}catch{}throw Error('HTTP '+r.status+(detail?' · '+detail:''));}
   const j=await r.json();if(j&&j.error)throw Error(j.message||j.code||'Réponse API en erreur');return j;
  }
