@@ -214,6 +214,22 @@ Deno.serve(async (req: Request) => {
     }
     if (!subnets.length) throw new Error("Subnet list unavailable");
 
+    // Refresh the complete official logo directory in one request; retain the last good snapshot on errors.
+    const logosStale = !state.subnet_logos_refreshed_at || Date.now() - Date.parse(state.subnet_logos_refreshed_at) > 30 * 60 * 1000;
+    if (logosStale) {
+      try {
+        const { data: logoPayload } = await fetchJson("https://api.bittensor.ai/api/v2/subnets/names", 12000, { Authorization: "Bearer " + bittensorApiKey });
+        const logoRows = rowsFrom(logoPayload).map((row: any) => ({
+          netuid: Number(row.netuid),
+          name: row.name == null ? null : String(row.name),
+          symbol: row.symbol == null ? null : String(row.symbol),
+          logo_url: typeof row.logo_url === "string" && /^https:\/\//i.test(row.logo_url) ? row.logo_url : null,
+          logo_url_unavailable_reason: row.logo_url_unavailable_reason == null ? null : String(row.logo_url_unavailable_reason)
+        })).filter((row: any) => Number.isInteger(row.netuid) && row.netuid >= 0 && row.netuid <= 999);
+        if (logoRows.length) { state.subnet_logos = logoRows; state.subnet_logos_refreshed_at = new Date().toISOString(); }
+      } catch (_) { /* Keep the last successful directory snapshot. */ }
+    }
+
     const cursor = Number.isInteger(Number(state.cursor)) ? Number(state.cursor) : 0;
     const index = ((cursor % subnets.length) + subnets.length) % subnets.length;
     const subnet = subnets[index];
