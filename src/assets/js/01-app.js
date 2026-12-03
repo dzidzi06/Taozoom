@@ -164,7 +164,7 @@ async function loadSharedHealth(){
    const id=Number(logo.netuid);if(!Number.isInteger(id)||typeof logo.logo_url!=='string')continue;
    const items=next.get(id)||{};items.logo={status:'unknown',detail:'Logo officiel fourni par le répertoire Bittensor.ai',value:{logo_url:logo.logo_url,name:logo.name||null,symbol:logo.symbol||null},source:'Bittensor.ai · répertoire officiel des subnets'};next.set(id,items);
   }
-  sharedHealth.clear();for(const [id,items] of next)sharedHealth.set(id,items);
+  sharedHealth.clear();for(const [id,items] of next){const merged={...readSubnetHealth(id),...items};sharedHealth.set(id,merged);saveSubnetHealth(id,merged);}
   if(next.size)render();
  }catch(e){}finally{sharedHealthLoading=false}
 }
