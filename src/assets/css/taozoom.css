@@ -444,3 +444,19 @@
 .subnet-identity-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
 .subnet-identity-copy .ticker{white-space:normal;line-height:1.25;max-width:180px}
 @media(max-width:700px){.subnet-identity{min-width:170px;gap:8px}.subnet-mark{width:32px;height:32px;flex-basis:32px;border-radius:9px}}
+
+
+/* Robust subnet identity colors: legacy HSL syntax for mobile browser compatibility */
+.subnet-mark{
+  background-color:hsl(var(--subnet-hue), 58%, 27%) !important;
+  background-image:linear-gradient(145deg,hsl(var(--subnet-hue), 58%, 27%),hsl(var(--subnet-hue), 52%, 15%)) !important;
+  border-color:hsl(var(--subnet-hue), 58%, 48%) !important;
+  color:hsl(var(--subnet-hue), 88%, 86%) !important;
+  -webkit-text-fill-color:hsl(var(--subnet-hue), 88%, 86%) !important;
+  filter:none !important;
+  opacity:1 !important;
+}
+.subnet-identity .subnet-mark{
+  display:inline-flex !important;
+  visibility:visible !important;
+}
