@@ -10,10 +10,10 @@ module.exports = async function handler(req,res){
    const isDirectory=p.length===1&&p[0]==='subnets';
    const isFunds=p.length===3&&p[0]==='subnets'&&/^\d+$/.test(p[1])&&Number(p[1])>0&&p[2]==='funds';
    if(!isDirectory&&!isFunds){res.status(404).json({error:'Not found'});return;}
-   if(!process.env.BITTENSOR_AI_API_KEY&&!process.env.BITTENSOR_AI_API_KEY_2){res.status(503).json({error:'No Bittensor.ai API key is configured'});return;}
+   if(!process.env.BITTENSOR_AI_API_KEY&&!process.env.BITTENSOR_AI_API_KEY_2&&!process.env.BITTENSOR_AI_API_KEY_3){res.status(503).json({error:'No Bittensor.ai API key is configured'});return;}
    const allowed=isDirectory?['include','sort','order','limit','cursor','key_slot']:['sort','key_slot'];
    const requestedSlot=parsed.searchParams.get('key_slot');
-   if(requestedSlot!==null){if(!['0','1'].includes(requestedSlot)){res.status(400).json({error:'Invalid key slot'});return;}keySlot=Number(requestedSlot);parsed.searchParams.delete('key_slot');}
+   if(requestedSlot!==null){if(!['0','1','2'].includes(requestedSlot)){res.status(400).json({error:'Invalid key slot'});return;}keySlot=Number(requestedSlot);parsed.searchParams.delete('key_slot');}
    for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}
    authHeaders.authorization='Bearer '+(process.env.BITTENSOR_AI_API_KEY||process.env.BITTENSOR_AI_API_KEY_2);
    upstream=parsed;
@@ -46,8 +46,8 @@ module.exports = async function handler(req,res){
    upstream=parsed;
   }
  }catch(e){res.status(400).json({error:'Invalid path'});return;}
- const configuredKeys=[process.env.BITTENSOR_AI_API_KEY,process.env.BITTENSOR_AI_API_KEY_2].filter(Boolean);
- const keys=raw.startsWith('bittensor-ai/')?(keySlot===1?[configuredKeys[1],configuredKeys[0]].filter(Boolean):configuredKeys):[];
+ const configuredKeys=[process.env.BITTENSOR_AI_API_KEY,process.env.BITTENSOR_AI_API_KEY_2,process.env.BITTENSOR_AI_API_KEY_3].filter(Boolean);
+ const keys=raw.startsWith('bittensor-ai/')?configuredKeys.map((_,i)=>configuredKeys[(keySlot+i)%configuredKeys.length]):[];
  let response;
  try{
   if(keys.length){
