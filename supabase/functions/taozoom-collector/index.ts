@@ -64,7 +64,7 @@ async function readOwnerConcentrationBittensor(netuid: number, apiKey: string): 
   if (!apiKey || apiKey.length < 20) throw new Error("Clé Bittensor.ai indisponible");
   const headers = { Authorization: "Bearer " + apiKey };
   const dailyResponse = await fetchJson(
-    "https://api.bittensor.ai/api/v2/subnets/" + netuid + "/holders/daily?days=1",
+    "https://api.bittensor.ai/api/v2/subnets/" + netuid + "/holders/daily?days=7",
     15000, headers
   );
   const dailyRows = dailyResponse.data?.data;
@@ -72,7 +72,8 @@ async function readOwnerConcentrationBittensor(netuid: number, apiKey: string): 
   const subnetRow = dailyRows.find((row: any) => Number(row?.netuid) === netuid) || dailyRows[0];
   const days = Array.isArray(subnetRow?.days) ? subnetRow.days : [];
   const day = days[days.length - 1];
-  if (!day || Number(day.netuid ?? netuid) !== netuid) throw new Error("Snapshot journalier subnet absent");
+  if (!day) throw new Error("Aucun jour holder clôturé disponible pour ce subnet");
+  if (Number(subnetRow?.netuid) !== netuid) throw new Error("Netuid du snapshot holders incohérent");
   const height = Number(day.height ?? day.day_end_height);
   const totalRao = String(day.total_alpha_rao ?? "");
   if (!Number.isSafeInteger(height) || height <= 0 || !/^[0-9]+$/.test(totalRao) || BigInt(totalRao) <= 0n) {
