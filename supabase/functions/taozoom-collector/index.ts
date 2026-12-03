@@ -437,6 +437,8 @@ Deno.serve(async (req: Request) => {
           owner_lock_decaying: chain.decaying,
           owner_locked_alpha: chain.lockedAlpha,
           owner_locked_alpha_rao: chain.lockedAlphaRao,
+          owner_perpetual_locked_alpha_rao: chain.perpetualLockedAlphaRao,
+          owner_decaying_locked_alpha_rao: chain.decayingLockedAlphaRao,
           owner_total_alpha: ownerTotalAlpha,
           owner_locked_ratio_pct: classified.ratioPct,
           lock_entries: chain.lockEntries,
@@ -445,7 +447,7 @@ Deno.serve(async (req: Request) => {
           thresholds: { red_below_pct: 10, yellow_min_pct: 10, yellow_max_pct: 50, green_above_pct: 50 },
           decay_has_priority: true
         },
-        source: "Subtensor on-chain · TaoMarketCap holder balance",
+        source: "Bittensor.ai · Subtensor on-chain + TaoMarketCap holder balance",
         verified_at: nowIso
       });
     } catch (e) {
