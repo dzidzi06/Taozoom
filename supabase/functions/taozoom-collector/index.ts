@@ -61,8 +61,8 @@ function ownerAlphaFromHolder(row: any): number | null {
 
 
 async function readOwnerLockChainState(netuid: number): Promise<any> {
-  const polkadotModuleUrl = "https://esm.sh/@polkadot/api@17.0.2?target=deno";
-  const { ApiPromise, WsProvider } = await import(polkadotModuleUrl);
+  const polkadotModule = "polkadot-api";
+  const { ApiPromise, WsProvider } = await import(polkadotModule);
   const provider = new WsProvider("wss://entrypoint-finney.opentensor.ai:443");
   let api: any = null;
   try {
