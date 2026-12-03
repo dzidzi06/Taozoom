@@ -136,7 +136,8 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
   // The hotkey route is head-only. Read it, then read the subnet state at
   // the current head as well. Historical `at` lookups can be outside
   // Bittensor.ai's retained coverage, so use two fresh head snapshots and
-  // accept them only when their block heights remain within 10 blocks.
+  // accept a maximum 20-block gap (roughly a few minutes), while still
+  // requiring exact coldkey and hotkey identity matches below.
   const hotkeyResult = await fetchJson(
     "https://api.bittensor.ai/api/v2/hotkeys/" + encodeURIComponent(ownerHotkey) + "?include=subnets",
     15000, headers
@@ -159,7 +160,7 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
   const ownerColdkey = String(owner?.coldkey || "");
   const alignedHotkey = String(owner?.hotkey || "");
   const blockDelta = Math.abs(subnetBlock - hotkeyBlock);
-  if (!Number.isSafeInteger(subnetBlock) || blockDelta > 10) {
+  if (!Number.isSafeInteger(subnetBlock) || blockDelta > 20) {
     throw new Error("Snapshots head subnet/hotkey trop éloignés (écart " + blockDelta + " blocs)");
   }
   if (!ownerColdkey || ownerColdkey.toLowerCase() !== initialColdkey.toLowerCase()) {
