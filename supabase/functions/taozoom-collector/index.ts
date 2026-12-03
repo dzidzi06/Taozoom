@@ -157,10 +157,17 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
   const ownerColdkey = String(owner?.coldkey || "");
   const alignedHotkey = String(owner?.hotkey || "");
   const blockDelta = Math.abs(subnetBlock - hotkeyBlock);
-  if (!Number.isSafeInteger(subnetBlock) || blockDelta > 10 ||
-      ownerColdkey.toLowerCase() !== initialColdkey.toLowerCase() ||
-      alignedHotkey.toLowerCase() !== ownerHotkey.toLowerCase() || typeof owner?.cut_auto_lock !== "boolean") {
-    throw new Error("Owner ou bloc subnet non aligné au snapshot hotkey (écart " + blockDelta + ")");
+  if (!Number.isSafeInteger(subnetBlock) || blockDelta > 10) {
+    throw new Error("Bloc subnet hors tolérance du snapshot hotkey (écart " + blockDelta + ")");
+  }
+  if (!ownerColdkey || ownerColdkey.toLowerCase() !== initialColdkey.toLowerCase()) {
+    throw new Error("Coldkey owner différente au bloc du snapshot hotkey");
+  }
+  if (!alignedHotkey || alignedHotkey.toLowerCase() !== ownerHotkey.toLowerCase()) {
+    throw new Error("Hotkey owner différente au bloc du snapshot hotkey");
+  }
+  if (typeof owner?.cut_auto_lock !== "boolean") {
+    throw new Error("Champ cut_auto_lock absent au bloc du snapshot hotkey");
   }
   const totalRaw = String(subnetStake.stake_alpha_rao ?? subnetStake.pool_alpha_rao ?? "");
   if (!/^[0-9]+$/.test(totalRaw)) throw new Error("TotalHotkeyAlpha invalide");
