@@ -76,8 +76,11 @@ async function readOwnerConcentrationBittensor(netuid: number, apiKey: string): 
   if (Number(subnetRow?.netuid) !== netuid) throw new Error("Netuid du snapshot holders incohérent");
   const height = Number(day.height ?? day.day_end_height);
   const totalRao = String(day.total_alpha_rao ?? "");
-  if (!Number.isSafeInteger(height) || height <= 0 || !/^[0-9]+$/.test(totalRao) || BigInt(totalRao) <= 0n) {
-    throw new Error("Total Alpha journalier ou bloc invalide");
+  if (!Number.isSafeInteger(height) || height <= 0) {
+    throw new Error("Hauteur du snapshot holders invalide");
+  }
+  if (!/^[0-9]+$/.test(totalRao) || BigInt(totalRao) <= 0n) {
+    throw new Error("Total Alpha journalier absent ou nul");
   }
   const subnetResponse = await fetchJson(
     "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?at=" + height + "&include=state",
@@ -137,17 +140,13 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
     15000, headers
   );
   const hotkeyData = hotkeyResult.data?.data;
-  const hotkeyHead = Number(hotkeyResult.data?.meta?.at?.height);
+  const hotkeyBlock = Number(hotkeyResult.data?.meta?.at?.height);
   const hotkeySubnets = hotkeyData?.subnets;
-  if (!hotkeyData || !Array.isArray(hotkeySubnets) || !Number.isSafeInteger(hotkeyHead) || hotkeyHead <= 0) {
+  if (!hotkeyData || !Array.isArray(hotkeySubnets) || !Number.isSafeInteger(hotkeyBlock) || hotkeyBlock <= 0) {
     throw new Error("Snapshot hotkey owner incomplet");
   }
   const subnetStake = hotkeySubnets.find((row: any) => Number(row?.netuid) === netuid);
   if (!subnetStake) throw new Error("Stake du hotkey owner absent sur ce subnet");
-  const hotkeyBlock = Number(subnetStake.as_of_height);
-  if (!Number.isSafeInteger(hotkeyBlock) || hotkeyBlock <= 0 || hotkeyBlock > hotkeyHead) {
-    throw new Error("Bloc as_of_height du pool hotkey invalide");
-  }
   const alignedSubnet = await fetchJson(
     "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?at=" + hotkeyBlock + "&include=state",
     15000, headers
@@ -157,9 +156,11 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
   const subnetBlock = Number(alignedSubnet.data?.meta?.at?.height);
   const ownerColdkey = String(owner?.coldkey || "");
   const alignedHotkey = String(owner?.hotkey || "");
-  if (subnetBlock !== hotkeyBlock || ownerColdkey.toLowerCase() !== initialColdkey.toLowerCase() ||
+  const blockDelta = Math.abs(subnetBlock - hotkeyBlock);
+  if (!Number.isSafeInteger(subnetBlock) || blockDelta > 10 ||
+      ownerColdkey.toLowerCase() !== initialColdkey.toLowerCase() ||
       alignedHotkey.toLowerCase() !== ownerHotkey.toLowerCase() || typeof owner?.cut_auto_lock !== "boolean") {
-    throw new Error("Owner ou bloc subnet non aligné au snapshot hotkey");
+    throw new Error("Owner ou bloc subnet non aligné au snapshot hotkey (écart " + blockDelta + ")");
   }
   const totalRaw = String(subnetStake.stake_alpha_rao ?? subnetStake.pool_alpha_rao ?? "");
   if (!/^[0-9]+$/.test(totalRaw)) throw new Error("TotalHotkeyAlpha invalide");
@@ -188,7 +189,7 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
     ownerTotalAlphaRao: totalRao.toString(),
     ownerTotalAlphaBasis: "TotalHotkeyAlpha · owner hotkey + nominators",
     hotkeyBlock: String(hotkeyBlock),
-    blockDelta: 0,
+    blockDelta,
     lockEntries: (perpetualRao > 0n ? 1 : 0) + (decayingRao > 0n ? 1 : 0),
     block: String(hotkeyBlock)
   };
