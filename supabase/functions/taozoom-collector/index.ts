@@ -421,7 +421,13 @@ Deno.serve(async (req: Request) => {
       const cached = cachedRows?.[0] || null;
       const cachedAt = cached?.verified_at || cached?.observed_at || null;
       const cacheAgeMs = cachedAt ? Date.now() - Date.parse(cachedAt) : Number.POSITIVE_INFINITY;
-      const cacheUsable = Boolean(cached && cachedAt && Number.isFinite(cacheAgeMs) && cacheAgeMs >= 0 && cacheAgeMs <= 6 * 60 * 60 * 1000);
+      const cachedValue = cached?.value || {};
+      const hasActualChainLock = String(cached?.source || "").includes("Subtensor on-chain") &&
+        typeof cachedValue.owner_cut_auto_lock_enabled === "boolean" &&
+        typeof cachedValue.owner_lock_decaying === "boolean" &&
+        cachedValue.owner_locked_alpha !== null && cachedValue.owner_locked_alpha !== undefined &&
+        cachedValue.owner_total_alpha !== null && cachedValue.owner_total_alpha !== undefined;
+      const cacheUsable = Boolean(hasActualChainLock && cachedAt && Number.isFinite(cacheAgeMs) && cacheAgeMs >= 0 && cacheAgeMs <= 6 * 60 * 60 * 1000);
       metrics.push({
         indicator: "lock",
         status: cacheUsable ? cached.status : "unknown",
