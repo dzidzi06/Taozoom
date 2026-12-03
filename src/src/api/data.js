@@ -1,1 +1,54 @@
-bW9kdWxlLmV4cG9ydHMgPSBhc3luYyBmdW5jdGlvbiBoYW5kbGVyKHJlcSxyZXMpewogbGV0IHJhdz1TdHJpbmcoKHJlcS5xdWVyeSYmcmVxLnF1ZXJ5LnBhdGgpfHwnJyk7CiB3aGlsZShyYXcuc3RhcnRzV2l0aCgnLycpKXJhdz1yYXcuc2xpY2UoMSk7CiBsZXQgdXBzdHJlYW07CiB0cnl7CiAgaWYocmF3LnN0YXJ0c1dpdGgoJ3Rhb3N3YXAvJykpewogICBjb25zdCByb3V0ZT1yYXcuc2xpY2UoJ3Rhb3N3YXAvJy5sZW5ndGgpOwogICBjb25zdCBwYXJzZWQ9bmV3IFVSTCgnaHR0cHM6Ly9hcGkudGFvc3dhcC5vcmcvJytyb3V0ZSk7CiAgIGNvbnN0IHBhcnRzPXBhcnNlZC5wYXRobmFtZS5zcGxpdCgnLycpLmZpbHRlcihCb29sZWFuKTsKICAgY29uc3QgaXNMaXN0PXBhcnRzLmxlbmd0aD09PTImJnBhcnRzWzBdPT09J3YxJyYmcGFydHNbMV09PT0nYmV0YS1iYXNrZXRzJzsKICAgY29uc3QgaXNTdWJuZXRzPXBhcnRzLmxlbmd0aD09PTMmJnBhcnRzWzBdPT09J3YxJyYmcGFydHNbMV09PT0nYmV0YS1iYXNrZXRzJyYmcGFydHNbMl09PT0nc3VibmV0cyc7CiAgIGNvbnN0IGlzU3dhcHM9cGFydHMubGVuZ3RoPT09NCYmcGFydHNbMF09PT0ndjEnJiZwYXJ0c1sxXT09PSdiZXRhLWJhc2tldHMnJiYvXlsxLTlBLUhKLU5QLVphLWttLXpdezQwLDYwfSQvLnRlc3QocGFydHNbMl0pJiZwYXJ0c1szXT09PSdzd2Fwcyc7CiAgIGlmKCFpc0xpc3QmJiFpc1N1Ym5ldHMmJiFpc1N3YXBzKXtyZXMuc3RhdHVzKDQwNCkuanNvbih7ZXJyb3I6J05vdCBmb3VuZCd9KTtyZXR1cm47fQogICB1cHN0cmVhbT1wYXJzZWQ7CiAgfWVsc2V7CiAgIGNvbnN0IHJvdXRlPXJhdy5zdGFydHNXaXRoKCdkYXRhL3YxLycpP3Jhdy5zbGljZSg4KTpyYXc7CiAgIGNvbnN0IHBhcnNlZD1uZXcgVVJMKCdodHRwczovL2FwaS50YW8uY29tL2RhdGEvdjEvJytyb3V0ZSk7CiAgIGNvbnN0IHA9cGFyc2VkLnBhdGhuYW1lLnNwbGl0KCcvJykuZmlsdGVyKEJvb2xlYW4pOwogICBjb25zdCBpc05ldHdvcms9KHAubGVuZ3RoPT09MiYmcFswXT09PSdzdWJuZXRzJyYmcFsxXT09PSdsYXRlc3QnKQogICAgfHwocC5sZW5ndGg9PT0yJiZwWzBdPT09J3N1Ym5ldC1wb29scycmJnBbMV09PT0nbGF0ZXN0JykKICAgIHx8KHAubGVuZ3RoPT09MyYmcFswXT09PSd0YW8nJiZwWzFdPT09J3ByaWNlJyYmcFsyXT09PSdsYXRlc3QnKQogICAgfHwocC5sZW5ndGg9PT0yJiZwWzBdPT09J3N1Ym5ldC1lbWlzc2lvbnMnJiZwWzFdPT09J2xhdGVzdCcpOwogICBjb25zdCB2YWxpZE5ldHVpZD1wWzBdPT09J3N1Ym5ldHMnJiYvXlswLTldKyQvLnRlc3QocFsxXSk7CiAgIGNvbnN0IGlzU3VibmV0PXZhbGlkTmV0dWlkJiYoKHAubGVuZ3RoPT09MyYmcFsyXT09PSdtZXRhZ3JhcGgnKXx8KHAubGVuZ3RoPT09NCYmcFsyXT09PSd2YWxpZGF0b3JzJyYmcFszXT09PSdsYXRlc3QnKXx8KHAubGVuZ3RoPT09NCYmcFsyXT09PSdob2xkZXJzJyYmcFszXT09PSd0b3AnKSk7CiAgIGNvbnN0IGlzQml0dGVuc29yPXAubGVuZ3RoPT09NCYmcFswXT09PSdiaXR0ZW5zb3InJiZwWzFdPT09J3N1Ym5ldHMnJiYvXlswLTldKyQvLnRlc3QocFsyXSkmJlsndHJhZGVzJywndHJhZGluZy12b2x1bWUnLCdlY29ub21pY3MnLCdjb252aWN0aW9uJywncHJpY2VzJ10uaW5jbHVkZXMocFszXSk7CiAgIGlmKCFpc05ldHdvcmsmJiFpc1N1Ym5ldCYmIWlzQml0dGVuc29yKXtyZXMuc3RhdHVzKDQwNCkuanNvbih7ZXJyb3I6J05vdCBmb3VuZCd9KTtyZXR1cm47fQogICB1cHN0cmVhbT1wYXJzZWQ7CiAgfQogfWNhdGNoKGUpe3Jlcy5zdGF0dXMoNDAwKS5qc29uKHtlcnJvcjonSW52YWxpZCBwYXRoJ30pO3JldHVybjt9CiBjb25zdCBjb250cm9sbGVyPW5ldyBBYm9ydENvbnRyb2xsZXIoKSx0aW1lcj1zZXRUaW1lb3V0KCgpPT5jb250cm9sbGVyLmFib3J0KCksOTAwMCk7CiB0cnl7CiAgY29uc3QgcmVzcG9uc2U9YXdhaXQgZmV0Y2godXBzdHJlYW0udG9TdHJpbmcoKSx7aGVhZGVyczp7YWNjZXB0OidhcHBsaWNhdGlvbi9qc29uJ30sc2lnbmFsOmNvbnRyb2xsZXIuc2lnbmFsfSk7CiAgY29uc3QgYm9keT1hd2FpdCByZXNwb25zZS50ZXh0KCk7CiAgcmVzLnNldEhlYWRlcignQ29udGVudC1UeXBlJyxyZXNwb25zZS5oZWFkZXJzLmdldCgnY29udGVudC10eXBlJyl8fCdhcHBsaWNhdGlvbi9qc29uJyk7CiAgcmVzLnNldEhlYWRlcignQ2FjaGUtQ29udHJvbCcscmVzcG9uc2Uub2s/J3MtbWF4YWdlPTIwLCBzdGFsZS13aGlsZS1yZXZhbGlkYXRlPTYwJzonbm8tc3RvcmUnKTsKICBjb25zdCByZXRyeT1yZXNwb25zZS5oZWFkZXJzLmdldCgncmV0cnktYWZ0ZXInKTtpZihyZXRyeSlyZXMuc2V0SGVhZGVyKCdSZXRyeS1BZnRlcicscmV0cnkpOwogIHJlcy5zdGF0dXMocmVzcG9uc2Uuc3RhdHVzKS5zZW5kKGJvZHkpOwogfWNhdGNoKGUpe3Jlcy5zZXRIZWFkZXIoJ0NhY2hlLUNvbnRyb2wnLCduby1zdG9yZScpO3Jlcy5zdGF0dXMoNTAyKS5qc29uKHtlcnJvcjonVXBzdHJlYW0gQVBJIHVuYXZhaWxhYmxlJyxkZXRhaWw6ZS5uYW1lPT09J0Fib3J0RXJyb3InPyd1cHN0cmVhbSB0aW1lb3V0JzondXBzdHJlYW0gbmV0d29yayBlcnJvcid9KTt9CiBmaW5hbGx5e2NsZWFyVGltZW91dCh0aW1lcik7fQp9Ow==
+module.exports = async function handler(req,res){
+ let raw=String((req.query&&req.query.path)||'');
+ while(raw.startsWith('/'))raw=raw.slice(1);
+ let upstream,authHeaders={accept:'application/json'},cacheHeader='s-maxage=20, stale-while-revalidate=60';
+ try{
+  if(raw.startsWith('bittensor-ai/')){
+   const route=raw.slice('bittensor-ai/'.length);
+   const parsed=new URL('https://api.bittensor.ai/api/v2/'+route);
+   const p=parsed.pathname.split('/').filter(Boolean);
+   const isDirectory=p.length===1&&p[0]==='subnets';
+   const isFunds=p.length===3&&p[0]==='subnets'&&/^\\d+$/.test(p[1])&&Number(p[1])>0&&p[2]==='funds';
+   const isFlows=p.length===2&&p[0]==='subnets'&&p[1]==='stake-flows';
+   if(!isDirectory&&!isFunds&&!isFlows){res.status(404).json({error:'Not found'});return;}
+   if(!process.env.BITTENSOR_AI_API_KEY){res.status(503).json({error:'Bittensor.ai API key is not configured'});return;}
+   const allowed=isDirectory?['include','sort','order','limit','cursor']:isFunds?['sort']:['days','netuids','from_day','to_day','cursor'];
+   for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}
+   authHeaders.authorization='Bearer '+process.env.BITTENSOR_AI_API_KEY;
+   upstream=parsed;
+   cacheHeader=isFunds?'s-maxage=28800, stale-while-revalidate=3600':'s-maxage=1800, stale-while-revalidate=300';
+  }else if(raw.startsWith('taoswap/')){
+   const route=raw.slice('taoswap/'.length);
+   const parsed=new URL('https://api.taoswap.org/'+route);
+   const parts=parsed.pathname.split('/').filter(Boolean);
+   const isList=parts.length===2&&parts[0]==='v1'&&parts[1]==='beta-baskets';
+   const isSubnets=parts.length===3&&parts[0]==='v1'&&parts[1]==='beta-baskets'&&parts[2]==='subnets';
+   const isSwaps=parts.length===4&&parts[0]==='v1'&&parts[1]==='beta-baskets'&&/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(parts[2])&&parts[3]==='swaps';
+   if(!isList&&!isSubnets&&!isSwaps){res.status(404).json({error:'Not found'});return;}
+   upstream=parsed;
+  }else{
+   const route=raw.startsWith('data/v1/')?raw.slice(8):raw;
+   const parsed=new URL('https://api.tao.com/data/v1/'+route);
+   const p=parsed.pathname.split('/').filter(Boolean);
+   const isNetwork=(p.length===2&&p[0]==='subnets'&&p[1]==='latest')
+    ||(p.length===2&&p[0]==='subnet-pools'&&p[1]==='latest')
+    ||(p.length===3&&p[0]==='tao'&&p[1]==='price'&&p[2]==='latest')
+    ||(p.length===2&&p[0]==='subnet-emissions'&&p[1]==='latest');
+   const validNetuid=p[0]==='subnets'&&/^\\d+$/.test(p[1]);
+   const isSubnet=validNetuid&&((p.length===3&&p[2]==='metagraph')||(p.length===4&&p[2]==='validators'&&p[3]==='latest')||(p.length===4&&p[2]==='holders'&&p[3]==='top'));
+   const isBittensor=p.length===4&&p[0]==='bittensor'&&p[1]==='subnets'&&/^\\d+$/.test(p[2])&&['trades','trading-volume','economics','conviction','prices'].includes(p[3]);
+   if(!isNetwork&&!isSubnet&&!isBittensor){res.status(404).json({error:'Not found'});return;}
+   upstream=parsed;
+  }
+ }catch(e){res.status(400).json({error:'Invalid path'});return;}
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+ try{
+  const response=await fetch(upstream.toString(),{headers:authHeaders,signal:controller.signal});
+  const body=await response.text();
+  res.setHeader('Content-Type',response.headers.get('content-type')||'application/json');
+  res.setHeader('Cache-Control',response.ok?cacheHeader:'no-store');
+  for(const name of ['retry-after','x-ratelimit-limit','x-ratelimit-remaining','x-ratelimit-reset','ratelimit']){const value=response.headers.get(name);if(value)res.setHeader(name,value);}
+  res.status(response.status).send(body);
+ }catch(e){res.setHeader('Cache-Control','no-store');res.status(502).json({error:'Upstream API unavailable',detail:e.name==='AbortError'?'upstream timeout':'upstream network error'});}
+ finally{clearTimeout(timer);}
+};
