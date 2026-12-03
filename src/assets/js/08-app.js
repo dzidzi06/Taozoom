@@ -4,7 +4,8 @@ window.tzSetMainTab=tab;$('tz-overview').onclick=()=>tab('overview');$('tz-root-
 function render(){let q=$('tz-search').value.toLowerCase(),a=rows.filter(v=>(v.name||'').toLowerCase().includes(q)||(v.hotkey||'').toLowerCase().includes(q)).slice(0,lim);$('tz-validators').innerHTML=a.map(v=>'<tr data-hk="'+esc(v.hotkey)+'" class="'+(selected===v.hotkey?'sel':'')+'"><td>'+v.rank+'</td><td><b>'+esc(v.name||short(v.hotkey))+'</b><div class="tz-muted">'+esc(short(v.hotkey))+'</div></td><td>'+fmt(v.tao,2)+' τ</td><td>'+fmt(v.share,2)+' %</td><td>'+fmt(v.nominator_count??v.nominators,0)+'</td></tr>').join('')||'<tr><td colspan="5">Aucun résultat</td></tr>';document.querySelectorAll('#tz-validators tr[data-hk]').forEach(x=>x.onclick=()=>select(x.dataset.hk))}
 async function load(){
  $('tz-status').textContent='Récupération du classement et des mouvements Root…';
- const now=Date.now(),start=new Date(now-86400000).toISOString(),end=new Date(now).toISOString();\n const [vr,tr,volr]=await Promise.allSettled([get('subnets/0/validators/latest'),get('bittensor/subnets/0/trades?limit=100'),get('bittensor/subnets/0/trading-volume?start='+encodeURIComponent(start)+'&end='+encodeURIComponent(end)+'&resolution=1h')]);
+ const now=Date.now(),start=new Date(now-86400000).toISOString(),end=new Date(now).toISOString();
+ const [vr,tr,volr]=await Promise.allSettled([get('subnets/0/validators/latest'),get('bittensor/subnets/0/trades?limit=100'),get('bittensor/subnets/0/trading-volume?start='+encodeURIComponent(start)+'&end='+encodeURIComponent(end)+'&resolution=1h')]);
  if(vr.status==='rejected'){
   $('tz-status').textContent='Classement Root indisponible : '+vr.reason.message+'. Les autres sections restent accessibles.';
   return;
