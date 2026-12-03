@@ -133,8 +133,10 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
     throw new Error("SubnetOwner hotkey/coldkey absent ou invalide");
   }
 
-  // The hotkey route is head-only. Read it first, then pin subnet state to
-  // precisely the same block so OwnerLock and TotalHotkeyAlpha are comparable.
+  // The hotkey route is head-only. Read it, then read the subnet state at
+  // the current head as well. Historical `at` lookups can be outside
+  // Bittensor.ai's retained coverage, so use two fresh head snapshots and
+  // accept them only when their block heights remain within 10 blocks.
   const hotkeyResult = await fetchJson(
     "https://api.bittensor.ai/api/v2/hotkeys/" + encodeURIComponent(ownerHotkey) + "?include=subnets",
     15000, headers
@@ -148,7 +150,7 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
   const subnetStake = hotkeySubnets.find((row: any) => Number(row?.netuid) === netuid);
   if (!subnetStake) throw new Error("Stake du hotkey owner absent sur ce subnet");
   const alignedSubnet = await fetchJson(
-    "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?at=" + hotkeyBlock + "&include=state",
+    "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?include=state",
     15000, headers
   );
   const subnetData = alignedSubnet.data?.data;
@@ -158,7 +160,7 @@ async function readOwnerLockChainState(netuid: number, apiKey: string): Promise<
   const alignedHotkey = String(owner?.hotkey || "");
   const blockDelta = Math.abs(subnetBlock - hotkeyBlock);
   if (!Number.isSafeInteger(subnetBlock) || blockDelta > 10) {
-    throw new Error("Bloc subnet hors tolérance du snapshot hotkey (écart " + blockDelta + ")");
+    throw new Error("Snapshots head subnet/hotkey trop éloignés (écart " + blockDelta + " blocs)");
   }
   if (!ownerColdkey || ownerColdkey.toLowerCase() !== initialColdkey.toLowerCase()) {
     throw new Error("Coldkey owner différente au bloc du snapshot hotkey");
