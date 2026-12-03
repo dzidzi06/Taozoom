@@ -62,6 +62,14 @@ Deno.serve(async (req: Request) => {
       if (batch.length < pageSize) break;
       offset += pageSize;
     }
+    const { data: stateRow, error: stateError } = await supabase.from("taozoom_collector_state")
+      .select("value").eq("key", "subnet_cursor").maybeSingle();
+    if (stateError) throw stateError;
+    const savedLogos = Array.isArray(stateRow?.value?.subnet_logos) ? stateRow.value.subnet_logos : [];
+    const logos = savedLogos.filter((row: any) => Number.isInteger(Number(row?.netuid)) && Number(row.netuid) >= 0 &&
+      Number(row.netuid) <= 999 && typeof row.logo_url === "string" && /^https:\/\//i.test(row.logo_url))
+      .map((row: any) => ({ netuid: Number(row.netuid), logo_url: row.logo_url, name: row.name, symbol: row.symbol }));
+
     const now = new Date();
     const enriched = data.map(row => addFreshness(row, now.getTime()));
     const freshnessSummary = enriched.reduce((acc: any, row: any) => {
@@ -69,7 +77,7 @@ Deno.serve(async (req: Request) => {
       return acc;
     }, {});
     return Response.json({
-      ok: true, count: enriched.length, generated_at: now.toISOString(),
+      ok: true, count: enriched.length, generated_at: now.toISOString(), logos,
       freshness_policy: {
         basis: "verified_at; unknown/null verification is unverified",
         api: { fresh_max_minutes: 30, aging_max_hours: 2, stale_after_hours: 2 },
