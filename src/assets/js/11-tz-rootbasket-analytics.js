@@ -1,7 +1,8 @@
 (()=>{
  const $=id=>document.getElementById(id),body=$('tz-rb-rows'),status=$('tz-rb-status');
  if(!body||!status)return;
- const endpoint='/api/data?path=',cacheKey='tz-root-basket-btai-v1',ttl=8*60*60*1000,batchSize=9,batchDelay=65000;
+ const endpoint='/api/data?path=',cacheKey='tz-root-basket-btai-v1',ttl=8*60*60*1000,requestGap=7500;
+ let lastRequestAt=0;
  const fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const setText=(id,v)=>{const e=$(id);if(e)e.textContent=v};
@@ -12,9 +13,12 @@
  window.tzRootFundsBySubnet=window.tzRootFundsBySubnet||{};
  for(const [id,x] of Object.entries(cache)){if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};}
  async function get(path){
+  const elapsed=Date.now()-lastRequestAt;
+  if(lastRequestAt&&elapsed<requestGap)await wait(requestGap-elapsed);
+  lastRequestAt=Date.now();
   const r=await fetch(endpoint+encodeURIComponent('bittensor-ai/'+path),{headers:{Accept:'application/json'},cache:'default'});
   const j=await r.json().catch(()=>({}));
-  if(!r.ok){const e=Error(j.detail||j.title||j.error||j.code||('HTTP '+r.status));e.apiCode=j.code||'';e.retryAfter=Number(j.retry_after_s||r.headers.get('retry-after')||0);throw e;}
+  if(!r.ok){const e=Error(j.detail||j.title||j.error||j.code||('HTTP '+r.status));e.apiCode=j.code||(r.status===429?'RATE_LIMITED':'');e.retryAfter=Number(j.retry_after_s||r.headers.get('retry-after')||0);throw e;}
   if(j&&j.error)throw Error(j.error);return j;
  }
  function cachedRow(id){const x=cache[id];if(!x)return null;if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};if(x.row)return {...x.row,savedAt:x.savedAt||0};if(x.data)return normalize(id,x.data,x.savedAt||0);return null}
@@ -52,22 +56,24 @@
    const stale=ids.filter(id=>force||!fresh.has(id));
    render();
    if(!stale.length){complete=rows.length===ids.length;render();status.textContent='Données Bittensor.ai en cache · '+rows.length+'/'+ids.length+' subnets · actualisation possible après expiration du cache.';return;}
-   status.textContent='Positions Bittensor.ai : '+rows.length+'/'+ids.length+' subnets déjà disponibles. Actualisation progressive limitée à 9 requêtes par minute pour préserver le quota gratuit.';
-   for(let i=0;i<stale.length;i+=batchSize){
-    const batch=stale.slice(i,i+batchSize);
-    const results=await Promise.all(batch.map(async id=>{
+   status.textContent='Positions Bittensor.ai : '+rows.length+'/'+ids.length+' subnets déjà disponibles. Actualisation séquentielle (1 requête toutes les 7,5 secondes) pour respecter le quota de 10/minute.';
+   for(let i=0;i<stale.length;i++){
+    const id=stale[i];let row=null;
+    for(let attempt=0;attempt<2;attempt++){
      try{
       const payload=await get('subnets/'+id+'/funds');
-      const savedAt=Date.now(),funds=Array.isArray(payload.data)?payload.data:[],row=normalize(id,payload,savedAt);cache[id]={row,savedAt,funds};window.tzRootFundsBySubnet[id]={funds,savedAt};loaded++;return row;
-     }catch(e){failed++;return null;}
-    }));
-    results.filter(Boolean).forEach(r=>{const ix=rows.findIndex(x=>x.netuid===r.netuid);if(ix>=0)rows[ix]=r;else rows.push(r)});
+      const savedAt=Date.now(),funds=Array.isArray(payload.data)?payload.data:[];row=normalize(id,payload,savedAt);cache[id]={row,savedAt,funds};window.tzRootFundsBySubnet[id]={funds,savedAt};loaded++;break;
+     }catch(e){
+      if(e.apiCode==='RATE_LIMITED'&&attempt===0){const pause=Math.max(65000,e.retryAfter*1000);status.textContent='Limite Bittensor.ai atteinte : pause de '+Math.ceil(pause/1000)+' s avant une nouvelle tentative sur SN'+id+'…';await wait(pause);continue;}
+      break;
+     }
+    }
+    if(row){const ix=rows.findIndex(x=>x.netuid===id);if(ix>=0)rows[ix]=row;else rows.push(row);}else failed++;
     writeCache(cache);render();window.dispatchEvent(new Event('tz-root-funds-updated'));
-    status.textContent='Positions Root Basket chargées : '+rows.length+'/'+ids.length+' subnets · '+loaded+' actualisés pendant cette session · '+failed+' erreurs. Les flux historiques 24 h / 7 j ne sont pas fournis par cet endpoint.';
-    if(i+batchSize<stale.length)await wait(batchDelay);
+    status.textContent='Positions Root Basket : '+rows.length+'/'+ids.length+' subnets chargés · '+loaded+' actualisés pendant cette session · '+failed+' erreurs · progression séquentielle.';
    }
    complete=rows.length===ids.length&&failed===0;render();
-   status.textContent=complete?'Répartition complète : '+rows.length+' subnets · capital liquidable et nombre de fonds validés. Les flux Root 24 h / 7 j nécessitent un historique de snapshots distinct.':'Couverture partielle : '+rows.length+'/'+ids.length+' subnets chargés · '+failed+' erreurs. Réessayer plus tard pour les positions manquantes.';
+   status.textContent=complete?'Répartition complète : '+rows.length+' subnets · capital liquidable et nombre de fonds validés. Les flux Root 24 h / 7 j nécessitent un historique de snapshots distinct.':'Couverture partielle : '+rows.length+'/'+ids.length+' subnets chargés · '+failed+' erreurs. Les erreurs restantes sont conservées comme données manquantes, jamais comme zéro.';
   }catch(e){
    if(e.apiCode==='RATE_LIMITED'){const h=Math.floor(e.retryAfter/3600),m=Math.ceil((e.retryAfter%3600)/60);status.textContent='Clé Bittensor.ai reconnue, mais quota journalier épuisé (500 requêtes). Réinitialisation estimée dans '+h+' h '+m+' min. Aucune requête supplémentaire ne sera lancée avant le prochain chargement.';}else{status.textContent='API Bittensor.ai indisponible : '+e.message+'. Vérifier la clé secrète et les droits data:read.';}
   }finally{loading=false;if(refresh)refresh.disabled=false;}
