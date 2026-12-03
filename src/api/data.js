@@ -28,7 +28,7 @@ module.exports = async function handler(req,res){
   }else{
    const route=raw.startsWith('data/v1/')?raw.slice(8):raw;
    const parsed=new URL('https://api.tao.com/data/v1/'+route);
-   const p=parsed.pathname.split('/').filter(Boolean);
+   const p=parsed.pathname.slice('/data/v1/'.length).split('/').filter(Boolean);
    const isNetwork=(p.length===2&&p[0]==='subnets'&&p[1]==='latest')
     ||(p.length===2&&p[0]==='subnet-pools'&&p[1]==='latest')
     ||(p.length===3&&p[0]==='tao'&&p[1]==='price'&&p[2]==='latest')
