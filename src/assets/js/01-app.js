@@ -122,7 +122,7 @@ function normalizeOwnerLockRow(row){
  if(row?.indicator!=="lock"||!row.value||typeof row.value!=="object")return row;
  const source=String(row.source||"").toLowerCase();
  if(source.includes("ownerlock + decayingownerlock + owner hotkey totalhotkeyalpha"))return row;
- return {...row,status:"unknown",verified_at:null,value:{...row.value,detail:"Ancienne mesure owner lock basée sur le solde coldkey · nouvelle vérification du TotalHotkeyAlpha owner en attente",revalidation_required:true}};
+ return {...row,status:"unknown",verified_at:null,value:{...row.value,detail:"Ancienne mesure owner lock non alignée sur le TotalHotkeyAlpha du hotkey owner (owner + nominators) · nouvelle vérification en attente",revalidation_required:true}};
 }
 function normalizeOwnerEconomicsRow(row){
  if(row?.indicator!=="owner_economics"||!row.value||typeof row.value!=="object")return row;
