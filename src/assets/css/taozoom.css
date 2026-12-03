@@ -491,3 +491,13 @@
 .tz-rb-table .unknown{color:#91a2b9}
 .tz-rb-method{margin:11px 0 0}
 @media(max-width:650px){.tz-rb-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.tz-rb-summary strong{font-size:16px}.tz-rb-analytics{padding:11px}}
+
+
+/* Metrics: compact time ranges and expanded chart readability */
+.tz-metrics-toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#0d1726}
+.tz-metrics-toolbar select{min-width:210px;font-weight:650}
+.tz-metrics-card{background:linear-gradient(155deg,#111e2e,#0b1421);border-color:#2a3d54}
+.tz-metrics-card-head>span{padding:5px 8px;border:1px solid #30445d;border-radius:6px;background:#0b1421;font-variant-numeric:tabular-nums}
+.tz-metrics-chart{height:310px}
+.tz-metrics-card.wide .tz-metrics-chart{height:350px}
+@media(max-width:760px){.tz-metrics-toolbar{gap:7px}.tz-metrics-toolbar select{min-width:0;flex:1}.tz-metrics-chart,.tz-metrics-card.wide .tz-metrics-chart{height:275px}}
