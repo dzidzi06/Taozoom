@@ -8,14 +8,14 @@
  let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,failed=0,loaded=0,totalSubnets=0;
  const readCache=()=>{try{return JSON.parse(localStorage.getItem(cacheKey)||'{}')}catch{return {}}};
  const writeCache=v=>{try{localStorage.setItem(cacheKey,JSON.stringify(v))}catch{}};
- let cache=readCache();
+ let cache=readCache();\n window.tzRootFundsBySubnet=window.tzRootFundsBySubnet||{};\n for(const [id,x] of Object.entries(cache)){if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};}
  async function get(path){
   const r=await fetch(endpoint+encodeURIComponent('bittensor-ai/'+path),{headers:{Accept:'application/json'},cache:'default'});
   const j=await r.json().catch(()=>({}));
   if(!r.ok){const e=Error(j.detail||j.title||j.error||j.code||('HTTP '+r.status));e.apiCode=j.code||'';e.retryAfter=Number(j.retry_after_s||r.headers.get('retry-after')||0);throw e;}
   if(j&&j.error)throw Error(j.error);return j;
  }
- function cachedRow(id){const x=cache[id];if(!x)return null;if(x.row)return {...x.row,savedAt:x.savedAt||0};if(x.data)return normalize(id,x.data,x.savedAt||0);return null}
+ function cachedRow(id){const x=cache[id];if(!x)return null;if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};if(x.row)return {...x.row,savedAt:x.savedAt||0};if(x.data)return normalize(id,x.data,x.savedAt||0);return null}
  function normalize(id,payload,savedAt){
   const data=payload.data||[],meta=payload.meta||{},funds=Array.isArray(data)?data:[];
   const capitalRaw=meta.totals?.realizable_tao_rao;
@@ -46,7 +46,7 @@
    for(const x of subnetRows){const n=Number(x.netuid);if(n>0)names.set(n,x.name||x.subnet_name||x.symbol||x.meta?.name||('Subnet '+n));}
    if(!ids.length)for(let n=1;n<=131;n++)ids.push(n);
    rows=ids.map(cachedRow).filter(Boolean);
-   const fresh=new Set(rows.filter(r=>Date.now()-r.savedAt<ttl).map(r=>r.netuid));
+   const fresh=new Set(rows.filter(r=>Date.now()-r.savedAt<ttl&&Array.isArray(cache[r.netuid]?.funds)).map(r=>r.netuid));
    const stale=ids.filter(id=>force||!fresh.has(id));
    render();
    if(!stale.length){complete=rows.length===ids.length;render();status.textContent='Données Bittensor.ai en cache · '+rows.length+'/'+ids.length+' subnets · actualisation possible après expiration du cache.';return;}
@@ -56,11 +56,11 @@
     const results=await Promise.all(batch.map(async id=>{
      try{
       const payload=await get('subnets/'+id+'/funds');
-      const savedAt=Date.now(),row=normalize(id,payload,savedAt);cache[id]={row,savedAt};loaded++;return row;
+      const savedAt=Date.now(),funds=Array.isArray(payload.data)?payload.data:[],row=normalize(id,payload,savedAt);cache[id]={row,savedAt,funds};window.tzRootFundsBySubnet[id]={funds,savedAt};loaded++;return row;
      }catch(e){failed++;return null;}
     }));
     results.filter(Boolean).forEach(r=>{const ix=rows.findIndex(x=>x.netuid===r.netuid);if(ix>=0)rows[ix]=r;else rows.push(r)});
-    writeCache(cache);render();
+    writeCache(cache);render();window.dispatchEvent(new Event('tz-root-funds-updated'));
     status.textContent='Positions Root Basket chargées : '+rows.length+'/'+ids.length+' subnets · '+loaded+' actualisés pendant cette session · '+failed+' erreurs. Les flux historiques 24 h / 7 j ne sont pas fournis par cet endpoint.';
     if(i+batchSize<stale.length)await wait(batchDelay);
    }
