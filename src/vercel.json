@@ -1,12 +1,3 @@
 {
-  "rewrites": [
-    {
-      "source": "/taoswap-api/:path*",
-      "destination": "https://api.taoswap.org/:path*"
-    },
-    {
-      "source": "/api/:path*",
-      "destination": "https://taozoom-71ifpw5hs-belgasmiramzi-1400.vercel.app/api/:path*"
-    }
-  ]
+  "rewrites": []
 }
