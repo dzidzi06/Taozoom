@@ -158,7 +158,7 @@ function healthTitle(key,item){
  const labels={github:'GitHub',x:'X',api:'Disponibilité des interfaces publiques',owner:'Concentration de l’owner',lock:'Conviction owner',miners:'Mineurs rémunérés',burn:'Burns / buybacks',owner_economics:'Économie owner'};
  if(!item)return labels[key]+': non vérifié · aucune donnée exploitable';
  const when=new Date(item.at||Date.now()).toLocaleString('fr-FR');
- const states={green:'VERT · seuil atteint',good:'VERT · seuil atteint',yellow:'JAUNE · seuil intermédiaire',warn:'JAUNE · seuil intermédiaire',red:'ROUGE · seuil défavorable',bad:'ROUGE · seuil défavorable',unknown:'NON VÉRIFIÉ'};
+ const states={green:'VERT · seuil atteint',good:'VERT · seuil atteint',yellow:'JAUNE · seuil intermédiaire',warn:'JAUNE · seuil intermédiaire',red:'ROUGE · seuil défavorable',bad:'ROUGE · seuil défavorable',unknown:'JAUNE · source vérifiée, donnée à compléter'};
  const raw=String(item.status||'unknown');
  const freshness={fresh:'donnée fraîche',aging:'donnée à actualiser',stale:'donnée périmée',unverified:'fraîcheur non vérifiée'}[item.freshness||'unverified'];
  const age=Number.isFinite(Number(item.age_seconds))&&item.age_seconds!==null?' · âge '+(item.age_seconds<3600?Math.round(item.age_seconds/60)+' min':Math.round(item.age_seconds/3600)+' h'):'';
@@ -179,7 +179,7 @@ function healthDot(id,key,glyph){
  const coverageVerified=key==="owner_economics"?item?.value?.coverage_complete_30d===true:key==="emission_split"?[1,7,30].every(day=>completeWindows.includes(day)):true;
  const isGreen=raw==="green"||raw==="good";
  const effectiveRaw=isGreen&&!coverageVerified?"unknown":raw;
- const status=verified?(({green:"good",yellow:"warn",red:"bad",good:"good",warn:"warn",bad:"bad",unknown:"unknown"})[effectiveRaw]||"unknown"):"unknown";
+ const status=verified?(({green:"good",yellow:"warn",red:"bad",good:"good",warn:"warn",bad:"bad",unknown:"warn"})[effectiveRaw]||"unknown"):"unknown";
  return '<span class="health-dot '+status+'" data-health="'+id+'-'+key+'" data-freshness="'+freshness+'" title="'+esc(healthTitle(key,item))+'">'+(HEALTH_GLYPHS[key]||glyph)+'</span>';
 }
 function healthCell(id){return '<div class="health-icons">'+healthDot(id,"github","GH")+healthDot(id,"x","𝕏")+healthDot(id,"api","API")+healthDot(id,"owner","👑")+healthDot(id,"lock","🔒")+healthDot(id,"miners","⛏")+healthDot(id,"burn","💣")+healthDot(id,"owner_economics","$")+'</div>';}
