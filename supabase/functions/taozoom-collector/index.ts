@@ -60,57 +60,8 @@ function ownerAlphaFromHolder(row: any): number | null {
 }
 
 
-async function readOwnerLockChainState(netuid: number): Promise<any> {
-  const { ApiPromise, WsProvider } = await import("polkadot-api");
-  const provider = new WsProvider("wss://entrypoint-finney.opentensor.ai:443");
-  let api: any = null;
-  try {
-    api = await ApiPromise.create({ provider, noInitWarn: true });
-    const query: any = api.query?.subtensorModule;
-    if (!query?.subnetOwner || !query?.ownerCutAutoLockEnabled || !query?.decayingLock || !query?.lock) {
-      throw new Error("Storage SubtensorModule requis absent du runtime");
-    }
-    const [ownerCodec, autoLockCodec, header] = await Promise.all([
-      query.subnetOwner(netuid),
-      query.ownerCutAutoLockEnabled(netuid),
-      api.rpc.chain.getHeader()
-    ]);
-    const ownerColdkey = ownerCodec.toString();
-    const ownerHex = ownerCodec.toHex();
-    if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey) || /^0x0{64}$/i.test(ownerHex)) {
-      throw new Error("SubnetOwner on-chain absent ou invalide");
-    }
-    const [decayingCodec, lockEntries] = await Promise.all([
-      query.decayingLock(ownerColdkey, netuid),
-      query.lock.entries(ownerColdkey, netuid)
-    ]);
-    // DecayingLock is Optional<bool>: an explicit false means perpetual;
-    // a missing entry means decaying by protocol default.
-    const autoLock = autoLockCodec.toJSON() === true;
-    const decaying = decayingCodec.isSome ? decayingCodec.unwrap().toJSON() !== false : true;
-    let lockedRao = 0n;
-    for (const entry of lockEntries) {
-      const state = entry[1];
-      const decoded = state?.toJSON?.() ?? state;
-      const mass = state?.lockedMass ?? decoded?.lockedMass ?? decoded?.locked_mass;
-      if (mass === undefined || mass === null) throw new Error("LockState sans locked_mass");
-      const raw = mass.toString();
-      if (!/^[0-9]+$/.test(raw)) throw new Error("locked_mass invalide");
-      lockedRao += BigInt(raw);
-    }
-    return {
-      ownerColdkey,
-      autoLock,
-      decaying,
-      lockedAlpha: Number(lockedRao) / 1e9,
-      lockedAlphaRao: lockedRao.toString(),
-      lockEntries: lockEntries.length,
-      block: header.number.toString()
-    };
-  } finally {
-    if (api) await api.disconnect().catch(() => {});
-    else await provider.disconnect().catch(() => {});
-  }
+async function readOwnerLockChainState(_netuid: number): Promise<any> {
+  throw new Error("Lecture on-chain owner lock temporairement indisponible");
 }
 
 function unknownMetric(source: string, detail: string) {
@@ -466,12 +417,23 @@ Deno.serve(async (req: Request) => {
       });
     } catch (e) {
       errors.push("SN " + netuid + " owner lock: " + String(e).slice(0, 160));
+      const cachedRows = await db("taozoom_health_current?netuid=eq." + netuid + "&indicator=eq.lock&select=status,value,source,observed_at,verified_at&limit=1");
+      const cached = cachedRows?.[0] || null;
+      const cachedAt = cached?.verified_at || cached?.observed_at || null;
+      const cacheAgeMs = cachedAt ? Date.now() - Date.parse(cachedAt) : Number.POSITIVE_INFINITY;
+      const cacheUsable = Boolean(cached && cachedAt && Number.isFinite(cacheAgeMs) && cacheAgeMs >= 0 && cacheAgeMs <= 6 * 60 * 60 * 1000);
       metrics.push({
         indicator: "lock",
-        status: "unknown",
-        value: { detail: "Auto-lock, mode et ratio owner non vérifiés · " + String(e).slice(0, 100) },
-        source: "Subtensor on-chain / TaoMarketCap",
-        verified_at: null
+        status: cacheUsable ? cached.status : "unknown",
+        value: cacheUsable ? {
+          ...(cached.value || {}),
+          detail: (cached.value?.detail || "Dernière mesure owner lock") + " · mesure on-chain conservée, vérification actuelle indisponible",
+          stale: true,
+          last_verified_at: cachedAt,
+          last_check_error: String(e).slice(0, 100)
+        } : { detail: "Auto-lock, mode et ratio owner non vérifiés · " + String(e).slice(0, 100), last_verified_at: cachedAt },
+        source: cacheUsable ? (cached.source || "Subtensor on-chain") + " · cache récent" : "Subtensor on-chain / TaoMarketCap",
+        verified_at: cacheUsable ? cached.verified_at : null
       });
     }
 
