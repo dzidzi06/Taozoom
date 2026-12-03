@@ -1,7 +1,7 @@
 (()=>{
  const $=id=>document.getElementById(id),body=$('tz-rb-rows'),status=$('tz-rb-status');
  if(!body||!status)return;
- const endpoint='/api/data?path=',cacheKey='tz-root-basket-btai-v1',ttl=4*60*60*1000,requestGap=2000;
+ const endpoint='/api/data?path=',cacheKey='tz-root-basket-btai-v1',ttl=4*60*60*1000,requestGap=2200;
  let lastRequestAt=0;
  const fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
