@@ -25,8 +25,8 @@ const series={
  basketFunds:[['basket_funds','Fonds Beta suivis',colors.cyan]]
 };
 const additive=new Set(['pools_from_chain_tao','pools_from_miners_tao','pools_from_owners_tao','pools_from_stakers_tao','pools_from_root_claims_tao','pools_from_protocol_tao','volume_tao','net_flow_tao','stake_trades']);
-function dateLabel(s,full=false,period=activePeriod){const d=new Date(s);if(Number.isNaN(d.getTime()))return String(s??'');const options=full?{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}:period==='all'?{day:'2-digit',month:'2-digit'}:{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'};return d.toLocaleString('fr-FR',options)}
-function dateWindow(p){const now=new Date(),to=now.toISOString();if(p==='all')return{from:'2025-02-13T00:00:00Z',to,resolution:'day'};const hours={'1h':1,'4h':4,'1d':24,'7d':168,'14d':336,'30d':720};if(hours[p])return{from:new Date(now.getTime()-hours[p]*3600000).toISOString(),to,resolution:'hour'};if(p==='3m')return{from:new Date(now.getTime()-90*86400000).toISOString(),to,resolution:'4h'};return{from:new Date(now.getTime()-365*86400000).toISOString(),to,resolution:'day'}}
+function dateLabel(s,full=false,period=activePeriod){const d=new Date(s);if(Number.isNaN(d.getTime()))return String(s??'');const options=full?{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}:period==='all'?{day:'2-digit',month:'2-digit',year:'2-digit'}:{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'};return d.toLocaleString('fr-FR',options)}
+function dateWindow(p){const now=new Date(),to=now.toISOString();if(p==='all')return{from:'2025-02-13T00:00:00Z',to,resolution:'day'};if(p==='1h'){const start=new Date(now);start.setUTCHours(0,0,0,0);return{from:start.toISOString(),to,resolution:'hour'}}const hours={'4h':4,'1d':24,'7d':168,'14d':336,'30d':720};if(hours[p])return{from:new Date(now.getTime()-hours[p]*3600000).toISOString(),to,resolution:'hour'};if(p==='3m')return{from:new Date(now.getTime()-90*86400000).toISOString(),to,resolution:'4h'};return{from:new Date(now.getTime()-365*86400000).toISOString(),to,resolution:'day'}}
 async function getJSON(path,params,signal){const q=new URLSearchParams(params||{});const route='taoswap/'+path+(q.size?'?'+q.toString():'');const url=PROXY+encodeURIComponent(route);const r=await fetch(url,{method:'GET',headers:{Accept:'application/json'},cache:'no-store',signal});if(!r.ok){let msg='HTTP '+r.status;try{const j=await r.json();msg=j.detail||j.message||j.error||msg}catch{}throw Error(msg)}return r.json()}
 function chartRows(rows){return rows}
 function tooltipTitle(items){const i=items?.[0]?.dataIndex;return i==null?'':dateLabel(activeRows[i]?.time,true)}
@@ -94,10 +94,16 @@ async function load(force=false){
   // The API accepts ISO instants but currently returns the full UTC day;
   // apply the exact rolling window locally so 6h/12h/24h are genuinely short.
   const from=Date.parse(w.from),to=Date.parse(w.to);
-  const rows=(Array.isArray(d.results)?d.results:[]).filter(row=>{
+  let rows=(Array.isArray(d.results)?d.results:[]).filter(row=>{
    const t=Date.parse(row.time);return Number.isFinite(t)&&t>=from&&t<=to;
   });
-  if(!rows.length)throw Error('Aucun historique réseau retourné pour cette période');
+  // Les snapshots sont horaires, mais le dernier point de l'heure en cours peut être incomplet.
+  // Pour 1H, ancrer la fenêtre sur le dernier snapshot complet et afficher les deux bornes horaires disponibles.
+  if(period==='1h'){
+   const complete=rows.filter(row=>row.root_stake_tao!=null&&row.subnets_stake_tao!=null);
+   if(complete.length){const anchor=Date.parse(complete[complete.length-1].time);rows=rows.filter(row=>{const t=Date.parse(row.time);return t>=anchor-3600000&&t<=anchor;});}
+  }
+  if(!rows.length)throw Error('Aucun snapshot horaire exploitable pour cette période');
   kpis(h,rows,period);
   try{
    await ensureChart();drawAll(rows,period);
