@@ -127,10 +127,22 @@ function normalizeOwnerLockRow(row){
 function normalizeOwnerEconomicsRow(row){
  if(row?.indicator!=="owner_economics"||!row.value||typeof row.value!=="object")return row;
  const points=Array.isArray(row.value.points)?row.value.points:[];
+ const source=String(row.source||"").toLowerCase();
  const extraAlpha=points.reduce((sum,p)=>{const n=Number(p?.owner_uid_alpha??0);return sum+(Number.isFinite(n)&&n>0?n:0)},0);
  const extraShare=points.reduce((sum,p)=>{const n=Number(p?.owner_attributed_share??0);return sum+(Number.isFinite(n)&&n>0?n:0)},0);
- if(extraAlpha<=1e-12&&extraShare<=1e-12)return row;
- return {...row,status:"red",value:{...row.value,owner_extra_emission_detected:true,owner_extra_emission_alpha_30d:extraAlpha,owner_extra_emission_share_sum_30d:extraShare,detail:"ALERTE : émission supplémentaire attribuée à des UID détenus par l'owner, en plus de son cut protocolaire"}};
+ if(extraAlpha>1e-12||extraShare>1e-12)return {...row,status:"red",value:{...row.value,owner_extra_emission_detected:true,owner_extra_emission_alpha_30d:extraAlpha,owner_extra_emission_share_sum_30d:extraShare,detail:"ALERTE : émission supplémentaire attribuée à des UID détenus par l'owner, en plus de son cut protocolaire"}};
+ const hasMeasuredOwnerAmount=points.some(p=>["owner_uid_alpha","owner_attributed_share","owner_cut_alpha","owner_validator_dividends_alpha"].some(key=>{const n=Number(p?.[key]);return Number.isFinite(n)&&n>0}));
+ if(source.includes("metagraphed")&&!hasMeasuredOwnerAmount)return {...row,status:"unknown",verified_at:null,value:{...row.value,revalidation_required:true,detail:"Ancienne source Metagraphed : aucun montant owner positif confirmé sur la fenêtre · mesure économique en attente"}};
+ return row;
+}
+function normalizeLegacyEmissionSplitRow(row){
+ if(row?.indicator!=="emission_split"||!row.value||typeof row.value!=="object")return row;
+ if(!String(row.source||"").toLowerCase().includes("metagraphed"))return row;
+ const points=Array.isArray(row.value.points)?row.value.points:[];
+ const measuredFields=["total_tao","uid_alpha","gamma_alpha","miner_alpha","owner_alpha","validator_alpha","burned_alpha","removed_alpha"];
+ const hasPositiveAmount=points.some(p=>measuredFields.some(key=>{const n=Number(p?.[key]);return Number.isFinite(n)&&n>0}));
+ if(hasPositiveAmount)return row;
+ return {...row,status:"unknown",verified_at:null,value:{...row.value,revalidation_required:true,detail:"Ancienne source Metagraphed : aucun montant d'émission positif confirmé sur la fenêtre · mesure en attente"}};
 }
 async function loadSharedHealth(){
  if(sharedHealthLoading)return;sharedHealthLoading=true;
@@ -140,7 +152,7 @@ async function loadSharedHealth(){
   const payload=await response.json();const next=new Map();
   const statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};
   for(const rawRow of (payload.data||[])){
-   const row=normalizeOwnerLockRow(normalizeOwnerEconomicsRow(normalizeConfirmedMissingLinksRow(rawRow)));
+   const row=normalizeLegacyEmissionSplitRow(normalizeOwnerLockRow(normalizeOwnerEconomicsRow(normalizeConfirmedMissingLinksRow(rawRow))));
    const id=Number(row.netuid);if(!Number.isInteger(id))continue;
    const items=next.get(id)||{};
    const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();
@@ -156,7 +168,7 @@ async function loadSharedHealth(){
   if(next.size)render();
  }catch(e){}finally{sharedHealthLoading=false}
 }
-async function loadSubnetHealth(id){const current=sharedHealth.get(Number(id))||{};if(current.github?.value&&Number.isFinite(Number(current.github.value.commits_30d)))return current.github;try{const response=await fetch('/api/health?netuid='+encodeURIComponent(id),{headers:{accept:'application/json'},cache:'no-store'});if(!response.ok)throw new Error('Health API '+response.status);const payload=await response.json(),items={...current},statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};for(const rawRow of payload.data||[]){const row=normalizeOwnerLockRow(normalizeOwnerEconomicsRow(normalizeConfirmedMissingLinksRow(rawRow)));if(Number(row.netuid)!==Number(id))continue;const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();items[row.indicator]={status:statusMap[row.status]||'unknown',detail:row.value?.detail||'',at,source:row.source||'',value:row.value||null,freshness:healthFreshness(row),age_seconds:row.age_seconds??null}}sharedHealth.set(Number(id),items);return items.github||null}catch(error){console.warn('Subnet health unavailable for SN'+id,error.message);return current.github||null}}
+async function loadSubnetHealth(id){const current=sharedHealth.get(Number(id))||{};if(current.github?.value&&Number.isFinite(Number(current.github.value.commits_30d)))return current.github;try{const response=await fetch('/api/health?netuid='+encodeURIComponent(id),{headers:{accept:'application/json'},cache:'no-store'});if(!response.ok)throw new Error('Health API '+response.status);const payload=await response.json(),items={...current},statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};for(const rawRow of payload.data||[]){const row=normalizeLegacyEmissionSplitRow(normalizeOwnerLockRow(normalizeOwnerEconomicsRow(normalizeConfirmedMissingLinksRow(rawRow))));if(Number(row.netuid)!==Number(id))continue;const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();items[row.indicator]={status:statusMap[row.status]||'unknown',detail:row.value?.detail||'',at,source:row.source||'',value:row.value||null,freshness:healthFreshness(row),age_seconds:row.age_seconds??null}}sharedHealth.set(Number(id),items);return items.github||null}catch(error){console.warn('Subnet health unavailable for SN'+id,error.message);return current.github||null}}
 function readSubnetHealth(id){
  let local={};
  try{const x=JSON.parse(localStorage.getItem('taozoom:health:'+id)||'null');if(x&&Date.now()-x.savedAt<=7*86400000)local=x.items||{}}catch(e){}
