@@ -219,7 +219,7 @@ async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<strin
       if (response.ok) return { data: await response.json(), response };
       const responseText = await response.text().catch(() => "");
       const responseDetail = [400, 404, 422].includes(response.status)
-        ? " · " + responseText.replace(/\\s+/g, " ").slice(0, 180)
+        ? " · " + responseText.replace(/\s+/g, " ").slice(0, 180)
         : "";
       const retryAfter = response.headers.get("Retry-After");
       const detail = response.status === 429
@@ -230,7 +230,7 @@ async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<strin
     } catch (e) {
       lastError = e;
       const message = String(e);
-      const permanentHttp = /^Error: HTTP (?!408|425|500|502|503|504)\\d{3}/.test(message);
+      const permanentHttp = /^Error: HTTP (?!408|425|500|502|503|504)\d{3}/.test(message);
       if (permanentHttp || attempt === 2) throw e;
     }
     await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
