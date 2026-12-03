@@ -462,7 +462,7 @@ Deno.serve(async (req: Request) => {
           thresholds: { red_below_pct: 10, yellow_min_pct: 10, yellow_max_pct: 50, green_above_pct: 50 },
           decay_has_priority: true
         },
-        source: "Bittensor.ai · Subtensor on-chain · account positions + subnet locks",
+        source: "Bittensor.ai · Subtensor on-chain · OwnerLock + DecayingOwnerLock + owner positions",
         verified_at: nowIso
       });
     } catch (e) {
