@@ -14,6 +14,7 @@
  rows=Object.keys(cache).map(id=>cachedRow(Number(id))).filter(Boolean);render();
  if(rows.length)status.textContent='Mode cache : '+rows.length+'/131 subnets affichés immédiatement · vérification de la source en cours…';
  for(const [id,x] of Object.entries(cache)){if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};}
+ async function getRootFunds(netuid){const url='https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-root-cache?netuid='+encodeURIComponent(netuid);const response=await fetch(url,{headers:{Accept:'application/json'},cache:'no-store'});const payload=await response.json().catch(()=>({}));if(!response.ok){const e=Error(payload.detail||payload.error||('HTTP '+response.status));e.apiCode=response.status===429?'RATE_LIMITED':'';throw e;}return payload;}
  async function get(path){
   const elapsed=Date.now()-lastRequestAt;
   if(lastRequestAt&&elapsed<requestGap)await wait(requestGap-elapsed);
@@ -63,7 +64,7 @@
     const id=stale[i];let row=null;
     for(let attempt=0;attempt<2;attempt++){
      try{
-      const payload=await get('subnets/'+id+'/funds');
+      const payload=await getRootFunds(id);
       const savedAt=Date.now(),funds=Array.isArray(payload.data)?payload.data:[];row=normalize(id,payload,savedAt);cache[id]={row,savedAt,funds};window.tzRootFundsBySubnet[id]={funds,savedAt};loaded++;break;
      }catch(e){
       if(e.apiCode==='RATE_LIMITED'&&attempt===0){if(e.retryAfter>3600){quotaBlocked=true;const h=Math.floor(e.retryAfter/3600),m=Math.ceil((e.retryAfter%3600)/60);status.textContent='Quota API épuisé. Mode cache activé : '+rows.length+'/'+ids.length+' subnets conservés. Réinitialisation estimée dans '+h+' h '+m+' min. Aucune nouvelle requête ne sera lancée.';break;}const pause=Math.max(65000,e.retryAfter*1000);status.textContent='Limite temporaire : pause de '+Math.ceil(pause/1000)+' s avant reprise…';await wait(pause);continue;}
