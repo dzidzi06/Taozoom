@@ -528,3 +528,24 @@
 #rows td.muted{color:var(--muted)!important}
 #rows td:nth-child(9){color:#ff7185!important}
 #rows td:nth-child(9){font-variant-numeric:tabular-nums}
+
+
+/* Mobile: keep all subnet health indicators visible without horizontal scrolling */
+@media(max-width:700px){
+  .tablebox>.scroll{overflow-x:auto;overscroll-behavior-x:contain}
+  #rows td:nth-child(2),thead .health-th{
+    position:sticky;left:174px;z-index:3;background:#101b2a;
+    width:218px;min-width:218px;max-width:218px;
+    padding-left:5px;padding-right:5px;
+  }
+  thead .health-th{background:#142235;z-index:5}
+  #rows td:first-child,thead th:first-child{
+    position:sticky;left:0;z-index:4;width:174px;min-width:174px;max-width:174px;
+    padding-left:8px;padding-right:4px;background:#101b2a;
+  }
+  thead th:first-child{background:#142235;z-index:6}
+  .health-icons{width:100%;min-width:0;display:flex;flex-wrap:nowrap;justify-content:space-between;gap:1px}
+  .health-icons .health-dot{width:23px;height:23px;min-width:23px;flex:0 0 23px;font-size:10px;border-radius:7px}
+  #rows td:nth-child(2){overflow:visible}
+  #rows td:nth-child(2) .health-icons{transform:translateX(-1px)}
+}
