@@ -7,6 +7,7 @@
  function render(events,status){
   const host=document.getElementById("ownerbubbles");if(!host)return;
   const rows=Array.isArray(events)?events:[];
+  host.querySelector(".owner-flow-stats")?.remove();
   const old=document.getElementById("tz-owner-flow-chart-wrap");if(old){const c=old.querySelector("canvas");if(c&&window.Chart){const ch=Chart.getChart(c);if(ch)ch.destroy()}old.remove()}
   const valid=rows.filter(e=>e&&e.time instanceof Date&&!Number.isNaN(e.time.getTime()));
   const buys=valid.filter(e=>e.direction==="buy"&&Number.isFinite(e.amountTao));
