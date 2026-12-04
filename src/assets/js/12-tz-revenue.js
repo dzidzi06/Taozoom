@@ -91,7 +91,9 @@ function render(){
  $('tz-revenue-rows').innerHTML=shown.length?shown.map(r=>{
   const h=historyByNetuid[String(r.netuid)]?.[period]||{};
   const pool=buyTao(r),burn=burnTao(r);
-  return '<tr><td><b>'+safe(rowName(r))+'</b><small>SN'+safe(r.netuid)+'</small></td><td>'+money(h.ownerCutTao)+'</td><td>'+money(h.ownerDivTao)+'</td><td>'+money(h.registrationTao)+'</td><td>'+money(pool)+'</td><td>'+money(burn)+'</td><td>Non publié</td><td><span class="tz-revenue-tag">'+(h.complete?'Historique API':'Couverture partielle / indisponible')+'</span></td></tr>';
+  const coverage=h.coverageDays||0,required=PERIOD_DAYS[period];
+  const sourceTag=h.complete?'Complet · '+coverage+' j':coverage?'Partiel · '+coverage+'/'+required+' j':'Non disponible';
+  return '<tr><td><b>'+safe(rowName(r))+'</b><small>SN'+safe(r.netuid)+'</small></td><td>'+money(h.ownerCutTao)+'</td><td>'+money(h.ownerDivTao)+'</td><td>'+money(h.registrationTao)+'</td><td>'+money(pool)+'</td><td>'+money(burn)+'</td><td>Non publié</td><td><span class="tz-revenue-tag">'+sourceTag+'</span></td></tr>';
  }).join(''):'<tr><td colspan="8">Aucune donnée disponible pour ce filtre.</td></tr>';
  const owner=sumHistory('ownerCutTao'),dividends=sumHistory('ownerDivTao'),recycled=sumHistory('registrationTao');
  setText('tr-onchain',money(owner.sum));setText('tr-buybacks',money(dividends.sum));setText('tr-emission-ratio',money(recycled.sum));setText('tr-company','Non publié');
@@ -109,6 +111,10 @@ function render(){
  setText('tr-flow-ownerburn',period==='30d'?money(sumKnown(rows,burnTao)):'—');
  setText('tr-flow-registration',money(recycled.sum));
  const coverage=owner.count+'/'+owner.total+' subnets';
+ const foot=(id,msg)=>{const el=$(id)?.nextElementSibling;if(el)el.textContent=msg;};
+ foot('tr-onchain','Somme des subnets couverts · '+coverage);
+ foot('tr-buybacks','Somme des subnets couverts · '+dividends.count+'/'+dividends.total);
+ foot('tr-emission-ratio','Somme des subnets couverts · '+recycled.count+'/'+recycled.total);
  $('tz-revenue-updated').textContent=rows.length+' subnets · '+label+' · historique quotidien · couverture owner cut '+coverage;
  const setPrev=(id,text)=>{const el=$(id)?.previousElementSibling;if(el)el.textContent=text;};
  setPrev('tr-nature-owner','Owner cut · '+label+' (alpha)');
@@ -121,7 +127,7 @@ function render(){
  setPrev('tr-flow-ownerbuy','Achats bruts owner · 30 j uniquement');
  setPrev('tr-flow-ownerburn','Buybacks owner par burn · 30 j uniquement');
  setPrev('tr-flow-registration','TAO recyclé par inscriptions · '+label);
- $('tz-revenue-status').textContent='Historique quotidien Bittensor.ai : owner cut, dividendes du hotkey owner et TAO recyclé par inscriptions, agrégés sur la période choisie. Les buybacks owner via pool et par burn ne sont publiés ici que sur 30 jours. Les flux nets de pool ne sont disponibles dans le répertoire que sur 7 et 30 jours. Les chiffres d’affaires hors chaîne ne sont pas publiés. Couverture historique owner cut : '+coverage+'. Les périodes incomplètes restent vides.';
+ $('tz-revenue-status').textContent='Historique quotidien Bittensor.ai : owner cut, dividendes du hotkey owner et TAO recyclé par inscriptions, agrégés sur la période choisie. Les buybacks owner via pool et par burn ne sont publiés ici que sur 30 jours. Les flux nets de pool ne sont disponibles dans le répertoire que sur 7 et 30 jours. Les chiffres d’affaires hors chaîne ne sont pas publiés. Couverture historique owner cut : '+coverage+'. Les périodes incomplètes restent vides. Historique quotidien conservé en cache navigateur et CDN pendant 4 h.';
 }
 async function load(){
  if(loading)return;loading=true;
