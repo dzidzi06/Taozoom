@@ -482,7 +482,7 @@
 .tz-rb-summary small{display:block;color:#91a2b9;font-size:9px;letter-spacing:.06em}
 .tz-rb-summary strong{display:block;font-size:18px;margin-top:6px;font-variant-numeric:tabular-nums}
 .tz-rb-scroll{max-height:640px;border:1px solid #293d54;border-radius:9px}
-.tz-rb-table{min-width:1420px}
+.tz-rb-table{min-width:1880px}
 .tz-rb-table th,.tz-rb-table td{text-align:right}
 .tz-rb-table th:nth-child(2),.tz-rb-table td:nth-child(2){text-align:left}
 .tz-rb-table td:nth-child(2){font-weight:700}
