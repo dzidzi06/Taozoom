@@ -532,7 +532,7 @@
 
 /* Mobile: keep all subnet health indicators visible without horizontal scrolling */
 @media(max-width:700px){
-  .tablebox>.scroll{overflow-x:auto;overflow-y:visible;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+  .tablebox>.scroll{overflow-x:auto;overflow-y:visible;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
   /* Keep only the subnet name fixed. Health icons scroll normally with market data. */
   #rows td:first-child,thead th:first-child{
     position:sticky;left:0;z-index:4;width:126px;min-width:126px;max-width:126px;
