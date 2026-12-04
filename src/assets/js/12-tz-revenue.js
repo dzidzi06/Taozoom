@@ -77,6 +77,44 @@ async function loadRevenueHistory(){
  historyLoading=false;
  render();
 }
+
+let gammaByNetuid={},gammaLoading=false;
+const GAMMA_TTL=4*60*60*1000,GAMMA_KEY='tz-revenue-gamma-v1',GAMMA_PAGE_SIZE=100,GAMMA_MAX_PAGES=25;
+function gammaReadCache(){try{const c=JSON.parse(localStorage.getItem(GAMMA_KEY)||'null');if(c&&Date.now()-c.savedAt<GAMMA_TTL&&c.byNetuid)return c.byNetuid;}catch(e){}return {};}
+function gammaSaveCache(){try{localStorage.setItem(GAMMA_KEY,JSON.stringify({savedAt:Date.now(),byNetuid:gammaByNetuid}));}catch(e){}}
+function gammaWindow(){const days=PERIOD_DAYS[period]||30,now=new Date(),end=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());return {from:end-days*86400000,to:end};}
+async function fetchGammaSubnet(netuid){
+ const w=gammaWindow(),events=[],seen=new Set();let page=1,hasNext=true,exhausted=false,oldestTs=Infinity;
+ while(hasNext&&page<=GAMMA_MAX_PAGES){
+  const url='https://api.taoswap.org/v1/gamma/?netuid='+encodeURIComponent(netuid)+'&page_size='+GAMMA_PAGE_SIZE+'&page='+page;
+  const res=await fetch(url,{headers:{accept:'application/json'},cache:'no-store'});if(!res.ok)throw new Error('TaoSwap Gamma HTTP '+res.status);
+  const payload=await res.json(),batch=Array.isArray(payload.results)?payload.results:[];
+  if(!batch.length){exhausted=true;break;}
+  for(const ev of batch){const ts=ev.timestamp?Date.parse(ev.timestamp):NaN;if(Number.isFinite(ts)){oldestTs=Math.min(oldestTs,ts);const key=String(ev.block)+'-'+String(ev.event_idx??ev.extrinsic_idx??events.length);if(!seen.has(key)){seen.add(key);events.push(ev);}}}
+  hasNext=payload.pagination?.has_next===true;if(!hasNext){exhausted=true;break;}if(Number.isFinite(oldestTs)&&oldestTs<=w.from)break;page++;
+ }
+ events.sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
+ return {events,oldestTs:Number.isFinite(oldestTs)?oldestTs:null,exhausted:exhausted||!hasNext,savedAt:Date.now(),pageLimitReached:hasNext&&page>GAMMA_MAX_PAGES};
+}
+async function loadGammaHistory(){
+ if(gammaLoading)return;gammaLoading=true;gammaByNetuid=gammaReadCache();
+ const pending=rows.filter(r=>Number(r.netuid)>0&&!gammaByNetuid[String(r.netuid)]);
+ let next=0,done=0,failed=0;
+ const workers=Array.from({length:5},async()=>{while(next<pending.length){const r=pending[next++],id=String(r.netuid);try{gammaByNetuid[id]=await fetchGammaSubnet(Number(id));}catch(e){gammaByNetuid[id]={error:e.message,events:[],savedAt:Date.now()};failed++;}done++;if(done%10===0||done===pending.length){gammaSaveCache();setText('tz-revenue-updated','Gamma : '+done+'/'+pending.length+' subnets traités · '+failed+' indisponibles');}}});
+ await Promise.all(workers);gammaSaveCache();gammaLoading=false;
+}
+function gammaTotalsFor(r){
+ const item=gammaByNetuid[String(r.netuid)];if(!item||item.error)return null;const w=gammaWindow(),covered=item.exhausted||(item.oldestTs!=null&&item.oldestTs<=w.from);if(!covered)return null;
+ const totals={minted:0,spent:0,paidTao:0,burnedAlpha:0,fromStake:0,fromEmission:0};
+ for(const ev of item.events||[]){const ts=Date.parse(ev.timestamp);if(!Number.isFinite(ts)||ts<w.from||ts>=w.to)continue;const g=Number(ev.gamma||0)/1e9;
+  if(ev.kind==='mint'||ev.kind==='mint_with_stake'||ev.kind==='emission_mint'){totals.minted+=g;if(ev.kind==='mint')totals.paidTao+=Number(ev.tao_rao||0)/1e9;if(ev.kind==='mint'||ev.kind==='mint_with_stake')totals.burnedAlpha+=Number(ev.alpha_rao||0)/1e9;if(ev.kind==='mint_with_stake')totals.fromStake+=g;if(ev.kind==='emission_mint')totals.fromEmission+=g;}
+  else if(ev.kind==='spend')totals.spent+=g;
+ }
+ return totals;
+}
+function gammaFmt(v){return v==null?'—':fmt(v)+' γ';}
+function sumGamma(field){let sum=0,count=0,total=rows.filter(r=>Number(r.netuid)>0).length;for(const r of rows){if(Number(r.netuid)===0)continue;const g=gammaTotalsFor(r);if(g){sum+=g[field];count++;}}return {sum:count?sum:null,count,total};}
+
 function render(){
  const q=($('tz-revenue-search')?.value||'').trim().toLowerCase();
  const sort=$('tz-revenue-sort')?.value||'revenue';
@@ -90,12 +128,15 @@ function render(){
  const label=PERIODS[period]||PERIODS['30d'];
  $('tz-revenue-rows').innerHTML=shown.length?shown.map(r=>{
   const h=historyByNetuid[String(r.netuid)]?.[period]||{};
-  const pool=buyTao(r),burn=burnTao(r);
+  const pool=buyTao(r),burn=burnTao(r),gamma=gammaTotalsFor(r);
   const coverage=h.coverageDays||0,required=PERIOD_DAYS[period];
   const sourceTag=h.complete?'Complet · '+coverage+' j':coverage?'Partiel · '+coverage+'/'+required+' j':'Non disponible';
-  return '<tr><td><b>'+safe(rowName(r))+'</b><small>SN'+safe(r.netuid)+'</small></td><td>'+money(h.ownerCutTao)+'</td><td>'+money(h.ownerDivTao)+'</td><td>'+money(h.registrationTao)+'</td><td>'+money(pool)+'</td><td>'+money(burn)+'</td><td><span class="tz-revenue-tag">Non communiqué</span></td><td><span class="tz-revenue-tag">Blockchain · '+sourceTag+'</span></td></tr>';
- }).join(''):'<tr><td colspan="8">Aucune donnée disponible pour ce filtre.</td></tr>';
+  return '<tr><td><b>'+safe(rowName(r))+'</b><small>SN'+safe(r.netuid)+'</small></td><td>'+money(h.ownerCutTao)+'</td><td>'+money(h.ownerDivTao)+'</td><td>'+money(h.registrationTao)+'</td><td>'+money(pool)+'</td><td>'+money(burn)+'</td><td><span class="tz-revenue-tag">Non communiqué</span></td><td>'+gammaFmt(gamma?.minted??null)+'</td><td>'+gammaFmt(gamma?.spent??null)+'</td><td>'+money(gamma?.paidTao??null)+'</td><td><span class="tz-revenue-tag">Blockchain · '+sourceTag+' · Gamma '+(gamma?'complet':'indisponible')+'</span></td></tr>';
+ }).join(''):'<tr><td colspan="11">Aucune donnée disponible pour ce filtre.</td></tr>';
  const owner=sumHistory('ownerCutTao'),dividends=sumHistory('ownerDivTao'),recycled=sumHistory('registrationTao');
+ const gm=sumGamma('minted'),gs=sumGamma('spent'),gt=sumGamma('paidTao'),ga=sumGamma('burnedAlpha'),gsk=sumGamma('fromStake'),gem=sumGamma('fromEmission');
+ setText('tr-gamma-minted',gammaFmt(gm.sum));setText('tr-gamma-spent',gammaFmt(gs.sum));setText('tr-gamma-tao',money(gt.sum));setText('tr-gamma-alpha',ga.sum==null?'—':fmt(ga.sum)+' α');setText('tr-gamma-stake',gammaFmt(gsk.sum));setText('tr-gamma-emission',gammaFmt(gem.sum));
+ setText('tz-gamma-coverage','Couverture Gamma : '+gm.count+'/'+gm.total+' subnets complets sur la période. Source : API publique TaoSwap ; cache local 4 h. Les périodes incomplètes ou les requêtes en échec restent indisponibles.');
  setText('tr-onchain',money(owner.sum));setText('tr-buybacks',money(dividends.sum));setText('tr-emission-ratio',money(recycled.sum));setText('tr-company','Non communiqué');
  const ownerAlpha=sumHistory('ownerCutAlpha'),dividendAlpha=sumHistory('ownerDivAlpha');
  const miner=sumKnown(rows,r=>dailyComponent(r,'miner_incentive'));
@@ -132,7 +173,7 @@ function render(){
 async function load(){
  if(loading)return;loading=true;
  $('tz-revenue-status').textContent='Chargement des données on-chain Bittensor.ai…';
- $('tz-revenue-rows').innerHTML='<tr><td colspan="8">Récupération du répertoire des subnets…</td></tr>';
+ $('tz-revenue-rows').innerHTML='<tr><td colspan="11">Récupération du répertoire des subnets…</td></tr>';
  try{
   const path='bittensor-ai/subnets?include=buyback,meta,emission';
   const res=await fetch('/api/data?path='+encodeURIComponent(path),{cache:'force-cache'});
@@ -141,11 +182,12 @@ async function load(){
   if(!rows.length)throw new Error('La source a répondu sans lignes de données.');
   loading=false;
   await loadRevenueHistory();
+  await loadGammaHistory();
   render();
-  window.tzRevenueDiagnostics={phase:'connected',connected:true,rows:rows.length,historyRows:Object.keys(historyByNetuid).length,period,availablePeriods:Object.keys(PERIODS)};
+  window.tzRevenueDiagnostics={phase:'connected',connected:true,rows:rows.length,historyRows:Object.keys(historyByNetuid).length,gammaRows:Object.keys(gammaByNetuid).length,period,availablePeriods:Object.keys(PERIODS)};
  }catch(err){
   loading=false;
-  $('tz-revenue-rows').innerHTML='<tr><td colspan="8">Source indisponible : '+safe(err.message)+'. Réessayez plus tard ; aucune valeur fictive ne sera affichée.</td></tr>';
+  $('tz-revenue-rows').innerHTML='<tr><td colspan="11">Source indisponible : '+safe(err.message)+'. Réessayez plus tard ; aucune valeur fictive ne sera affichée.</td></tr>';
   $('tz-revenue-status').textContent='Échec de connexion à Bittensor.ai. Les données restent indisponibles, sans remplacement par des zéros.';
   $('tz-revenue-updated').textContent='API indisponible';
   window.tzRevenueDiagnostics={phase:'error',connected:false,error:err.message};
@@ -157,7 +199,7 @@ buttons?.addEventListener('click',e=>{
  buttons.querySelectorAll('[data-period]').forEach(x=>{const on=x===b;x.classList.toggle('is-active',on);x.setAttribute('aria-pressed',on?'true':'false')});
  render();
 });
-$('tz-revenue-refresh')?.addEventListener('click',()=>{historyByNetuid={};try{localStorage.removeItem(HISTORY_KEY)}catch(e){};load()});
+$('tz-revenue-refresh')?.addEventListener('click',()=>{historyByNetuid={};gammaByNetuid={};try{localStorage.removeItem(HISTORY_KEY);localStorage.removeItem(GAMMA_KEY)}catch(e){};load()});
 $('tz-revenue-search')?.addEventListener('input',render);$('tz-revenue-sort')?.addEventListener('change',render);
 window.tzLoadRevenue=()=>{if(!$('tz-revenue'))return;if(!rows.length)load();else render()};
 window.tzRevenueDiagnostics={phase:'waiting',connected:false};
