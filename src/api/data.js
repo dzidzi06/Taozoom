@@ -12,14 +12,15 @@ module.exports = async function handler(req,res){
    const isFunds=p.length===3&&p[0]==='subnets'&&/^\d+$/.test(p[1])&&Number(p[1])>0&&p[2]==='funds';
    if(!isDirectory&&!isFunds){res.status(404).json({error:'Not found'});return;}
    if(!process.env.BITTENSOR_AI_API_KEY&&!process.env.BITTENSOR_AI_API_KEY_2&&!process.env.BITTENSOR_AI_API_KEY_3){res.status(503).json({error:'No Bittensor.ai API key is configured'});return;}
-   const allowed=isDirectory?['include','sort','order','limit','cursor']:['sort'];
+   const allowed=isDirectory?['include','sort','order','limit','cursor']:isSubnetAnalytics?['include','at','to_day','child_limit']:['sort'];
    for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}
    // Stable key assignment by subnet keeps one canonical CDN cache key across all visitors.
    keySlot=isFunds?Number(p[1])%3:0;
    authHeaders.authorization='Bearer '+(process.env.BITTENSOR_AI_API_KEY||process.env.BITTENSOR_AI_API_KEY_2);
    upstream=parsed;
-   const hasBuyback=parsed.searchParams.get('include')?.split(',').includes('buyback');
-   cacheHeader=(isFunds||hasBuyback)?'s-maxage=14400, stale-while-revalidate=1800':'s-maxage=1800, stale-while-revalidate=300';
+   const includes=parsed.searchParams.get('include')?.split(',')||[];
+   const hasBuyback=includes.includes('buyback'),hasEmission=includes.includes('emission');
+   cacheHeader=(isFunds||hasBuyback||hasEmission)?'s-maxage=14400, stale-while-revalidate=1800':'s-maxage=1800, stale-while-revalidate=300';
   }else if(raw.startsWith('taoswap/')){
    const route=raw.slice('taoswap/'.length);
    const parsed=new URL('https://api.taoswap.org/'+route);
