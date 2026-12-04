@@ -520,3 +520,11 @@
 #tz-metrics .tz-metrics-card:has(#tm-flows-chart){border-color:#3b536d;background:linear-gradient(145deg,#142338,#0d1726)}
 #tz-metrics .tz-metrics-card:has(#tm-flows-chart) .tz-metrics-card-head>span{color:#e2edf9;border-color:#49617c}
 @media(max-width:700px){#tz-metrics .tz-metrics-card:has(#tm-flows-chart) .tz-metrics-chart{height:320px}}
+
+
+/* Subnet Explorer: explicit market-flow colors */
+#rows td.pos{color:#55d6a0!important;font-weight:650}
+#rows td.neg{color:#ff7185!important;font-weight:650}
+#rows td.muted{color:var(--muted)!important}
+#rows td:nth-child(8){color:#ff7185!important}
+#rows td:nth-child(9){font-variant-numeric:tabular-nums}
