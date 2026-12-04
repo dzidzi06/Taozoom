@@ -53,6 +53,33 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Central cache read failed", detail: String(error).slice(0, 160) }, 503);
   }
 
+  let ownsLock = false;
+  try {
+    const lockResult = await db("rpc/taozoom_root_cache_try_lock", {
+      method: "POST",
+      body: JSON.stringify({ p_netuid: netuid, p_ttl_seconds: 45 }),
+    });
+    ownsLock = lockResult === true;
+  } catch (error) {
+    if (cached?.payload) {
+      return json({ ...cached.payload, _cache: { hit: false, stale: true, captured_at: cached.captured_at, error: "Cache refresh lock unavailable" } }, 200, {
+        "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+        "X-TaoZoom-Cache": "stale-fallback",
+      });
+    }
+    return json({ error: "Cache refresh lock unavailable", detail: String(error).slice(0, 120) }, 503);
+  }
+
+  if (!ownsLock) {
+    if (cached?.payload) {
+      return json({ ...cached.payload, _cache: { hit: false, stale: true, refreshing: true, captured_at: cached.captured_at } }, 200, {
+        "Cache-Control": "public, max-age=30, stale-while-revalidate=120",
+        "X-TaoZoom-Cache": "refresh-in-progress",
+      });
+    }
+    return json({ error: "Refresh already in progress; retry shortly" }, 503, { "Retry-After": "5" });
+  }
+
   try {
     const keys = await db("rpc/taozoom_get_bittensor_api_keys", { method: "POST", body: "{}" });
     const apiKeys = Array.isArray(keys) ? keys.filter((key: unknown) => typeof key === "string" && key.length >= 20) as string[] : [];
@@ -105,5 +132,9 @@ Deno.serve(async (req: Request) => {
       });
     }
     return json({ error: "Upstream API unavailable and no cached snapshot exists", detail: String(error).slice(0, 160) }, 502);
+  } finally {
+    try {
+      await db("rpc/taozoom_root_cache_release_lock", { method: "POST", body: JSON.stringify({ p_netuid: netuid }) });
+    } catch { /* lock expires automatically if release fails */ }
   }
 });
