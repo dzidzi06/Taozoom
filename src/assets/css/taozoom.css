@@ -526,5 +526,5 @@
 #rows td.pos{color:#55d6a0!important;font-weight:650}
 #rows td.neg{color:#ff7185!important;font-weight:650}
 #rows td.muted{color:var(--muted)!important}
-#rows td:nth-child(8){color:#ff7185!important}
+#rows td:nth-child(9){color:#ff7185!important}
 #rows td:nth-child(9){font-variant-numeric:tabular-nums}
