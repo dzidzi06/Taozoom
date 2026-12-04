@@ -4,12 +4,12 @@ export function classifyOwnerLockHealth(input: {
   lockedAlpha: number | null;
   ownerTotalAlpha: number | null;
 }): { status: string; ratioPct: number | null; detail: string } {
-  const validDenominator = input.ownerTotalAlpha !== null && Number.isFinite(input.ownerTotalAlpha) &&
-    input.ownerTotalAlpha > 0;
-  const exceedsTotal = validDenominator && input.lockedAlpha !== null &&
-    input.lockedAlpha > input.ownerTotalAlpha;
-  const ratioPct = input.lockedAlpha !== null && validDenominator && !exceedsTotal
-    ? input.lockedAlpha / input.ownerTotalAlpha * 100
+  const total = input.ownerTotalAlpha;
+  const locked = input.lockedAlpha;
+  const validDenominator = total !== null && Number.isFinite(total) && total > 0;
+  const exceedsTotal = total !== null && validDenominator && locked !== null && locked > total;
+  const ratioPct = locked !== null && total !== null && validDenominator && !exceedsTotal
+    ? locked / total * 100
     : null;
   // A positive decaying owner lock is always a red exit-risk signal.
   if (input.decaying === true && input.lockedAlpha !== null && input.lockedAlpha > 0) {
