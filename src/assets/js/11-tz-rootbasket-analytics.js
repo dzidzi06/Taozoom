@@ -92,6 +92,7 @@
     if(quotaBlocked)break;
     status.textContent='Positions Root Basket : '+rows.length+'/'+ids.length+' subnets chargés · '+loaded+' actualisés pendant cette session · '+failed+' erreurs · progression séquentielle.';
    }
+   if(!quotaBlocked)await loadHistory();
    complete=rows.length===ids.length&&failed===0;render();
    if(quotaBlocked)return;
    status.textContent=complete?'Répartition complète : '+rows.length+' subnets · capital liquidable et nombre de fonds validés. Les flux Root 24 h / 7 j nécessitent un historique de snapshots distinct.':'Couverture partielle : '+rows.length+'/'+ids.length+' subnets chargés · '+failed+' erreurs. Les erreurs restantes sont conservées comme données manquantes, jamais comme zéro.';
