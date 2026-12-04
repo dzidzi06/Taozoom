@@ -1,3 +1,4 @@
+const keyCooldownUntil = new Map();
 module.exports = async function handler(req,res){
  let raw=String((req.query&&req.query.path)||'');
  while(raw.startsWith('/'))raw=raw.slice(1);
@@ -48,16 +49,43 @@ module.exports = async function handler(req,res){
  }catch(e){res.status(400).json({error:'Invalid path'});return;}
  const configuredKeys=[process.env.BITTENSOR_AI_API_KEY,process.env.BITTENSOR_AI_API_KEY_2,process.env.BITTENSOR_AI_API_KEY_3].filter(Boolean);
  const keys=raw.startsWith('bittensor-ai/')?configuredKeys.map((_,i)=>configuredKeys[(keySlot+i)%configuredKeys.length]):[];
- let response;
+ let response,lastError=null,selectedKey=null;
  try{
   if(keys.length){
-   for(let i=0;i<keys.length;i++){
+   const now=Date.now();
+   const ordered=keys.map((key,i)=>({key,index:i})).sort((a,b)=>{
+    const ac=keyCooldownUntil.get(a.key)||0,bc=keyCooldownUntil.get(b.key)||0;
+    return (ac>now?1:0)-(bc>now?1:0);
+   });
+   for(let i=0;i<ordered.length;i++){
+    const item=ordered[i],key=item.key;
+    if((keyCooldownUntil.get(key)||0)>Date.now()&&i<ordered.length-1)continue;
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
     try{
-     response=await fetch(upstream.toString(),{headers:{...authHeaders,authorization:'Bearer '+keys[i]},signal:controller.signal});
+     response=await fetch(upstream.toString(),{headers:{...authHeaders,authorization:'Bearer '+key},signal:controller.signal});
+     selectedKey=key;
+    }catch(error){
+     lastError=error;
+     keyCooldownUntil.set(key,Date.now()+15000);
+     continue;
     }finally{clearTimeout(timer);}
-    if(response.status!==429||i===keys.length-1)break;
+    if(response.ok){keyCooldownUntil.delete(key);break;}
+    if([401,403].includes(response.status)){
+     keyCooldownUntil.set(key,Date.now()+10*60*1000);
+     continue;
+    }
+    if(response.status===429){
+     const retry=Number(response.headers.get('retry-after'));
+     keyCooldownUntil.set(key,Date.now()+Math.min(15*60*1000,Math.max(60*1000,Number.isFinite(retry)&&retry>0?retry*1000:60*1000)));
+     continue;
+    }
+    if(response.status>=500){
+     keyCooldownUntil.set(key,Date.now()+15000);
+     continue;
+    }
+    break;
    }
+   if(!response&&lastError)throw lastError;
   }else{
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
    try{response=await fetch(upstream.toString(),{headers:authHeaders,signal:controller.signal});}
@@ -68,5 +96,5 @@ module.exports = async function handler(req,res){
   res.setHeader('Cache-Control',response.ok?cacheHeader:'no-store');
   for(const name of ['retry-after','x-ratelimit-limit','x-ratelimit-remaining','x-ratelimit-reset','ratelimit']){const value=response.headers.get(name);if(value)res.setHeader(name,value);}
   res.status(response.status).send(body);
- }catch(e){res.setHeader('Cache-Control','no-store');res.status(502).json({error:'Upstream API unavailable',detail:e.name==='AbortError'?'upstream timeout':'upstream network error'});}
+ }catch(e){res.setHeader('Cache-Control','no-store');res.status(502).json({error:'Upstream API unavailable',detail:e.name==='AbortError'||e.name==='TimeoutError'?'upstream timeout':'upstream network error'});}
 };
