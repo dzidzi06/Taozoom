@@ -625,3 +625,10 @@
  .tz-owner-flow-head{align-items:flex-start}
  .tz-owner-flow-count{font-size:9px}
 }
+
+/* TaoZoom chart interaction and chart-type selector */
+#tz-detail-panel-chart #pricechart{touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+#tz-detail-panel-chart .chartwrap{touch-action:none}
+#tz-tv-toolbar .tz-tv-type-label{display:flex;align-items:center;gap:6px;white-space:nowrap;color:#8fa3bb;font-size:10px;font-weight:800;letter-spacing:.06em}
+#tz-tv-toolbar [data-chart-type]{background:#142235;border:1px solid #3a526e;color:#eef5ff;border-radius:7px;padding:8px 9px;font-size:11px;min-height:36px}
+#tz-owner-svg-overlay{pointer-events:none}
