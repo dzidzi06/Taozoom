@@ -86,8 +86,8 @@ function gammaWindow(){const days=PERIOD_DAYS[period]||30,now=new Date(),end=Dat
 async function fetchGammaSubnet(netuid){
  const now=new Date(),end=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()),w={from:end-365*86400000,to:end},events=[],seen=new Set();let page=1,hasNext=true,exhausted=false,oldestTs=Infinity;
  while(hasNext&&page<=GAMMA_MAX_PAGES){
-  const url='https://api.taoswap.org/v1/gamma/?netuid='+encodeURIComponent(netuid)+'&page_size='+GAMMA_PAGE_SIZE+'&page='+page;
-  const res=await fetch(url,{headers:{accept:'application/json'},cache:'no-store'});if(!res.ok)throw new Error('TaoSwap Gamma HTTP '+res.status);
+  const path='taoswap/v1/gamma/?netuid='+encodeURIComponent(netuid)+'&page_size='+GAMMA_PAGE_SIZE+'&page='+page;
+  const res=await fetch('/api/data?path='+encodeURIComponent(path),{headers:{accept:'application/json'},cache:'force-cache'});if(!res.ok)throw new Error('TaoSwap Gamma HTTP '+res.status);
   const payload=await res.json(),batch=Array.isArray(payload.results)?payload.results:[];
   if(!batch.length){exhausted=true;break;}
   for(const ev of batch){const ts=ev.timestamp?Date.parse(ev.timestamp):NaN;if(Number.isFinite(ts)){oldestTs=Math.min(oldestTs,ts);const key=String(ev.block)+'-'+String(ev.event_idx??ev.extrinsic_idx??events.length);if(!seen.has(key)){seen.add(key);events.push(ev);}}}
