@@ -181,8 +181,7 @@ async function load(){
   const payload=await res.json();rows=Array.isArray(payload.data)?payload.data:[];meta=payload.meta||{};
   if(!rows.length)throw new Error('La source a répondu sans lignes de données.');
   loading=false;
-  await loadRevenueHistory();
-  await loadGammaHistory();
+  await Promise.all([loadRevenueHistory(),loadGammaHistory()]);
   render();
   window.tzRevenueDiagnostics={phase:'connected',connected:true,rows:rows.length,historyRows:Object.keys(historyByNetuid).length,gammaRows:Object.keys(gammaByNetuid).length,period,availablePeriods:Object.keys(PERIODS)};
  }catch(err){
