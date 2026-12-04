@@ -22,8 +22,8 @@ if(button)button.addEventListener('click',()=>{
  try{localStorage.setItem(KEY,next)}catch(_){}
  apply(next);
 });
-const brands=/TaoSwap|TaoMarketCap|TAO Public Data API|Bittensor\\.ai|tao\\.eco|Taopill|Bittensor Revenue Index|SubnetRank|SubnetAtlas|GitHub public|taoswap\\.org|taomarketcap\\.com|bittensor\\.ai|tao\\.eco|taopill\\.ai|bittensorrevenueindex\\.com/gi;
-const sourcePhrases=/\\b(?:source|sources|données fournies par|données issues de|alimenté par)\\s*:?\\s*(?:API\\s*)?(?:publique\\s*)?(?:TaoSwap|TaoMarketCap|TAO Public Data API|Bittensor\\.ai|tao\\.eco|Taopill|Bittensor Revenue Index|SubnetRank|SubnetAtlas|GitHub public)[^.!?]*/gi;
+const brands=/TaoSwap|TaoMarketCap|TAO Public Data API|Bittensor\.ai|tao\.eco|Taopill|Bittensor Revenue Index|SubnetRank|SubnetAtlas|GitHub public|taoswap\.org|taomarketcap\.com|bittensor\.ai|tao\.eco|taopill\.ai|bittensorrevenueindex\.com/gi;
+const sourcePhrases=/\b(?:sources?|données fournies par|données issues de|alimenté par)\s*:?\s*(?:(?:API|source)\s*)?(?:publique\s*)?(?:TaoSwap|TaoMarketCap|TAO Public Data API|Bittensor\.ai|tao\.eco|Taopill|Bittensor Revenue Index|SubnetRank|SubnetAtlas|GitHub public|TAO)[^.!?]*/gi;
 const hosts=['taoswap.org','taomarketcap.com','bittensor.ai','tao.eco','taopill.ai','bittensorrevenueindex.com','subnetrank.com','subnetatlas.com'];
 function clean(root){
  if(!root)return;
@@ -43,7 +43,7 @@ function clean(root){
  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
  for(const node of nodes){
   let value=node.nodeValue||'';
-  value=value.replace(sourcePhrases,'').replace(brands,'').replace(/\\s{2,}/g,' ').trim();
+  value=value.replace(sourcePhrases,'').replace(brands,'').replace(/\s{2,}/g,' ').trim();
   if(value!==node.nodeValue)node.nodeValue=value;
  }
  scope.querySelectorAll('[title],[aria-label]').forEach(el=>{
