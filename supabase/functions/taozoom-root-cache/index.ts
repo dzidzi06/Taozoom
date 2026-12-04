@@ -153,7 +153,16 @@ Deno.serve(async (req: Request) => {
           total_realizable_tao_rao: String(Math.max(0, Math.round(Number(realizable) || 0))),
           total_spot_tao_rao: String(Math.max(0, Math.round(Number(spot) || 0))),
           fund_count: funds.length,
-          payload,
+          payload: {
+            funds: funds.map((fund: any) => ({
+              hotkey: fund?.hotkey || null,
+              owner_name: fund?.owner_name || null,
+              alpha_rao: fund?.alpha_rao || null,
+              realizable_tao_rao: fund?.realizable_tao_rao || null,
+              spot_tao_rao: fund?.spot_tao_rao || null,
+              anchor_height: fund?.anchor_height || null,
+            })),
+          },
         }),
       });
       historySaved = true;
