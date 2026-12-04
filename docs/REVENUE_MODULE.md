@@ -149,3 +149,12 @@ Les deux sites de référence publient une méthodologie et des tableaux consult
 - Les périodes affichées utilisent les jours UTC clôturés : 1, 7, 30, 90 et 365 jours.
 - Les totaux globaux sont accompagnés du nombre de subnets dont la couverture est complète ; les subnets incomplets ne sont pas additionnés.
 - Les valeurs manquantes ne sont jamais transformées en zéro.
+
+
+### TaoSwap Gamma API proxy and caching
+
+- TaoZoom calls the public `GET /v1/gamma/` endpoint through its own `/api/data` proxy, not directly from the browser.
+- The proxy accepts only `netuid`, `page` and `page_size` (maximum 100), validates the subnet and pagination inputs, and rejects other query parameters.
+- Successful Gamma pages receive a shared CDN cache policy of `s-maxage=14400, stale-while-revalidate=1800` (four hours), in addition to the four-hour browser cache.
+- TaoSwap documents a 300 requests/minute/IP limit for this endpoint. The client limits concurrency to five and stops pagination once the requested 365-day window is covered, the API has no next page, or the safety cap of 25 pages is reached.
+- When the safety cap is reached before the full window is covered, the value remains unavailable rather than displaying a partial total.
