@@ -84,7 +84,7 @@ function gammaReadCache(){try{const c=JSON.parse(localStorage.getItem(GAMMA_KEY)
 function gammaSaveCache(){try{localStorage.setItem(GAMMA_KEY,JSON.stringify({savedAt:Date.now(),byNetuid:gammaByNetuid}));}catch(e){}}
 function gammaWindow(){const days=PERIOD_DAYS[period]||30,now=new Date(),end=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());return {from:end-days*86400000,to:end};}
 async function fetchGammaSubnet(netuid){
- const w=gammaWindow(),events=[],seen=new Set();let page=1,hasNext=true,exhausted=false,oldestTs=Infinity;
+ const now=new Date(),end=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()),w={from:end-365*86400000,to:end},events=[],seen=new Set();let page=1,hasNext=true,exhausted=false,oldestTs=Infinity;
  while(hasNext&&page<=GAMMA_MAX_PAGES){
   const url='https://api.taoswap.org/v1/gamma/?netuid='+encodeURIComponent(netuid)+'&page_size='+GAMMA_PAGE_SIZE+'&page='+page;
   const res=await fetch(url,{headers:{accept:'application/json'},cache:'no-store'});if(!res.ok)throw new Error('TaoSwap Gamma HTTP '+res.status);
