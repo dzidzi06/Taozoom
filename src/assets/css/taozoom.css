@@ -532,19 +532,19 @@
 
 /* Mobile: keep all subnet health indicators visible without horizontal scrolling */
 @media(max-width:700px){
-  .tablebox>.scroll{overflow-x:auto;overscroll-behavior-x:contain}
-  /* Compact sticky columns leave room to reveal market metrics to their right */
+  .tablebox>.scroll{overflow-x:auto;overflow-y:visible;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+  /* Keep only the subnet name fixed. Health icons scroll normally with market data. */
   #rows td:first-child,thead th:first-child{
     position:sticky;left:0;z-index:4;width:126px;min-width:126px;max-width:126px;
     padding-left:6px;padding-right:3px;background:#101b2a;
   }
   thead th:first-child{background:#142235;z-index:6}
   #rows td:nth-child(2),thead .health-th{
-    position:sticky;left:126px;z-index:3;background:#101b2a;
+    position:static;left:auto;z-index:auto;background:#101b2a;
     width:190px;min-width:190px;max-width:190px;
     padding-left:3px;padding-right:3px;
   }
-  thead .health-th{background:#142235;z-index:5}
+  thead .health-th{background:#142235;z-index:1}
   .health-icons{width:100%;min-width:0;display:flex;flex-wrap:nowrap;justify-content:space-between;gap:0}
   .health-icons .health-dot{width:21px;height:21px;min-width:21px;flex:0 0 21px;font-size:9px;border-radius:6px}
   #rows td:nth-child(2){overflow:visible}
