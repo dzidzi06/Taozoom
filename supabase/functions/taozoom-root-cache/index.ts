@@ -45,11 +45,22 @@ Deno.serve(async (req: Request) => {
   if (historyMode) {
     const days = Math.max(1, Math.min(30, Number(requestUrl.searchParams.get("days")) || 7));
     try {
-      const history = await db("rpc/taozoom_root_history_summary", {
-        method: "POST",
-        body: JSON.stringify({ p_days: days }),
-      });
-      return json({ history: Array.isArray(history) ? history : [], days, source: "taozoom_root_funds_history" }, 200, {
+      const [history, validators] = await Promise.all([
+        db("rpc/taozoom_root_history_summary", {
+          method: "POST",
+          body: JSON.stringify({ p_days: days }),
+        }),
+        db("rpc/taozoom_root_validator_flow_summary", {
+          method: "POST",
+          body: JSON.stringify({ p_days: days }),
+        }),
+      ]);
+      return json({
+        history: Array.isArray(history) ? history : [],
+        validators: Array.isArray(validators) ? validators : [],
+        days,
+        source: "taozoom_root_funds_history",
+      }, 200, {
         "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
       });
     } catch (error) {
