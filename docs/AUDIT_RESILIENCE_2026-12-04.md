@@ -32,7 +32,7 @@ Les routes suivantes ont répondu HTTP 200 pendant le contrôle :
 4. Le proxy Bittensor.ai ne passe à la clé suivante que sur HTTP 429. Les réponses 401/403, 5xx et les timeouts ne déclenchent pas actuellement la même rotation.
 5. Le cache Root Basket côté navigateur est conservé 4 heures et le proxy funds utilise un cache CDN de 4 heures avec 30 minutes de stale-while-revalidate. Il manque un snapshot central persistant dans Supabase pour restaurer les positions sur un nouvel appareil ou après perte du cache navigateur.
 6. Les sauvegardes JSON documentées sont des instantanés au 1er décembre, pas une réplication continue. Les secrets, le contenu Storage et l'état complet du collecteur ne sont pas inclus.
-7. Le workflow GitHub a échoué sur un test de classification : un dénominateur owner nul était classé rouge au lieu d'inconnu. Une correction source a été commitée sur la branche ; elle doit repasser le contrôle CI avant d'être considérée validée. Aucun déploiement de cette correction sur Supabase n'a été effectué dans le cadre de cet audit.
+7. Le workflow GitHub a échoué sur un test de classification : un dénominateur owner nul était classé rouge au lieu d'inconnu. La correction source a passé le contrôle CI (commit `9886ba679e6c9de22b05fee77d55bdb349f1aa36`). La fonction Supabase active v100 contient encore l'ancienne logique ; la correction n'a pas été déployée sur Supabase dans le cadre de cet audit. Le comportement en production du collecteur reste donc à corriger.
 
 ## 2. Plan A — fonctionnement normal
 
