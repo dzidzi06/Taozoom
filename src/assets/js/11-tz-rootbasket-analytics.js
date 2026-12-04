@@ -6,7 +6,7 @@
  const fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const setText=(id,v)=>{const e=$(id);if(e)e.textContent=v};
- let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,failed=0,loaded=0,totalSubnets=131,quotaBlocked=false;
+ let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,failed=0,loaded=0,totalSubnets=131,quotaBlocked=false,historyBySubnet=new Map(),historyLoading=false;
  const readCache=()=>{try{return JSON.parse(localStorage.getItem(cacheKey)||'{}')}catch{return {}}};
  const writeCache=v=>{try{localStorage.setItem(cacheKey,JSON.stringify(v))}catch{}};
  let cache=readCache();
@@ -35,16 +35,32 @@
  function render(){
   const total=rows.reduce((s,r)=>s+(Number(r.capital)||0),0),unique=new Set(rows.flatMap(r=>r.hotkeys||[]));
   const sorted=[...rows].sort((a,b)=>(Number(b.capital)||0)-(Number(a.capital)||0));
-  body.innerHTML=sorted.map((r,i)=>'<tr><td>'+(i+1)+'</td><td><b>SN'+r.netuid+'</b><div class="small">'+esc(r.name)+'</div></td><td>'+fmt(r.capital,3)+' τ</td><td>'+fmt(r.validators,0)+'</td><td>'+(complete&&total>0?fmt(r.capital/total*100,2)+' %':'—')+'</td><td>'+(r.anchor?fmt(r.anchor,0):'—')+'</td></tr>').join('')||'<tr><td colspan="6">En attente des premières positions Root Basket.</td></tr>';
+  const deltaCell=(h,base)=>{if(!h||h[base]==null||h.latest_realizable_tao==null)return '<span class="unknown">Collecte…</span>';const before=Number(h[base]),after=Number(h.latest_realizable_tao),delta=after-before,pct=before?delta/before*100:null;return '<span class="'+(delta>=0?'positive':'negative')+'">'+(delta>=0?'+':'')+fmt(delta,2)+' τ</span><div class="small">'+(pct==null?'—':(pct>=0?'+':'')+fmt(pct,2)+' %')+'</div>';};
+  body.innerHTML=sorted.map((r,i)=>{const h=historyBySubnet.get(Number(r.netuid));return '<tr><td>'+(i+1)+'</td><td><b>SN'+r.netuid+'</b><div class="small">'+esc(r.name)+'</div></td><td>'+fmt(r.capital,3)+' τ</td><td>'+fmt(r.validators,0)+'</td><td>'+(complete&&total>0?fmt(r.capital/total*100,2)+' %':'—')+'</td><td>'+deltaCell(h,'day1_realizable_tao')+'</td><td>'+deltaCell(h,'week1_realizable_tao')+'</td><td>'+(r.anchor?fmt(r.anchor,0):'—')+'</td></tr>';}).join('')||'<tr><td colspan="8">En attente des premières positions Root Basket.</td></tr>';
   setText('tz-rb-validators',complete?fmt(unique.size,0):fmt(unique.size,0)+' · partiel');
   setText('tz-rb-subnets',rows.length+' / '+(totalSubnets||131));
   setText('tz-rb-capital',(complete?'':'≥ ')+fmt(total,2)+' τ');
   const newest=Math.max(0,...rows.map(r=>Number(r.savedAt)||0));setText('tz-rb-updated',newest?new Date(newest).toLocaleString('fr-FR'):'—');
   setText('tz-updated','Bittensor.ai · positions des fonds');
  }
+ async function loadHistory(){
+  if(historyLoading)return;historyLoading=true;
+  const el=$('tz-rb-history-status');
+  try{
+   const response=await fetch('https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-root-cache?history=1&days=7',{headers:{Accept:'application/json'},cache:'no-store'});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw Error(data.detail||data.error||('HTTP '+response.status));
+   historyBySubnet=new Map((Array.isArray(data.history)?data.history:[]).map(x=>[Number(x.netuid),x]));
+   render();
+   const ready24=[...historyBySubnet.values()].filter(x=>x.day1_realizable_tao!=null).length;
+   const ready7=[...historyBySubnet.values()].filter(x=>x.week1_realizable_tao!=null).length;
+   if(el)el.textContent='Historique réel : '+historyBySubnet.size+'/131 subnets · comparaison 24 h disponible pour '+ready24+' · comparaison 7 j disponible pour '+ready7+'. Les variations mesurent la valeur liquidable, pas des achats nets.';
+  }catch(e){if(el)el.textContent='Historique temporairement indisponible : '+e.message+'. Les positions actuelles restent consultables.';}
+  finally{historyLoading=false;}
+ }
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function load(force=false){
-  if(loading)return;loading=true;failed=0;loaded=0;complete=false;
+  if(loading)return;loading=true;failed=0;loaded=0;complete=false;loadHistory();
   const refresh=$('tz-rb-refresh');if(refresh)refresh.disabled=true;
   try{
    status.textContent='Connexion sécurisée à Bittensor.ai…';
@@ -86,7 +102,7 @@
  const sort=$('tz-rb-sort'),refresh=$('tz-rb-refresh'),tab=$('tz-root-tab');
  if(sort){sort.innerHTML='<option value="capital">Capital Root ↓</option>';sort.addEventListener('change',()=>{sortBy=sort.value;render()})}
  if(refresh)refresh.addEventListener('click',()=>load(true));
- if(tab)tab.addEventListener('click',()=>{if(!rows.length)load()});
+ if(tab)tab.addEventListener('click',()=>{if(!rows.length)load();loadHistory()});
  if(tab&&tab.classList.contains('active'))load();
  window.tzLoadRootBasketAnalytics=load;
 })();
