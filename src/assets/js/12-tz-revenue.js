@@ -68,8 +68,8 @@ function render(){
  setText('tr-nature-pool',money(sumKnown(rows,buyTao)));setText('tr-nature-burn',money(sumKnown(rows,burnTao)));setText('tr-nature-registration',money(registrations));
  const selectedDays=PERIOD_DAYS[period];
  const selectedFlow=selectedDays?money(sumKnown(rows,r=>flowValue(r,'net',selectedDays))):'—';
- setText('tr-flow-net7',period==='7d'?selectedFlow:'—');
- setText('tr-flow-net30',period==='30d'?selectedFlow:'—');
+ setText('tr-flow-net7','—');
+ setText('tr-flow-net30',selectedFlow);
  setText('tr-flow-ownerbuy',money(sumKnown(rows,buyTao)));setText('tr-flow-ownerburn',money(sumKnown(rows,burnTao)));setText('tr-flow-registration',money(registrations));
  $('tz-revenue-updated').textContent=rows.length+' subnets · '+label+' · source Bittensor.ai · TAO/USD '+(meta.tao_usd??'n/d');
  const natureLabels=document.querySelectorAll('#tz-revenue .tz-revenue-breakdown');
@@ -81,7 +81,7 @@ function render(){
  if(flowBuyLabel)flowBuyLabel.textContent='Achats bruts owner · '+label;
  const flowBurnLabel=document.querySelector('#tz-revenue .tz-revenue-breakdown #tr-flow-ownerburn')?.previousElementSibling;
  if(flowBurnLabel)flowBurnLabel.textContent='Buybacks owner par burn · '+label;
- const netLabel=document.querySelector('#tz-revenue .tz-revenue-breakdown #tr-flow-net7')?.previousElementSibling;
+ const netLabel=document.querySelector('#tz-revenue .tz-revenue-breakdown #tr-flow-net30')?.previousElementSibling;
  if(netLabel)netLabel.textContent='Flux net TAO du pool · '+label;
  $('tz-revenue-status').textContent='Nature des revenus : owner cut, revenus de validation, incentives miners, achats owner et TAO recyclé par inscriptions. Flux : net pool 7 j / 30 j si le champ est publié. Les achats organiques, ventes par rôle et achats de la chaîne ne sont pas ventilés par cette source et restent non disponibles. Les émissions globales ne sont pas assimilées à un revenu.';
 }
