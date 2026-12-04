@@ -135,3 +135,17 @@ Les deux sites de référence publient une méthodologie et des tableaux consult
 - Taopill distingue le chiffre d'affaires des entreprises, rapporté par les équipes ou estimé, des buybacks on-chain vérifiés ; les deux mesures sont annualisées sur 30 jours et ne couvrent qu'un sous-ensemble des subnets.
 - Le Bittensor Revenue Index classe les buybacks par preuve : acheté et brûlé, acheté et verrouillé, acheté et conservé, burn sans achat retrouvé. Il sépare aussi Gamma, achats protocole, inscriptions miners/validators, ventes par rôle et émissions.
 - Les chiffres d'entreprise restent déclaratifs ou estimés, et ne sont pas nécessairement audités. Le statut de confiance doit donc être visible à côté du montant.
+
+
+## Gamma — crédits de service (intégration TaoSwap)
+
+- Source principale retenue : API publique TaoSwap, sans compte ni clé.
+- Route utilisée : `GET https://api.taoswap.org/v1/gamma/?netuid={netuid}&page_size=100&page={page}`.
+- Les événements sont paginés jusqu'à couvrir 365 jours, jusqu'à épuisement de l'historique, ou jusqu'à la limite de sécurité de 25 pages. Une période dont la couverture n'est pas complète reste indisponible.
+- Cache navigateur : quatre heures ; cinq requêtes simultanées maximum.
+- `mint`, `mint_with_stake` et `emission_mint` alimentent Gamma créé, avec ventilation du staking et des émissions. `spend` alimente Gamma dépensé.
+- Seuls les événements `mint` ajoutent des TAO payés. Les événements `mint` et `mint_with_stake` comptent l'Alpha brûlé.
+- Un Gamma vaut un dollar à sa création, mais Gamma créé n'est pas assimilé à un paiement en TAO ni à un revenu encaissé par l'équipe. Gamma dépensé mesure l'utilisation des crédits.
+- Les périodes affichées utilisent les jours UTC clôturés : 1, 7, 30, 90 et 365 jours.
+- Les totaux globaux sont accompagnés du nombre de subnets dont la couverture est complète ; les subnets incomplets ne sont pas additionnés.
+- Les valeurs manquantes ne sont jamais transformées en zéro.
