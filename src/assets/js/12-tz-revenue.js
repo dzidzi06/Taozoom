@@ -41,7 +41,7 @@ function render(){
  const validators=sumKnown(rows,r=>(dailyComponent(r,'validator_take')||0)+(dailyComponent(r,'nominator_dividend')||0));
  const miners=sumKnown(rows,r=>dailyComponent(r,'miner_incentive'));
  const registrations=sumKnown(rows,r=>rawTao(r.tao_recycled_24h_rao));
- setText('tr-nature-owner',money(ownerCut));setText('tr-nature-validator',money(validators));setText('tr-nature-miner',money(miners));
+ setText('tr-nature-owner',ownerCut==null?'—':fmt(ownerCut)+' α');setText('tr-nature-validator',validators==null?'—':fmt(validators)+' α');setText('tr-nature-miner',miners==null?'—':fmt(miners)+' α');
  setText('tr-nature-pool',money(sumKnown(rows,buyTao)));setText('tr-nature-burn',money(sumKnown(rows,burnTao)));setText('tr-nature-registration',money(registrations));
  setText('tr-flow-net7',money(sumKnown(rows,r=>flowValue(r,'net',7))));
  setText('tr-flow-net30',money(sumKnown(rows,r=>flowValue(r,'net',30))));
