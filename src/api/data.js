@@ -18,7 +18,8 @@ module.exports = async function handler(req,res){
    keySlot=isFunds?Number(p[1])%3:0;
    authHeaders.authorization='Bearer '+(process.env.BITTENSOR_AI_API_KEY||process.env.BITTENSOR_AI_API_KEY_2);
    upstream=parsed;
-   cacheHeader=isFunds?'s-maxage=14400, stale-while-revalidate=1800':'s-maxage=1800, stale-while-revalidate=300';
+   const hasBuyback=parsed.searchParams.get('include')?.split(',').includes('buyback');
+   cacheHeader=(isFunds||hasBuyback)?'s-maxage=14400, stale-while-revalidate=1800':'s-maxage=1800, stale-while-revalidate=300';
   }else if(raw.startsWith('taoswap/')){
    const route=raw.slice('taoswap/'.length);
    const parsed=new URL('https://api.taoswap.org/'+route);
