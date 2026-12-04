@@ -45,6 +45,8 @@ module.exports = async function handler(req,res){
    const isBittensor=p.length===4&&p[0]==='bittensor'&&p[1]==='subnets'&&/^\d+$/.test(p[2])&&['trades','trading-volume','economics','conviction','prices'].includes(p[3]);
    if(!isNetwork&&!isSubnet&&!isBittensor){res.status(404).json({error:'Not found'});return;}
    upstream=parsed;
+   // Shared CDN cache: fresh for 60s, stale may be served for up to 4h during origin refresh/outage.
+   cacheHeader=isNetwork?'s-maxage=60, stale-while-revalidate=14400':isSubnet?'s-maxage=30, stale-while-revalidate=3600':'s-maxage=60, stale-while-revalidate=14400';
   }
  }catch(e){res.status(400).json({error:'Invalid path'});return;}
  const configuredKeys=[process.env.BITTENSOR_AI_API_KEY,process.env.BITTENSOR_AI_API_KEY_2,process.env.BITTENSOR_AI_API_KEY_3].filter(Boolean);
