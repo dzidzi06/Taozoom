@@ -93,10 +93,10 @@ function render(){
   const pool=buyTao(r),burn=burnTao(r);
   const coverage=h.coverageDays||0,required=PERIOD_DAYS[period];
   const sourceTag=h.complete?'Complet · '+coverage+' j':coverage?'Partiel · '+coverage+'/'+required+' j':'Non disponible';
-  return '<tr><td><b>'+safe(rowName(r))+'</b><small>SN'+safe(r.netuid)+'</small></td><td>'+money(h.ownerCutTao)+'</td><td>'+money(h.ownerDivTao)+'</td><td>'+money(h.registrationTao)+'</td><td>'+money(pool)+'</td><td>'+money(burn)+'</td><td>Non publié</td><td><span class="tz-revenue-tag">'+sourceTag+'</span></td></tr>';
+  return '<tr><td><b>'+safe(rowName(r))+'</b><small>SN'+safe(r.netuid)+'</small></td><td>'+money(h.ownerCutTao)+'</td><td>'+money(h.ownerDivTao)+'</td><td>'+money(h.registrationTao)+'</td><td>'+money(pool)+'</td><td>'+money(burn)+'</td><td><span class="tz-revenue-tag">Non communiqué</span></td><td><span class="tz-revenue-tag">Blockchain · '+sourceTag+'</span></td></tr>';
  }).join(''):'<tr><td colspan="8">Aucune donnée disponible pour ce filtre.</td></tr>';
  const owner=sumHistory('ownerCutTao'),dividends=sumHistory('ownerDivTao'),recycled=sumHistory('registrationTao');
- setText('tr-onchain',money(owner.sum));setText('tr-buybacks',money(dividends.sum));setText('tr-emission-ratio',money(recycled.sum));setText('tr-company','Non publié');
+ setText('tr-onchain',money(owner.sum));setText('tr-buybacks',money(dividends.sum));setText('tr-emission-ratio',money(recycled.sum));setText('tr-company','Non communiqué');
  const ownerAlpha=sumHistory('ownerCutAlpha'),dividendAlpha=sumHistory('ownerDivAlpha');
  const miner=sumKnown(rows,r=>dailyComponent(r,'miner_incentive'));
  setText('tr-nature-owner',ownerAlpha.sum==null?'—':fmt(ownerAlpha.sum)+' α');
@@ -127,7 +127,7 @@ function render(){
  setPrev('tr-flow-ownerbuy','Achats bruts owner · 30 j uniquement');
  setPrev('tr-flow-ownerburn','Buybacks owner par burn · 30 j uniquement');
  setPrev('tr-flow-registration','TAO recyclé par inscriptions · '+label);
- $('tz-revenue-status').textContent='Historique quotidien Bittensor.ai : owner cut, dividendes du hotkey owner et TAO recyclé par inscriptions, agrégés sur la période choisie. Les buybacks owner via pool et par burn ne sont publiés ici que sur 30 jours. Les flux nets de pool ne sont disponibles dans le répertoire que sur 7 et 30 jours. Les chiffres d’affaires hors chaîne ne sont pas publiés. Couverture historique owner cut : '+coverage+'. Les périodes incomplètes restent vides. Historique quotidien conservé en cache navigateur et CDN pendant 4 h.';
+ $('tz-revenue-status').textContent='Lecture simple : les montants en TAO/Alpha ci-dessus décrivent des mouvements internes à Bittensor, pas le chiffre d’affaires des entreprises. Les ventes aux clients sont hors blockchain et restent « Non communiqué » tant qu’une source publique exploitable et datée n’est pas disponible. Couverture de l’historique owner : '+coverage+'. Les périodes incomplètes restent vides. Les données historiques sont mises en cache 4 h.';
 }
 async function load(){
  if(loading)return;loading=true;
