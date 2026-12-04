@@ -1,3 +1,4 @@
+const keyCooldownUntil = new Map();
 module.exports = async function handler(req,res){
  let raw=String((req.query&&req.query.path)||'');
  while(raw.startsWith('/'))raw=raw.slice(1);
@@ -9,15 +10,19 @@ module.exports = async function handler(req,res){
    const p=parsed.pathname.slice('/api/v2/'.length).split('/').filter(Boolean);
    const isDirectory=p.length===1&&p[0]==='subnets';
    const isFunds=p.length===3&&p[0]==='subnets'&&/^\d+$/.test(p[1])&&Number(p[1])>0&&p[2]==='funds';
-   if(!isDirectory&&!isFunds){res.status(404).json({error:'Not found'});return;}
+   const isRevenue=p.length===3&&p[0]==='subnets'&&/^\d+$/.test(p[1])&&Number(p[1])>0&&p[2]==='revenue';
+   if(!isDirectory&&!isFunds&&!isRevenue){res.status(404).json({error:'Not found'});return;}
    if(!process.env.BITTENSOR_AI_API_KEY&&!process.env.BITTENSOR_AI_API_KEY_2&&!process.env.BITTENSOR_AI_API_KEY_3){res.status(503).json({error:'No Bittensor.ai API key is configured'});return;}
-   const allowed=isDirectory?['include','sort','order','limit','cursor']:['sort'];
+   const allowed=isDirectory?['include','sort','order','limit','cursor']:isRevenue?['from_day','to_day']:['sort'];
+   if(isRevenue){for(const key of ['from_day','to_day']){const value=parsed.searchParams.get(key);if(value&&!/^\d{4}-\d{2}-\d{2}$/.test(value)){res.status(400).json({error:'Invalid date parameter'});return;}}}
    for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}
    // Stable key assignment by subnet keeps one canonical CDN cache key across all visitors.
-   keySlot=isFunds?Number(p[1])%3:0;
+   keySlot=(isFunds||isRevenue)?Number(p[1])%3:0;
    authHeaders.authorization='Bearer '+(process.env.BITTENSOR_AI_API_KEY||process.env.BITTENSOR_AI_API_KEY_2);
    upstream=parsed;
-   cacheHeader=isFunds?'s-maxage=14400, stale-while-revalidate=1800':'s-maxage=1800, stale-while-revalidate=300';
+   const includes=parsed.searchParams.get('include')?.split(',')||[];
+   const hasBuyback=includes.includes('buyback'),hasEmission=includes.includes('emission');
+   cacheHeader=(isFunds||isRevenue||hasBuyback||hasEmission)?'s-maxage=14400, stale-while-revalidate=1800':'s-maxage=1800, stale-while-revalidate=300';
   }else if(raw.startsWith('taoswap/')){
    const route=raw.slice('taoswap/'.length);
    const parsed=new URL('https://api.taoswap.org/'+route);
@@ -44,29 +49,71 @@ module.exports = async function handler(req,res){
    const isBittensor=p.length===4&&p[0]==='bittensor'&&p[1]==='subnets'&&/^\d+$/.test(p[2])&&['trades','trading-volume','economics','conviction','prices'].includes(p[3]);
    if(!isNetwork&&!isSubnet&&!isBittensor){res.status(404).json({error:'Not found'});return;}
    upstream=parsed;
+   // Shared CDN cache: fresh for 60s, stale may be served for up to 4h during origin refresh/outage.
+   cacheHeader=isNetwork?'s-maxage=60, stale-while-revalidate=14400':isSubnet?'s-maxage=30, stale-while-revalidate=3600':'s-maxage=60, stale-while-revalidate=14400';
   }
  }catch(e){res.status(400).json({error:'Invalid path'});return;}
  const configuredKeys=[process.env.BITTENSOR_AI_API_KEY,process.env.BITTENSOR_AI_API_KEY_2,process.env.BITTENSOR_AI_API_KEY_3].filter(Boolean);
  const keys=raw.startsWith('bittensor-ai/')?configuredKeys.map((_,i)=>configuredKeys[(keySlot+i)%configuredKeys.length]):[];
- let response;
+ let response,lastError=null,selectedKey=null;
  try{
   if(keys.length){
-   for(let i=0;i<keys.length;i++){
+   const now=Date.now();
+   const ordered=keys.map((key,i)=>({key,index:i})).sort((a,b)=>{
+    const ac=keyCooldownUntil.get(a.key)||0,bc=keyCooldownUntil.get(b.key)||0;
+    return (ac>now?1:0)-(bc>now?1:0);
+   });
+   for(let i=0;i<ordered.length;i++){
+    const item=ordered[i],key=item.key;
+    if((keyCooldownUntil.get(key)||0)>Date.now()&&i<ordered.length-1)continue;
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
     try{
-     response=await fetch(upstream.toString(),{headers:{...authHeaders,authorization:'Bearer '+keys[i]},signal:controller.signal});
+     response=await fetch(upstream.toString(),{headers:{...authHeaders,authorization:'Bearer '+key},signal:controller.signal});
+     selectedKey=key;
+    }catch(error){
+     lastError=error;
+     keyCooldownUntil.set(key,Date.now()+15000);
+     continue;
     }finally{clearTimeout(timer);}
-    if(response.status!==429||i===keys.length-1)break;
+    if(response.ok){keyCooldownUntil.delete(key);break;}
+    if([401,403].includes(response.status)){
+     keyCooldownUntil.set(key,Date.now()+10*60*1000);
+     continue;
+    }
+    if(response.status===429){
+     const retry=Number(response.headers.get('retry-after'));
+     keyCooldownUntil.set(key,Date.now()+Math.min(15*60*1000,Math.max(60*1000,Number.isFinite(retry)&&retry>0?retry*1000:60*1000)));
+     continue;
+    }
+    if(response.status>=500){
+     keyCooldownUntil.set(key,Date.now()+15000);
+     continue;
+    }
+    break;
    }
+   if(!response&&lastError)throw lastError;
   }else{
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
-   try{response=await fetch(upstream.toString(),{headers:authHeaders,signal:controller.signal});}
-   finally{clearTimeout(timer);}
+   // Retry transient failures on public market-data origins. Never retry permanent 4xx responses.
+   for(let attempt=0;attempt<3;attempt++){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+    try{
+     response=await fetch(upstream.toString(),{headers:authHeaders,signal:controller.signal});
+    }catch(error){
+     lastError=error;
+     if(attempt===2)throw error;
+     await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)));
+     continue;
+    }finally{clearTimeout(timer);}
+    if(response.ok||![429,500,502,503,504].includes(response.status)||attempt===2)break;
+    const retryAfter=Number(response.headers.get('retry-after'));
+    const pause=Number.isFinite(retryAfter)&&retryAfter>0?Math.min(2500,retryAfter*1000):500*(attempt+1);
+    await new Promise(resolve=>setTimeout(resolve,pause));
+   }
   }
   const body=await response.text();
   res.setHeader('Content-Type',response.headers.get('content-type')||'application/json');
   res.setHeader('Cache-Control',response.ok?cacheHeader:'no-store');
   for(const name of ['retry-after','x-ratelimit-limit','x-ratelimit-remaining','x-ratelimit-reset','ratelimit']){const value=response.headers.get(name);if(value)res.setHeader(name,value);}
   res.status(response.status).send(body);
- }catch(e){res.setHeader('Cache-Control','no-store');res.status(502).json({error:'Upstream API unavailable',detail:e.name==='AbortError'?'upstream timeout':'upstream network error'});}
+ }catch(e){res.setHeader('Cache-Control','no-store');res.status(502).json({error:'Upstream API unavailable',detail:e.name==='AbortError'||e.name==='TimeoutError'?'upstream timeout':'upstream network error'});}
 };
