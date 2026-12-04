@@ -89,9 +89,22 @@ module.exports = async function handler(req,res){
    }
    if(!response&&lastError)throw lastError;
   }else{
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
-   try{response=await fetch(upstream.toString(),{headers:authHeaders,signal:controller.signal});}
-   finally{clearTimeout(timer);}
+   // Retry transient failures on public market-data origins. Never retry permanent 4xx responses.
+   for(let attempt=0;attempt<3;attempt++){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+    try{
+     response=await fetch(upstream.toString(),{headers:authHeaders,signal:controller.signal});
+    }catch(error){
+     lastError=error;
+     if(attempt===2)throw error;
+     await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)));
+     continue;
+    }finally{clearTimeout(timer);}
+    if(response.ok||![429,500,502,503,504].includes(response.status)||attempt===2)break;
+    const retryAfter=Number(response.headers.get('retry-after'));
+    const pause=Number.isFinite(retryAfter)&&retryAfter>0?Math.min(2500,retryAfter*1000):500*(attempt+1);
+    await new Promise(resolve=>setTimeout(resolve,pause));
+   }
   }
   const body=await response.text();
   res.setHeader('Content-Type',response.headers.get('content-type')||'application/json');
