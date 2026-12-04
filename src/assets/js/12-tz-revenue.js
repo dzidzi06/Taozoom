@@ -1,8 +1,10 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
-let period='30d',rows=[],meta={},loading=false;
-const PERIODS={'1d':'24 dernières heures','7d':'7 derniers jours','30d':'30 derniers jours','90d':'90 derniers jours','365d':'12 derniers mois','all':'Depuis le début du suivi'};
+let period='30d',rows=[],meta={},loading=false,historyLoading=false;
+let historyByNetuid={};
+const PERIODS={'1d':'1 jour UTC clôturé','7d':'7 derniers jours','30d':'30 derniers jours','90d':'90 derniers jours','365d':'365 derniers jours'};
 const PERIOD_DAYS={'1d':1,'7d':7,'30d':30,'90d':90,'365d':365};
+const HISTORY_TTL=4*60*60*1000,HISTORY_KEY='tz-revenue-history-v2';
 const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
 const rao=v=>v==null||v===''?null:Number(v)/1e9;
 const money=v=>v==null?'—':fmt(v)+' τ';
@@ -10,102 +12,147 @@ const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
 const buttons=$('tz-revenue-periods');
 function setText(id,value){const el=$(id);if(el)el.textContent=value??'—';}
 function rowName(r){return r.meta?.display_name||r.display_name||r.name||r.subnet_name||('SN'+r.netuid);}
-function periodField(r,patterns){
- if(period==='all'){for(const k of patterns.all||[])if(r[k]!=null)return rao(r[k]);}
- else {for(const k of patterns[period]||[])if(r[k]!=null)return rao(r[k]);
-  const days=PERIOD_DAYS[period];
-  const found=Object.keys(r).find(k=>patterns.match.test(k)&&new RegExp('(?:^|_)'+days+'d(?:_|$)').test(k));
-  if(found)return rao(r[found]);
- }
- return null;
-}
-function buyTao(r){return periodField(r,{
- '1d':['owner_pool_buys_1d_tao_rao','owner_buyback_1d_tao_rao'],
- '7d':['owner_pool_buys_7d_tao_rao','owner_buyback_7d_tao_rao'],
- '30d':['owner_pool_buys_30d_tao_rao','owner_buyback_30d_tao_rao'],
- '90d':['owner_pool_buys_90d_tao_rao','owner_buyback_90d_tao_rao'],
- '365d':['owner_pool_buys_365d_tao_rao','owner_buyback_365d_tao_rao'],
- all:['owner_pool_buys_lifetime_tao_rao','owner_buyback_lifetime_tao_rao'],
- match:/owner.*(?:pool.*buys|buyback).*tao_rao$/
-});}
-function burnTao(r){return periodField(r,{
- '1d':['owner_buyback_burn_1d_tao_rao'],'7d':['owner_buyback_burn_7d_tao_rao'],
- '30d':['owner_buyback_burn_30d_tao_rao'],'90d':['owner_buyback_burn_90d_tao_rao'],
- '365d':['owner_buyback_burn_365d_tao_rao'],all:['owner_buyback_burn_lifetime_tao_rao'],
- match:/owner.*(?:buyback.*burn|burn.*buyback).*tao_rao$/
-});}
-function values(r){return {buy:buyTao(r),burn:burnTao(r)};}
+function historyValue(r,field){return historyByNetuid[String(r.netuid)]?.[period]?.[field]??null;}
+function sumHistory(field){let sum=0,count=0;for(const r of rows){if(Number(r.netuid)===0)continue;const v=historyValue(r,field);if(v!=null&&Number.isFinite(v)){sum+=v;count++;}}return {sum:count?sum:null,count,total:rows.filter(r=>Number(r.netuid)>0).length};}
+function periodField(r,field){if(period!=='30d')return null;const v=r[field];return rao(v);}
+function buyTao(r){return periodField(r,'owner_pool_buys_30d_tao_rao')??periodField(r,'owner_buyback_30d_tao_rao');}
+function burnTao(r){return periodField(r,'owner_buyback_burn_30d_tao_rao');}
 function sumKnown(list,fn){let sum=0,n=0;for(const r of list){const v=fn(r);if(v!=null&&Number.isFinite(v)){sum+=v;n++;}}return n?sum:null;}
-function rawTao(v){return rao(v);}
-function flowValue(r,kind,days){
- const aliases={
-  net: ['net_flow_'+days+'d_tao_rao','net_tao_flow_'+days+'d_rao','pool_net_flow_'+days+'d_tao_rao','tao_net_flow_'+days+'d_rao','net_flow_'+days+'d_rao'],
-  buy: ['buy_volume_'+days+'d_tao_rao','tao_buy_volume_'+days+'d_rao','pool_buys_'+days+'d_tao_rao','gross_buys_'+days+'d_tao_rao'],
-  sell:['sell_volume_'+days+'d_tao_rao','tao_sell_volume_'+days+'d_rao','pool_sells_'+days+'d_tao_rao','gross_sells_'+days+'d_tao_rao']
- };
- for(const k of aliases[kind])if(r[k]!=null)return rawTao(r[k]);
- const keys=Object.keys(r);
- const found=keys.find(k=>k.includes(String(days)+'d')&&/flow/.test(k)&&(/net/.test(k)=== (kind==='net'))&&(/buy/.test(k)=== (kind==='buy'))&&(/sell/.test(k)=== (kind==='sell'))&&/rao$/.test(k));
- return found?rawTao(r[found]):null;
+function dailyComponent(r,key){const days=PERIOD_DAYS[period];if(!days||days>30)return null;const x=r.emission?.['by_component_'+days+'d_rao']||r.emission?.['by_component_'+(days===1?'1d':days+'d')+'_rao']||{};return rao(x[key]);}
+function flowValue(r){
+ const d=PERIOD_DAYS[period];if(!d||![7,30].includes(d))return null;
+ const names=['net_flow_'+d+'d_tao_rao','net_flow_'+d+'d_rao','net_tao_flow_'+d+'d_rao','pool_net_flow_'+d+'d_tao_rao','tao_net_flow_'+d+'d_rao'];
+ for(const k of names)if(r[k]!=null)return rao(r[k]);
+ const k=Object.keys(r).find(x=>x.includes(d+'d')&&/net.*flow|flow.*net/.test(x)&&/rao$/.test(x));
+ return k?rao(r[k]):null;
 }
-function dailyComponent(r,key){const x=r.emission?.by_component_1d_rao||{};return rawTao(x[key]);}
+function readLocalCache(fromDay){
+ try{const c=JSON.parse(localStorage.getItem(HISTORY_KEY)||'null');if(c&&c.fromDay===fromDay&&Date.now()-c.savedAt<HISTORY_TTL&&c.byNetuid)return c.byNetuid;}catch(e){}
+ return {};
+}
+function saveLocalCache(fromDay){
+ try{localStorage.setItem(HISTORY_KEY,JSON.stringify({fromDay,savedAt:Date.now(),byNetuid:historyByNetuid}));}catch(e){/* CDN cache remains available even if browser storage is full. */}
+}
+function aggregateHistory(data){
+ const arr=Array.isArray(data)?data.slice().sort((a,b)=>String(a.day).localeCompare(String(b.day))):[];
+ const out={};
+ for(const [key,n] of Object.entries(PERIOD_DAYS)){
+  const slice=arr.slice(-n),complete=slice.length===n;
+  const sumField=field=>{
+   if(!complete)return null;let total=0;
+   for(const day of slice){if(day[field]==null)return null;const v=Number(day[field]);if(!Number.isFinite(v))return null;total+=v/1e9;}
+   return total;
+  };
+  out[key]={ownerCutAlpha:sumField('owner_cut_alpha_rao'),ownerCutTao:sumField('owner_cut_spot_tao_rao'),ownerDivAlpha:sumField('owner_validator_dividends_alpha_rao'),ownerDivTao:sumField('owner_validator_dividends_spot_tao_rao'),registrationTao:sumField('recycled_registration_tao_rao'),coverageDays:slice.length,complete};
+ }
+ return out;
+}
+async function loadRevenueHistory(){
+ if(historyLoading)return;historyLoading=true;
+ const now=new Date(),from=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));from.setUTCDate(from.getUTCDate()-365);
+ const fromDay=from.toISOString().slice(0,10);
+ historyByNetuid=readLocalCache(fromDay);
+ const pending=rows.filter(r=>Number(r.netuid)>0&&!historyByNetuid[String(r.netuid)]);
+ if(!pending.length){historyLoading=false;render();return;}
+ let next=0,done=0,failed=0;
+ const workers=Array.from({length:5},async()=>{
+  while(next<pending.length){
+   const item=pending[next++],netuid=Number(item.netuid);
+   try{
+    const path='bittensor-ai/subnets/'+netuid+'/revenue?from_day='+fromDay;
+    const res=await fetch('/api/data?path='+encodeURIComponent(path),{cache:'force-cache'});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const payload=await res.json();
+    historyByNetuid[String(netuid)]=aggregateHistory(payload.data);
+   }catch(e){failed++;}
+   done++;
+   if(done%10===0||done===pending.length){
+    saveLocalCache(fromDay);
+    setText('tz-revenue-updated','Historique quotidien : '+done+'/'+pending.length+' subnets traités · '+failed+' indisponibles');
+   }
+  }
+ });
+ await Promise.all(workers);
+ saveLocalCache(fromDay);
+ historyLoading=false;
+ render();
+}
 function render(){
  const q=($('tz-revenue-search')?.value||'').trim().toLowerCase();
- const sort=$('tz-revenue-sort')?.value||'buyback';
+ const sort=$('tz-revenue-sort')?.value||'revenue';
  let shown=rows.filter(r=>(rowName(r)+' '+r.netuid).toLowerCase().includes(q));
- shown.sort((a,b)=>{const av=values(a),bv=values(b);if(sort==='coverage')return Number(bv.buy!=null)-Number(av.buy!=null);if(sort==='company')return 0;const aa=(av.buy||0)+(av.burn||0),bb=(bv.buy||0)+(bv.burn||0);return bb-aa;});
+ shown.sort((a,b)=>{
+  const ah=historyByNetuid[String(a.netuid)]?.[period]?.ownerCutTao||0,bh=historyByNetuid[String(b.netuid)]?.[period]?.ownerCutTao||0;
+  if(sort==='coverage')return Number(!!historyByNetuid[String(b.netuid)])-Number(!!historyByNetuid[String(a.netuid)]);
+  if(sort==='company')return 0;
+  return bh-ah;
+ });
  const label=PERIODS[period]||PERIODS['30d'];
- $('tz-revenue-rows').innerHTML=shown.length?shown.map(r=>{const v=values(r),total=v.buy==null&&v.burn==null?null:(v.buy||0)+(v.burn||0),ratio=period==='30d'?r.owner_pool_buys_share_of_owner_cut_30d_ratio:null;return '<tr><td><b>'+safe(rowName(r))+'</b><small>SN'+safe(r.netuid)+'</small></td><td>'+money(total)+'</td><td>'+money(v.buy)+'</td><td>'+money(v.burn)+'</td><td>Non publié</td><td>—</td><td>'+(ratio==null?'—':fmt(Number(ratio)*100,1)+' %')+'</td><td><span class="tz-revenue-tag">On-chain · API</span></td></tr>'}).join(''):'<tr><td colspan="8">Aucune donnée disponible pour ce filtre. Les valeurs inconnues ne sont pas remplacées par zéro.</td></tr>';
- const totals=rows.reduce((a,r)=>{const v=values(r);if(v.buy!=null)a.buy+=v.buy;if(v.burn!=null)a.burn+=v.burn;if(v.buy!=null||v.burn!=null)a.count++;return a;},{buy:0,burn:0,count:0});
- const sum=totals.buy+totals.burn;
- setText('tr-onchain',totals.count?money(sum):'—');setText('tr-buybacks',totals.count?money(totals.buy):'—');
- setText('tr-company','Non publié');setText('tr-emission-ratio','Non calculé');
- const ownerCut=sumKnown(rows,r=>dailyComponent(r,'owner_cut'));
- const validators=sumKnown(rows,r=>(dailyComponent(r,'validator_take')||0)+(dailyComponent(r,'nominator_dividend')||0));
- const miners=sumKnown(rows,r=>dailyComponent(r,'miner_incentive'));
- const registrations=sumKnown(rows,r=>rawTao(r.tao_recycled_24h_rao));
- setText('tr-nature-owner',ownerCut==null?'—':fmt(ownerCut)+' α');setText('tr-nature-validator',validators==null?'—':fmt(validators)+' α');setText('tr-nature-miner',miners==null?'—':fmt(miners)+' α');
- setText('tr-nature-pool',money(sumKnown(rows,buyTao)));setText('tr-nature-burn',money(sumKnown(rows,burnTao)));setText('tr-nature-registration',money(registrations));
- const selectedDays=PERIOD_DAYS[period];
- const selectedFlow=selectedDays?money(sumKnown(rows,r=>flowValue(r,'net',selectedDays))):'—';
- setText('tr-flow-net7','—');
- setText('tr-flow-net30',selectedFlow);
- setText('tr-flow-ownerbuy',money(sumKnown(rows,buyTao)));setText('tr-flow-ownerburn',money(sumKnown(rows,burnTao)));setText('tr-flow-registration',money(registrations));
- $('tz-revenue-updated').textContent=rows.length+' subnets · '+label+' · source Bittensor.ai · TAO/USD '+(meta.tao_usd??'n/d');
- const natureLabels=document.querySelectorAll('#tz-revenue .tz-revenue-breakdown');
- const poolLabel=document.querySelector('#tz-revenue .tz-revenue-breakdown #tr-nature-pool')?.previousElementSibling;
- if(poolLabel)poolLabel.textContent='Achats owner via pool · '+label;
- const burnLabel=document.querySelector('#tz-revenue .tz-revenue-breakdown #tr-nature-burn')?.previousElementSibling;
- if(burnLabel)burnLabel.textContent='Buybacks owner par burn · '+label;
- const flowBuyLabel=document.querySelector('#tz-revenue .tz-revenue-breakdown #tr-flow-ownerbuy')?.previousElementSibling;
- if(flowBuyLabel)flowBuyLabel.textContent='Achats bruts owner · '+label;
- const flowBurnLabel=document.querySelector('#tz-revenue .tz-revenue-breakdown #tr-flow-ownerburn')?.previousElementSibling;
- if(flowBurnLabel)flowBurnLabel.textContent='Buybacks owner par burn · '+label;
- const netLabel=document.querySelector('#tz-revenue .tz-revenue-breakdown #tr-flow-net30')?.previousElementSibling;
- if(netLabel)netLabel.textContent='Flux net TAO du pool · '+label;
- $('tz-revenue-status').textContent='Nature des revenus : owner cut, revenus de validation, incentives miners, achats owner et TAO recyclé par inscriptions. Flux : net pool 7 j / 30 j si le champ est publié. Les achats organiques, ventes par rôle et achats de la chaîne ne sont pas ventilés par cette source et restent non disponibles. Les émissions globales ne sont pas assimilées à un revenu.';
+ $('tz-revenue-rows').innerHTML=shown.length?shown.map(r=>{
+  const h=historyByNetuid[String(r.netuid)]?.[period]||{};
+  const pool=buyTao(r),burn=burnTao(r);
+  return '<tr><td><b>'+safe(rowName(r))+'</b><small>SN'+safe(r.netuid)+'</small></td><td>'+money(h.ownerCutTao)+'</td><td>'+money(h.ownerDivTao)+'</td><td>'+money(h.registrationTao)+'</td><td>'+money(pool)+'</td><td>'+money(burn)+'</td><td>Non publié</td><td><span class="tz-revenue-tag">'+(h.complete?'Historique API':'Couverture partielle / indisponible')+'</span></td></tr>';
+ }).join(''):'<tr><td colspan="8">Aucune donnée disponible pour ce filtre.</td></tr>';
+ const owner=sumHistory('ownerCutTao'),dividends=sumHistory('ownerDivTao'),recycled=sumHistory('registrationTao');
+ setText('tr-onchain',money(owner.sum));setText('tr-buybacks',money(dividends.sum));setText('tr-emission-ratio',money(recycled.sum));setText('tr-company','Non publié');
+ const ownerAlpha=sumHistory('ownerCutAlpha'),dividendAlpha=sumHistory('ownerDivAlpha');
+ const miner=sumKnown(rows,r=>dailyComponent(r,'miner_incentive'));
+ setText('tr-nature-owner',ownerAlpha.sum==null?'—':fmt(ownerAlpha.sum)+' α');
+ setText('tr-nature-validator',dividendAlpha.sum==null?'—':fmt(dividendAlpha.sum)+' α');
+ setText('tr-nature-miner',miner==null?'—':fmt(miner)+' α');
+ setText('tr-nature-pool',period==='30d'?money(sumKnown(rows,buyTao)):'—');
+ setText('tr-nature-burn',period==='30d'?money(sumKnown(rows,burnTao)):'—');
+ setText('tr-nature-registration',money(recycled.sum));
+ const flow=money(sumKnown(rows,flowValue));
+ setText('tr-flow-net30',flow);
+ setText('tr-flow-ownerbuy',period==='30d'?money(sumKnown(rows,buyTao)):'—');
+ setText('tr-flow-ownerburn',period==='30d'?money(sumKnown(rows,burnTao)):'—');
+ setText('tr-flow-registration',money(recycled.sum));
+ const coverage=owner.count+'/'+owner.total+' subnets';
+ $('tz-revenue-updated').textContent=rows.length+' subnets · '+label+' · historique quotidien · couverture owner cut '+coverage;
+ const setPrev=(id,text)=>{const el=$(id)?.previousElementSibling;if(el)el.textContent=text;};
+ setPrev('tr-nature-owner','Owner cut · '+label+' (alpha)');
+ setPrev('tr-nature-validator','Dividendes validators · '+label+' (alpha)');
+ setPrev('tr-nature-miner','Miner incentive · '+label+' (alpha, si disponible)');
+ setPrev('tr-nature-pool','Achats owner via pool · 30 j uniquement');
+ setPrev('tr-nature-burn','Buybacks owner par burn · 30 j uniquement');
+ setPrev('tr-nature-registration','TAO recyclé par inscriptions · '+label);
+ setPrev('tr-flow-net30','Flux net TAO du pool · '+label+' (7 j / 30 j uniquement)');
+ setPrev('tr-flow-ownerbuy','Achats bruts owner · 30 j uniquement');
+ setPrev('tr-flow-ownerburn','Buybacks owner par burn · 30 j uniquement');
+ setPrev('tr-flow-registration','TAO recyclé par inscriptions · '+label);
+ $('tz-revenue-status').textContent='Historique quotidien Bittensor.ai : owner cut, dividendes du hotkey owner et TAO recyclé par inscriptions, agrégés sur la période choisie. Les buybacks owner via pool et par burn ne sont publiés ici que sur 30 jours. Les flux nets de pool ne sont disponibles dans le répertoire que sur 7 et 30 jours. Les chiffres d’affaires hors chaîne ne sont pas publiés. Couverture historique owner cut : '+coverage+'. Les périodes incomplètes restent vides.';
 }
 async function load(){
  if(loading)return;loading=true;
  $('tz-revenue-status').textContent='Chargement des données on-chain Bittensor.ai…';
- $('tz-revenue-rows').innerHTML='<tr><td colspan="8">Récupération des données vérifiées…</td></tr>';
+ $('tz-revenue-rows').innerHTML='<tr><td colspan="8">Récupération du répertoire des subnets…</td></tr>';
  try{
   const path='bittensor-ai/subnets?include=buyback,meta,emission';
-  const res=await fetch('/api/data?path='+encodeURIComponent(path),{cache:'no-store'});
+  const res=await fetch('/api/data?path='+encodeURIComponent(path),{cache:'force-cache'});
   if(!res.ok)throw new Error('API '+res.status);
   const payload=await res.json();rows=Array.isArray(payload.data)?payload.data:[];meta=payload.meta||{};
   if(!rows.length)throw new Error('La source a répondu sans lignes de données.');
+  loading=false;
+  await loadRevenueHistory();
   render();
-  window.tzRevenueDiagnostics={phase:'connected',connected:true,rows:rows.length,updatedAt:meta.at?.time||null,period,availablePeriods:Object.keys(PERIODS),fields:Object.keys(rows[0]||{})};
+  window.tzRevenueDiagnostics={phase:'connected',connected:true,rows:rows.length,historyRows:Object.keys(historyByNetuid).length,period,availablePeriods:Object.keys(PERIODS)};
  }catch(err){
+  loading=false;
   $('tz-revenue-rows').innerHTML='<tr><td colspan="8">Source indisponible : '+safe(err.message)+'. Réessayez plus tard ; aucune valeur fictive ne sera affichée.</td></tr>';
   $('tz-revenue-status').textContent='Échec de connexion à Bittensor.ai. Les données restent indisponibles, sans remplacement par des zéros.';
   $('tz-revenue-updated').textContent='API indisponible';
   window.tzRevenueDiagnostics={phase:'error',connected:false,error:err.message};
- }finally{loading=false;}
+ }
 }
-buttons?.addEventListener('click',e=>{const b=e.target.closest('[data-period]');if(b){period=b.dataset.period;buttons.querySelectorAll('[data-period]').forEach(x=>{const on=x===b;x.classList.toggle('is-active',on);x.setAttribute('aria-pressed',on?'true':'false')});render();}});
-$('tz-revenue-refresh')?.addEventListener('click',load);$('tz-revenue-search')?.addEventListener('input',render);$('tz-revenue-sort')?.addEventListener('change',render);
+buttons?.addEventListener('click',e=>{
+ const b=e.target.closest('[data-period]');if(!b)return;
+ period=b.dataset.period;
+ buttons.querySelectorAll('[data-period]').forEach(x=>{const on=x===b;x.classList.toggle('is-active',on);x.setAttribute('aria-pressed',on?'true':'false')});
+ render();
+});
+$('tz-revenue-refresh')?.addEventListener('click',()=>{historyByNetuid={};try{localStorage.removeItem(HISTORY_KEY)}catch(e){};load()});
+$('tz-revenue-search')?.addEventListener('input',render);$('tz-revenue-sort')?.addEventListener('change',render);
 window.tzLoadRevenue=()=>{if(!$('tz-revenue'))return;if(!rows.length)load();else render()};
 window.tzRevenueDiagnostics={phase:'waiting',connected:false};
 })();
