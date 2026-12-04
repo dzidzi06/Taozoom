@@ -14,8 +14,10 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "GET") return json({ error: "Method not allowed" }, 405);
 
-  const netuid = Number(new URL(req.url).searchParams.get("netuid"));
-  if (!Number.isInteger(netuid) || netuid < 1 || netuid > 131) {
+  const requestUrl = new URL(req.url);
+  const historyMode = requestUrl.searchParams.get("history") === "1";
+  const netuid = Number(requestUrl.searchParams.get("netuid"));
+  if (!historyMode && (!Number.isInteger(netuid) || netuid < 1 || netuid > 131)) {
     return json({ error: "netuid must be an integer between 1 and 131" }, 400);
   }
 
@@ -39,6 +41,21 @@ Deno.serve(async (req: Request) => {
     if (!response.ok) throw new Error("Database " + response.status + ": " + text.slice(0, 160));
     return text ? JSON.parse(text) : null;
   };
+
+  if (historyMode) {
+    const days = Math.max(1, Math.min(30, Number(requestUrl.searchParams.get("days")) || 7));
+    try {
+      const history = await db("rpc/taozoom_root_history_summary", {
+        method: "POST",
+        body: JSON.stringify({ p_days: days }),
+      });
+      return json({ history: Array.isArray(history) ? history : [], days, source: "taozoom_root_funds_history" }, 200, {
+        "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+      });
+    } catch (error) {
+      return json({ error: "Root Basket history unavailable", detail: String(error).slice(0, 160) }, 503);
+    }
+  }
 
   let cached: any = null;
   try {
@@ -121,7 +138,29 @@ Deno.serve(async (req: Request) => {
         updated_at: capturedAt,
       }),
     });
-    return json({ ...payload, _cache: { hit: false, captured_at: capturedAt, expires_at: expiresAt } }, 200, {
+    let historySaved = false;
+    try {
+      const funds = Array.isArray(payload?.data) ? payload.data : [];
+      const totals = payload?.meta?.totals || {};
+      const realizable = totals.realizable_tao_rao ?? funds.reduce((sum: number, fund: any) => sum + Number(fund?.realizable_tao_rao || 0), 0);
+      const spot = totals.spot_tao_rao ?? funds.reduce((sum: number, fund: any) => sum + Number(fund?.spot_tao_rao || 0), 0);
+      await db("taozoom_root_funds_history", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          netuid,
+          captured_at: capturedAt,
+          total_realizable_tao_rao: String(Math.max(0, Math.round(Number(realizable) || 0))),
+          total_spot_tao_rao: String(Math.max(0, Math.round(Number(spot) || 0))),
+          fund_count: funds.length,
+          payload,
+        }),
+      });
+      historySaved = true;
+    } catch (historyError) {
+      console.error("Root history snapshot write failed", netuid, String(historyError).slice(0, 160));
+    }
+    return json({ ...payload, _cache: { hit: false, captured_at: capturedAt, expires_at: expiresAt }, _history: { saved: historySaved } }, 200, {
       "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
     });
   } catch (error) {
