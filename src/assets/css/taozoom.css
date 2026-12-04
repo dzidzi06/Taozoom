@@ -533,19 +533,23 @@
 /* Mobile: keep all subnet health indicators visible without horizontal scrolling */
 @media(max-width:700px){
   .tablebox>.scroll{overflow-x:auto;overscroll-behavior-x:contain}
-  #rows td:nth-child(2),thead .health-th{
-    position:sticky;left:174px;z-index:3;background:#101b2a;
-    width:218px;min-width:218px;max-width:218px;
-    padding-left:5px;padding-right:5px;
-  }
-  thead .health-th{background:#142235;z-index:5}
+  /* Compact sticky columns leave room to reveal market metrics to their right */
   #rows td:first-child,thead th:first-child{
-    position:sticky;left:0;z-index:4;width:174px;min-width:174px;max-width:174px;
-    padding-left:8px;padding-right:4px;background:#101b2a;
+    position:sticky;left:0;z-index:4;width:126px;min-width:126px;max-width:126px;
+    padding-left:6px;padding-right:3px;background:#101b2a;
   }
   thead th:first-child{background:#142235;z-index:6}
-  .health-icons{width:100%;min-width:0;display:flex;flex-wrap:nowrap;justify-content:space-between;gap:1px}
-  .health-icons .health-dot{width:23px;height:23px;min-width:23px;flex:0 0 23px;font-size:10px;border-radius:7px}
+  #rows td:nth-child(2),thead .health-th{
+    position:sticky;left:126px;z-index:3;background:#101b2a;
+    width:190px;min-width:190px;max-width:190px;
+    padding-left:3px;padding-right:3px;
+  }
+  thead .health-th{background:#142235;z-index:5}
+  .health-icons{width:100%;min-width:0;display:flex;flex-wrap:nowrap;justify-content:space-between;gap:0}
+  .health-icons .health-dot{width:21px;height:21px;min-width:21px;flex:0 0 21px;font-size:9px;border-radius:6px}
   #rows td:nth-child(2){overflow:visible}
-  #rows td:nth-child(2) .health-icons{transform:translateX(-1px)}
+  #rows td:nth-child(2) .health-icons{transform:none}
+  #rows td:first-child .subnet-mark{width:34px;height:34px;min-width:34px}
+  #rows td:first-child .name{font-size:12px}
+  #rows td:first-child .ticker{font-size:9px}
 }
