@@ -13,6 +13,26 @@ function apply(theme){
   button.setAttribute('aria-label',light?'Passer en mode sombre':'Passer en mode clair');
  }
  if(meta)meta.content=light?'#f2f5f9':'#090e18';
+ // Repaint Chart.js text, axes and grid when switching themes.
+ if(window.Chart){
+  const fg=light?'#40536a':'#c7d2e3';
+  const muted=light?'#64748b':'#91a2b9';
+  const grid=light?'#dce4ed':'#34465d';
+  try{
+   window.Chart.defaults.color=fg;
+   Object.values(window.Chart.instances||{}).forEach(chart=>{
+    if(!chart||!chart.options)return;
+    chart.options.color=fg;
+    if(chart.options.plugins?.legend?.labels)chart.options.plugins.legend.labels.color=fg;
+    if(chart.options.scales)Object.values(chart.options.scales).forEach(axis=>{
+     if(axis?.ticks)axis.ticks.color=muted;
+     if(axis?.grid)axis.grid.color=grid;
+     if(axis?.title)axis.title.color=fg;
+    });
+    chart.update('none');
+   });
+  }catch(_){}
+ }
 }
 let saved='dark';
 try{saved=localStorage.getItem(KEY)==='light'?'light':'dark'}catch(_){}
