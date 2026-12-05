@@ -28,6 +28,9 @@ const additive=new Set(['pools_from_chain_tao','pools_from_miners_tao','pools_fr
 function dateLabel(s,full=false,period=activePeriod){const d=new Date(s);if(Number.isNaN(d.getTime()))return String(s??'');const options=full?{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}:period==='all'?{day:'2-digit',month:'2-digit',year:'2-digit'}:{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'};return d.toLocaleString('fr-FR',options)}
 function dateWindow(p){const now=new Date(),to=now.toISOString();if(p==='all')return{from:'2025-02-13T00:00:00Z',to,resolution:'day'};if(p==='1h'){const start=new Date(now);start.setUTCHours(0,0,0,0);return{from:start.toISOString(),to,resolution:'hour'}}const hours={'4h':4,'1d':24,'7d':168,'14d':336,'30d':720};if(hours[p])return{from:new Date(now.getTime()-hours[p]*3600000).toISOString(),to,resolution:'hour'};if(p==='3m')return{from:new Date(now.getTime()-90*86400000).toISOString(),to,resolution:'4h'};return{from:new Date(now.getTime()-365*86400000).toISOString(),to,resolution:'day'}}
 async function getJSON(path,params,signal){const q=new URLSearchParams(params||{});const route='taoswap/'+path+(q.size?'?'+q.toString():'');const url=PROXY+encodeURIComponent(route);const r=await fetch(url,{method:'GET',headers:{Accept:'application/json'},cache:'no-store',signal});if(!r.ok){let msg='HTTP '+r.status;try{const j=await r.json();msg=j.detail||j.message||j.error||msg}catch{}throw Error(msg)}return r.json()}
+const METRICS_CACHE_PREFIX='tz-metrics-snapshot-v1:';
+function readMetricsCache(period){try{return JSON.parse(localStorage.getItem(METRICS_CACHE_PREFIX+period)||'null')}catch(e){return null}}
+function saveMetricsCache(period,value){try{localStorage.setItem(METRICS_CACHE_PREFIX+period,JSON.stringify(value))}catch(e){}}
 function chartRows(rows){return rows}
 function tooltipTitle(items){const i=items?.[0]?.dataIndex;return i==null?'':dateLabel(activeRows[i]?.time,true)}
 function makeChart(id,rows,defs,opts={}){const cv=$(id);if(!cv)throw Error('Graphique manquant : '+id);if(!window.Chart)throw Error('Chart.js ne s’est pas chargé');if(charts[id])charts[id].destroy();const labels=rows.map(r=>r.time),datasets=defs.map(([key,label,color])=>({label,data:rows.map(r=>r[key]===null||r[key]===undefined?null:Number(r[key])),borderColor:color,backgroundColor:opts.type==='bar'?color+'F0':color+'30',borderWidth:opts.type==='bar'?1.5:2.4,borderCapStyle:'round',borderJoinStyle:'round',pointRadius:rows.length<=2?3:0,pointHoverRadius:5,pointHitRadius:12,spanGaps:false,tension:.24,fill:!!opts.fill,yAxisID:opts.dual&&key==='net_flow_tao'?'y1':'y',...(opts.type==='bar'?{borderWidth:1.2,borderRadius:5,borderSkipped:false,minBarLength:2,maxBarThickness:24,categoryPercentage:.84,barPercentage:.9}:{})}));
@@ -81,15 +84,16 @@ function renderFallback(rows){
  box.style.display='block';
 }
 async function load(force=false){
- const seq=++requestNo,period=activePeriod,oldText=$('tz-metrics-updated').textContent;
+ const seq=++requestNo,period=activePeriod,oldText=$('tz-metrics-updated').textContent,saved=readMetricsCache(activePeriod);
  $('tz-metrics-error').style.display='none';$('tz-metrics-updated').textContent='Chargement des données Taoswap…';
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
  try{
-  const w=dateWindow(period);
+  let w=dateWindow(period);
   const [h,d]=await Promise.all([
    getJSON('network-metrics/',{},controller.signal),
    getJSON('network-metrics/history/',{date_from:w.from,date_to:w.to,resolution:w.resolution},controller.signal)
   ]);
+  saveMetricsCache(period,{savedAt:Date.now(),h,d,from:w.from,to:w.to,resolution:w.resolution});
   if(seq!==requestNo)return;
   // The API accepts ISO instants but currently returns the full UTC day;
   // apply the exact rolling window locally so 6h/12h/24h are genuinely short.
@@ -119,7 +123,25 @@ async function load(force=false){
   loaded=true;
  }catch(e){
   if(seq!==requestNo)return;
-  $('tz-metrics-error').textContent='Chargement impossible : '+(e.name==='AbortError'?'délai dépassé':e.message)+'. Réessayez dans quelques instants.';
+  if(saved&&saved.h&&Array.isArray(saved.d?.results)){
+   const cachedWindow={from:saved.from,to:saved.to,resolution:saved.resolution};
+   const from=Date.parse(cachedWindow.from),to=Date.parse(cachedWindow.to);
+   const cachedRows=saved.d.results.filter(row=>{const t=Date.parse(row.time);return Number.isFinite(t)&&t>=from&&t<=to;});
+   if(cachedRows.length){
+    try{
+     kpis(saved.h,cachedRows,period);
+     try{await ensureChart();drawAll(cachedRows,period);const fallback=$('tz-metrics-data-fallback');if(fallback)fallback.style.display='none';}
+     catch(chartError){renderFallback(cachedRows);}
+     loaded=true;
+     const age=Math.max(0,Date.now()-(Number(saved.savedAt)||Date.now())),minutes=Math.floor(age/60000),ageLabel=minutes<60?minutes+' min':Math.floor(minutes/60)+' h '+(minutes%60)+' min';
+     $('tz-metrics-error').textContent='TaoSwap est indisponible ('+(e.name==='AbortError'?'délai dépassé':e.message)+'). Les dernières données enregistrées localement sont affichées ; elles datent de '+ageLabel+'.';
+     $('tz-metrics-error').style.display='block';
+     $('tz-metrics-updated').textContent='Cache local de secours · '+cachedRows.length+' points · '+ageLabel+' de retard';
+     return;
+    }catch(cacheError){}
+   }
+  }
+  $('tz-metrics-error').textContent='Chargement impossible : '+(e.name==='AbortError'?'délai dépassé':e.message)+'. Aucune donnée récente ou cache local exploitable.';
   $('tz-metrics-error').style.display='block';
   $('tz-metrics-updated').textContent=oldText==='En attente du chargement'?'Données indisponibles':'Dernières données conservées';
  }finally{clearTimeout(timeout);}
