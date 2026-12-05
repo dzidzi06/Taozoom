@@ -68,8 +68,18 @@
   const refresh=$('tz-rb-refresh');if(refresh)refresh.disabled=true;
   try{
    status.textContent='Connexion sécurisée à Bittensor.ai…';
-   const directory=await get('subnets');
-   const subnetRows=Array.isArray(directory.data)?directory.data:[];
+   let subnetRows=[],directorySource='Bittensor.ai';
+   try{
+    const directory=await get('subnets');
+    subnetRows=Array.isArray(directory.data)?directory.data:[];
+    if(!subnetRows.length)throw Error('Répertoire Bittensor.ai vide');
+   }catch(directoryError){
+    const backup=await fetch('/api/data?path='+encodeURIComponent('subnets/latest'),{headers:{Accept:'application/hal+json, application/json'},cache:'default'});
+    if(!backup.ok)throw directoryError;
+    const backupPayload=await backup.json();
+    subnetRows=Array.isArray(backupPayload._embedded?.subnets)?backupPayload._embedded.subnets:[];
+    directorySource='TAO public · secours';
+   }
    const ids=subnetRows.map(x=>Number(x.netuid)).filter(n=>Number.isInteger(n)&&n>0&&n<=131).sort((a,b)=>a-b);
    totalSubnets=ids.length||131;
    for(const x of subnetRows){const n=Number(x.netuid);if(n>0)names.set(n,x.name||x.subnet_name||x.symbol||x.meta?.name||('Subnet '+n));}
@@ -79,7 +89,7 @@
    const stale=ids.filter(id=>force||!fresh.has(id)).sort((a,b)=>(Number(cache[b]?.row?.capital)||0)-(Number(cache[a]?.row?.capital)||0));
    render();
    if(!stale.length){complete=rows.length===ids.length;render();status.textContent='Données Bittensor.ai en cache · '+rows.length+'/'+ids.length+' subnets · actualisation possible après expiration du cache.';return;}
-   status.textContent='Positions Bittensor.ai : '+rows.length+'/'+ids.length+' subnets déjà disponibles. Actualisation séquentielle avec alternance des trois clés API pour accélérer le chargement tout en respectant le quota de chacune.';
+   status.textContent='Positions Root via cache Supabase : '+rows.length+'/'+ids.length+' subnets déjà disponibles · répertoire '+directorySource+'. Actualisation progressive des positions.';
    for(let i=0;i<stale.length;i++){
     const id=stale[i];let row=null;
     for(let attempt=0;attempt<2;attempt++){
@@ -99,7 +109,7 @@
    if(!quotaBlocked)await loadHistory();
    complete=rows.length===ids.length&&failed===0;render();
    if(quotaBlocked)return;
-   status.textContent=complete?'Répartition complète : '+rows.length+' subnets · capital liquidable et nombre de fonds validés. Les flux Root 24 h / 7 j nécessitent un historique de snapshots distinct.':'Couverture partielle : '+rows.length+'/'+ids.length+' subnets chargés · '+failed+' erreurs. Les erreurs restantes sont conservées comme données manquantes, jamais comme zéro.';
+   status.textContent=complete?'Répartition complète : '+rows.length+' subnets · capital liquidable et nombre de fonds validés · répertoire '+directorySource+'. Les flux Root 24 h / 7 j nécessitent un historique de snapshots distinct.':'Couverture partielle : '+rows.length+'/'+ids.length+' subnets chargés · '+failed+' erreurs · répertoire '+directorySource+'. Les erreurs restantes sont conservées comme données manquantes, jamais comme zéro.';
   }catch(e){
    if(e.apiCode==='RATE_LIMITED'){const h=Math.floor(e.retryAfter/3600),m=Math.ceil((e.retryAfter%3600)/60);status.textContent='Quota API atteint. Mode cache : '+rows.length+'/'+(totalSubnets||131)+' subnets conservés. Réinitialisation estimée dans '+h+' h '+m+' min.';}else{status.textContent='API Bittensor.ai indisponible : '+e.message+'. '+(rows.length?'Dernières positions conservées en cache.':'Aucune position locale disponible pour le moment.')+' Vérifier la clé et les droits data:read.';}
   }finally{loading=false;if(refresh)refresh.disabled=false;}
