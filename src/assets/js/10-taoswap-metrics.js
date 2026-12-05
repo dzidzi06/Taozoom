@@ -113,12 +113,12 @@ async function load(force=false){
    await ensureChart();drawAll(rows,period);
    const fallback=$('tz-metrics-data-fallback');if(fallback)fallback.style.display='none';
    $('tz-metrics-error').style.display='none';
-   $('tz-metrics-updated').textContent='Taoswap · '+rows.length+' points affichés · '+w.resolution+' · actualisé '+new Date().toLocaleTimeString('fr-FR');
+   $('tz-metrics-updated').textContent='Données réseau · '+rows.length+' points affichés · '+w.resolution+' · actualisé '+new Date().toLocaleTimeString('fr-FR');
   }catch(chartError){
    renderFallback(rows);
    $('tz-metrics-error').textContent='Les données Taoswap sont reçues, mais les graphiques ne se sont pas initialisés : '+chartError.message+'. Les valeurs restent consultables dans le tableau ci-dessous.';
    $('tz-metrics-error').style.display='block';
-   $('tz-metrics-updated').textContent='Taoswap · '+rows.length+' points reçus · graphiques indisponibles';
+   $('tz-metrics-updated').textContent='Données réseau · '+rows.length+' points reçus · graphiques indisponibles';
   }
   loaded=true;
  }catch(e){
@@ -134,7 +134,7 @@ async function load(force=false){
      catch(chartError){renderFallback(cachedRows);}
      loaded=true;
      const age=Math.max(0,Date.now()-(Number(saved.savedAt)||Date.now())),minutes=Math.floor(age/60000),ageLabel=minutes<60?minutes+' min':Math.floor(minutes/60)+' h '+(minutes%60)+' min';
-     $('tz-metrics-error').textContent='TaoSwap est indisponible ('+(e.name==='AbortError'?'délai dépassé':e.message)+'). Les dernières données enregistrées localement sont affichées ; elles datent de '+ageLabel+'.';
+     $('tz-metrics-error').textContent='Le fournisseur de données est indisponible ('+(e.name==='AbortError'?'délai dépassé':e.message)+'). Les dernières données enregistrées localement sont affichées ; elles datent de '+ageLabel+'.';
      $('tz-metrics-error').style.display='block';
      $('tz-metrics-updated').textContent='Cache local de secours · '+cachedRows.length+' points · '+ageLabel+' de retard';
      return;
