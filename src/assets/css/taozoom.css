@@ -962,3 +962,13 @@ body[data-theme="light"] .health-icons .health-dot:not(.good):not(.warn):not(.ba
 .tz-gamma-services .tz-revenue-table-wrap{margin-top:9px;max-height:430px;overflow:auto}
 .tz-gamma-services .tz-revenue-table{min-width:640px}
 
+
+/* Central historical snapshots */
+.tz-central-history{margin:0 0 14px}
+.tz-central-history-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:8px 0 4px}
+.tz-central-history-controls select{background:#0b1421;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-width:190px}
+.tz-central-history-select-label{font-size:11px;color:var(--muted);font-weight:650}
+.tz-central-history-chart{height:300px;position:relative;padding:4px 2px}
+#tz-central-history-status{font-size:11px;line-height:1.5;margin-top:4px}
+@media(max-width:700px){.tz-central-history-controls{align-items:stretch}.tz-central-history-controls .tz-metrics-periods{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.tz-central-history-controls select{min-width:0;flex:1}.tz-central-history-select-label{width:100%}.tz-central-history-chart{height:260px}}
+body[data-theme="light"] .tz-central-history-controls select{background:#fff!important;color:#26364b!important;border-color:#cbd6e2!important}
