@@ -905,15 +905,19 @@ body[data-theme="light"] .health-icons .health-dot:not(.good):not(.warn):not(.ba
   display:block;
   width:100%;
   max-width:100%;
+  padding:0!important;
   overflow:auto;
   overflow-x:auto;
   box-sizing:border-box;
+  scrollbar-gutter:stable;
 }
 .tz-rb-table {
-  width:100%;
-  min-width:1450px;
-  table-layout:fixed;
+  width:1458px!important;
+  min-width:1458px!important;
+  max-width:none!important;
+  table-layout:fixed!important;
   border-collapse:collapse;
+  border-spacing:0;
 }
 .tz-rb-table th,
 .tz-rb-table td {
@@ -923,6 +927,18 @@ body[data-theme="light"] .health-icons .health-dot:not(.good):not(.warn):not(.ba
   overflow:hidden;
   text-overflow:ellipsis;
 }
+.tz-rb-table th:nth-child(1),.tz-rb-table td:nth-child(1){width:48px!important}
+.tz-rb-table th:nth-child(2),.tz-rb-table td:nth-child(2){width:135px!important}
+.tz-rb-table th:nth-child(3),.tz-rb-table td:nth-child(3){width:145px!important}
+.tz-rb-table th:nth-child(4),.tz-rb-table td:nth-child(4){width:125px!important}
+.tz-rb-table th:nth-child(5),.tz-rb-table td:nth-child(5){width:110px!important}
+.tz-rb-table th:nth-child(6),.tz-rb-table td:nth-child(6),
+.tz-rb-table th:nth-child(7),.tz-rb-table td:nth-child(7){width:115px!important}
+.tz-rb-table th:nth-child(8),.tz-rb-table td:nth-child(8),
+.tz-rb-table th:nth-child(9),.tz-rb-table td:nth-child(9),
+.tz-rb-table th:nth-child(10),.tz-rb-table td:nth-child(10),
+.tz-rb-table th:nth-child(11),.tz-rb-table td:nth-child(11){width:135px!important}
+.tz-rb-table th:nth-child(12),.tz-rb-table td:nth-child(12){width:110px!important}
 .tz-rb-table th:nth-child(1),.tz-rb-table td:nth-child(1){width:48px}
 .tz-rb-table th:nth-child(2),.tz-rb-table td:nth-child(2){width:135px}
 .tz-rb-table th:nth-child(3),.tz-rb-table td:nth-child(3){width:145px}
@@ -939,5 +955,10 @@ body[data-theme="light"] .health-icons .health-dot:not(.good):not(.warn):not(.ba
 @media(max-width:650px){
   .tz-rb-analytics{max-width:100%;overflow:hidden}
   .tz-rb-scroll{max-width:100%;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
-  .tz-rb-table{min-width:1450px}
+  .tz-rb-table{width:1458px!important;min-width:1458px!important}
 }
+.tz-gamma-services{margin-top:18px;padding-top:14px;border-top:1px solid var(--line,#dce4ed)}
+.tz-gamma-services h4{margin:0 0 6px;font-size:13px;font-weight:750}
+.tz-gamma-services .tz-revenue-table-wrap{margin-top:9px;max-height:430px;overflow:auto}
+.tz-gamma-services .tz-revenue-table{min-width:640px}
+
