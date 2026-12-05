@@ -773,3 +773,73 @@ body[data-theme="light"] .owner-flow-card.sell,
 body[data-theme="light"] .owner-bubble.sell{background:#fff0f2!important;border-color:#edb3bd!important}
 body[data-theme="light"] .tz-rb-table tr:hover td{background:#eaf1f8!important}
 body[data-theme="light"] .tz-revenue-sources{display:none!important}
+
+
+/* LIGHT THEME — complete coverage for every dashboard tab and subnet detail. */
+html[data-theme="light"],body[data-theme="light"]{
+ color-scheme:light!important;
+ --bg:#f3f6fa;--panel:#ffffff;--line:#d7e0ea;--muted:#5b6b80;--txt:#182638;
+ --green:#087b57;--red:#c73550;
+}
+body[data-theme="light"]{background:#f3f6fa!important;color:#182638!important}
+body[data-theme="light"] :is(header,.card,.tablebox,.dialog,.tz-panel,.tz-kpi,.tz-status,
+ .tz-metric-kpi,.tz-metrics-card,.tz-revenue-panel,.tz-revenue-kpi,.tz-revenue-guide,
+ .tz-revenue-toolbar,.tz-rb-analytics,.owner-ranking,.owner-activity,.owner-global-flow,
+ .global-lookup,.health-legend,.owner-network,.holder-concentration,.emission-split-panel,
+ .owner-history,.owner-quick,.tz-theme-toggle){background:#fff!important;color:#182638!important;border-color:#d7e0ea!important}
+body[data-theme="light"] :is(.detail,.chartstat,.repo,.chain-empty,.chain-table-wrap,
+ .owner-flow-card,.owner-bubble,.owner-flow-stat,.owner-ranking-box,.owner-activity-stat,
+ .owner-network-table,.emission-role-card,.emission-split-row,.owner-history-item,
+ .owner-quick-grid .detail,.rb-kpi,.tz-rb-summary>div,.tz-owner-kpi,.tz-owner-flow-count,
+ .tz-owner-flow-canvas,.tz-revenue-method,.tz-revenue-breakdown>div,.tz-revenue-guide-cards article,
+ .tz-revenue-example,.subnet-social-link,.chartwrap,.chartstat){background:#f7f9fc!important;color:#243449!important;border-color:#dce4ed!important}
+body[data-theme="light"] :is(.owner-flow-card.buy,.owner-bubble.buy){background:#eaf8f1!important;border-color:#a6d9c2!important}
+body[data-theme="light"] :is(.owner-flow-card.sell,.owner-bubble.sell){background:#fff0f2!important;border-color:#e9b9c1!important}
+body[data-theme="light"] :is(.emission-role-card.total,.owner-quick){background:#eaf8f1!important;border-color:#a6d9c2!important}
+body[data-theme="light"] :is(.owner-history-dot,.emission-split-bar,.comparison-bar-track,.percentage-progress-track){background-color:#dce5ef!important}
+body[data-theme="light"] :is(.tz-metrics-toolbar,.tz-metrics-periods,.tz-revenue-toolbar,.tz-revenue-periods){background:#eef3f8!important;border-color:#d3dde8!important}
+body[data-theme="light"] :is(.tz-rb-actions select,.tz-rb-actions button,.tz-controls button,.tz-controls input,
+ .rb-controls button,#tz-detail-tabs button,#tz-candle-controls button,#tz-tv-toolbar button,
+ #tz-tv-indicators button,.tz-period-btn,.tz-revenue-periods button,.tz-tabs .tz-tab,
+ input,select,textarea,.btn,.search,.owner-global-tools input,.owner-global-tools select,
+ .owner-network-tools input,.global-lookup-row input,.tz-revenue-filters input,.tz-revenue-filters select,
+ .tz-metrics-toolbar select){background:#fff!important;color:#26364b!important;border-color:#cbd6e2!important}
+body[data-theme="light"] :is(.tz-tab.active,.btn.active,.tz-controls button.active,
+ .rb-controls button.active,#tz-detail-tabs button[aria-selected="true"],
+ #tz-candle-controls button.active,#tz-tv-toolbar button.active,#tz-tv-indicators button.active,
+ .tz-period-btn.is-active,.tz-period-btn[aria-pressed="true"],.tz-revenue-periods button.is-active){
+ background:#d9f3e9!important;color:#075b42!important;border-color:#68b99b!important}
+body[data-theme="light"] :is(table th,.tz-table th,.tz-revenue-table th,.chain-table th,.owner-network-table th){
+ background:#eaf0f7!important;color:#334155!important;border-color:#d7e0ea!important}
+body[data-theme="light"] :is(table td,.tz-table td,.tz-revenue-table td,.chain-table td,.owner-network-table td){
+ background:#fff;color:#26364b!important;border-color:#e1e7ef!important}
+body[data-theme="light"] :is(th:first-child,td:first-child){background:#f4f7fb!important;color:#26364b!important}
+body[data-theme="light"] tr:hover td,body[data-theme="light"] tr:hover td:first-child{background:#eaf1f8!important}
+body[data-theme="light"] :is(.small,.muted,.tz-muted,.foot,.kfoot,.meta,.status,.owner-event-date,
+ .owner-event-block,.owner-ranking-foot,.owner-network-note,.holder-concentration-foot,
+ .emission-split-note,.tz-metrics-foot,.tz-revenue-panel-head p,.tz-revenue-kpi span,
+ .tz-revenue-kpi small,.tz-revenue-breakdown span,.tz-revenue-breakdown b,
+ .tz-owner-flow-subtitle,.tz-owner-flow-canvas,.tz-revenue-method p){color:#5b6b80!important}
+body[data-theme="light"] :is(h1,h2,h3,h4,strong,b,.kvalue,.klabel,.eyebrow,.top p,
+ .tz-revenue-guide-title b,.tz-revenue-guide-cards article>b,.tz-owner-kpi strong,
+ .tz-detail-title,.chartstat strong){color:#182638}
+body[data-theme="light"] a{color:#1768b1!important}
+body[data-theme="light"] .notice{background:#fff8e8!important;color:#72551c!important;border-color:#dfc783!important}
+body[data-theme="light"] .tag,body[data-theme="light"] .tz-revenue-tag{background:#eef3f8!important;color:#40536a!important;border-color:#ccd6e2!important}
+body[data-theme="light"] .health-dot{box-shadow:none!important}
+body[data-theme="light"] .health-dot.good{background:#e0f5eb!important;color:#087b57!important}
+body[data-theme="light"] .health-dot.warn{background:#fff3d4!important;color:#805d08!important}
+body[data-theme="light"] .health-dot.bad{background:#ffe5e9!important;color:#b4233d!important}
+body[data-theme="light"] .health-dot.unknown{background:#e8edf2!important;color:#5d6875!important;border-color:#aeb9c5!important}
+body[data-theme="light"] .subnet-mark,.subnet-mark .subnet-logo-img{background:#f1f5f9!important}
+body[data-theme="light"] #tz-detail-panel-chart .chartwrap,
+body[data-theme="light"] #tz-detail-panel-chart #ownerbubbles,
+body[data-theme="light"] #tz-detail-panel-chart #tz-owner-flow-chart-wrap,
+body[data-theme="light"] #tz-detail-panel-chart #tz-owner-flow-chart-title,
+body[data-theme="light"] #tz-owner-flow-chart-wrap{background:#f7f9fc!important;color:#243449!important;border-color:#d7e0ea!important}
+body[data-theme="light"] #tz-detail-panel-chart .chartstat span,
+body[data-theme="light"] #tz-detail-panel-chart .chartstat strong,
+body[data-theme="light"] #tz-owner-flow-chart-title,
+body[data-theme="light"] #tz-owner-flow-chart-legend span,
+body[data-theme="light"] #tz-owner-flow-chart-note{color:#33465d!important}
+body[data-theme="light"] .tz-revenue-sources{display:none!important}
