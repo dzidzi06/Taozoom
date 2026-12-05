@@ -168,7 +168,7 @@ function render(){
  setPrev('tr-flow-ownerbuy','Achats bruts owner · 30 j uniquement');
  setPrev('tr-flow-ownerburn','Buybacks owner par burn · 30 j uniquement');
  setPrev('tr-flow-registration','TAO recyclé par inscriptions · '+label);
- $('tz-revenue-status').textContent='Lecture simple : les montants en TAO/Alpha ci-dessus décrivent des mouvements internes à Bittensor, pas le chiffre d’affaires des entreprises. Les ventes aux clients sont hors blockchain et restent « Non communiqué » tant qu’une source publique exploitable et datée n’est pas disponible. Couverture de l’historique owner : '+coverage+'. Les périodes incomplètes restent vides. Les données historiques sont mises en cache 4 h.'+(historyProviderUnavailable?' L’API source principale est limitée ou indisponible'+(historyQuotaBlocked?' (HTTP 429).':' ; les historiques concernés restent vides.')+' Les données Gamma continuent via TaoSwap.':'');
+ $('tz-revenue-status').textContent='Lecture simple : les montants en TAO/Alpha ci-dessus décrivent des mouvements internes à Bittensor, pas le chiffre d’affaires des entreprises. Les ventes aux clients sont hors blockchain et restent « Non communiqué » tant qu’une source publique exploitable et datée n’est pas disponible. Couverture de l’historique owner : '+coverage+'. Les périodes incomplètes restent vides. Les données historiques sont mises en cache 4 h.'+(historyProviderUnavailable?' L’API source principale est limitée ou indisponible'+(historyQuotaBlocked?' (HTTP 429).':' ; les historiques concernés restent vides.')+' Les données Gamma restent disponibles via le fournisseur secondaire.':'');
 }
 async function load(){
  if(loading)return;loading=true;historyProviderUnavailable=false;historyQuotaBlocked=false;directorySource='source principale';
@@ -193,7 +193,7 @@ async function load(){
    const list=Array.isArray(backupPayload._embedded?.subnets)?backupPayload._embedded.subnets:[];
    rows=list.filter(item=>Number(item.netuid)>0&&Number(item.netuid)<=131);
    if(!rows.length)throw new Error('La source de secours n’a fourni aucun subnet exploitable.');
-   directorySource='TAO public · secours';
+   directorySource='source de secours';
    payload={meta:{source:'tao.com',fallback:true}};
   }
   meta=payload.meta||{};
