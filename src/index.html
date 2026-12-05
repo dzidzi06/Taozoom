@@ -51,7 +51,7 @@
 </div>
 <label class="tz-central-history-select-label" for="tz-central-history-dataset">Indicateur</label>
 <select id="tz-central-history-dataset" aria-label="Indicateur historique"><option value="tao_price">Prix du TAO (USD)</option><option value="subnet_pools">Réserves TAO des pools</option><option value="subnet_emissions">Émissions quotidiennes</option></select>
-<button type="button" class="btn" id="tz-central-history-refresh">↻ Actualiser</button>
+<div id="tz-central-history-subnet-wrap" class="tz-central-history-subnet-wrap"><label class="tz-central-history-select-label" for="tz-central-history-subnet">Subnet</label><select id="tz-central-history-subnet" aria-label="Choisir un subnet"><option value="all">Tous les subnets</option></select></div><button type="button" class="btn" id="tz-central-history-refresh">↻ Actualiser</button>
 </div>
 <div class="tz-central-history-chart"><canvas id="tz-central-history-chart" aria-label="Graphique de l’historique central TaoZoom"></canvas></div>
 <div id="tz-central-history-status" class="tz-muted" role="status">Chargement des snapshots conservés…</div>
