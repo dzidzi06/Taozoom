@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
 let period='30d',rows=[],meta={},loading=false,historyLoading=false;
-let historyByNetuid={},directorySource='Bittensor.ai',historyProviderUnavailable=false,historyQuotaBlocked=false;
+let historyByNetuid={},directorySource='source principale',historyProviderUnavailable=false,historyQuotaBlocked=false;
 const PERIODS={'1d':'1 jour UTC clôturé','7d':'7 derniers jours','30d':'30 derniers jours','90d':'90 derniers jours','365d':'365 derniers jours'};
 const PERIOD_DAYS={'1d':1,'7d':7,'30d':30,'90d':90,'365d':365};
 const HISTORY_TTL=4*60*60*1000,HISTORY_KEY='tz-revenue-history-v2';
@@ -156,7 +156,7 @@ function render(){
  foot('tr-onchain','Somme des subnets couverts · '+coverage);
  foot('tr-buybacks','Somme des subnets couverts · '+dividends.count+'/'+dividends.total);
  foot('tr-emission-ratio','Somme des subnets couverts · '+recycled.count+'/'+recycled.total);
- $('tz-revenue-updated').textContent=rows.length+' subnets · '+label+' · '+directorySource+' · couverture owner cut '+coverage+(historyProviderUnavailable?' · historique Bittensor.ai indisponible':'');
+ $('tz-revenue-updated').textContent=rows.length+' subnets · '+label+' · '+directorySource+' · couverture owner cut '+coverage+(historyProviderUnavailable?' · historique source principale indisponible':'');
  const setPrev=(id,text)=>{const el=$(id)?.previousElementSibling;if(el)el.textContent=text;};
  setPrev('tr-nature-owner','Owner cut · '+label+' (alpha)');
  setPrev('tr-nature-validator','Dividendes validators · '+label+' (alpha)');
@@ -168,10 +168,10 @@ function render(){
  setPrev('tr-flow-ownerbuy','Achats bruts owner · 30 j uniquement');
  setPrev('tr-flow-ownerburn','Buybacks owner par burn · 30 j uniquement');
  setPrev('tr-flow-registration','TAO recyclé par inscriptions · '+label);
- $('tz-revenue-status').textContent='Lecture simple : les montants en TAO/Alpha ci-dessus décrivent des mouvements internes à Bittensor, pas le chiffre d’affaires des entreprises. Les ventes aux clients sont hors blockchain et restent « Non communiqué » tant qu’une source publique exploitable et datée n’est pas disponible. Couverture de l’historique owner : '+coverage+'. Les périodes incomplètes restent vides. Les données historiques sont mises en cache 4 h.'+(historyProviderUnavailable?' L’API Bittensor.ai est limitée ou indisponible'+(historyQuotaBlocked?' (HTTP 429).':' ; les historiques concernés restent vides.')+' Les données Gamma continuent via TaoSwap.':'');
+ $('tz-revenue-status').textContent='Lecture simple : les montants en TAO/Alpha ci-dessus décrivent des mouvements internes à Bittensor, pas le chiffre d’affaires des entreprises. Les ventes aux clients sont hors blockchain et restent « Non communiqué » tant qu’une source publique exploitable et datée n’est pas disponible. Couverture de l’historique owner : '+coverage+'. Les périodes incomplètes restent vides. Les données historiques sont mises en cache 4 h.'+(historyProviderUnavailable?' L’API source principale est limitée ou indisponible'+(historyQuotaBlocked?' (HTTP 429).':' ; les historiques concernés restent vides.')+' Les données Gamma continuent via TaoSwap.':'');
 }
 async function load(){
- if(loading)return;loading=true;historyProviderUnavailable=false;historyQuotaBlocked=false;directorySource='Bittensor.ai';
+ if(loading)return;loading=true;historyProviderUnavailable=false;historyQuotaBlocked=false;directorySource='source principale';
  $('tz-revenue-status').textContent='Chargement des données économiques…';
  $('tz-revenue-rows').innerHTML='<tr><td colspan="11">Récupération du répertoire des subnets…</td></tr>';
  try{
@@ -179,16 +179,16 @@ async function load(){
   try{
    const path='bittensor-ai/subnets?include=buyback,meta,emission';
    const res=await fetch('/api/data?path='+encodeURIComponent(path),{cache:'force-cache'});
-   if(!res.ok){const error=new Error('Bittensor.ai HTTP '+res.status);error.status=res.status;throw error;}
+   if(!res.ok){const error=new Error('source principale HTTP '+res.status);error.status=res.status;throw error;}
    payload=await res.json();
    rows=Array.isArray(payload.data)?payload.data:[];
-   if(!rows.length)throw new Error('Répertoire Bittensor.ai vide.');
+   if(!rows.length)throw new Error('Répertoire source principale vide.');
   }catch(error){
    directoryError=error;
    if(error.status===429)historyQuotaBlocked=true;
    if([401,403,429].includes(error.status)||error.status>=500||!error.status)historyProviderUnavailable=true;
    const backup=await fetch('/api/data?path='+encodeURIComponent('subnets/latest'),{cache:'force-cache'});
-   if(!backup.ok)throw new Error('Bittensor.ai indisponible ('+(error.status||error.message)+') et source publique de secours HTTP '+backup.status);
+   if(!backup.ok)throw new Error('source principale indisponible ('+(error.status||error.message)+') et source de secours HTTP '+backup.status);
    const backupPayload=await backup.json();
    const list=Array.isArray(backupPayload._embedded?.subnets)?backupPayload._embedded.subnets:[];
    rows=list.filter(item=>Number(item.netuid)>0&&Number(item.netuid)<=131);
