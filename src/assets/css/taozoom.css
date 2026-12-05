@@ -1050,3 +1050,21 @@ body[data-theme="light"] #econarea .detail {
   color:#243449!important;
   border-color:#dce4ed!important;
 }
+
+/* Root Basket — align the validator ranking table header and body precisely. */
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll{width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow-x:auto}
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table{display:table;width:100%!important;min-width:530px!important;max-width:100%;table-layout:fixed!important;border-collapse:collapse!important;border-spacing:0!important}
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table th,
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table td{box-sizing:border-box;padding:9px 8px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table th:nth-child(1),
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table td:nth-child(1){width:48px!important;text-align:center}
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table th:nth-child(2),
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table td:nth-child(2){width:170px!important;text-align:left}
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table th:nth-child(3),
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table td:nth-child(3){width:112px!important;text-align:right}
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table th:nth-child(4),
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table td:nth-child(4){width:76px!important;text-align:right}
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table th:nth-child(5),
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table td:nth-child(5){width:124px!important;text-align:right}
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table th{white-space:normal;line-height:1.25}
+#tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table td{white-space:nowrap}
