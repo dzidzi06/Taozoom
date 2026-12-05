@@ -843,3 +843,101 @@ body[data-theme="light"] #tz-owner-flow-chart-title,
 body[data-theme="light"] #tz-owner-flow-chart-legend span,
 body[data-theme="light"] #tz-owner-flow-chart-note{color:#33465d!important}
 body[data-theme="light"] .tz-revenue-sources{display:none!important}
+
+
+/* Final layout corrections — light health table and stable Root Basket columns. */
+body[data-theme="light"] .tablebox,
+body[data-theme="light"] .tablebox > .scroll {
+  background:#ffffff!important;
+}
+body[data-theme="light"] #rows tr,
+body[data-theme="light"] #rows td {
+  background:#ffffff!important;
+  color:#26364b!important;
+  border-color:#e1e7ef!important;
+}
+body[data-theme="light"] #rows td:first-child {
+  background:#f4f7fb!important;
+}
+body[data-theme="light"] #rows td:nth-child(2) {
+  background:#ffffff!important;
+  color:#26364b!important;
+}
+body[data-theme="light"] thead th,
+body[data-theme="light"] thead .health-th {
+  background:#eaf0f7!important;
+  color:#334155!important;
+  border-color:#d7e0ea!important;
+}
+body[data-theme="light"] .health-icons .health-dot {
+  box-shadow:none!important;
+  filter:none!important;
+  opacity:1!important;
+}
+body[data-theme="light"] .health-icons .health-dot.good {
+  background:#e0f5eb!important;
+  border-color:#68b99b!important;
+  color:#087b57!important;
+}
+body[data-theme="light"] .health-icons .health-dot.warn {
+  background:#fff3d4!important;
+  border-color:#e0bd62!important;
+  color:#805d08!important;
+}
+body[data-theme="light"] .health-icons .health-dot.bad {
+  background:#ffe5e9!important;
+  border-color:#e6a0ad!important;
+  color:#b4233d!important;
+}
+body[data-theme="light"] .health-icons .health-dot.unknown {
+  background:#e6efff!important;
+  border-color:#8eb4f3!important;
+  color:#2459a6!important;
+}
+body[data-theme="light"] .health-icons .health-dot:not(.good):not(.warn):not(.bad):not(.unknown) {
+  background:#eef2f6!important;
+  border-color:#cbd5e1!important;
+  color:#52647a!important;
+}
+
+/* Root Basket: prevent columns from stretching unpredictably. */
+.tz-rb-scroll {
+  display:block;
+  width:100%;
+  max-width:100%;
+  overflow:auto;
+  overflow-x:auto;
+  box-sizing:border-box;
+}
+.tz-rb-table {
+  width:100%;
+  min-width:1450px;
+  table-layout:fixed;
+  border-collapse:collapse;
+}
+.tz-rb-table th,
+.tz-rb-table td {
+  box-sizing:border-box;
+  padding:10px 8px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.tz-rb-table th:nth-child(1),.tz-rb-table td:nth-child(1){width:48px}
+.tz-rb-table th:nth-child(2),.tz-rb-table td:nth-child(2){width:135px}
+.tz-rb-table th:nth-child(3),.tz-rb-table td:nth-child(3){width:145px}
+.tz-rb-table th:nth-child(4),.tz-rb-table td:nth-child(4){width:125px}
+.tz-rb-table th:nth-child(5),.tz-rb-table td:nth-child(5){width:110px}
+.tz-rb-table th:nth-child(6),.tz-rb-table td:nth-child(6),
+.tz-rb-table th:nth-child(7),.tz-rb-table td:nth-child(7){width:115px}
+.tz-rb-table th:nth-child(8),.tz-rb-table td:nth-child(8),
+.tz-rb-table th:nth-child(9),.tz-rb-table td:nth-child(9),
+.tz-rb-table th:nth-child(10),.tz-rb-table td:nth-child(10),
+.tz-rb-table th:nth-child(11),.tz-rb-table td:nth-child(11){width:135px}
+.tz-rb-table th:nth-child(12),.tz-rb-table td:nth-child(12){width:110px}
+.tz-rb-table td:nth-child(2) .small{white-space:normal}
+@media(max-width:650px){
+  .tz-rb-analytics{max-width:100%;overflow:hidden}
+  .tz-rb-scroll{max-width:100%;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  .tz-rb-table{min-width:1450px}
+}
