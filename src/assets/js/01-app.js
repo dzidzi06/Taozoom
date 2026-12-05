@@ -306,39 +306,75 @@ const marketActivityCache=new Map();
 function activityValue(obj,keys){
  const raw=deepValue(obj,keys);
  if(raw===null)return null;
- const v=raw&&typeof raw==='object'?pick(raw,['current_value','current','total','value','amount']):raw;
+ const v=raw&&typeof raw==='object'?pick(raw,['current_value','current','total','value','amount','sum','volume']):raw;
  if(v===null)return null;
  const n=Number(v);if(!Number.isFinite(n))return null;
  const key=keys.find(k=>deepValue(obj,[k])!==null)||'';
  return key.endsWith('_rao')?n/1e9:n;
+}
+function marketActivityFallback(id,period){
+ const subnet=all.find(s=>s.netuid===id),raw=subnet?.raw||{},v=volumeData(id);
+ if(period==='24h'){
+  const buy=v.buy??activityValue(raw,['buy_volume_24h_tao_rao','buy_volume_24h_tao']);
+  const sell=v.sell??activityValue(raw,['sell_volume_24h_tao_rao','sell_volume_24h_tao']);
+  return {buy,sell,total:buy!==null&&sell!==null?buy+sell:(v.total??activityValue(raw,['volume_24h_tao_rao','volume_24h_tao'])),buys:null,sells:null,buyers:null,sellers:null,traders:null};
+ }
+ const buy=activityValue(raw,['buy_volume_7d_tao_rao','buy_volume_7d_tao']);
+ const sell=activityValue(raw,['sell_volume_7d_tao_rao','sell_volume_7d_tao']);
+ return {buy,sell,total:buy!==null&&sell!==null?buy+sell:activityValue(raw,['volume_7d_tao_rao','volume_7d_tao','volume_7d']),buys:null,sells:null,buyers:null,sellers:null,traders:null};
 }
 async function loadMarketActivity(id,period){
  const box=$('marketactivity');if(!box)return;
  document.querySelectorAll('[data-market-period]').forEach(b=>b.classList.toggle('active',b.dataset.marketPeriod===period));
  const key=id+'|'+period,cached=marketActivityCache.get(key);
  if(cached&&Date.now()-cached.at<120000){renderMarketActivity(cached.data,period);return}
- box.innerHTML='<div class="bubble-empty">Chargement des statistiques de marché…</div>';
- const end=new Date(),start=new Date(end.getTime()-(period==='24h'?86400000:period==='7d'?7:30)*86400000);
- const resolution=period==='24h'?'1h':period==='7d'?'6h':'1d';
+ box.innerHTML='<div class="bubble-empty">Chargement des volumes…</div>';
+ const end=new Date(),start=new Date(end.getTime()-(period==='24h'?86400000:7*86400000));
+ const resolution=period==='24h'?'1h':'6h';
  const params=new URLSearchParams({start:start.toISOString(),end:end.toISOString(),resolution});
  try{
   const raw=await get('/bittensor/subnets/'+id+'/trading-volume?'+params.toString());
-  marketActivityCache.set(key,{at:Date.now(),data:raw});renderMarketActivity(raw,period);
- }catch(e){box.innerHTML='<div class="bubble-empty">Statistiques détaillées indisponibles pour cette période. Les volumes 24 h du tableau principal restent affichés.</div>'}
+  const data={
+   buy:activityValue(raw,['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao','buy_volume_24h_tao_rao']),
+   sell:activityValue(raw,['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao','sell_volume_24h_tao_rao']),
+   total:activityValue(raw,['volume_tao_rao','total_volume_tao_rao','volume_rao','total_volume_rao','volume_tao','total_volume','volume']),
+   buys:activityValue(raw,['buy_count','buy_trades_count','buys_count','number_of_buys','buy_trades','buys']),
+   sells:activityValue(raw,['sell_count','sell_trades_count','sells_count','number_of_sells','sell_trades','sells']),
+   buyers:activityValue(raw,['unique_buyers','unique_buyers_count','buyers_count','buyer_count','distinct_buyers']),
+   sellers:activityValue(raw,['unique_sellers','unique_sellers_count','sellers_count','seller_count','distinct_sellers']),
+   traders:activityValue(raw,['unique_traders','unique_traders_count','traders_count','distinct_traders'])
+  };
+  if(data.total===null&&data.buy!==null&&data.sell!==null)data.total=data.buy+data.sell;
+  const fallback=marketActivityFallback(id,period);
+  for(const field of ['buy','sell','total','buys','sells','buyers','sellers','traders'])if(data[field]===null)data[field]=fallback[field];
+  marketActivityCache.set(key,{at:Date.now(),data});renderMarketActivity(data,period);
+ }catch(e){
+  const fallback=marketActivityFallback(id,period);
+  if(fallback.buy!==null||fallback.sell!==null||fallback.total!==null){marketActivityCache.set(key,{at:Date.now(),data:fallback});renderMarketActivity(fallback,period)}
+  else box.innerHTML='<div class="bubble-empty">Volume non communiqué pour cette période. Les données ne sont pas estimées ni remplacées par zéro.</div>';
+ }
 }
-function renderMarketActivity(raw,period){
- const buy=activityValue(raw,['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']);
- const sell=activityValue(raw,['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']);
- const buys=activityValue(raw,['buy_count','buy_trades_count','buys_count','number_of_buys','buy_trades','buys']);
- const sells=activityValue(raw,['sell_count','sell_trades_count','sells_count','number_of_sells','sell_trades','sells']);
- const buyers=activityValue(raw,['unique_buyers','unique_buyers_count','buyers_count','buyer_count','distinct_buyers']);
- const sellers=activityValue(raw,['unique_sellers','unique_sellers_count','sellers_count','seller_count','distinct_sellers']);
- const traders=activityValue(raw,['unique_traders','unique_traders_count','traders_count','distinct_traders']);
- const net=buy!==null&&sell!==null?buy-sell:null,total=buy!==null&&sell!==null?buy+sell:null;
- const cards=[['Flux net',net===null?'—':(net>0?'+':'')+fmt(net,3)+' τ'],['Acheteurs uniques',buyers===null?'—':fmt(buyers,0)],['Vendeurs uniques',sellers===null?'—':fmt(sellers,0)],['Traders uniques',traders===null?'—':fmt(traders,0)],['Volume total',total===null?'—':fmt(total,3)+' τ']];
- $('marketactivity').innerHTML='<div class="market-comparisons">'+comparisonBar(buy,sell,['Volume achats','Volume ventes'],[buy===null?'—':fmt(buy,3)+' τ',sell===null?'—':fmt(sell,3)+' τ'])+comparisonBar(buys,sells,['Achats','Ventes'],[buys===null?'—':fmt(buys,0),sells===null?'—':fmt(sells,0)])+'</div><div class="market-activity-grid">'+cards.map(([k,v],i)=>'<div class="detail"><span class="klabel">'+k+'</span><strong class="'+(i===0&&net!==null?(net>=0?'pos':'neg'):'')+'">'+v+'</strong></div>').join('')+'</div><div class="small market-source">Période glissante : '+(period==='24h'?'24 heures':period==='7d'?'7 jours':'30 jours')+' · Source : agrégats de trading TAO Public Data API. Les métriques non publiées restent à « — ».</div>';
+function renderMarketActivity(data,period){
+ const d=data||{},buy=numericValue(d.buy),sell=numericValue(d.sell),total=numericValue(d.total)??(buy!==null&&sell!==null?buy+sell:null);
+ const buys=numericValue(d.buys),sells=numericValue(d.sells),buyers=numericValue(d.buyers),sellers=numericValue(d.sellers),traders=numericValue(d.traders);
+ let bars='';
+ if(buy!==null&&sell!==null){
+  bars=comparisonBar(buy,sell,['Achats','Ventes'],[fmt(buy,3)+' τ',fmt(sell,3)+' τ']);
+ }else if(total!==null){
+  const width=total>0?100:0;
+  bars='<div class="comparison-bar-block"><div class="comparison-bar-labels"><span><b>Volume total</b><strong>'+fmt(total,3)+' τ</strong></span></div><div class="comparison-bar-track" role="img" aria-label="Volume total '+fmt(total,3)+' TAO"><span class="comparison-bar-buy" style="width:'+width+'%"></span></div></div>';
+ }
+ const cards=[];
+ if(total!==null)cards.push(['Volume total',fmt(total,3)+' τ']);
+ if(buys!==null)cards.push(['Nombre d’achats',fmt(buys,0)]);
+ if(sells!==null)cards.push(['Nombre de ventes',fmt(sells,0)]);
+ if(buyers!==null)cards.push(['Acheteurs uniques',fmt(buyers,0)]);
+ if(sellers!==null)cards.push(['Vendeurs uniques',fmt(sellers,0)]);
+ if(traders!==null)cards.push(['Traders uniques',fmt(traders,0)]);
+ const periodLabel=period==='24h'?'24 dernières heures':'7 derniers jours';
+ if(!bars&&!cards.length){$('marketactivity').innerHTML='<div class="bubble-empty">Volume non communiqué pour cette période. Les données ne sont pas estimées ni remplacées par zéro.</div>';return}
+ $('marketactivity').innerHTML=(bars?'<div class="market-comparisons">'+bars+'</div>':'')+(cards.length?'<div class="market-activity-grid">'+cards.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('')+'</div>':'')+'<div class="small market-source">'+periodLabel+' · Achats et ventes séparés uniquement lorsque les deux mesures sont disponibles.</div>';
 }
-
 
 function comparisonBar(buy,sell,labels=['Achats','Ventes'],values=null){
  const a=numericValue(buy),b=numericValue(sell),sum=(a??0)+(b??0),valid=a!==null&&b!==null&&sum>0;
@@ -451,13 +487,13 @@ async function loadTaoswapSubnet(id){
   if(selected!==id)return data;
   subnetSocialLinks(id,data);renderTaoswapEmissionSplit(data);
   const x=all.find(s=>s.netuid===id),p=pools.find(p=>normPool(p)===id)||{},r=reserve(p),lp=Number(pick(p,['price_tao','alpha_price_tao','price'])),hc=Number.isFinite(lp)&&x?.price>0?(lp/x.price-1)*100:null,v=volumeData(id),em=emissionFields(emissionData(id));
-  $('flowgrid').innerHTML='<div class="market-comparisons market-comparisons-large">'+comparisonBar(v.buy,v.sell,['Achats 24h','Ventes 24h'],[v.buy===null?'—':fmt(v.buy,2)+' τ',v.sell===null?'—':fmt(v.sell,2)+' τ'])+'</div><div class="detail"><span class="klabel">Flux net 24h</span><strong class="'+(v.net>0?'pos':v.net<0?'neg':'')+'">'+signed(v.net,2)+' τ</strong></div><div class="detail"><span class="klabel">Volume total 24h · TAO API</span><strong>'+fmt(v.total,2)+' τ</strong></div><div class="detail"><span class="klabel">Émission TAO</span><strong>'+fmt(em.tao,5)+'</strong></div><div class="detail"><span class="klabel">Part émission réseau</span><strong>'+(em.share===null?'—':fmt(em.share*100,3)+'%')+'</strong></div>'+(em.share===null?'':progressBar(em.share,'Part émission réseau'))+progressBar(firstValue([data],['miner_burn','miner_burn_percent','miner_burn_percentage']),'Miner burn')+progressBar(firstValue([data],['root_proportion','root_emission_proportion','root_percentage']),'Root proportion');
+  $('flowgrid').innerHTML='<div class="detail"><span class="klabel">Émission TAO</span><strong>'+fmt(em.tao,5)+'</strong></div><div class="detail"><span class="klabel">Part émission réseau</span><strong>'+(em.share===null?'—':fmt(em.share*100,3)+'%')+'</strong></div>'+(em.share===null?'':progressBar(em.share,'Part émission réseau'))+progressBar(firstValue([data],['miner_burn','miner_burn_percent','miner_burn_percentage']),'Miner burn')+progressBar(firstValue([data],['root_proportion','root_emission_proportion','root_percentage']),'Root proportion');
  }catch(error){
   if(selected===id){subnetSocialLinks(id,{});if(social)social.innerHTML+='<div class="small">Complément TaoSwap indisponible : '+esc(error.message)+'. Les liens issus des métadonnées publiques restent affichés.</div>';if(split)split.innerHTML='<div class="bubble-empty">Répartition TaoSwap indisponible : '+esc(error.message)+'</div>'}
  }finally{clearTimeout(timer)}
 }
 
-async function openDetail(id){selected=id;await loadSubnetHealth(id);loadMarketActivity(id,'24h');const x=all.find(s=>s.netuid===id),p=pools.find(p=>normPool(p)===id)||{},r=reserve(p),lp=Number(pick(p,['price_tao','alpha_price_tao','price'])),hc=Number.isFinite(lp)&&x.price>0?(lp/x.price-1)*100:null,v=volumeData(id),em=emissionFields(emissionData(id));$('modal').classList.add('open');$('detailtitle').textContent='SN '+id+' · '+x.name;if($('socialarea'))$('socialarea').innerHTML='<div class="bubble-empty">Chargement des liens publics…</div>';if($('emissionsplit'))$('emissionsplit').innerHTML='<div class="bubble-empty">Chargement de la répartition…</div>';loadTaoswapSubnet(id);$('detaildesc').textContent='Symbole '+x.symbol+' · Prix Alpha '+fmt(x.price,6)+' τ';$('repoarea').innerHTML='<div class="repo"><div><strong>GitHub</strong><div class="small">Chargement…</div></div></div>';$('gitgrid').innerHTML='<div class="detail"><span class="klabel">Commits · 7 jours</span><strong>…</strong></div><div class="detail"><span class="klabel">Commits · 30 jours</span><strong>…</strong></div><div class="detail"><span class="klabel">Big Commit (5 derniers)</span><strong>…</strong></div><div class="detail"><span class="klabel">Avg Lines (5 derniers)</span><strong>…</strong></div><div class="detail"><span class="klabel">Lines / Day (5 derniers)</span><strong>…</strong></div>';$('flowgrid').innerHTML='<div class="market-comparisons market-comparisons-large">'+comparisonBar(v.buy,v.sell,['Achats 24h','Ventes 24h'],[v.buy===null?'—':fmt(v.buy,2)+' τ',v.sell===null?'—':fmt(v.sell,2)+' τ'])+'</div><div class="detail"><span class="klabel">Flux net 24h</span><strong class="'+(v.net>0?'pos':v.net<0?'neg':'')+'">'+signed(v.net,2)+' τ</strong></div><div class="detail"><span class="klabel">Volume total 24h</span><strong>'+fmt(v.total,2)+' τ</strong></div><div class="detail"><span class="klabel">Émission TAO</span><strong>'+fmt(em.tao,5)+'</strong></div><div class="detail"><span class="klabel">Part émission</span><strong>'+(em.share===null?'—':fmt(em.share*100,3)+'%')+'</strong></div>';$('econarea').innerHTML='<div class="small">Chargement des données économiques publiques…</div>';loadEconomics(id);$('detailgrid').innerHTML='<div class="detail"><span class="klabel">Prix Alpha</span><strong>'+fmt(x.price,6)+' τ</strong></div><div class="detail"><span class="klabel">Variation 24h</span><strong>'+signed(x.change24)+'%</strong></div><div class="detail"><span class="klabel">Liq. Price</span><strong>'+fmt(lp,6)+' τ</strong></div><div class="detail"><span class="klabel">Réserve TAO</span><strong>'+(r===null?'—':fmt(r,2)+' τ')+'</strong></div><div class="detail"><span class="klabel">Haircut indicatif</span><strong>'+(hc===null?'—':fmt(hc,2)+'%')+'</strong></div><div class="detail"><span class="klabel">Variation 7j / 30j</span><strong>'+signed(x.change7)+'% / '+signed(x.change30)+'%</strong></div>';if(x.repo){
+async function openDetail(id){selected=id;await loadSubnetHealth(id);loadMarketActivity(id,'24h');const x=all.find(s=>s.netuid===id),p=pools.find(p=>normPool(p)===id)||{},r=reserve(p),lp=Number(pick(p,['price_tao','alpha_price_tao','price'])),hc=Number.isFinite(lp)&&x.price>0?(lp/x.price-1)*100:null,v=volumeData(id),em=emissionFields(emissionData(id));$('modal').classList.add('open');$('detailtitle').textContent='SN '+id+' · '+x.name;if($('socialarea'))$('socialarea').innerHTML='<div class="bubble-empty">Chargement des liens publics…</div>';if($('emissionsplit'))$('emissionsplit').innerHTML='<div class="bubble-empty">Chargement de la répartition…</div>';loadTaoswapSubnet(id);$('detaildesc').textContent='Symbole '+x.symbol+' · Prix Alpha '+fmt(x.price,6)+' τ';$('repoarea').innerHTML='<div class="repo"><div><strong>GitHub</strong><div class="small">Chargement…</div></div></div>';$('gitgrid').innerHTML='<div class="detail"><span class="klabel">Commits · 7 jours</span><strong>…</strong></div><div class="detail"><span class="klabel">Commits · 30 jours</span><strong>…</strong></div><div class="detail"><span class="klabel">Big Commit (5 derniers)</span><strong>…</strong></div><div class="detail"><span class="klabel">Avg Lines (5 derniers)</span><strong>…</strong></div><div class="detail"><span class="klabel">Lines / Day (5 derniers)</span><strong>…</strong></div>';$('flowgrid').innerHTML='<div class="detail"><span class="klabel">Émission TAO</span><strong>'+fmt(em.tao,5)+'</strong></div><div class="detail"><span class="klabel">Part émission</span><strong>'+(em.share===null?'—':fmt(em.share*100,3)+'%')+'</strong></div>';$('econarea').innerHTML='<div class="small">Chargement des données économiques publiques…</div>';loadEconomics(id);$('detailgrid').innerHTML='<div class="detail"><span class="klabel">Prix Alpha</span><strong>'+fmt(x.price,6)+' τ</strong></div><div class="detail"><span class="klabel">Variation 24h</span><strong>'+signed(x.change24)+'%</strong></div><div class="detail"><span class="klabel">Liq. Price</span><strong>'+fmt(lp,6)+' τ</strong></div><div class="detail"><span class="klabel">Réserve TAO</span><strong>'+(r===null?'—':fmt(r,2)+' τ')+'</strong></div><div class="detail"><span class="klabel">Haircut indicatif</span><strong>'+(hc===null?'—':fmt(hc,2)+'%')+'</strong></div><div class="detail"><span class="klabel">Variation 7j / 30j</span><strong>'+signed(x.change7)+'% / '+signed(x.change30)+'%</strong></div>';if(x.repo){
  const gh=readSubnetHealth(id).github?.value||{};
  try{
   let stats={d7:numericValue(gh.commits_7d),d30:numericValue(gh.commits_30d)};
