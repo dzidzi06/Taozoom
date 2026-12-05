@@ -327,13 +327,13 @@ async function loadMarketActivity(id,period){
  }catch(e){box.innerHTML='<div class="bubble-empty">Statistiques détaillées indisponibles pour cette période. Les volumes 24 h du tableau principal restent affichés.</div>'}
 }
 function renderMarketActivity(raw,period){
- const buy=activityValue(raw,['buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']);
- const sell=activityValue(raw,['sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']);
- const buys=activityValue(raw,['buy_count','buys_count','number_of_buys','buy_trades','buys']);
- const sells=activityValue(raw,['sell_count','sells_count','number_of_sells','sell_trades','sells']);
- const buyers=activityValue(raw,['unique_buyers','buyers_count','buyer_count','distinct_buyers']);
- const sellers=activityValue(raw,['unique_sellers','sellers_count','seller_count','distinct_sellers']);
- const traders=activityValue(raw,['unique_traders','traders_count','distinct_traders']);
+ const buy=activityValue(raw,['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']);
+ const sell=activityValue(raw,['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']);
+ const buys=activityValue(raw,['buy_count','buy_trades_count','buys_count','number_of_buys','buy_trades','buys']);
+ const sells=activityValue(raw,['sell_count','sell_trades_count','sells_count','number_of_sells','sell_trades','sells']);
+ const buyers=activityValue(raw,['unique_buyers','unique_buyers_count','buyers_count','buyer_count','distinct_buyers']);
+ const sellers=activityValue(raw,['unique_sellers','unique_sellers_count','sellers_count','seller_count','distinct_sellers']);
+ const traders=activityValue(raw,['unique_traders','unique_traders_count','traders_count','distinct_traders']);
  const net=buy!==null&&sell!==null?buy-sell:null,total=buy!==null&&sell!==null?buy+sell:null;
  const cards=[['Flux net',net===null?'—':(net>0?'+':'')+fmt(net,3)+' τ'],['Acheteurs uniques',buyers===null?'—':fmt(buyers,0)],['Vendeurs uniques',sellers===null?'—':fmt(sellers,0)],['Traders uniques',traders===null?'—':fmt(traders,0)],['Volume total',total===null?'—':fmt(total,3)+' τ']];
  $('marketactivity').innerHTML='<div class="market-comparisons">'+comparisonBar(buy,sell,['Volume achats','Volume ventes'],[buy===null?'—':fmt(buy,3)+' τ',sell===null?'—':fmt(sell,3)+' τ'])+comparisonBar(buys,sells,['Achats','Ventes'],[buys===null?'—':fmt(buys,0),sells===null?'—':fmt(sells,0)])+'</div><div class="market-activity-grid">'+cards.map(([k,v],i)=>'<div class="detail"><span class="klabel">'+k+'</span><strong class="'+(i===0&&net!==null?(net>=0?'pos':'neg'):'')+'">'+v+'</strong></div>').join('')+'</div><div class="small market-source">Période glissante : '+(period==='24h'?'24 heures':period==='7d'?'7 jours':'30 jours')+' · Source : agrégats de trading TAO Public Data API. Les métriques non publiées restent à « — ».</div>';
