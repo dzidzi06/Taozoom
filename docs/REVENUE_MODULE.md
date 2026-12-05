@@ -175,7 +175,7 @@ Les deux sites de référence publient une méthodologie et des tableaux consult
 ### Cache CDN / Vercel
 
 - Les réponses réussies conservent leurs durées `s-maxage` et `stale-while-revalidate` existantes.
-- Le proxy ajoute `stale-if-error=86400` afin d'autoriser la restitution d'une réponse périmée pendant une panne d'origine, lorsque le cache CDN dispose déjà d'une copie.
+- Le proxy ajoute `stale-if-error=604800` afin d'autoriser la restitution d'une réponse périmée pendant une panne d'origine, lorsque le cache CDN dispose déjà d'une copie.
 - Les réponses d'erreur ne sont jamais enregistrées comme nouvelles données.
 
 ### Limites et comportement des données
