@@ -973,3 +973,80 @@ body[data-theme="light"] .health-icons .health-dot:not(.good):not(.warn):not(.ba
 #tz-central-history-status{font-size:11px;line-height:1.5;margin-top:4px}
 @media(max-width:700px){.tz-central-history-controls{align-items:stretch}.tz-central-history-controls .tz-metrics-periods{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.tz-central-history-controls select{min-width:0;flex:1}.tz-central-history-select-label{width:100%}.tz-central-history-subnet-wrap{width:100%;flex-wrap:wrap}.tz-central-history-subnet-wrap select{width:100%}.tz-central-history-chart{height:260px}}
 body[data-theme="light"] .tz-central-history-controls select{background:#fff!important;color:#26364b!important;border-color:#cbd6e2!important}
+
+
+/* Light theme: subnet detail modal surfaces and controls must not retain dark-only styles. */
+body[data-theme="light"] #modal .dialog,
+body[data-theme="light"] #modal .dialogtop,
+body[data-theme="light"] #tz-detail-tabs,
+body[data-theme="light"] #tz-detail-panels {
+  background:#ffffff!important;
+  color:#182638!important;
+  border-color:#d7e0ea!important;
+}
+body[data-theme="light"] #tz-detail-tabs button {
+  background:#f3f6fa!important;
+  color:#40536a!important;
+  border:1px solid #d1dbe7!important;
+}
+body[data-theme="light"] #tz-detail-tabs button[aria-selected="true"] {
+  background:#d9f3e9!important;
+  color:#075b42!important;
+  border-color:#68b99b!important;
+  box-shadow:inset 0 -2px #087b57!important;
+}
+body[data-theme="light"] #tz-detail-panel-chart .chartwrap,
+body[data-theme="light"] #tz-detail-panel-chart #ownerbubbles,
+body[data-theme="light"] #tz-detail-panel-chart #tz-owner-flow-chart-wrap,
+body[data-theme="light"] #tz-detail-panel-chart #tz-owner-flow-chart-title,
+body[data-theme="light"] #tz-candle-tooltip,
+body[data-theme="light"] #tz-rsi-panel {
+  background:#f7f9fc!important;
+  color:#243449!important;
+  border-color:#d7e0ea!important;
+}
+body[data-theme="light"] #tz-tv-toolbar,
+body[data-theme="light"] #tz-tv-indicators,
+body[data-theme="light"] #tz-candle-controls {
+  background:#eef3f8!important;
+  color:#33465d!important;
+  border-color:#d7e0ea!important;
+}
+body[data-theme="light"] #tz-tv-toolbar .tz-tv-type-label,
+body[data-theme="light"] #tz-candle-tooltip,
+body[data-theme="light"] #tz-rsi-panel,
+body[data-theme="light"] #tz-rsi-panel b {
+  color:#33465d!important;
+}
+body[data-theme="light"] #tz-tv-toolbar [data-chart-type],
+body[data-theme="light"] #tz-candle-controls button,
+body[data-theme="light"] #tz-tv-toolbar button,
+body[data-theme="light"] #tz-tv-indicators button {
+  background:#ffffff!important;
+  color:#26364b!important;
+  border-color:#cbd6e2!important;
+}
+body[data-theme="light"] #tz-tv-toolbar button.active,
+body[data-theme="light"] #tz-tv-indicators button.active,
+body[data-theme="light"] #tz-candle-controls button.active {
+  background:#d9f3e9!important;
+  color:#075b42!important;
+  border-color:#68b99b!important;
+}
+body[data-theme="light"] #tz-detail-panel-chart .sectionhead {
+  border-color:#d7e0ea!important;
+}
+body[data-theme="light"] #tz-detail-panel-chart>.sectionhead .tag {
+  background:#eaf8f1!important;
+  color:#17664e!important;
+  border-color:#a6d9c2!important;
+}
+body[data-theme="light"] #econarea,
+body[data-theme="light"] #econarea section {
+  color:#243449!important;
+}
+body[data-theme="light"] #econarea .detail {
+  background:#f7f9fc!important;
+  color:#243449!important;
+  border-color:#dce4ed!important;
+}
