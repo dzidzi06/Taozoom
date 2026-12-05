@@ -72,16 +72,23 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(CACHE_NAME);
     try {
       const response = await fetch(request);
-      if (response.ok && /application\/(?:[a-z.+-]*\+)?json/i.test(response.headers.get('content-type') || '')) {
-        const headers = new Headers(response.headers);
-        headers.set('X-TaoZoom-Cache-Saved-At', String(Date.now()));
-        const stored = new Response(await response.clone().arrayBuffer(), {
-          status: response.status,
-          statusText: response.statusText,
-          headers
-        });
-        await cache.put(request, stored);
-        await pruneCache(cache);
+      if (response.ok && /application\\/(?:[a-z.+-]*\\+)?json/i.test(response.headers.get('content-type') || '')) {
+        try {
+          const bytes = await response.clone().arrayBuffer();
+          if (bytes.byteLength <= MAX_RESPONSE_BYTES) {
+            const headers = new Headers(response.headers);
+            headers.set('X-TaoZoom-Cache-Saved-At', String(Date.now()));
+            const stored = new Response(bytes, {
+              status: response.status,
+              statusText: response.statusText,
+              headers
+            });
+            await cache.put(request, stored);
+            await pruneCache(cache);
+          }
+        } catch (_) {
+          // Quota/private-mode failures must never block a fresh API response.
+        }
         return response;
       }
       if (response.status === 429 || response.status >= 500) {
