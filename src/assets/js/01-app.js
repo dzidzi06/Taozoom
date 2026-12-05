@@ -342,10 +342,10 @@ function subnetSocialLinks(id,taoData){
  const box=$('socialarea');if(!box)return;
  box.innerHTML='<div class="subnet-social-grid">'+(github?link('GitHub',github,'Dépôt public'):missing('GitHub'))+(xUrl?link('X',xUrl,'Compte officiel'):missing('X'))+(website?link('Site officiel',website,'Site du subnet'):missing('Site officiel'))+'</div>';
 }
-function emissionDailyTao(neuron){
+function emissionDailyTao(neuron,fallbackPrice=null){
  const direct=numericValue(neuron?.daily_rewards);
  if(direct!==null)return direct;
- const alpha=numericValue(neuron?.daily_rewards_alpha),price=numericValue(neuron?.token_price);
+ const alpha=numericValue(neuron?.daily_rewards_alpha),price=numericValue(neuron?.token_price)??numericValue(fallbackPrice);
  return alpha!==null&&price!==null?alpha*price:null;
 }
 function renderTaoswapEmissionSplit(data){
@@ -353,22 +353,26 @@ function renderTaoswapEmissionSplit(data){
  const d=data||{},weights=d.emission_weights||{};
  const fraction=(v)=>{const n=numericValue(v);return n===null?null:n*100};
  const neurons=Array.isArray(d.neurons)?d.neurons:[];
+ const tokenPrice=numericValue(d.token_price);
  const roleAmount=(role)=>{
   let sum=0,count=0;
   for(const neuron of neurons){
-   if(neuron.is_owner===true)continue;
    const kind=String(neuron.type||neuron.role||'').toLowerCase();
+   const isOwner=neuron.is_owner===true||neuron.owner===true||kind==='owner';
    const isValidator=kind==='validator'||neuron.is_validator===true||neuron.validator_permit===true;
    const isMiner=kind==='miner'||(neuron.validator_permit===false&&neuron.is_validator!==true);
-   if((role==='validator'&&!isValidator)||(role==='miner'&&!isMiner))continue;
-   const amount=emissionDailyTao(neuron);
+   if(role==='owner'?!isOwner:isOwner)continue;
+   if(role==='validator'&&!isValidator)continue;
+   if(role==='miner'&&!isMiner)continue;
+   const amount=emissionDailyTao(neuron,tokenPrice);
    if(amount!==null){sum+=amount;count++}
   }
   return count?sum:null;
  };
- const tokenPrice=numericValue(d.token_price);
+ const ownerDailyTao=numericValue(d.owner_emission_per_day_tao??d.owner_daily_rewards_tao);
+ const ownerNeuronTao=roleAmount('owner');
  const ownerAlphaDay=numericValue(d.owner_emission_per_day);
- const ownerTaoDay=ownerAlphaDay!==null&&tokenPrice!==null?ownerAlphaDay*tokenPrice:null;
+ const ownerTaoDay=ownerDailyTao!==null?ownerDailyTao:(ownerNeuronTao!==null?ownerNeuronTao:(ownerAlphaDay!==null&&tokenPrice!==null?ownerAlphaDay*tokenPrice:null));
  const main=[
   {key:'validator',label:'Validators',pct:fraction(weights.validator??d.validator_emission),tao:roleAmount('validator'),cls:'validator'},
   {key:'miner',label:'Miners',pct:fraction(weights.miner??d.miner_emission),tao:roleAmount('miner'),cls:'miner'},
