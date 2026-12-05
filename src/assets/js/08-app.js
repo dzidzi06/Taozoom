@@ -1,8 +1,26 @@
-(()=>{const $=x=>document.getElementById(x),api='/api/data?path=',fmt=(n,d=1)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—',short=s=>s?String(s).slice(0,7)+'…'+String(s).slice(-5):'—',esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let rows=[],lim=10,selected=null,cache=new Map();const get=async p=>{let r=await fetch(api+encodeURIComponent(p),{cache:'no-store'});if(!r.ok)throw Error('API '+r.status);return r.json()};
+(()=>{const $=x=>document.getElementById(x),api='/api/data?path=',fmt=(n,d=1)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—',short=s=>s?String(s).slice(0,7)+'…'+String(s).slice(-5):'—',esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let rows=[],lim=10,selected=null,cache=new Map(),rootStaleAge=0;
+const ROOT_CACHE_PREFIX='tz-root-tab-cache-v1:';
+function readRootCache(key){try{return JSON.parse(localStorage.getItem(ROOT_CACHE_PREFIX+key)||'null')}catch(e){return null}}
+function saveRootCache(key,data){try{localStorage.setItem(ROOT_CACHE_PREFIX+key,JSON.stringify({at:Date.now(),data}))}catch(e){}}
+function rootCacheKey(path){return path.startsWith('subnets/0/validators/')?'validators':path.startsWith('bittensor/subnets/0/trades')?'trades':path.includes('trading-volume')?'volume':'other'}
+const get=async p=>{
+ const key=rootCacheKey(p);let lastError;
+ for(let attempt=0;attempt<2;attempt++){
+  try{
+   const r=await fetch(api+encodeURIComponent(p),{cache:'no-store'});
+   if(!r.ok)throw Error('API '+r.status);
+   const data=await r.json();saveRootCache(key,data);return data;
+  }catch(e){lastError=e;if(attempt===0)await new Promise(resolve=>setTimeout(resolve,350));}
+ }
+ const saved=readRootCache(key);
+ if(saved?.data){rootStaleAge=Math.max(rootStaleAge,Date.now()-(Number(saved.at)||Date.now()));return saved.data;}
+ throw lastError||Error('Source Root indisponible');
+};
 function tab(which){$('tz-overview-view').style.display=which==='overview'?'':'none';$('tz-root').style.display=which==='root'?'block':'none';$('tz-metrics').style.display=which==='metrics'?'block':'none';$('tz-revenue').style.display=which==='revenue'?'block':'none';$('tz-overview').classList.toggle('active',which==='overview');$('tz-root-tab').classList.toggle('active',which==='root');$('tz-metrics-tab').classList.toggle('active',which==='metrics');$('tz-revenue-tab').classList.toggle('active',which==='revenue');if(which==='root'&&!rows.length)load();if(which==='metrics')window.tzLoadTaoswapMetrics?.();if(which==='revenue')window.tzLoadRevenue?.()}
 window.tzSetMainTab=tab;$('tz-overview').onclick=()=>tab('overview');$('tz-root-tab').onclick=()=>tab('root');$('tz-metrics-tab').onclick=()=>tab('metrics');$('tz-revenue-tab').onclick=()=>tab('revenue');
 function render(){let q=$('tz-search').value.toLowerCase(),a=rows.filter(v=>(v.name||'').toLowerCase().includes(q)||(v.hotkey||'').toLowerCase().includes(q)).slice(0,lim);$('tz-validators').innerHTML=a.map(v=>'<tr data-hk="'+esc(v.hotkey)+'" class="'+(selected===v.hotkey?'sel':'')+'"><td>'+v.rank+'</td><td><b>'+esc(v.name||short(v.hotkey))+'</b><div class="tz-muted">'+esc(short(v.hotkey))+'</div></td><td>'+fmt(v.tao,2)+' τ</td><td>'+fmt(v.share,2)+' %</td><td>'+fmt(v.nominator_count??v.nominators,0)+'</td></tr>').join('')||'<tr><td colspan="5">Aucun résultat</td></tr>';document.querySelectorAll('#tz-validators tr[data-hk]').forEach(x=>x.onclick=()=>select(x.dataset.hk))}
 async function load(){
+ rootStaleAge=0;
  $('tz-status').textContent='Récupération du classement et des mouvements Root…';
  const now=Date.now(),start=new Date(now-86400000).toISOString(),end=new Date(now).toISOString();
  const [vr,tr,volr]=await Promise.allSettled([
@@ -33,7 +51,8 @@ async function load(){
  }
  const t=tr.value,trades=t._embedded?.trades||t.data||[];
  $('tz-trades').innerHTML=trades.slice(0,50).map(x=>'<tr><td>'+esc(x.timestamp||x.time?new Date(x.timestamp||x.time).toLocaleString('fr-FR'):'—')+'</td><td>'+esc(x.action||x.side||'—')+'</td><td>'+fmt(x.value_tao??(x.tao_rao?Number(x.tao_rao)/1e9:NaN),4)+' τ</td><td>'+esc(short(x.wallet||x.coldkey||x.signer))+'</td><td>'+esc(short(x.validator||x.hotkey))+'</td><td>'+fmt(x.block_number||x.height,0)+'</td></tr>').join('')||'<tr><td colspan="6">Aucun mouvement</td></tr>';
- $('tz-status').textContent='Données chargées · '+rows.length+' validateurs · '+trades.length+' dernières transactions · '+(volr.status==='fulfilled'?'volumes 24 h agrégés':'volumes 24 h indisponibles')+'.';
+ const staleNote=rootStaleAge?' · cache local de secours, '+Math.floor(rootStaleAge/3600000)+' h '+Math.floor(rootStaleAge%3600000/60000)+' min de retard':'';
+ $('tz-status').textContent='Données chargées · '+rows.length+' validateurs · '+trades.length+' dernières transactions · '+(volr.status==='fulfilled'?'volumes 24 h agrégés':'volumes 24 h indisponibles')+staleNote+'.';
 }
 function select(hk){selected=hk;render();let v=rows.find(x=>x.hotkey===hk);$('tz-detail-title').textContent='Basket · '+(v?.name||short(hk));const book=window.tzRootFundsBySubnet||{},ids=Object.keys(book),found=[];let verified=0;for(const [id,item] of Object.entries(book)){if(!Array.isArray(item.funds))continue;verified++;const fund=item.funds.find(x=>x.hotkey===hk);if(fund){const n=Number(fund.realizable_tao_rao);found.push({n:Number(id),name:'SN'+id,tao:Number.isFinite(n)?n/1e9:null,anchor:fund.anchor_height||null})}}found.sort((a,b)=>(b.tao??-1)-(a.tao??-1));const data={found,failed:0,requested:131,seen:verified,complete:verified>=131};cache.set(hk,data);draw(data);if(!data.complete)$('tz-detail-note').textContent+=' · positions en cours de chargement, ce résultat sera actualisé automatiquement.'}
 window.addEventListener('tz-root-funds-updated',()=>{if(selected)select(selected)});
