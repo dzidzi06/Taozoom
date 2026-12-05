@@ -5,6 +5,27 @@ const pick=(o,keys)=>{for(const k of keys){if(o&&o[k]!==undefined&&o[k]!==null)r
 const embedded=x=>{if(Array.isArray(x))return x;if(x&&x._embedded){for(const v of Object.values(x._embedded))if(Array.isArray(v))return v}if(x&&Array.isArray(x.data))return x.data;return []};
 const apiMemory=new Map();let apiStaleCount=0,apiStaleAgeMs=0,apiLoading=false,lastSuccessfulLoad=0;
 const CACHEABLE=['/subnets/latest','/subnet-pools/latest','/tao/price/latest','/subnet-emissions/latest'];
+const CENTRAL_SNAPSHOT_DATASETS={
+  '/subnets/latest':'subnet_metrics',
+  '/subnet-pools/latest':'subnet_pools',
+  '/tao/price/latest':'tao_price',
+  '/subnet-emissions/latest':'subnet_emissions'
+};
+const CENTRAL_SNAPSHOT_URL='https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_market_snapshots';
+const CENTRAL_SNAPSHOT_KEY='sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen';
+async function readCentralSnapshot(path){
+  const dataset=CENTRAL_SNAPSHOT_DATASETS[path];if(!dataset)return null;
+  const query=new URLSearchParams({select:'payload,captured_at',dataset:'eq.'+dataset,order:'snapshot_slot.desc',limit:'1'});
+  const response=await fetch(CENTRAL_SNAPSHOT_URL+'?'+query.toString(),{
+    headers:{apikey:CENTRAL_SNAPSHOT_KEY,Authorization:'Bearer '+CENTRAL_SNAPSHOT_KEY,Accept:'application/json'},
+    cache:'no-store'
+  });
+  if(!response.ok)throw Error('Central snapshot HTTP '+response.status);
+  const rows=await response.json(),row=Array.isArray(rows)?rows[0]:null;
+  if(!row||!row.payload)throw Error('Aucun snapshot central disponible');
+  const at=Date.parse(row.captured_at);
+  return {data:row.payload,at:Number.isFinite(at)?at:Date.now()};
+}
 function readSaved(path){try{const raw=localStorage.getItem('taozoom:v1:'+path);return raw?JSON.parse(raw):null}catch(e){return null}}
 function saveGood(path,data){apiMemory.set(path,{data,at:Date.now()});if(CACHEABLE.includes(path)){try{localStorage.setItem('taozoom:v1:'+path,JSON.stringify({data,at:Date.now()}))}catch(e){}}}
 async function get(path){
@@ -29,6 +50,17 @@ async function get(path){
       clearTimeout(timer);lastError=error;
       if(attempt<2){await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));continue}
     }
+  }
+  if(CACHEABLE.includes(path)){
+    try{
+      const central=await readCentralSnapshot(path);
+      if(central&&central.data&&(!saved?.data||central.at>=(saved.at||0))){
+        apiStaleCount++;apiStaleAgeMs=Math.max(apiStaleAgeMs,Date.now()-central.at);
+        apiMemory.set(path,{data:central.data,at:central.at});
+        try{localStorage.setItem('taozoom:v1:'+path,JSON.stringify({data:central.data,at:central.at}))}catch(e){}
+        return central.data;
+      }
+    }catch(error){lastError=lastError||error}
   }
   if(saved&&saved.data){apiStaleCount++;apiStaleAgeMs=Math.max(apiStaleAgeMs,Date.now()-(saved.at||Date.now()));return saved.data}
   throw lastError||new Error('Source indisponible');
