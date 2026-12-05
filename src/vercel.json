@@ -1,7 +1,3 @@
 {
-  "rewrites": [
-    {"source":"/taoswap-api/network-metrics/","destination":"https://api.taoswap.org/network-metrics/"},
-    {"source":"/taoswap-api/network-metrics/history/","destination":"https://api.taoswap.org/network-metrics/history/"},
-    {"source":"/api/:path*","destination":"https://taozoom-71ifpw5hs-belgasmiramzi-1400.vercel.app/api/:path*"}
-  ]
+  "rewrites": []
 }

@@ -1,36 +1,154 @@
 (()=>{
 'use strict';
-const PROXY='/taoswap-api/';
+const PROXY='/api/data?path=';
 const $=id=>document.getElementById(id);
 const fmt=(v,d=2)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('fr-FR',{maximumFractionDigits:d});
 const signed=(v,d=2)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':(Number(v)>0?'+':'')+fmt(v,d);
 const colors={blue:'#79b8ff',green:'#55d6a0',violet:'#b69cff',gold:'#e7b45b',red:'#ff7185',cyan:'#54d5df'};
-const charts={};let loaded=false,requestNo=0,activeRows=[];
+const charts={};let loaded=false,requestNo=0,activeRows=[],activePeriod='1d';
+async function ensureChart(){if(window.Chart)return;await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js';script.onload=resolve;script.onerror=()=>reject(Error('Chart.js ne peut être chargé depuis les sources disponibles'));document.head.appendChild(script)});if(!window.Chart)throw Error('Chart.js indisponible');}
 const series={
  allocation:[['root_stake_tao','Root',colors.violet],['subnets_stake_tao','Pools subnet',colors.green],['outside_pools_tao','Hors pools',colors.gold],['available_tao','Disponible',colors.blue]],
- flows:[['pools_from_miners_tao','Mineurs',colors.green],['pools_from_owners_tao','Owners',colors.blue],['pools_from_stakers_tao','Stakers',colors.violet],['pools_from_root_claims_tao','Root claims',colors.red],['pools_from_protocol_tao','Protocole',colors.gold]],
+ flows:[['pools_from_chain_tao','Émission chaîne',colors.gold],['pools_from_miners_tao','Mineurs',colors.green],['pools_from_owners_tao','Owners',colors.blue],['pools_from_stakers_tao','Stakers',colors.violet],['pools_from_root_claims_tao','Root claims',colors.red],['pools_from_protocol_tao','Protocole',colors.cyan]],
  issuance:[['total_issuance_tao','Émission totale',colors.gold],['issued_since_dtao_tao','Émis depuis dTAO',colors.blue],['injected_since_dtao_tao','Injecté dans les pools',colors.green]],
  alpha:[['median_alpha_price','Prix médian α',colors.violet],['mean_alpha_price','Prix moyen α',colors.green]],
  shares:[['subnets_share_pct','Subnets',colors.green],['root_share_pct','Root',colors.violet],['wallets_share_pct','Wallets',colors.gold]],
  baskets:[['basket_spot_nav_tao','NAV au prix spot',colors.blue],['basket_nav_tao','NAV réalisable',colors.green]],
- basketFlows:[['basket_deposited_tao','Dépôts cumulés',colors.gold],['basket_redeemed_tao','Retraits cumulés',colors.red]]
+ basketFlows:[['basket_deposited_tao','Dépôts cumulés',colors.gold],['basket_redeemed_tao','Retraits cumulés',colors.red]],
+ reserveCompare:[['subnets_stake_tao','Réserves des pools',colors.green],['injected_since_dtao_tao','TAO injecté depuis dTAO',colors.blue]],
+ reserveGap:[['reserves_vs_injected_pct','Réserves vs injection',colors.cyan],['reserves_vs_issued_pct','Réserves vs émission',colors.violet]],
+ cumulative:[['cumulative_volume_tao','Volume cumulé',colors.gold]],
+ activity:[['stake_trades','Transactions de stake',colors.blue]],
+ breadth:[['priced_subnets','Subnets avec prix actif',colors.green]],
+ alphaSum:[['sum_alpha_price','Somme des prix Alpha',colors.violet]],
+ basketFootprint:[['basket_root_pct','NAV des baskets / stake Root',colors.gold]],
+ basketFunds:[['basket_funds','Fonds Beta suivis',colors.cyan]]
 };
-const additive=new Set(['pools_from_miners_tao','pools_from_owners_tao','pools_from_stakers_tao','pools_from_root_claims_tao','pools_from_protocol_tao','volume_tao','net_flow_tao','stake_trades']);
-function dateLabel(s,full=false){const d=new Date(s);if(Number.isNaN(d.getTime()))return String(s??'');return d.toLocaleString('fr-FR',full?{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}:{day:'2-digit',month:'2-digit'})}
-function dateWindow(p){const now=new Date(),to=now.toISOString().slice(0,10);if(p==='all')return{from:'2025-02-13',to,resolution:'day'};const days=p==='30d'?30:p==='90d'?90:365;return{from:new Date(now.getTime()-(days-1)*86400000).toISOString().slice(0,10),to,resolution:p==='30d'?'hour':p==='90d'?'4h':'day'}}
-async function getJSON(path,params,signal){const endpoint=PROXY+path;const q=new URLSearchParams(params||{});const url=endpoint+(q.size?'?'+q.toString():'');const r=await fetch(url,{method:'GET',headers:{Accept:'application/json'},cache:'no-store',signal});if(!r.ok){let msg='HTTP '+r.status;try{const j=await r.json();msg=j.message||j.error||msg}catch{}throw Error(msg)}return r.json()}
-function chartRows(rows,period){if(period!=='30d'&&period!=='90d')return rows;const step=period==='30d'?6*3600000:24*3600000,expected=6,groups=new Map();for(const r of rows){const t=Date.parse(r.time);if(!Number.isFinite(t))continue;const key=Math.floor(t/step)*step;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r)}const result=[];for(const [key,items] of [...groups.entries()].sort((a,b)=>a[0]-b[0])){items.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));const out={time:new Date(key).toISOString()};const keys=new Set(items.flatMap(x=>Object.keys(x)));for(const k of keys){if(k==='time')continue;if(additive.has(k)){const vals=items.map(x=>x[k]);out[k]=items.length===expected&&vals.every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)))?vals.reduce((s,v)=>s+Number(v),0):null}else{const last=items[items.length-1];out[k]=last[k]??null}}result.push(out)}return result}
+const additive=new Set(['pools_from_chain_tao','pools_from_miners_tao','pools_from_owners_tao','pools_from_stakers_tao','pools_from_root_claims_tao','pools_from_protocol_tao','volume_tao','net_flow_tao','stake_trades']);
+function dateLabel(s,full=false,period=activePeriod){const d=new Date(s);if(Number.isNaN(d.getTime()))return String(s??'');const options=full?{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}:period==='all'?{day:'2-digit',month:'2-digit',year:'2-digit'}:{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'};return d.toLocaleString('fr-FR',options)}
+function dateWindow(p){const now=new Date(),to=now.toISOString();if(p==='all')return{from:'2025-02-13T00:00:00Z',to,resolution:'day'};if(p==='1h'){const start=new Date(now);start.setUTCHours(0,0,0,0);return{from:start.toISOString(),to,resolution:'hour'}}const hours={'4h':4,'1d':24,'7d':168,'14d':336,'30d':720};if(hours[p])return{from:new Date(now.getTime()-hours[p]*3600000).toISOString(),to,resolution:'hour'};if(p==='3m')return{from:new Date(now.getTime()-90*86400000).toISOString(),to,resolution:'4h'};return{from:new Date(now.getTime()-365*86400000).toISOString(),to,resolution:'day'}}
+async function getJSON(path,params,signal){const q=new URLSearchParams(params||{});const route='taoswap/'+path+(q.size?'?'+q.toString():'');const url=PROXY+encodeURIComponent(route);const r=await fetch(url,{method:'GET',headers:{Accept:'application/json'},cache:'no-store',signal});if(!r.ok){let msg='HTTP '+r.status;try{const j=await r.json();msg=j.detail||j.message||j.error||msg}catch{}throw Error(msg)}return r.json()}
+const METRICS_CACHE_PREFIX='tz-metrics-snapshot-v1:';
+function readMetricsCache(period){try{return JSON.parse(localStorage.getItem(METRICS_CACHE_PREFIX+period)||'null')}catch(e){return null}}
+function saveMetricsCache(period,value){try{localStorage.setItem(METRICS_CACHE_PREFIX+period,JSON.stringify(value))}catch(e){}}
+function chartRows(rows){return rows}
 function tooltipTitle(items){const i=items?.[0]?.dataIndex;return i==null?'':dateLabel(activeRows[i]?.time,true)}
-function makeChart(id,rows,defs,opts={}){const cv=$(id);if(!cv)throw Error('Graphique manquant : '+id);if(!window.Chart)throw Error('Chart.js ne s’est pas chargé');if(charts[id])charts[id].destroy();const labels=rows.map(r=>r.time),datasets=defs.map(([key,label,color])=>({label,data:rows.map(r=>r[key]===null||r[key]===undefined?null:Number(r[key])),borderColor:color,backgroundColor:color+'30',borderWidth:2,pointRadius:0,pointHoverRadius:4,pointHitRadius:10,spanGaps:false,tension:.22,fill:!!opts.fill,yAxisID:opts.dual&&key==='net_flow_tao'?'y1':'y'}));
-const scales={x:{type:'category',ticks:{color:'#91a2b9',maxTicksLimit:8,maxRotation:0,autoSkip:true,callback:(v,i)=>dateLabel(labels[i])},grid:{display:false},border:{color:'#30445d'}},y:{beginAtZero:!!opts.zero,ticks:{color:'#a9bad0',maxTicksLimit:6,callback:v=>fmt(v,opts.decimals??0)+(opts.percent?' %':'')},grid:{color:'#26384d'},border:{display:false}}};
+function makeChart(id,rows,defs,opts={}){const cv=$(id);if(!cv)throw Error('Graphique manquant : '+id);if(!window.Chart)throw Error('Chart.js ne s’est pas chargé');if(charts[id])charts[id].destroy();const labels=rows.map(r=>r.time),datasets=defs.map(([key,label,color])=>({label,data:rows.map(r=>r[key]===null||r[key]===undefined?null:Number(r[key])),borderColor:color,backgroundColor:opts.type==='bar'?color+'F0':color+'30',borderWidth:opts.type==='bar'?1.5:2.4,borderCapStyle:'round',borderJoinStyle:'round',pointRadius:rows.length<=2?3:0,pointHoverRadius:5,pointHitRadius:12,spanGaps:false,tension:.24,fill:!!opts.fill,yAxisID:opts.dual&&key==='net_flow_tao'?'y1':'y',...(opts.type==='bar'?{borderWidth:1.2,borderRadius:5,borderSkipped:false,minBarLength:2,maxBarThickness:24,categoryPercentage:.84,barPercentage:.9}:{})}));
+const scales={x:{type:'category',ticks:{color:'#91a2b9',maxTicksLimit:10,maxRotation:0,autoSkip:true,callback:(v,i)=>dateLabel(labels[i])},grid:{display:false},border:{color:'#30445d'}},y:{beginAtZero:!!opts.zero,ticks:{color:'#a9bad0',maxTicksLimit:6,callback:v=>fmt(v,opts.decimals??0)+(opts.percent?' %':'')},grid:{color:ctx=>ctx.tick.value===0?'#a7b9cf':'#34465d',lineWidth:ctx=>ctx.tick.value===0?1.6:1},border:{display:false}}};
 if(opts.dual)scales.y1={position:'right',beginAtZero:true,ticks:{color:colors.green,maxTicksLimit:5,callback:v=>fmt(v,0)},grid:{drawOnChartArea:false},border:{display:false}};
-charts[id]=new Chart(cv.getContext('2d'),{type:opts.type||'line',data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,normalized:true,animation:{duration:250},interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{color:'#c7d2e3',usePointStyle:true,pointStyle:'circle',boxWidth:7,boxHeight:7,padding:14,font:{size:10}}},tooltip:{backgroundColor:'#07111f',borderColor:'#38516d',borderWidth:1,titleColor:'#fff',bodyColor:'#d9e5f4',padding:10,displayColors:true,callbacks:{title:tooltipTitle,label:c=>c.dataset.label+': '+fmt(c.parsed.y,opts.decimals??2)+(opts.percent?' %':opts.unit?' '+opts.unit:'')}}},scales}});
+charts[id]=new Chart(cv.getContext('2d'),{type:opts.type||'line',data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,normalized:true,animation:{duration:180},interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{color:'#c7d2e3',usePointStyle:true,pointStyle:'circle',boxWidth:7,boxHeight:7,padding:14,font:{size:11,weight:'600'}}},tooltip:{backgroundColor:'#07111f',borderColor:'#38516d',borderWidth:1,titleColor:'#fff',bodyColor:'#d9e5f4',padding:10,displayColors:true,callbacks:{title:tooltipTitle,label:c=>c.dataset.label+': '+fmt(c.parsed.y,opts.decimals??2)+(opts.percent?' %':opts.unit?' '+opts.unit:'')}}},scales}});
 }
-function drawAll(raw,period){const r=chartRows(raw,period);activeRows=r;makeChart('tm-allocation-chart',r,series.allocation,{decimals:0,unit:'τ'});makeChart('tm-flows-chart',r,series.flows,{type:'bar',zero:true,decimals:1,unit:'τ'});makeChart('tm-volume-chart',r,[['volume_tao','Volume échangé',colors.blue],['net_flow_tao','Flux net',colors.green]],{type:'line',zero:true,decimals:1,unit:'τ',dual:true});makeChart('tm-issuance-chart',r,series.issuance,{decimals:0,unit:'τ'});makeChart('tm-alpha-chart',r,series.alpha,{decimals:6,unit:'τ / α'});makeChart('tm-tao-price-chart',r,[['tao_price_usd','TAO / USD',colors.cyan]],{decimals:2,unit:'$'});makeChart('tm-shares-chart',r,series.shares,{percent:true,decimals:1});makeChart('tm-baskets-chart',r,series.baskets,{decimals:0,unit:'τ'});makeChart('tm-basket-flows-chart',r,series.basketFlows,{decimals:0,unit:'τ'});}
-function sum24(rows,key,period){const cut=Date.now()-86400000,expected=period==='30d'?24:period==='90d'?6:1,window=rows.filter(x=>Date.parse(x.time)>=cut),vals=window.map(x=>x[key]);return window.length>=expected&&vals.length>=expected&&vals.every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)))?vals.reduce((s,v)=>s+Number(v),0):null}
-function kpis(h,rows,period){const last=[...rows].reverse().find(x=>x.root_stake_tao!=null||x.subnets_stake_tao!=null)||{};$('tm-tao-price').textContent=h.tao_price_usd==null?'—':'$'+fmt(h.tao_price_usd);$('tm-tao-change').textContent='Variation 24 h '+signed(h.tao_price_change_24h_pct)+' %';$('tm-issuance').textContent=fmt(h.total_issuance_tao,0)+' τ';$('tm-marketcap').textContent='Capitalisation '+(h.market_cap_usd==null?'—':'$'+fmt(h.market_cap_usd,0));$('tm-root').textContent=fmt(last.root_stake_tao,0)+' τ';$('tm-subnets').textContent=fmt(last.subnets_stake_tao,0)+' τ';$('tm-volume').textContent=fmt(sum24(rows,'volume_tao',period),0)+' τ';$('tm-netflow').textContent=signed(sum24(rows,'net_flow_tao',period),0)+' τ'}
-async function load(force=false){const seq=++requestNo,period=$('tz-metrics-period').value,oldText=$('tz-metrics-updated').textContent;$('tz-metrics-error').style.display='none';$('tz-metrics-updated').textContent='Chargement des données Taoswap…';const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),22000);try{const w=dateWindow(period);const [h,d]=await Promise.all([getJSON('network-metrics/',{},controller.signal),getJSON('network-metrics/history/',{date_from:w.from,date_to:w.to,resolution:w.resolution},controller.signal)]);if(seq!==requestNo)return;if(!Array.isArray(d.results)||!d.results.length)throw Error('Aucun historique réseau retourné pour cette période');if(!window.Chart)throw Error('La bibliothèque Chart.js est indisponible');kpis(h,d.results,period);drawAll(d.results,period);$('tz-metrics-updated').textContent='Taoswap · '+d.results.length+' points source · '+w.resolution+' · actualisé '+new Date().toLocaleTimeString('fr-FR');loaded=true}catch(e){if(seq!==requestNo)return;$('tz-metrics-error').textContent='Chargement impossible : '+(e.name==='AbortError'?'délai dépassé':e.message)+'. Réessayez dans quelques instants.';$('tz-metrics-error').style.display='block';$('tz-metrics-updated').textContent=oldText==='En attente du chargement'?'Données indisponibles':'Dernières données conservées'}finally{clearTimeout(timeout)}}
+
+function drawAll(raw,period){
+ const r=chartRows(raw);activeRows=r;activePeriod=period;
+ makeChart('tm-allocation-chart',r,series.allocation,{decimals:0,unit:'τ'});
+ makeChart('tm-flows-chart',r,series.flows,{type:'bar',zero:true,decimals:1,unit:'τ'});
+ makeChart('tm-volume-chart',r,[['volume_tao','Volume échangé',colors.blue],['net_flow_tao','Flux net',colors.green]],{type:'line',zero:true,decimals:1,unit:'τ',dual:true});
+ makeChart('tm-issuance-chart',r,series.issuance,{decimals:0,unit:'τ'});
+ makeChart('tm-alpha-chart',r,series.alpha,{decimals:6,unit:'τ / α'});
+ makeChart('tm-tao-price-chart',r,[['tao_price_usd','TAO / USD',colors.cyan]],{decimals:2,unit:'$'});
+ makeChart('tm-shares-chart',r,series.shares,{percent:true,decimals:1});
+ makeChart('tm-baskets-chart',r,series.baskets,{decimals:0,unit:'τ'});
+ makeChart('tm-basket-flows-chart',r,series.basketFlows,{decimals:0,unit:'τ'});
+ makeChart('tm-reserve-compare-chart',r,series.reserveCompare,{decimals:0,unit:'τ'});
+ makeChart('tm-reserve-gap-chart',r,series.reserveGap,{percent:true,decimals:1,zero:true});
+ makeChart('tm-cumulative-chart',r,series.cumulative,{decimals:0,unit:'τ'});
+ makeChart('tm-activity-chart',r,series.activity,{decimals:0,zero:true});
+ makeChart('tm-breadth-chart',r,series.breadth,{decimals:0,zero:true});
+ makeChart('tm-alpha-sum-chart',r,series.alphaSum,{decimals:2,unit:'τ / α'});
+ makeChart('tm-basket-footprint-chart',r,series.basketFootprint,{percent:true,decimals:2});
+ makeChart('tm-basket-funds-chart',r,series.basketFunds,{decimals:0,zero:true});
+}
+function sumPeriod(rows,key){
+ const vals=rows.map(x=>x[key]);
+ return vals.length&&vals.every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)))?vals.reduce((s,v)=>s+Number(v),0):null;
+}
+function kpis(h,rows,period){
+ const last=[...rows].reverse().find(x=>x.root_stake_tao!=null||x.subnets_stake_tao!=null)||{};
+ $('tm-tao-price').textContent=h.tao_price_usd==null?'—':'$'+fmt(h.tao_price_usd);
+ $('tm-tao-change').textContent='Variation 24 h '+signed(h.tao_price_change_24h_pct)+' %';
+ $('tm-issuance').textContent=fmt(h.total_issuance_tao,0)+' τ';
+ $('tm-marketcap').textContent='Capitalisation '+(h.market_cap_usd==null?'—':'$'+fmt(h.market_cap_usd,0));
+ $('tm-root').textContent=fmt(last.root_stake_tao,0)+' τ';
+ $('tm-subnets').textContent=fmt(last.subnets_stake_tao,0)+' τ';
+ $('tm-volume').textContent=fmt(sumPeriod(rows,'volume_tao'),0)+' τ';
+ $('tm-netflow').textContent=signed(sumPeriod(rows,'net_flow_tao'),0)+' τ';
+}
+function renderFallback(rows){
+ let box=$('tz-metrics-data-fallback');
+ if(!box){box=document.createElement('div');box.id='tz-metrics-data-fallback';box.className='tz-metrics-fallback';$('tz-metrics-error').after(box)}
+ const cols=[['time','Snapshot'],['tao_price_usd','TAO / USD'],['volume_tao','Volume τ'],['net_flow_tao','Flux net τ'],['root_stake_tao','Root τ'],['subnets_stake_tao','Pools τ'],['median_alpha_price','Prix médian α'],['priced_subnets','Subnets actifs'],['basket_nav_tao','NAV baskets τ']];
+ const head=cols.map(x=>'<th>'+x[1]+'</th>').join('');
+ const body=rows.slice(-24).reverse().map(row=>{const cells=cols.map(([key])=>'<td>'+(key==='time'?dateLabel(row[key],true):fmt(row[key],key==='median_alpha_price'?7:2))+'</td>').join('');return '<tr>'+cells+'</tr>'}).join('');
+ box.innerHTML='<div class="tz-metrics-card-head"><div><h3>Données réseau brutes</h3><p>Snapshots Taoswap reçus — affichage de secours si les graphiques ne peuvent pas être initialisés</p></div><span>'+rows.length+' points</span></div><div style="overflow-x:auto"><table class="tz-table"><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>';
+ box.style.display='block';
+}
+async function load(force=false){
+ const seq=++requestNo,period=activePeriod,oldText=$('tz-metrics-updated').textContent,saved=readMetricsCache(activePeriod);
+ $('tz-metrics-error').style.display='none';$('tz-metrics-updated').textContent='Chargement des données Taoswap…';
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
+ try{
+  let w=dateWindow(period);
+  const [h,d]=await Promise.all([
+   getJSON('network-metrics/',{},controller.signal),
+   getJSON('network-metrics/history/',{date_from:w.from,date_to:w.to,resolution:w.resolution},controller.signal)
+  ]);
+  saveMetricsCache(period,{savedAt:Date.now(),h,d,from:w.from,to:w.to,resolution:w.resolution});
+  if(seq!==requestNo)return;
+  // The API accepts ISO instants but currently returns the full UTC day;
+  // apply the exact rolling window locally so 6h/12h/24h are genuinely short.
+  const from=Date.parse(w.from),to=Date.parse(w.to);
+  let rows=(Array.isArray(d.results)?d.results:[]).filter(row=>{
+   const t=Date.parse(row.time);return Number.isFinite(t)&&t>=from&&t<=to;
+  });
+  // Les snapshots sont horaires, mais le dernier point de l'heure en cours peut être incomplet.
+  // Pour 1H, ancrer la fenêtre sur le dernier snapshot complet et afficher les deux bornes horaires disponibles.
+  if(period==='1h'){
+   const complete=rows.filter(row=>row.root_stake_tao!=null&&row.subnets_stake_tao!=null);
+   if(complete.length){const anchor=Date.parse(complete[complete.length-1].time);rows=rows.filter(row=>{const t=Date.parse(row.time);return t>=anchor-3600000&&t<=anchor;});}
+  }
+  if(!rows.length)throw Error('Aucun snapshot horaire exploitable pour cette période');
+  kpis(h,rows,period);
+  try{
+   await ensureChart();drawAll(rows,period);
+   const fallback=$('tz-metrics-data-fallback');if(fallback)fallback.style.display='none';
+   $('tz-metrics-error').style.display='none';
+   $('tz-metrics-updated').textContent='Données réseau · '+rows.length+' points affichés · '+w.resolution+' · actualisé '+new Date().toLocaleTimeString('fr-FR');
+  }catch(chartError){
+   renderFallback(rows);
+   $('tz-metrics-error').textContent='Les données Taoswap sont reçues, mais les graphiques ne se sont pas initialisés : '+chartError.message+'. Les valeurs restent consultables dans le tableau ci-dessous.';
+   $('tz-metrics-error').style.display='block';
+   $('tz-metrics-updated').textContent='Données réseau · '+rows.length+' points reçus · graphiques indisponibles';
+  }
+  loaded=true;
+ }catch(e){
+  if(seq!==requestNo)return;
+  if(saved&&saved.h&&Array.isArray(saved.d?.results)){
+   const cachedWindow={from:saved.from,to:saved.to,resolution:saved.resolution};
+   const from=Date.parse(cachedWindow.from),to=Date.parse(cachedWindow.to);
+   const cachedRows=saved.d.results.filter(row=>{const t=Date.parse(row.time);return Number.isFinite(t)&&t>=from&&t<=to;});
+   if(cachedRows.length){
+    try{
+     kpis(saved.h,cachedRows,period);
+     try{await ensureChart();drawAll(cachedRows,period);const fallback=$('tz-metrics-data-fallback');if(fallback)fallback.style.display='none';}
+     catch(chartError){renderFallback(cachedRows);}
+     loaded=true;
+     const age=Math.max(0,Date.now()-(Number(saved.savedAt)||Date.now())),minutes=Math.floor(age/60000),ageLabel=minutes<60?minutes+' min':Math.floor(minutes/60)+' h '+(minutes%60)+' min';
+     $('tz-metrics-error').textContent='Le fournisseur de données est indisponible ('+(e.name==='AbortError'?'délai dépassé':e.message)+'). Les dernières données enregistrées localement sont affichées ; elles datent de '+ageLabel+'.';
+     $('tz-metrics-error').style.display='block';
+     $('tz-metrics-updated').textContent='Cache local de secours · '+cachedRows.length+' points · '+ageLabel+' de retard';
+     return;
+    }catch(cacheError){}
+   }
+  }
+  $('tz-metrics-error').textContent='Chargement impossible : '+(e.name==='AbortError'?'délai dépassé':e.message)+'. Aucune donnée récente ou cache local exploitable.';
+  $('tz-metrics-error').style.display='block';
+  $('tz-metrics-updated').textContent=oldText==='En attente du chargement'?'Données indisponibles':'Dernières données conservées';
+ }finally{clearTimeout(timeout);}
+}
 window.tzLoadTaoswapMetrics=()=>load(false);
-$('tz-metrics-period').addEventListener('change',()=>load(true));
+const periodBar=$('tz-metrics-periods');
+function setPeriod(period){activePeriod=period;periodBar?.querySelectorAll('[data-period]').forEach(button=>{const active=button.dataset.period===period;button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',active?'true':'false')});load(true)}
+periodBar?.addEventListener('click',event=>{const button=event.target.closest('[data-period]');if(button&&!button.disabled&&button.dataset.period!==activePeriod)setPeriod(button.dataset.period)});
 $('tz-metrics-refresh').addEventListener('click',()=>load(true));
 })();
