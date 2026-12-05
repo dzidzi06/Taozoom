@@ -168,7 +168,7 @@ Les deux sites de référence publient une méthodologie et des tableaux consult
 - Chaque réponse JSON réussie est conservée dans Cache Storage sur l'appareil.
 - En cas d'échec réseau, timeout, HTTP 429 ou erreur serveur (5xx), la dernière réponse sauvegardée est renvoyée si elle existe.
 - La réponse de secours ajoute les en-têtes `X-TaoZoom-Cache: stale-fallback` et `X-TaoZoom-Cache-Age` pour identifier son ancienneté.
-- Les snapshots locaux sont utilisables jusqu'à 7 jours ; les entrées anciennes sont purgées et le cache est plafonné à 250 URL.
+- Les snapshots locaux sont utilisables jusqu'à 7 jours ; les entrées anciennes sont purgées, le cache est plafonné à 100 URL et chaque réponse est limitée à 512 Ko. Si le stockage local est saturé, la réponse fraîche reste affichée sans être mise en cache.
 - Le cache local est propre à chaque navigateur/appareil : il ne remplace pas un snapshot central Supabase et ne restaure pas les données après effacement du stockage du navigateur.
 - Les requêtes directes vers d'autres domaines ou fonctions Supabase ne sont pas couvertes par ce Service Worker.
 
