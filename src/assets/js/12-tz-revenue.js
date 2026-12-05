@@ -64,7 +64,7 @@ async function loadRevenueHistory(){
     if(!res.ok){const error=new Error('HTTP '+res.status);error.status=res.status;throw error;}
     const payload=await res.json();
     historyByNetuid[String(netuid)]=aggregateHistory(payload.data);
-   }catch(e){failed++;if(e.status===429){historyQuotaBlocked=true;historyProviderUnavailable=true;}else if(e.status>=500||!e.status){historyProviderUnavailable=true;}next=pending.length;}
+   }catch(e){failed++;if(e.status===429)historyQuotaBlocked=true;if([401,403,429].includes(e.status)||e.status>=500||!e.status)historyProviderUnavailable=true;next=pending.length;}
    done++;
    if(done%10===0||done===pending.length){
     saveLocalCache(fromDay);
@@ -185,7 +185,8 @@ async function load(){
    if(!rows.length)throw new Error('Répertoire Bittensor.ai vide.');
   }catch(error){
    directoryError=error;
-   if(error.status===429){historyQuotaBlocked=true;historyProviderUnavailable=true;}
+   if(error.status===429)historyQuotaBlocked=true;
+   if([401,403,429].includes(error.status)||error.status>=500||!error.status)historyProviderUnavailable=true;
    const backup=await fetch('/api/data?path='+encodeURIComponent('subnets/latest'),{cache:'force-cache'});
    if(!backup.ok)throw new Error('Bittensor.ai indisponible ('+(error.status||error.message)+') et source publique de secours HTTP '+backup.status);
    const backupPayload=await backup.json();
