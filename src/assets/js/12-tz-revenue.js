@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
 let period='30d',rows=[],meta={},loading=false,historyLoading=false;
-let historyByNetuid={};
+let historyByNetuid={},directorySource='Bittensor.ai',historyProviderUnavailable=false,historyQuotaBlocked=false;
 const PERIODS={'1d':'1 jour UTC clôturé','7d':'7 derniers jours','30d':'30 derniers jours','90d':'90 derniers jours','365d':'365 derniers jours'};
 const PERIOD_DAYS={'1d':1,'7d':7,'30d':30,'90d':90,'365d':365};
 const HISTORY_TTL=4*60*60*1000,HISTORY_KEY='tz-revenue-history-v2';
@@ -48,7 +48,7 @@ function aggregateHistory(data){
  return out;
 }
 async function loadRevenueHistory(){
- if(historyLoading)return;historyLoading=true;
+ if(historyLoading)return;if(historyProviderUnavailable){render();return;}historyLoading=true;
  const now=new Date(),from=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));from.setUTCDate(from.getUTCDate()-365);
  const fromDay=from.toISOString().slice(0,10);
  historyByNetuid=readLocalCache(fromDay);
@@ -56,15 +56,15 @@ async function loadRevenueHistory(){
  if(!pending.length){historyLoading=false;render();return;}
  let next=0,done=0,failed=0;
  const workers=Array.from({length:5},async()=>{
-  while(next<pending.length){
+  while(next<pending.length&&!historyProviderUnavailable){
    const item=pending[next++],netuid=Number(item.netuid);
    try{
     const path='bittensor-ai/subnets/'+netuid+'/revenue?from_day='+fromDay;
     const res=await fetch('/api/data?path='+encodeURIComponent(path),{cache:'force-cache'});
-    if(!res.ok)throw new Error('HTTP '+res.status);
+    if(!res.ok){const error=new Error('HTTP '+res.status);error.status=res.status;throw error;}
     const payload=await res.json();
     historyByNetuid[String(netuid)]=aggregateHistory(payload.data);
-   }catch(e){failed++;}
+   }catch(e){failed++;if(e.status===429){historyQuotaBlocked=true;historyProviderUnavailable=true;}else if(e.status>=500||!e.status){historyProviderUnavailable=true;}next=pending.length;}
    done++;
    if(done%10===0||done===pending.length){
     saveLocalCache(fromDay);
@@ -87,7 +87,7 @@ async function fetchGammaSubnet(netuid){
  const now=new Date(),end=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()),w={from:end-365*86400000,to:end},events=[],seen=new Set();let page=1,hasNext=true,exhausted=false,oldestTs=Infinity;
  while(hasNext&&page<=GAMMA_MAX_PAGES){
   const path='taoswap/v1/gamma/?netuid='+encodeURIComponent(netuid)+'&page_size='+GAMMA_PAGE_SIZE+'&page='+page;
-  const res=await fetch('/api/data?path='+encodeURIComponent(path),{headers:{accept:'application/json'},cache:'force-cache'});if(!res.ok)throw new Error('TaoSwap Gamma HTTP '+res.status);
+  const res=await fetch('/api/data?path='+encodeURIComponent(path),{headers:{accept:'application/json'},cache:'force-cache'});if(!res.ok){const error=new Error('TaoSwap Gamma HTTP '+res.status);error.status=res.status;throw error;}
   const payload=await res.json(),batch=Array.isArray(payload.results)?payload.results:[];
   if(!batch.length){exhausted=true;break;}
   for(const ev of batch){const ts=ev.timestamp?Date.parse(ev.timestamp):NaN;if(Number.isFinite(ts)){oldestTs=Math.min(oldestTs,ts);const key=String(ev.block)+'-'+String(ev.event_idx??ev.extrinsic_idx??events.length);if(!seen.has(key)){seen.add(key);events.push(ev);}}}
@@ -99,8 +99,8 @@ async function fetchGammaSubnet(netuid){
 async function loadGammaHistory(){
  if(gammaLoading)return;gammaLoading=true;gammaByNetuid=gammaReadCache();
  const pending=rows.filter(r=>Number(r.netuid)>0&&!gammaByNetuid[String(r.netuid)]);
- let next=0,done=0,failed=0;
- const workers=Array.from({length:5},async()=>{while(next<pending.length){const r=pending[next++],id=String(r.netuid);try{gammaByNetuid[id]=await fetchGammaSubnet(Number(id));}catch(e){gammaByNetuid[id]={error:e.message,events:[],savedAt:Date.now()};failed++;}done++;if(done%10===0||done===pending.length){gammaSaveCache();setText('tz-revenue-updated','Gamma : '+done+'/'+pending.length+' subnets traités · '+failed+' indisponibles');}}});
+ let next=0,done=0,failed=0,unavailable=false;
+ const workers=Array.from({length:5},async()=>{while(next<pending.length&&!unavailable){const r=pending[next++],id=String(r.netuid);try{gammaByNetuid[id]=await fetchGammaSubnet(Number(id));}catch(e){failed++;unavailable=true;next=pending.length;}done++;if(done%10===0||done===pending.length){gammaSaveCache();setText('tz-revenue-updated','Gamma : '+done+'/'+pending.length+' subnets traités · '+failed+' indisponibles');}}});
  await Promise.all(workers);gammaSaveCache();gammaLoading=false;
 }
 function gammaTotalsFor(r){
@@ -156,7 +156,7 @@ function render(){
  foot('tr-onchain','Somme des subnets couverts · '+coverage);
  foot('tr-buybacks','Somme des subnets couverts · '+dividends.count+'/'+dividends.total);
  foot('tr-emission-ratio','Somme des subnets couverts · '+recycled.count+'/'+recycled.total);
- $('tz-revenue-updated').textContent=rows.length+' subnets · '+label+' · historique quotidien · couverture owner cut '+coverage;
+ $('tz-revenue-updated').textContent=rows.length+' subnets · '+label+' · '+directorySource+' · couverture owner cut '+coverage+(historyProviderUnavailable?' · historique Bittensor.ai indisponible':'');
  const setPrev=(id,text)=>{const el=$(id)?.previousElementSibling;if(el)el.textContent=text;};
  setPrev('tr-nature-owner','Owner cut · '+label+' (alpha)');
  setPrev('tr-nature-validator','Dividendes validators · '+label+' (alpha)');
@@ -168,27 +168,43 @@ function render(){
  setPrev('tr-flow-ownerbuy','Achats bruts owner · 30 j uniquement');
  setPrev('tr-flow-ownerburn','Buybacks owner par burn · 30 j uniquement');
  setPrev('tr-flow-registration','TAO recyclé par inscriptions · '+label);
- $('tz-revenue-status').textContent='Lecture simple : les montants en TAO/Alpha ci-dessus décrivent des mouvements internes à Bittensor, pas le chiffre d’affaires des entreprises. Les ventes aux clients sont hors blockchain et restent « Non communiqué » tant qu’une source publique exploitable et datée n’est pas disponible. Couverture de l’historique owner : '+coverage+'. Les périodes incomplètes restent vides. Les données historiques sont mises en cache 4 h.';
+ $('tz-revenue-status').textContent='Lecture simple : les montants en TAO/Alpha ci-dessus décrivent des mouvements internes à Bittensor, pas le chiffre d’affaires des entreprises. Les ventes aux clients sont hors blockchain et restent « Non communiqué » tant qu’une source publique exploitable et datée n’est pas disponible. Couverture de l’historique owner : '+coverage+'. Les périodes incomplètes restent vides. Les données historiques sont mises en cache 4 h.'+(historyProviderUnavailable?' L’API Bittensor.ai est limitée ou indisponible'+(historyQuotaBlocked?' (HTTP 429).':' ; les historiques concernés restent vides.')+' Les données Gamma continuent via TaoSwap.':'');
 }
 async function load(){
- if(loading)return;loading=true;
- $('tz-revenue-status').textContent='Chargement des données on-chain Bittensor.ai…';
+ if(loading)return;loading=true;historyProviderUnavailable=false;historyQuotaBlocked=false;directorySource='Bittensor.ai';
+ $('tz-revenue-status').textContent='Chargement des données économiques…';
  $('tz-revenue-rows').innerHTML='<tr><td colspan="11">Récupération du répertoire des subnets…</td></tr>';
  try{
-  const path='bittensor-ai/subnets?include=buyback,meta,emission';
-  const res=await fetch('/api/data?path='+encodeURIComponent(path),{cache:'force-cache'});
-  if(!res.ok)throw new Error('API '+res.status);
-  const payload=await res.json();rows=Array.isArray(payload.data)?payload.data:[];meta=payload.meta||{};
-  if(!rows.length)throw new Error('La source a répondu sans lignes de données.');
+  let payload=null,directoryError=null;
+  try{
+   const path='bittensor-ai/subnets?include=buyback,meta,emission';
+   const res=await fetch('/api/data?path='+encodeURIComponent(path),{cache:'force-cache'});
+   if(!res.ok){const error=new Error('Bittensor.ai HTTP '+res.status);error.status=res.status;throw error;}
+   payload=await res.json();
+   rows=Array.isArray(payload.data)?payload.data:[];
+   if(!rows.length)throw new Error('Répertoire Bittensor.ai vide.');
+  }catch(error){
+   directoryError=error;
+   if(error.status===429){historyQuotaBlocked=true;historyProviderUnavailable=true;}
+   const backup=await fetch('/api/data?path='+encodeURIComponent('subnets/latest'),{cache:'force-cache'});
+   if(!backup.ok)throw new Error('Bittensor.ai indisponible ('+(error.status||error.message)+') et source publique de secours HTTP '+backup.status);
+   const backupPayload=await backup.json();
+   const list=Array.isArray(backupPayload._embedded?.subnets)?backupPayload._embedded.subnets:[];
+   rows=list.filter(item=>Number(item.netuid)>0&&Number(item.netuid)<=131);
+   if(!rows.length)throw new Error('La source de secours n’a fourni aucun subnet exploitable.');
+   directorySource='TAO public · secours';
+   payload={meta:{source:'tao.com',fallback:true}};
+  }
+  meta=payload.meta||{};
   loading=false;
   await Promise.all([loadRevenueHistory(),loadGammaHistory()]);
   render();
-  window.tzRevenueDiagnostics={phase:'connected',connected:true,rows:rows.length,historyRows:Object.keys(historyByNetuid).length,gammaRows:Object.keys(gammaByNetuid).length,period,availablePeriods:Object.keys(PERIODS)};
+  window.tzRevenueDiagnostics={phase:'connected',connected:true,rows:rows.length,directorySource,historyProviderUnavailable,historyQuotaBlocked,historyRows:Object.keys(historyByNetuid).length,gammaRows:Object.keys(gammaByNetuid).length,period,availablePeriods:Object.keys(PERIODS),directoryError:directoryError?.message||null};
  }catch(err){
   loading=false;
-  $('tz-revenue-rows').innerHTML='<tr><td colspan="11">Source indisponible : '+safe(err.message)+'. Réessayez plus tard ; aucune valeur fictive ne sera affichée.</td></tr>';
-  $('tz-revenue-status').textContent='Échec de connexion à Bittensor.ai. Les données restent indisponibles, sans remplacement par des zéros.';
-  $('tz-revenue-updated').textContent='API indisponible';
+  $('tz-revenue-rows').innerHTML='<tr><td colspan="11">Sources indisponibles : '+safe(err.message)+'. Réessayez plus tard ; aucune valeur fictive ne sera affichée.</td></tr>';
+  $('tz-revenue-status').textContent='Impossible de charger le répertoire des subnets depuis les sources principale et de secours. Les données restent indisponibles, sans remplacement par des zéros.';
+  $('tz-revenue-updated').textContent='Sources indisponibles';
   window.tzRevenueDiagnostics={phase:'error',connected:false,error:err.message};
  }
 }
