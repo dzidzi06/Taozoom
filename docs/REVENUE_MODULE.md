@@ -184,3 +184,14 @@ Les deux sites de référence publient une méthodologie et des tableaux consult
 - Une réponse périmée ne doit jamais être interprétée comme du temps réel.
 - Si aucun snapshot n'existe, l'application doit conserver l'état indisponible plutôt que fabriquer un zéro.
 - Le snapshot Root Basket central Supabase reste séparé du cache navigateur et du cache CDN.
+
+
+## Résilience des réponses API — secours étendu
+
+- Les réponses API réussies gardent leurs durées de fraîcheur habituelles (de 20 secondes à 4 heures selon la route).
+- Le rafraîchissement en arrière-plan conserve ses fenêtres actuelles ; elles ne sont pas allongées pour ne pas afficher inutilement des données anciennes comme fraîches.
+- Si l'origine répond par une erreur serveur, une panne réseau ou DNS, le CDN peut réutiliser la dernière réponse réussie pendant **7 jours supplémentaires** (`stale-if-error=604800`).
+- Les réponses d'erreur ne sont jamais mises en cache par le proxy (`no-store`). Le secours ne remplace donc pas une donnée valide par un message d'erreur.
+- Le service worker du navigateur conserve séparément les réponses JSON de `/api/data` pendant 7 jours maximum, avec une limite de 100 entrées et 512 Kio par réponse. Cette copie est propre à chaque appareil.
+- Les fenêtres de secours ne garantissent pas qu'une donnée sera disponible si elle n'a jamais été chargée avec succès, si le cache CDN a été évincé, ou si les 7 jours sont dépassés.
+- L'en-tête `X-TaoZoom-Cache` permet d'identifier le secours navigateur ; une valeur de secours ne doit pas être interprétée comme une observation récente.
