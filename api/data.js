@@ -2,7 +2,7 @@ const keyCooldownUntil = new Map();
 module.exports = async function handler(req,res){
  let raw=String((req.query&&req.query.path)||'');
  while(raw.startsWith('/'))raw=raw.slice(1);
- let upstream,authHeaders={accept:'application/json'},cacheHeader='s-maxage=20, stale-while-revalidate=60, stale-if-error=86400',keySlot=0;
+ let upstream,authHeaders={accept:'application/json'},cacheHeader='s-maxage=20, stale-while-revalidate=60, stale-if-error=604800',keySlot=0;
  try{
   if(raw.startsWith('bittensor-ai/')){
    const route=raw.slice('bittensor-ai/'.length);
@@ -22,7 +22,7 @@ module.exports = async function handler(req,res){
    upstream=parsed;
    const includes=parsed.searchParams.get('include')?.split(',')||[];
    const hasBuyback=includes.includes('buyback'),hasEmission=includes.includes('emission');
-   cacheHeader=(isFunds||isRevenue||hasBuyback||hasEmission)?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=86400':'s-maxage=1800, stale-while-revalidate=300, stale-if-error=86400';
+   cacheHeader=(isFunds||isRevenue||hasBuyback||hasEmission)?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':'s-maxage=1800, stale-while-revalidate=300, stale-if-error=604800';
   }else if(raw.startsWith('taoswap/')){
    const route=raw.slice('taoswap/'.length);
    const parsed=new URL('https://api.taoswap.org/'+route);
@@ -38,8 +38,8 @@ module.exports = async function handler(req,res){
    if(isMetricsHistory){for(const key of parsed.searchParams.keys())if(!['date_from','date_to','resolution'].includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}}
    if(isGamma){const netuid=parsed.searchParams.get('netuid'),page=parsed.searchParams.get('page'),size=parsed.searchParams.get('page_size');if(!netuid||!/^\d+$/.test(netuid)||Number(netuid)<1||page&&(!/^\d+$/.test(page)||Number(page)<1)||size&&(!/^\d+$/.test(size)||Number(size)<1||Number(size)>100)){res.status(400).json({error:'Invalid Gamma query parameter'});return;}for(const key of parsed.searchParams.keys())if(!['netuid','page','page_size'].includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}}
    upstream=parsed;
-   if(isGamma||isGammaServices)cacheHeader='s-maxage=14400, stale-while-revalidate=1800, stale-if-error=86400';
-   else if(isMetrics||isMetricsHistory)cacheHeader='s-maxage=60, stale-while-revalidate=300, stale-if-error=86400';
+   if(isGamma||isGammaServices)cacheHeader='s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800';
+   else if(isMetrics||isMetricsHistory)cacheHeader='s-maxage=60, stale-while-revalidate=300, stale-if-error=604800';
   }else{
    const route=raw.startsWith('data/v1/')?raw.slice(8):raw;
    const parsed=new URL('https://api.tao.com/data/v1/'+route);
@@ -53,8 +53,8 @@ module.exports = async function handler(req,res){
    const isBittensor=p.length===4&&p[0]==='bittensor'&&p[1]==='subnets'&&/^\d+$/.test(p[2])&&['trades','trading-volume','economics','conviction','prices'].includes(p[3]);
    if(!isNetwork&&!isSubnet&&!isBittensor){res.status(404).json({error:'Not found'});return;}
    upstream=parsed;
-   // Shared CDN cache: fresh for 60s, stale may be served for up to 4h during origin refresh/outage.
-   cacheHeader=isNetwork?'s-maxage=60, stale-while-revalidate=14400, stale-if-error=86400':isSubnet?'s-maxage=30, stale-while-revalidate=3600, stale-if-error=86400':'s-maxage=60, stale-while-revalidate=14400, stale-if-error=86400';
+   // Shared CDN cache: stale-while-revalidate keeps the 4h refresh window; stale-if-error preserves the last successful response for up to 7 days during origin failures.
+   cacheHeader=isNetwork?'s-maxage=60, stale-while-revalidate=14400, stale-if-error=604800':isSubnet?'s-maxage=30, stale-while-revalidate=3600, stale-if-error=604800':'s-maxage=60, stale-while-revalidate=14400, stale-if-error=604800';
   }
  }catch(e){res.status(400).json({error:'Invalid path'});return;}
  const configuredKeys=[process.env.BITTENSOR_AI_API_KEY,process.env.BITTENSOR_AI_API_KEY_2,process.env.BITTENSOR_AI_API_KEY_3].filter(Boolean);
