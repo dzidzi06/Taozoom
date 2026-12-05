@@ -1,7 +1,8 @@
 /* TaoZoom offline/API resilience cache. Public JSON GET responses only. */
 const CACHE_NAME = 'taozoom-api-fallback-v1';
 const MAX_STALE_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_ENTRIES = 250;
+const MAX_ENTRIES = 100;
+const MAX_RESPONSE_BYTES = 512 * 1024;
 
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting());
