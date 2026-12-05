@@ -441,14 +441,21 @@ function renderTaoswapEmissionSplit(data){
  const ownerNeuronTao=roleAmount('owner');
  const ownerAlphaDay=numericValue(d.owner_emission_per_day);
  const ownerAlphaTao=ownerAlphaDay!==null&&tokenPrice!==null?ownerAlphaDay*tokenPrice:null;
- const ownerShare=fraction(weights.owner??d.owner_emission);
+ const validatorShare=fraction(weights.validator??d.validator_emission);
+ const minerShare=fraction(weights.miner??d.miner_emission);
+ // When the endpoint omits the owner field, derive its protocol share from the
+ // published validator/miner shares. Never invent an owner percentage if either
+ // of those two inputs is missing.
+ const ownerShare=fraction(weights.owner??d.owner_emission) ??
+  (validatorShare!==null&&minerShare!==null&&validatorShare+minerShare<=100.5
+   ? Math.max(0,100-validatorShare-minerShare) : null);
  const subnetDailyTao=typeof selected==='number'?emissionFields(emissionData(selected)).tao:null;
  const ownerShareEstimate=subnetDailyTao!==null&&ownerShare!==null?subnetDailyTao*ownerShare/100:null;
  const ownerTaoDay=ownerDailyTao!==null?ownerDailyTao:(ownerNeuronTao!==null?ownerNeuronTao:(ownerAlphaTao!==null?ownerAlphaTao:ownerShareEstimate));
  const ownerAmountEstimated=ownerDailyTao===null&&ownerNeuronTao===null&&ownerAlphaTao===null&&ownerShareEstimate!==null;
  const main=[
-  {key:'validator',label:'Validators',pct:fraction(weights.validator??d.validator_emission),tao:roleAmount('validator'),cls:'validator'},
-  {key:'miner',label:'Miners',pct:fraction(weights.miner??d.miner_emission),tao:roleAmount('miner'),cls:'miner'},
+  {key:'validator',label:'Validators',pct:validatorShare,tao:roleAmount('validator'),cls:'validator'},
+  {key:'miner',label:'Miners',pct:minerShare,tao:roleAmount('miner'),cls:'miner'},
   {key:'owner',label:'Owner',pct:ownerShare,tao:ownerTaoDay,cls:'owner'}
  ];
  const gamma=Array.isArray(d.gamma_emission_shares)?d.gamma_emission_shares:[];
