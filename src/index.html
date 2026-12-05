@@ -74,7 +74,7 @@
 /* TaoZoom local resilience: keep successful public API responses for offline/API-outage fallback. */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js?v=20261205-offline2', { scope: '/' })
+    navigator.serviceWorker.register('/sw.js?v=20261205-offline3', { scope: '/' })
       .catch(() => { /* API remains available through the normal server cache. */ });
   });
 }
