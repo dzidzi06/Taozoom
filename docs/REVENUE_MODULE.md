@@ -35,7 +35,7 @@ Présenter, subnet par subnet, les éléments économiques observables sans conf
 - Proxy serveur : `src/api/data.js`, route autorisée `/subnets/{netuid}/revenue`.
 - Paramètres autorisés : `from_day` et `to_day`, au format date validé.
 - Historique quotidien récupéré par subnet, puis agrégé localement selon la période sélectionnée.
-- Concurrence des chargements limitée à cinq requêtes simultanées.
+- Concurrence des chargements Gamma limitée à quatre workers, avec un espacement global de 320 ms entre les appels.
 - Cache navigateur : clé `tz-revenue-history-v2`, durée de vie de quatre heures.
 - Cache CDN de la route revenue : `s-maxage=14400`, avec `stale-while-revalidate=1800`.
 - Les clés API restent côté serveur ; aucune clé réelle ne doit être ajoutée au dépôt.
@@ -142,7 +142,7 @@ Les deux sites de référence publient une méthodologie et des tableaux consult
 - Source principale retenue : API publique TaoSwap, sans compte ni clé.
 - Route utilisée : `GET https://api.taoswap.org/v1/gamma/?netuid={netuid}&page_size=100&page={page}`.
 - Les événements sont paginés jusqu'à couvrir 365 jours, jusqu'à épuisement de l'historique, ou jusqu'à la limite de sécurité de 25 pages. Une période dont la couverture n'est pas complète reste indisponible.
-- Cache navigateur : quatre heures ; cinq requêtes simultanées maximum.
+- Cache navigateur : quatre heures ; quatre workers Gamma avec espacement global de 320 ms.
 - `mint`, `mint_with_stake` et `emission_mint` alimentent Gamma créé, avec ventilation du staking et des émissions. `spend` alimente Gamma dépensé.
 - Seuls les événements `mint` ajoutent des TAO payés. Les événements `mint` et `mint_with_stake` comptent l'Alpha brûlé.
 - Un Gamma vaut un dollar à sa création, mais Gamma créé n'est pas assimilé à un paiement en TAO ni à un revenu encaissé par l'équipe. Gamma dépensé mesure l'utilisation des crédits.
@@ -156,5 +156,31 @@ Les deux sites de référence publient une méthodologie et des tableaux consult
 - TaoZoom calls the public `GET /v1/gamma/` endpoint through its own `/api/data` proxy, not directly from the browser.
 - The proxy accepts only `netuid`, `page` and `page_size` (maximum 100), validates the subnet and pagination inputs, and rejects other query parameters.
 - Successful Gamma pages receive a shared CDN cache policy of `s-maxage=14400, stale-while-revalidate=1800` (four hours), in addition to the four-hour browser cache.
-- TaoSwap documents a 300 requests/minute/IP limit for this endpoint. The client limits concurrency to five and stops pagination once the requested 365-day window is covered, the API has no next page, or the safety cap of 25 pages is reached.
+- TaoSwap documents a 300 requests/minute/IP limit for this endpoint. The client uses four workers with a global 320 ms request spacing and stops pagination once the requested 365-day window is covered, the API has no next page, or the safety cap of 25 pages is reached.
 - When the safety cap is reached before the full window is covered, the value remains unavailable rather than displaying a partial total.
+
+
+## Continuité de service — caches de secours
+
+### Cache navigateur (Service Worker)
+
+- Le Service Worker `/sw.js` intercepte uniquement les requêtes GET same-origin vers `/api/data`.
+- Chaque réponse JSON réussie est conservée dans Cache Storage sur l'appareil.
+- En cas d'échec réseau, timeout, HTTP 429 ou erreur serveur (5xx), la dernière réponse sauvegardée est renvoyée si elle existe.
+- La réponse de secours ajoute les en-têtes `X-TaoZoom-Cache: stale-fallback` et `X-TaoZoom-Cache-Age` pour identifier son ancienneté.
+- Les snapshots locaux sont utilisables jusqu'à 7 jours ; les entrées anciennes sont purgées et le cache est plafonné à 250 URL.
+- Le cache local est propre à chaque navigateur/appareil : il ne remplace pas un snapshot central Supabase et ne restaure pas les données après effacement du stockage du navigateur.
+- Les requêtes directes vers d'autres domaines ou fonctions Supabase ne sont pas couvertes par ce Service Worker.
+
+### Cache CDN / Vercel
+
+- Les réponses réussies conservent leurs durées `s-maxage` et `stale-while-revalidate` existantes.
+- Le proxy ajoute `stale-if-error=86400` afin d'autoriser la restitution d'une réponse périmée pendant une panne d'origine, lorsque le cache CDN dispose déjà d'une copie.
+- Les réponses d'erreur ne sont jamais enregistrées comme nouvelles données.
+
+### Limites et comportement des données
+
+- Un cache de secours garantit la continuité d'affichage, pas la fraîcheur des données.
+- Une réponse périmée ne doit jamais être interprétée comme du temps réel.
+- Si aucun snapshot n'existe, l'application doit conserver l'état indisponible plutôt que fabriquer un zéro.
+- Le snapshot Root Basket central Supabase reste séparé du cache navigateur et du cache CDN.
