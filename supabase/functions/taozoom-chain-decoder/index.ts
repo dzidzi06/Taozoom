@@ -4,6 +4,7 @@ import { Metadata, TypeRegistry } from "npm:@polkadot/types@16.5.6";
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const MAX_BLOCKS_PER_RUN = 12;
 const RETENTION_DAYS = 7;
+let activityCursorCache: { value: number | null; expiresAt: number } | null = null;
 
 function category(section: string, method: string) {
   const name = section + "." + method;
@@ -89,20 +90,23 @@ async function validateToken(url: string, key: string, token: string) {
 }
 
 async function readCursor(url: string, key: string): Promise<number | null> {
+  if (activityCursorCache && activityCursorCache.expiresAt > Date.now()) return activityCursorCache.value;
   const q = new URLSearchParams({ select: "block_number", dataset: "eq.chain_activity", order: "block_number.desc", limit: "1" });
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
-    headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(7000),
+    headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(12000),
   });
   if (!response.ok) throw new Error("Activity cursor read HTTP " + response.status);
   const rows = await response.json();
-  return Array.isArray(rows) && rows.length ? Number(rows[0].block_number) : null;
+  const value = Array.isArray(rows) && rows.length ? Number(rows[0].block_number) : null;
+  activityCursorCache = { value, expiresAt: Date.now() + 180_000 };
+  return value;
 }
 
 async function readPending(url: string, key: string, cursor: number | null) {
   const q = new URLSearchParams({ select: "block_number,block_hash,provider_count,providers,payload", dataset: "eq.chain_events", order: "block_number.asc", limit: String(MAX_BLOCKS_PER_RUN) });
   if (cursor !== null) q.set("block_number", "gt." + cursor);
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
-    headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(9000),
+    headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(12000),
   });
   if (!response.ok) throw new Error("Pending raw blocks read HTTP " + response.status);
   const rows = await response.json();
@@ -111,21 +115,21 @@ async function readPending(url: string, key: string, cursor: number | null) {
 
 async function readMetadata(url: string, key: string) {
   const q = new URLSearchParams({
-    select: "payload",
+    select: "spec_version:payload->spec_version,metadata_hex:payload->>metadata_hex",
     dataset: "eq.chain_events",
     "payload->>metadata_hex": "not.is.null",
     order: "block_number.desc",
-    limit: "20",
+    limit: "5",
   });
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
-    headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(9000),
+    headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(12000),
   });
   if (!response.ok) throw new Error("Runtime metadata read HTTP " + response.status);
   const rows = await response.json();
   const map = new Map<number, string>();
   for (const row of Array.isArray(rows) ? rows : []) {
-    const version = Number(row?.payload?.spec_version);
-    const hex = row?.payload?.metadata_hex;
+    const version = Number(row?.spec_version);
+    const hex = row?.metadata_hex;
     if (Number.isInteger(version) && typeof hex === "string" && hex.startsWith("0x") && !map.has(version)) map.set(version, hex);
   }
   return map;
@@ -265,6 +269,8 @@ Deno.serve(async (req: Request) => {
         break;
       }
     }
+
+    if (decodedBlocks.length) activityCursorCache = { value: decodedBlocks[decodedBlocks.length - 1], expiresAt: Date.now() + 180_000 };
 
     const cutoff = new Date(Date.now() - RETENTION_DAYS * 86400_000).toISOString();
     const cleanup = await fetch(url + "/rest/v1/taozoom_chain_snapshots?dataset=eq.chain_activity&captured_at=lt." + encodeURIComponent(cutoff), {
