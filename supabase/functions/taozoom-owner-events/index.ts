@@ -98,6 +98,78 @@ async function readActivityCoverage(baseUrl: string, serviceKey: string) {
     timestampMs: Number(first.body[0]?.payload?.timestamp_ms) || null,
   };
 }
+
+function mapTaoswapLedgerRow(row: any, owner: string) {
+  const kind = String(row.kind || "other");
+  const isIncoming = kind.endsWith("_in");
+  const isOutgoing = kind.endsWith("_out");
+  const action = kind === "alpha_buy" ? "buy"
+    : kind === "alpha_sell" ? "sell"
+    : kind.startsWith("alpha_swap") ? "swap"
+    : kind.startsWith("alpha_move") || kind.startsWith("alpha_transfer") || kind.startsWith("tao_transfer") ? "transfer"
+    : kind === "alpha_reward" ? "emission"
+    : kind;
+  const category = action === "buy" ? "buy" : action === "sell" ? "sell"
+    : action === "transfer" ? "transfer" : action === "swap" ? "swap" : kind;
+  const alphaRao = row.alpha_rao ?? null;
+  const taoRao = row.tao_rao ?? null;
+  const tao = taoRao === null ? null : Number(taoRao) / 1_000_000_000;
+  return {
+    event_id: String(row.block ?? "") + "-" + String(row.event_idx ?? "") + "-" + kind,
+    block_number: row.block ?? null,
+    extrinsic_index: row.extrinsic_idx ?? null,
+    event_index: row.event_idx ?? null,
+    timestamp: row.timestamp ?? null,
+    action,
+    category,
+    direction: action === "buy" || action === "sell" ? action
+      : isIncoming ? "incoming" : isOutgoing ? "outgoing" : action,
+    owner_role: isIncoming ? "destination" : isOutgoing ? "source" : "signer",
+    wallet: owner,
+    counterparty: row.counterparty ?? null,
+    hotkey: row.hotkey ?? null,
+    validator: row.hotkey ?? null,
+    alpha_amount_rao: alphaRao,
+    tao_amount_rao: taoRao,
+    value_tao: tao,
+    price_per_asset_tao: row.unit_price_rao == null ? null : Number(row.unit_price_rao) / 1_000_000_000,
+    chain_fee_rao: null,
+    hash: row.extrinsic_idx == null ? null : String(row.block) + "-" + String(row.extrinsic_idx),
+    netuid: row.netuid ?? null,
+    signer: owner,
+    method: kind,
+    source_kind: kind,
+  };
+}
+async function fetchTaoswapLedger(owner: string, netuid: number, requestedLimit: number, cursor: string | null, start: string | null, end: string | null) {
+  const match = cursor?.match(/^taoswap-page:(\\d+)$/);
+  const page = match ? Math.max(1, Number(match[1])) : 1;
+  const ledgerUrl = new URL("https://api.taoswap.org/v1/account-ledger/");
+  ledgerUrl.searchParams.set("account", owner);
+  ledgerUrl.searchParams.set("netuid", String(netuid));
+  ledgerUrl.searchParams.set("include_rewards", "true");
+  ledgerUrl.searchParams.set("page", String(page));
+  ledgerUrl.searchParams.set("page_size", String(Math.max(1, Math.min(100, requestedLimit))));
+  ledgerUrl.searchParams.set("success", "true");
+  const upstream = await fetchJson(ledgerUrl.toString(), { headers: { Accept: "application/json" } }, 10000);
+  const payload: any = upstream.body;
+  if (!upstream.response.ok || !payload || !Array.isArray(payload.results)) {
+    return { ok: false, status: upstream.response.status, events: [], nextCursor: null, error: payload?.message ?? payload?.detail ?? null };
+  }
+  const startMs = parseTime(start);
+  const endMs = parseTime(end);
+  const events = payload.results
+    .filter((row: any) => row.netuid === netuid || row.dest_netuid === netuid)
+    .map((row: any) => mapTaoswapLedgerRow(row, owner))
+    .filter((event: any) => {
+      const time = parseTime(event.timestamp);
+      return (startMs === null || (time !== null && time >= startMs))
+        && (endMs === null || (time !== null && time <= endMs));
+    });
+  const nextCursor = payload.pagination?.has_next ? "taoswap-page:" + (page + 1) : null;
+  return { ok: true, events, nextCursor, page, totalPages: payload.pagination?.total_pages ?? null };
+}
+
 function parseTime(value: string | null) {
   if (!value) return null;
   const numeric = Number(value);
@@ -251,8 +323,8 @@ Deno.serve(async (req: Request) => {
       }, { status: 503, headers: cors });
     }
 
-    const rawTrades = Array.isArray(payload._embedded?.trades) ? payload._embedded.trades : [];
-    const events = rawTrades.map((trade: any) => {
+    const rawTrades = Array.isArray(payload?._embedded?.trades) ? payload._embedded.trades : [];
+    let events = rawTrades.map((trade: any) => {
       const action = String(trade.action ?? trade.type ?? "unknown").toLowerCase();
       const isSource = trade.wallet === owner;
       const isDestination = trade.counterparty === owner;
@@ -283,6 +355,36 @@ Deno.serve(async (req: Request) => {
         hash: trade.hash ?? null,
       };
     });
+    let nextCursor = payload?.pagination?.next_cursor ?? null;
+    let activitySource = "TAO Data API · canonical subnet stake activity";
+    let sourceMeta: any = payload?.freshness ?? null;
+
+    // Plan B: Taoswap's complete account ledger. Use it when the primary trade
+    // history is unavailable or empty; the Subtensor owner identity remains authoritative.
+    if (!upstream.response.ok || !payload || payload.error || events.length === 0) {
+      const fallbackCursor = cursor?.startsWith("taoswap-page:") ? cursor : null;
+      const fallback = await fetchTaoswapLedger(
+        owner, netuid, requestedLimit, fallbackCursor,
+        url.searchParams.get("start"), url.searchParams.get("end"),
+      );
+      if (fallback.ok) {
+        events = fallback.events;
+        nextCursor = fallback.nextCursor;
+        activitySource = "Taoswap account ledger · fallback";
+        sourceMeta = { page: fallback.page, totalPages: fallback.totalPages };
+      } else if (!upstream.response.ok || !payload || payload.error) {
+        return Response.json({
+          ok: false, netuid, status: "trades_source_unavailable", owner,
+          upstreamStatus: upstream.response.status,
+          taoswapStatus: fallback.status,
+          upstreamErrorCode: payload?.error?.code ?? null,
+          upstreamMessage: payload?.error?.message ?? null,
+          events: null, eventCount: null, counts: null, ownerHistory,
+          ownerSource: "Subtensor chain runtime · dynamic_info",
+          message: "Owner confirmé on-chain, mais les deux historiques d’activité sont temporairement indisponibles.",
+        }, { status: 503, headers: cors });
+      }
+    }
 
     const counts = { buy: 0, sell: 0, transfer_in: 0, transfer_out: 0, other: 0 };
     for (const event of events) {
@@ -293,7 +395,6 @@ Deno.serve(async (req: Request) => {
       else counts.other++;
     }
 
-    const nextCursor = payload.pagination?.next_cursor ?? null;
     return Response.json({
       ok: true, netuid, status: "measured", owner,
       ownerSource: "Subtensor chain runtime · dynamic_info",
@@ -308,8 +409,8 @@ Deno.serve(async (req: Request) => {
       nextCursor,
       hasMore: Boolean(nextCursor),
       limit: payload.pagination?.limit ?? requestedLimit,
-      source: "TAO Data API · canonical subnet stake activity",
-      sourceMeta: payload.freshness ?? null,
+      source: activitySource,
+      sourceMeta,
       generatedAt: new Date().toISOString(),
     }, { headers: { ...cors, "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=120" } });
   } catch (error) {
