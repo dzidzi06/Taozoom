@@ -181,32 +181,37 @@ async function load(){
   if($('count'))$('count').textContent='Mise à jour…';
   const previousCount=all.length;
   try{
-    const results=await Promise.allSettled([get('/subnets/latest'),get('/subnet-pools/latest'),get('/tao/price/latest'),get('/subnet-emissions/latest')]);
+    let chain=null;try{chain=await readChainSnapshotData()}catch(error){console.warn('Direct Subtensor snapshots unavailable',error)}
+    const chainUsdPayload=chain?.taoUsd?.payload||null,chainUsd=Number(chainUsdPayload?.accepted_price_usd);
+    const chainUsdFresh=!!chainUsdPayload?.fresh&&Number.isFinite(chainUsd)&&chainUsd>0;
+    const results=await Promise.allSettled([get('/subnets/latest'),get('/subnet-pools/latest'),chainUsdFresh?Promise.resolve(null):get('/tao/price/latest'),get('/subnet-emissions/latest')]);
     const val=i=>results[i].status==='fulfilled'?results[i].value:null;
     const sr=val(0),pr=val(1),tr=val(2),er=val(3);
     if(sr){const next=embedded(sr).map(normSub).filter(x=>Number.isFinite(x.netuid));if(next.length)all=next.filter(x=>Number.isInteger(x.netuid)&&x.netuid>=1)}
     if(pr){const next=embedded(pr);if(next.length)pools=next}
     if(er)emissions=embedded(er);
     try{
-      const chain=await readChainSnapshotData();
-      if(chain.priceMap.size){
+      if(chain?.priceMap?.size){
         all.forEach(x=>{const direct=chain.priceMap.get(x.netuid);if(Number.isFinite(direct)&&direct>0)x.price=direct});
       }
-      const directPools=chainPoolRows(chain);
+      const directPools=chain?chainPoolRows(chain):[];
       if(directPools.length){
         const merged=new Map(pools.map(p=>[normPool(p),p]));
         directPools.forEach(p=>merged.set(p.netuid,{...(merged.get(p.netuid)||{}),...p}));
         pools=[...merged.values()];
       }
-      if(!all.length&&chain.dynamic.size>=100)all=chainSubnetRows(chain).map(normSub).filter(x=>x.netuid>=1);
+      if(!all.length&&chain?.dynamic?.size>=100)all=chainSubnetRows(chain).map(normSub).filter(x=>x.netuid>=1);
     }catch(error){console.warn('Direct Subtensor snapshots unavailable',error)}
     if(!all.length)throw new Error('Données réseau non disponibles');
-    if(tr){const usd=Number(pick(tr,['price_usd','price','usd_price']));if(Number.isFinite(usd)&&usd>0)$('taoprice').textContent=money(usd)}
+    if(chainUsd>0&&Number.isFinite(chainUsd)){
+      $('taoprice').textContent=money(chainUsd)+(chainUsdFresh?'':'*');
+      $('taoprice').title='Prix oracle TAO/USD lu sur la blockchain · bloc '+(chainUsdPayload.fed_at_block??'—')+(chainUsdFresh?'':' · valeur ancienne de '+chainUsdPayload.age_blocks+' blocs');
+    }else if(tr){const usd=Number(pick(tr,['price_usd','price','usd_price']));if(Number.isFinite(usd)&&usd>0)$('taoprice').textContent=money(usd)}
     const pm=new Map(pools.map(p=>[normPool(p),p]));
     all.forEach(x=>{const p=pm.get(x.netuid)||{};for(const [k,keys] of [['change24',['price_change_percent_24h']],['change7',['price_change_percent_1w']],['change30',['price_change_percent_30d']]]){const z=pick(p,keys);if(z!==null)x[k]=Number(z)}});
     $('subcount').textContent=all.length||'—';await loadVolumes();render();lastSuccessfulLoad=Date.now();
     const failed=results.filter(x=>x.status==='rejected').length;
-    const stale=apiStaleCount>0||failed>0||!sr||!pr||!tr;
+    const stale=apiStaleCount>0||failed>0||!sr||!pr||(!tr&&!chainUsdFresh);
     const ageLabel=apiStaleAgeMs<3600000?Math.max(1,Math.round(apiStaleAgeMs/60000))+' min':Math.round(apiStaleAgeMs/3600000)+' h';$('updated').textContent=(stale?' · CACHE '+ageLabel:' · '+new Date().toLocaleTimeString('fr-FR'));
     const status=document.querySelector('header .status');if(status){status.style.color=stale?'#e7b45b':'var(--green)';status.firstChild.textContent=stale?'● MODE SECOURS ':'● LIVE DATA '}
     if(failed&&previousCount===0)$('count').textContent='Données partielles · nouvelle tentative automatique';
