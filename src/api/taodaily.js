@@ -145,7 +145,7 @@ module.exports = async function handler(req, res) {
         const excerpt = clean(post.excerpt?.rendered || post.excerpt || "");
         const content = clean(post.content?.rendered || post.content || "");
         const searchable = (title + " " + excerpt + " " + content).toLowerCase();
-        const numericTerm = term.match(/^(?:SN|subnet\\s+)(\\d{1,3})$/i);
+        const numericTerm = term.match(/^(?:SN|subnet\s+)(\d{1,3})$/i);
         let matches = false;
         if (numericTerm) {
           const id = Number(numericTerm[1]);
