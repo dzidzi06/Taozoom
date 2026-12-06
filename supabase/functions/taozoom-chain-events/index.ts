@@ -95,6 +95,28 @@ async function readCursor(url: string, serviceKey: string): Promise<number | nul
   const rows = await response.json();
   return Array.isArray(rows) && rows.length ? Number(rows[0].block_number) : null;
 }
+async function readKnownMetadataVersions(url: string, serviceKey: string): Promise<Set<number>> {
+  const query = new URLSearchParams({
+    select: "payload",
+    dataset: "eq.chain_events",
+    order: "block_number.desc",
+    limit: "500",
+  });
+  const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + query, {
+    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!response.ok) throw new Error("Metadata version lookup HTTP " + response.status);
+  const rows = await response.json();
+  const versions = new Set<number>();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const version = Number(row?.payload?.spec_version);
+    if (Number.isInteger(version) && typeof row?.payload?.metadata_hex === "string" && row.payload.metadata_hex.startsWith("0x")) {
+      versions.add(version);
+    }
+  }
+  return versions;
+}
 async function saveBlock(url: string, serviceKey: string, row: any) {
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?on_conflict=dataset,netuid,block_hash", {
     method: "POST",
@@ -143,6 +165,7 @@ Deno.serve(async (req: Request) => {
     if (liveHeads.length < 2) throw new Error("Fewer than two finalized RPC heads available");
     const targetHead = Math.min(...liveHeads.map((item: any) => item.height));
     const cursor = await readCursor(supabaseUrl, serviceKey);
+    const knownMetadataVersions = await readKnownMetadataVersions(supabaseUrl, serviceKey);
     const start = cursor === null ? Math.max(1, targetHead - MAX_BLOCKS_PER_RUN + 1) : cursor + 1;
     const end = Math.min(targetHead, start + MAX_BLOCKS_PER_RUN - 1);
     if (start > end) {
@@ -205,6 +228,25 @@ Deno.serve(async (req: Request) => {
         }))));
         break;
       }
+      let metadataHex: string | null = null;
+      let metadataProviders: string[] = [];
+      if (!knownMetadataVersions.has(winner.value.spec_version)) {
+        const metadataReads = await Promise.all(PROVIDERS.map(async (provider) => {
+          try {
+            const value = await rpc(provider, "state_getMetadata", [blockHash]);
+            if (typeof value !== "string" || !/^0x[0-9a-f]+$/i.test(value)) throw new Error("Invalid metadata response");
+            return { provider: provider.name, value: value.toLowerCase(), key: value.toLowerCase() };
+          } catch {
+            return null;
+          }
+        }));
+        const metadataWinner = majority(metadataReads.filter(Boolean) as any[]);
+        if (metadataWinner && metadataWinner.providers.length >= 2) {
+          metadataHex = metadataWinner.value;
+          metadataProviders = metadataWinner.providers;
+          knownMetadataVersions.add(winner.value.spec_version);
+        }
+      }
       await saveBlock(supabaseUrl, serviceKey, {
         dataset: "chain_events",
         netuid: -1,
@@ -220,7 +262,9 @@ Deno.serve(async (req: Request) => {
           timestamp_hex: winner.value.timestamp_hex,
           events_hex: winner.value.events,
           extrinsics_hex: winner.value.extrinsics,
-          event_encoding: "SCALE System.Events; decode with metadata for spec_version",
+          metadata_hex: metadataHex,
+          metadata_providers: metadataProviders,
+          event_encoding: "SCALE System.Events; decode with metadata_hex for spec_version",
         },
       });
       saved.push(height);
