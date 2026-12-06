@@ -95,39 +95,33 @@ module.exports = async function handler(req, res) {
   };
 
 
-  const translateToFrench = async (value) => {
-    const text = String(value || "").trim();
-    if (!text || /[àâçéèêëîïôùûüÿœæ]/i.test(text)) return text;
+  // Traduction limitée au titre : évite les appels longs sur les extraits.
+  const translateTitleToFrench = async (value) => {
+    const title = String(value || "").trim();
+    if (!title) return "";
     try {
-      const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t&q=" + encodeURIComponent(text.slice(0, 3200));
-      const response = await fetch(url, { signal: AbortSignal.timeout(2200) });
+      const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t&q=" + encodeURIComponent(title.slice(0, 500));
+      const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
       if (!response.ok) return "";
       const data = await response.json();
-      return Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("").trim() : "";
+      const translated = Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("").trim() : "";
+      return translated && translated.length > 1 ? translated : "";
     } catch (_) { return ""; }
   };
-  const enrichFrenchAndRelevance = async (items) => {
+  const enrichFrenchTitles = async (items) => {
     const queue = items.slice(0, 12);
     let cursor = 0;
-    await Promise.all(Array.from({length: 12}, async () => {
+    await Promise.all(Array.from({length: 4}, async () => {
       while (cursor < queue.length) {
         const item = queue[cursor++];
-        const original = [item.title, item.excerpt].filter(Boolean).join("\n\n");
-        const translated = await translateToFrench(original);
-        if (translated) {
-          const parts = translated.split(/\n\s*\n/);
-          item.titleFr = parts[0] || item.title;
-          item.excerptFr = parts.slice(1).join("\n\n") || item.excerpt;
-          item.translationStatus = "fr";
-        } else {
-          item.titleFr = item.title;
-          item.excerptFr = item.excerpt;
-          item.translationStatus = "original";
-        }
+        const translated = await translateTitleToFrench(item.title);
+        item.titleFr = translated || item.title;
+        item.translationStatus = translated ? "fr" : "original";
       }
     }));
     for (const item of items.slice(12)) {
-      item.titleFr = item.title; item.excerptFr = item.excerpt; item.translationStatus = "original";
+      item.titleFr = item.title;
+      item.translationStatus = "original";
     }
   };
   const classifyRelevance = (item) => {
@@ -221,7 +215,7 @@ module.exports = async function handler(req, res) {
       }
     }
     const result = [...unique.values()].sort((a,b) => (Date.parse(b.date)||0) - (Date.parse(a.date)||0)).slice(0,100);
-    await enrichFrenchAndRelevance(result);
+    await enrichFrenchTitles(result);
     for (const item of result) item.relevance = classifyRelevance(item);
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=3600, stale-if-error=604800");

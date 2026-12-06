@@ -52,7 +52,7 @@ const render = async () => {
     section = document.createElement("section");
     section.className = "tz-realizations-source-search";
     section.dataset.tzRssSubnet = String(id);
-    section.innerHTML = '<div class="tz-realizations-intro"><strong>Actualités du subnet · SN' + id + '</strong><br>Recherche automatique par numéro et nom du projet. Les informations sont traduites en français lorsque possible. Une annonce ne prouve pas à elle seule une livraison terminée ni un revenu encaissé.</div><div class="tz-realizations-list" data-tz-rss-items><div class="tz-realizations-empty">Recherche des publications…</div></div><div class="tz-realizations-foot"><a href="https://taodaily.io/?s=SN' + id + '" target="_blank" rel="noopener noreferrer">Élargir la recherche ↗</a></div>';
+    section.innerHTML = '<div class="tz-realizations-intro"><strong>Actualités du subnet · SN' + id + '</strong><br>Recherche automatique par numéro et nom du projet. Seuls les titres sont traduits en français lorsque possible. Les résumés restent dans leur langue d’origine.</div><div class="tz-realizations-list" data-tz-rss-items><div class="tz-realizations-empty">Recherche des publications…</div></div><div class="tz-realizations-foot"><a href="https://taodaily.io/?s=SN' + id + '" target="_blank" rel="noopener noreferrer">Élargir la recherche ↗</a></div>';
     host.appendChild(section);
   }
   const list = section.querySelector("[data-tz-rss-items]");
@@ -66,10 +66,10 @@ const render = async () => {
       list.innerHTML = '<div class="tz-realizations-empty">Aucune publication n’a été retrouvée pour SN' + id + ' dans les recherches automatiques actuelles. Cela ne signifie pas que le subnet est inactif. <a href="https://taodaily.io/?s=SN' + id + '" target="_blank" rel="noopener noreferrer">Lancer une recherche complémentaire ↗</a></div>';
     } else {
       list.innerHTML = items.slice(0,12).map(item =>
-        '<article class="tz-realization-card"><div class="tz-realization-head"><h4>' + esc(item.translationStatus === 'original' ? 'Publication en anglais — traduction française indisponible' : (item.titleFr || item.title)) + '</h4><span class="tz-realization-status reported">Publication détectée</span></div><div class="small">' + esc(formatDate(item.date)) + '</div>' +
+        '<article class="tz-realization-card"><div class="tz-realization-head"><h4>' + esc(item.titleFr || item.title) + '</h4><span class="tz-realization-status reported">Publication détectée</span></div><div class="small">' + esc(formatDate(item.date)) + '</div>' +
         (item.relevance ? '<div class="tz-relevance-badge ' + esc(item.relevance.level) + '" title="' + esc(item.relevance.reason) + '"><i></i>' + esc(item.relevance.label) + '</div>' : '') +
-        (item.translationStatus === "original" ? '<p class="tz-translation-note">Le contenu original n’est pas affiché afin de conserver une lecture entièrement en français. Consultez la publication source si nécessaire.</p>' : '') +
-        (item.translationStatus !== "original" && (item.excerptFr || item.excerpt) ? '<p>' + esc(item.excerptFr || item.excerpt) + '</p>' : '') +
+        (item.translationStatus === "original" ? '<p class="tz-translation-note">Titre original — traduction momentanément indisponible</p>' : '') +
+        (item.excerpt ? '<p>' + esc(item.excerpt) + '</p>' : '') +
         '<div class="tz-realization-foot"><span>Veille éditoriale</span><a href="' + esc(item.link) + '" target="_blank" rel="noopener noreferrer">Lire la publication ↗</a></div></article>'
       ).join("");
     }
