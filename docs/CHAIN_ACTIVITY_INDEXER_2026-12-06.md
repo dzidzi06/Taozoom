@@ -59,3 +59,6 @@ These are functional tests over recent blocks, not proof of uninterrupted 24/7 o
 ## Next implementation step
 
 Continue replacing remaining provider-dependent market and off-chain metrics, then add verified owner, subnet, burn, and 24h/7d aggregates to the UI only after the history has accumulated and been checked.
+
+- GitHub Actions validation passed after the owner endpoint switch: the dedicated Deno workflow type-checked the raw collector, metadata decoder, and on-chain owner endpoint; the existing health/UI workflow also passed JavaScript syntax, collector checks, and owner-lock tests.
+- The owner-event SQL query was tested against a known SN51 stake-removal event and its matching TAO transfer. Compound block/event pagination was also tested and returned the next event from the same block without skipping it.
