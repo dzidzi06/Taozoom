@@ -11,7 +11,8 @@ function category(section: string, method: string) {
   if (name === "transactionPayment.TransactionFeePaid") return "transaction_fee";
   if (section === "swap") return "swap";
   if (section !== "subtensorModule") return "other";
-  if (["StakeAdded", "AutoStakeAdded"].includes(method)) return "stake_buy";
+  if (method === "StakeAdded") return "stake_buy";
+  if (method === "AutoStakeAdded") return "emission_auto_stake";
   if (method === "StakeRemoved") return "stake_sell";
   if (method === "GammaSpent") return "gamma_spend";
   if (/Basket/.test(method)) return "root_basket";
@@ -212,6 +213,10 @@ Deno.serve(async (req: Request) => {
           });
           const extIndex = phaseExtrinsicIndex(record.phase);
           const ext = extIndex !== null ? extrinsics[extIndex] : null;
+          if (section === "subtensorModule" && ["StakeAdded", "StakeRemoved"].includes(method)) {
+            args.coldkey = argsList[0] ?? null;
+            args.hotkey = argsList[1] ?? null;
+          }
           const kind = category(section, method);
           counts[kind] = (counts[kind] || 0) + 1;
           events.push({
