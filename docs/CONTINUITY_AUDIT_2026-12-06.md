@@ -103,3 +103,10 @@ Pas encore terminé :
 5. N'effectuer aucune promotion Production sans validation explicite.
 
 Aucun jeton collector, secret Supabase ou clé de service n'est inclus dans ce rapport.
+
+
+## Addendum — direct chain activity indexing (2026-12-06)
+
+The follow-on raw event collector and metadata-aware decoder are now deployed in Supabase and committed on `health-candidate`. See [CHAIN_ACTIVITY_INDEXER_2026-12-06.md](./CHAIN_ACTIVITY_INDEXER_2026-12-06.md) for the architecture, validation results, retention, and remaining dependencies.
+
+Important: `taozoom-owner-events` still calls metagraph.sh and TAO Data API. The new chain activity is not yet wired into owner history or the public UI. Public Vercel has not been redeployed; production `main` remains untouched. Public RPC operators remain an infrastructure dependency until a self-hosted Subtensor node is authorized and provisioned.
