@@ -8,7 +8,7 @@ Production : non promue ; la branche `main` reste inchangée.
 ## 1. Sauvegarde GitHub et CI
 
 - Dépôt : `dzidzi06/Taozoom`.
-- `health-candidate` est à 509 commits devant `main`, sans retard.
+- `health-candidate` est à 510 commits devant `main`, sans retard.
 - Le workflow `.github/workflows/taozoom-health-ui-check.yml` contrôle tous les scripts JS du frontend et des routes API, le service worker, les types du collecteur santé et du nouvel indexeur Subtensor, ainsi que les tests Owner Lock.
 - Le run GitHub Actions #766 (commit `ef4a3a2a1dcc0fe72d61810d4d93525e3716cd61`) a réussi : syntaxe de tous les scripts, type-check du collecteur Subtensor et tests Owner Lock.
 - Ne pas promouvoir `main` sans validation visuelle et autorisation explicite.
