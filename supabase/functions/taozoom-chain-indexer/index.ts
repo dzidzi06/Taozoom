@@ -571,7 +571,7 @@ Deno.serve(async (req: Request) => {
         }
         saved.push({ dataset: "root_baskets", validators: baskets.validator_count, subnets: baskets.subnet_aggregates.length, alpha_positions: alpha_positions.length, providers: basketWinner.providers });
       } catch (error) { errors.push("root_baskets decode: " + String(error).slice(0, 180)); }
-    } else errors.push("root_baskets: no 2-of-3 RPC agreement");
+    } else errors.push("root_baskets: no 2-of-3 RPC agreement: " + JSON.stringify(basketResults.map((r: any) => ({ provider: r.provider, ok: r.ok, error: r.error || null, baskets_len: r.basketsHex?.length || 0, nav_len: r.totalNavHex?.length || 0, baskets_prefix: r.basketsHex?.slice(0, 40) || null, nav_prefix: r.totalNavHex?.slice(0, 40) || null }))));
 
     stage = "select subnet batch";
     const allNetuids = priceResult.rows.map((r: any) => r.netuid).filter((n: number) => n > 0);
