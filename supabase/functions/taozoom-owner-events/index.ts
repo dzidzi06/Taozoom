@@ -249,8 +249,8 @@ Deno.serve(async (req: Request) => {
 
     const url = new URL(req.url);
     const raw = url.searchParams.get("netuid");
-    if (raw === null || !/^\d{1,3}$/.test(raw) || Number(raw) < 1 || Number(raw) > 128) {
-      return Response.json({ error: "netuid must be between 1 and 128" }, { status: 400, headers: cors });
+    if (raw === null || !/^\d{1,3}$/.test(raw) || Number(raw) < 1 || Number(raw) > 255) {
+      return Response.json({ error: "netuid must be between 1 and 255" }, { status: 400, headers: cors });
     }
     const netuid = Number(raw);
     const requestedLimit = Number(url.searchParams.get("limit") ?? "100");
@@ -310,19 +310,6 @@ Deno.serve(async (req: Request) => {
       headers: { Accept: "application/hal+json, application/json" },
     }, 10000);
     const payload: any = upstream.body;
-    if (!upstream.response.ok || !payload || payload.error) {
-      return Response.json({
-        ok: false, netuid, status: "trades_source_unavailable", owner,
-        upstreamStatus: upstream.response.status,
-        upstreamErrorCode: payload?.error?.code ?? null,
-        upstreamMessage: payload?.error?.message ?? null,
-        events: null, eventCount: null, counts: null, ownerHistory,
-        ownerSource: "Subtensor chain runtime · dynamic_info",
-        source: "TAO Data API",
-        message: "Owner confirmé on-chain, mais l’historique des opérations est temporairement indisponible.",
-      }, { status: 503, headers: cors });
-    }
-
     const rawTrades = Array.isArray(payload?._embedded?.trades) ? payload._embedded.trades : [];
     let events = rawTrades.map((trade: any) => {
       const action = String(trade.action ?? trade.type ?? "unknown").toLowerCase();
@@ -408,7 +395,7 @@ Deno.serve(async (req: Request) => {
       coverageComplete: true,
       nextCursor,
       hasMore: Boolean(nextCursor),
-      limit: payload.pagination?.limit ?? requestedLimit,
+      limit: payload?.pagination?.limit ?? requestedLimit,
       source: activitySource,
       sourceMeta,
       generatedAt: new Date().toISOString(),
