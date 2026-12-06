@@ -319,9 +319,10 @@ function marketActivityFallback(id,period){
   const sell=v.sell??activityValue(raw,['sell_volume_24h_tao_rao','sell_volume_24h_tao']);
   return {buy,sell,total:buy!==null&&sell!==null?buy+sell:(v.total??activityValue(raw,['volume_24h_tao_rao','volume_24h_tao'])),buys:null,sells:null,buyers:null,sellers:null,traders:null};
  }
- const buy=activityValue(raw,['buy_volume_7d_tao_rao','buy_volume_7d_tao']);
- const sell=activityValue(raw,['sell_volume_7d_tao_rao','sell_volume_7d_tao']);
- return {buy,sell,total:buy!==null&&sell!==null?buy+sell:activityValue(raw,['volume_7d_tao_rao','volume_7d_tao','volume_7d']),buys:null,sells:null,buyers:null,sellers:null,traders:null};
+ const suffix=period==='30d'?'30d':'7d';
+ const buy=activityValue(raw,['buy_volume_'+suffix+'_tao_rao','buy_volume_'+suffix+'_tao']);
+ const sell=activityValue(raw,['sell_volume_'+suffix+'_tao_rao','sell_volume_'+suffix+'_tao']);
+ return {buy,sell,total:buy!==null&&sell!==null?buy+sell:activityValue(raw,['volume_'+suffix+'_tao_rao','volume_'+suffix+'_tao','volume_'+suffix]),buys:null,sells:null,buyers:null,sellers:null,traders:null};
 }
 async function loadMarketActivity(id,period){
  const box=$('marketactivity');if(!box)return;
@@ -329,8 +330,9 @@ async function loadMarketActivity(id,period){
  const key=id+'|'+period,cached=marketActivityCache.get(key);
  if(cached&&Date.now()-cached.at<120000){renderMarketActivity(cached.data,period);return}
  box.innerHTML='<div class="bubble-empty">Chargement des volumes…</div>';
- const end=new Date(),start=new Date(end.getTime()-(period==='24h'?86400000:7*86400000));
- const resolution=period==='24h'?'1h':'6h';
+ const end=new Date(),days=period==='24h'?1:period==='30d'?30:7,start=new Date(end.getTime()-days*86400000);
+ // L’API accepte uniquement les résolutions 1h et 1d (pas 6h).
+ const resolution=period==='24h'?'1h':'1d';
  const params=new URLSearchParams({start:start.toISOString(),end:end.toISOString(),resolution});
  try{
   const raw=await get('/bittensor/subnets/'+id+'/trading-volume?'+params.toString());
@@ -371,7 +373,7 @@ function renderMarketActivity(data,period){
  if(buyers!==null)cards.push(['Acheteurs uniques',fmt(buyers,0)]);
  if(sellers!==null)cards.push(['Vendeurs uniques',fmt(sellers,0)]);
  if(traders!==null)cards.push(['Traders uniques',fmt(traders,0)]);
- const periodLabel=period==='24h'?'24 dernières heures':'7 derniers jours';
+ const periodLabel=period==='24h'?'24 dernières heures':period==='30d'?'30 derniers jours':'7 derniers jours';
  if(!bars&&!cards.length){$('marketactivity').innerHTML='<div class="bubble-empty">Volume non communiqué pour cette période. Les données ne sont pas estimées ni remplacées par zéro.</div>';return}
  $('marketactivity').innerHTML=(bars?'<div class="market-comparisons">'+bars+'</div>':'')+(cards.length?'<div class="market-activity-grid">'+cards.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('')+'</div>':'')+'<div class="small market-source">'+periodLabel+' · Achats et ventes séparés uniquement lorsque les deux mesures sont disponibles.</div>';
 }
