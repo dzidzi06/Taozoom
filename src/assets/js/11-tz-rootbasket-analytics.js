@@ -1,12 +1,11 @@
 (()=>{
  const $=id=>document.getElementById(id),body=$('tz-rb-rows'),status=$('tz-rb-status');
  if(!body||!status)return;
- const endpoint='/api/data?path=',cacheKey='tz-root-basket-btai-v1',ttl=4*60*60*1000,requestGap=2200;
- let lastRequestAt=0;
+ const cacheKey='tz-root-basket-chain-v1';
  const fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const setText=(id,v)=>{const e=$(id);if(e)e.textContent=v};
- let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,failed=0,loaded=0,totalSubnets=131,quotaBlocked=false,historyBySubnet=new Map(),validatorFlowBySubnet=new Map(),historyLoading=false;
+ let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,totalSubnets=134,historyBySubnet=new Map(),validatorFlowBySubnet=new Map(),historyLoading=false;
  const readCache=()=>{try{return JSON.parse(localStorage.getItem(cacheKey)||'{}')}catch{return {}}};
  const writeCache=v=>{try{localStorage.setItem(cacheKey,JSON.stringify(v))}catch{}};
  let cache=readCache();
@@ -14,24 +13,7 @@
  rows=Object.keys(cache).map(id=>cachedRow(Number(id))).filter(Boolean);render();
  if(rows.length)status.textContent='Mode cache : '+rows.length+'/131 subnets affichés immédiatement · vérification de la source en cours…';
  for(const [id,x] of Object.entries(cache)){if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};}
- async function getRootFunds(netuid){const url='https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-root-cache?netuid='+encodeURIComponent(netuid);const response=await fetch(url,{headers:{Accept:'application/json'},cache:'no-store'});const payload=await response.json().catch(()=>({}));if(!response.ok){const e=Error(payload.detail||payload.error||('HTTP '+response.status));e.apiCode=response.status===429?'RATE_LIMITED':'';throw e;}return payload;}
- async function get(path){
-  const elapsed=Date.now()-lastRequestAt;
-  if(lastRequestAt&&elapsed<requestGap)await wait(requestGap-elapsed);
-  lastRequestAt=Date.now();
-  const r=await fetch(endpoint+encodeURIComponent('bittensor-ai/'+path),{headers:{Accept:'application/json'},cache:'default'});
-  const j=await r.json().catch(()=>({}));
-  if(!r.ok){const e=Error(j.detail||j.title||j.error||j.code||('HTTP '+r.status));e.apiCode=j.code||(r.status===429?'RATE_LIMITED':'');const reset=Number(r.headers.get('x-ratelimit-reset')||0);e.retryAfter=Number(j.retry_after_s||r.headers.get('retry-after')||0)||(reset>Date.now()/1000?reset-Date.now()/1000:0);throw e;}
-  if(j&&j.error)throw Error(j.error);return j;
- }
- function cachedRow(id){const x=cache[id];if(!x)return null;if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};if(x.row)return {...x.row,savedAt:x.savedAt||0};if(x.data)return normalize(id,x.data,x.savedAt||0);return null}
- function normalize(id,payload,savedAt){
-  const data=payload.data||[],meta=payload.meta||{},funds=Array.isArray(data)?data:[];
-  const capitalRaw=meta.totals?.realizable_tao_rao;
-  const capital=capitalRaw==null?funds.reduce((s,f)=>s+Number(f.realizable_tao_rao||0),0)/1e9:Number(capitalRaw)/1e9;
-  const anchor=funds.reduce((m,f)=>Math.max(m,Number(f.anchor_height||0)),0);
-  return {netuid:Number(id),name:names.get(Number(id))||'Subnet',capital,funds:funds.filter(f=>Number(f.realizable_tao_rao||0)>0).length,validators:funds.filter(f=>f.hotkey).length,hotkeys:funds.map(f=>f.hotkey).filter(Boolean),anchor,savedAt};
- }
+ function cachedRow(id){const x=cache[id];if(!x)return null;if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};return x.row?{...x.row,savedAt:x.savedAt||0}:null}
  function render(){
   const total=rows.reduce((s,r)=>s+(Number(r.capital)||0),0),unique=new Set(rows.flatMap(r=>r.hotkeys||[]));
   const sorted=[...rows].sort((a,b)=>(Number(b.capital)||0)-(Number(a.capital)||0));
@@ -114,7 +96,6 @@
   }catch(e){if(el)el.textContent='Historique on-chain en constitution ou indisponible : '+e.message+'. Les positions actuelles restent consultables.';}
   finally{historyLoading=false;}
  }
- const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function load(force=false){
   if(loading)return;loading=true;failed=0;loaded=0;complete=false;
   const refresh=$('tz-rb-refresh');if(refresh)refresh.disabled=true;
