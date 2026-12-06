@@ -1,5 +1,5 @@
 
-const API='/api/data';let all=[],pools=[],emissions=[],volumes=new Map(),chart=null,selected=null,selectedOwnerKey=null,ownerEventsCache=new Map(),repoCache={},analysisCache={};
+const API='/api/data';let all=[],pools=[],emissions=[],volumes=new Map(),chart=null,selected=null,selectedOwnerKey=null,ownerEventsCache=new Map(),ownerEventsInFlight=new Map(),repoCache={},analysisCache={};
 const $=id=>document.getElementById(id);const fmt=(v,d=3)=>v!==null&&v!==undefined&&Number.isFinite(Number(v))?Number(v).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';const signed=(v,d=2)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':(Number(v)>0?'+':'')+fmt(v,d);const money=v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))?'$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:2}):'—';const rao=v=>v===null||v===undefined?null:Number(v)/1e9;
 const pick=(o,keys)=>{for(const k of keys){if(o&&o[k]!==undefined&&o[k]!==null)return o[k]}return null};
 const embedded=x=>{if(Array.isArray(x))return x;if(x&&x._embedded){for(const v of Object.values(x._embedded))if(Array.isArray(v))return v}if(x&&Array.isArray(x.data))return x.data;return []};
@@ -28,21 +28,39 @@ async function readCentralSnapshot(path){
 }
 const CHAIN_SNAPSHOT_URL='https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_chain_snapshots';
 let chainSnapshotCache=null,chainSnapshotReadAt=0,chainSnapshotPromise=null;
+const CHAIN_SNAPSHOT_STORAGE_KEY='taozoom:chain-snapshot:v1';
+function readPersistedChainSnapshot(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(CHAIN_SNAPSHOT_STORAGE_KEY)||'null');
+  if(!saved||!saved.result||Date.now()-Number(saved.savedAt||0)>7*86400000)return null;
+  const value=saved.result;
+  return {...value,priceMap:new Map(value.priceMap||[]),dynamic:new Map(value.dynamic||[]),emissions:new Map(value.emissions||[]),readAt:Number(saved.savedAt)||0};
+ }catch(e){return null}
+}
+function persistChainSnapshot(value){
+ try{
+  const result={...value,priceMap:[...value.priceMap.entries()],dynamic:[...value.dynamic.entries()],emissions:[...value.emissions.entries()]};
+  localStorage.setItem(CHAIN_SNAPSHOT_STORAGE_KEY,JSON.stringify({savedAt:Date.now(),result}));
+ }catch(e){console.warn('TaoZoom local chain cache unavailable',e)}
+}
 async function readChainSnapshotData(force=false){
+ if(!chainSnapshotCache){chainSnapshotCache=readPersistedChainSnapshot();chainSnapshotReadAt=chainSnapshotCache?.readAt||0}
  if(!force&&chainSnapshotCache&&Date.now()-chainSnapshotReadAt<120000)return chainSnapshotCache;
  if(chainSnapshotPromise)return chainSnapshotPromise;
  chainSnapshotPromise=(async()=>{
   const headers={apikey:CENTRAL_SNAPSHOT_KEY,Authorization:'Bearer '+CENTRAL_SNAPSHOT_KEY,Accept:'application/json'};
   const fetchRows=async(params)=>{
    const q=new URLSearchParams(params);
-   const response=await fetch(CHAIN_SNAPSHOT_URL+'?'+q.toString(),{headers,cache:'no-store'});
+   const response=await fetch(CHAIN_SNAPSHOT_URL+'?'+q.toString(),{headers,cache:'no-store',signal:AbortSignal.timeout(10000)});
    if(!response.ok)throw Error('Chain snapshot HTTP '+response.status);
    return response.json();
   };
-  const [prices,dynamic,weights,blockEmission,rootBasket,rootBasketFlows,taoUsd]=await Promise.all([
+  const [prices,dynamic,weights]=await Promise.all([
    fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.alpha_prices',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
    fetchRows({select:'netuid,payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.dynamic_info',order:'captured_at.desc',limit:'1000'}),
-   fetchRows({select:'netuid,payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.emission_weights',order:'captured_at.desc',limit:'1000'}),
+   fetchRows({select:'netuid,payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.emission_weights',order:'captured_at.desc',limit:'1000'})
+  ]);
+  const [blockEmission,rootBasket,rootBasketFlows,taoUsd]=await Promise.all([
    fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.block_emission',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
    fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_baskets',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
    fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_basket_flows',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
@@ -69,9 +87,14 @@ async function readChainSnapshotData(force=false){
    taoUsd:Array.isArray(taoUsd)&&taoUsd[0]?.provider_count>=2?taoUsd[0]:null,
    readAt:Date.now()
   };
-  chainSnapshotCache=result;chainSnapshotReadAt=Date.now();return result;
+  chainSnapshotCache=result;chainSnapshotReadAt=Date.now();persistChainSnapshot(result);return result;
  })();
- try{return await chainSnapshotPromise}finally{chainSnapshotPromise=null}
+ try{return await chainSnapshotPromise}
+ catch(error){
+  const fallback=chainSnapshotCache||readPersistedChainSnapshot();
+  if(fallback){chainSnapshotCache=fallback;console.warn('Using last verified TaoZoom chain snapshot after upstream failure',error);return fallback}
+  throw error;
+ }finally{chainSnapshotPromise=null}
 }
 function chainSubnetRows(chain){
  return [...chain.dynamic.entries()].map(([netuid,row])=>{
