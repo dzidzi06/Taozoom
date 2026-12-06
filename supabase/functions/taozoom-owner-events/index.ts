@@ -145,7 +145,7 @@ function mapEvent(row: any, owner: string) {
     category: category === "stake_buy" ? "buy" : category === "stake_sell" ? "sell" : category === "tao_transfer" ? "transfer" : category,
     direction,
     owner_role: isOwnerSource ? "source" : isOwnerDestination ? "destination" : event.signer === owner ? "signer" : "not_resolved",
-    wallet: event.signer ?? args.coldkey ?? args.owner ?? from ?? null,
+    wallet: args.coldkey ?? args.owner ?? event.signer ?? from ?? null,
     counterparty: to ?? args.hotkey ?? args.coldkey ?? from ?? null,
     hotkey: args.hotkey ?? args.arg1 ?? null,
     validator: args.hotkey ?? args.arg1 ?? null,
