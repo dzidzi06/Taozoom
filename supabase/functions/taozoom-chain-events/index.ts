@@ -10,6 +10,7 @@ const EVENTS_KEY = "0x" + twox128("System") + twox128("Events");
 const TIMESTAMP_KEY = "0x" + twox128("Timestamp") + twox128("Now");
 let chainEventsCursorCache: { value: number | null; expiresAt: number } | null = null;
 let knownMetadataVersionCache: { value: number[]; expiresAt: number } | null = null;
+let chainEventsTokenCache: { value: string; expiresAt: number } | null = null;
 
 function xxhash64(input: number[], seed = 0n) {
   const mask = (1n << 64n) - 1n;
@@ -79,13 +80,16 @@ async function rpcBatch(provider: any, requests: any[]) {
   });
 }
 async function validateToken(url: string, serviceKey: string, token: string) {
+  if (chainEventsTokenCache && chainEventsTokenCache.value === token && chainEventsTokenCache.expiresAt > Date.now()) return true;
   const response = await fetch(url + "/rest/v1/rpc/taozoom_validate_collector_token", {
     method: "POST",
     headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...JSON_HEADERS },
     body: JSON.stringify({ candidate: token }),
-    signal: AbortSignal.timeout(7000),
+    signal: AbortSignal.timeout(12000),
   });
-  return response.ok && (await response.json()) === true;
+  const valid = response.ok && (await response.json()) === true;
+  if (valid) chainEventsTokenCache = { value: token, expiresAt: Date.now() + 180_000 };
+  return valid;
 }
 async function readCursor(url: string, serviceKey: string): Promise<number | null> {
   if (chainEventsCursorCache && chainEventsCursorCache.expiresAt > Date.now()) return chainEventsCursorCache.value;
