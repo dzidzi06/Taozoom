@@ -142,7 +142,7 @@ function mapTaoswapLedgerRow(row: any, owner: string) {
   };
 }
 async function fetchTaoswapLedger(owner: string, netuid: number, requestedLimit: number, cursor: string | null, start: string | null, end: string | null) {
-  const match = cursor?.match(/^taoswap-page:(\\d+)$/);
+  const match = cursor?.match(/^taoswap-page:(\d+)$/);
   const page = match ? Math.max(1, Number(match[1])) : 1;
   const ledgerUrl = new URL("https://api.taoswap.org/v1/account-ledger/");
   ledgerUrl.searchParams.set("account", owner);
