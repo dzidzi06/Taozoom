@@ -323,7 +323,7 @@ async function loadSharedHealth(){
   }
   for(const logo of (payload.logos||[])){
    const id=Number(logo.netuid);if(!Number.isInteger(id)||typeof logo.logo_url!=='string')continue;
-   const items=next.get(id)||{};items.logo={status:'unknown',detail:'Logo officiel fourni par le répertoire Bittensor.ai',value:{logo_url:logo.logo_url,name:logo.name||null,symbol:logo.symbol||null},source:'Bittensor.ai · répertoire officiel des subnets'};next.set(id,items);
+   const items=next.get(id)||{};items.logo={status:'unknown',detail:'Logo officiel enregistré dans les métadonnées du subnet',value:{logo_url:logo.logo_url,name:logo.name||null,symbol:logo.symbol||null},source:'Métadonnées publiques du subnet'};next.set(id,items);
   }
   sharedHealth.clear();for(const [id,items] of next){const merged={...readSubnetHealth(id),...items};sharedHealth.set(id,merged);saveSubnetHealth(id,merged);}
   if(next.size)render();
@@ -381,7 +381,7 @@ async function loadEconomics(id){
   const response=await fetch('/api/economics?netuid='+encodeURIComponent(id),{cache:'no-store'});
   if(!response.ok)throw new Error('Source indisponible ('+response.status+')');
   const d=await response.json();if(selected!==id)return;
-  // Le statut Burn/Buyback est exclusivement piloté par la mesure chain-level Bittensor.ai chargée dans sharedHealth. tao.eco reste une source économique complémentaire et ne remplace jamais ce statut.
+  // Les champs burn/buyback ne sont affichés que lorsqu'une mesure exploitable est disponible ; les parts d'émission sont lues directement sur la blockchain.
   const card=(label,value,note='')=>'<div class="detail"><span class="klabel">'+label+'</span><strong>'+value+'</strong>'+(note?'<div class="small">'+note+'</div>':'')+'</div>';
   // Les quantités Alpha (dTAO) sont aussi valorisées en TAO au prix spot du subnet.
   // Les montants TAO sont réciproquement exprimés en équivalent Alpha lorsque le prix est disponible.
