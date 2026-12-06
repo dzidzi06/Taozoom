@@ -316,6 +316,7 @@
 .emission-split-segment.miner,.emission-split-name i.miner{background:#55d6a0}
 .emission-split-segment.gamma,.emission-split-name i.gamma{background:#b69cff}
 .emission-split-segment.undisclosed,.emission-split-name i.undisclosed{background:#657386}
+.emission-split-segment.unallocated,.emission-split-name i.unallocated{background:#657386}
 .emission-split-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .emission-split-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:9px;border:1px solid #26384d;border-radius:8px;background:#101d2c;min-width:0}
 .emission-split-name{display:flex;align-items:center;gap:7px;font-size:11px;min-width:0}
