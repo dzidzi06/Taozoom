@@ -42,76 +42,127 @@
   setText('tz-rb-subnets',rows.length+' / '+(totalSubnets||131));
   setText('tz-rb-capital',(complete?'':'≥ ')+fmt(total,2)+' τ');
   const newest=Math.max(0,...rows.map(r=>Number(r.savedAt)||0));setText('tz-rb-updated',newest?new Date(newest).toLocaleString('fr-FR'):'—');
-  setText('tz-updated','source principale · positions des fonds');
+  setText('tz-updated','snapshot on-chain · Root Basket');
  }
- async function loadHistory(){
+ async function loadHistory(currentSnapshot=null){
   if(historyLoading)return;historyLoading=true;
   const el=$('tz-rb-history-status');
   try{
-   const response=await fetch('https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-root-cache?history=1&days=7',{headers:{Accept:'application/json'},cache:'no-store'});
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok)throw Error(data.detail||data.error||('HTTP '+response.status));
-   historyBySubnet=new Map((Array.isArray(data.history)?data.history:[]).map(x=>[Number(x.netuid),x]));
-   validatorFlowBySubnet=new Map((Array.isArray(data.validators)?data.validators:[]).map(x=>[Number(x.netuid),x]));
+   if(!currentSnapshot&&typeof readChainSnapshotData==='function'){
+    const chain=await readChainSnapshotData();currentSnapshot=chain?.rootBasket||null;
+   }
+   if(!currentSnapshot?.payload?.validators)throw Error('Aucun snapshot Root Basket on-chain disponible');
+   const cutoff=new Date(Date.now()-8*86400000).toISOString();
+   const q=new URLSearchParams({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_baskets',netuid:'eq.-1',captured_at:'gte.'+cutoff,order:'block_number.desc',limit:'220'});
+   const response=await fetch('https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_chain_snapshots?'+q.toString(),{
+    headers:{apikey:'sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen',Authorization:'Bearer sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen',Accept:'application/json'},cache:'no-store'
+   });
+   if(!response.ok)throw Error('Historique on-chain HTTP '+response.status);
+   const fetched=await response.json(),snapshots=(Array.isArray(fetched)?fetched:[]).filter(x=>Number(x.provider_count)>=2&&Array.isArray(x.payload?.validators));
+   if(!snapshots.some(x=>x.block_hash===currentSnapshot.block_hash))snapshots.push(currentSnapshot);
+   snapshots.sort((x,y)=>Date.parse(x.captured_at)-Date.parse(y.captured_at));
+   const current=snapshots[snapshots.length-1],currentAt=Date.parse(current.captured_at);
+   const baseline=(target,tolerance)=>{
+    const prior=snapshots.filter(x=>Date.parse(x.captured_at)<=target).sort((x,y)=>Date.parse(y.captured_at)-Date.parse(x.captured_at))[0];
+    return prior&&target-Date.parse(prior.captured_at)<=tolerance?prior:null;
+   };
+   const dayBase=baseline(currentAt-86400000,2*3600000),weekBase=baseline(currentAt-7*86400000,6*3600000);
+   const aggregateMap=snapshot=>new Map((snapshot?.payload?.subnet_aggregates||[]).map(x=>[Number(x.netuid),x]));
+   const currentAgg=aggregateMap(current),dayAgg=aggregateMap(dayBase),weekAgg=aggregateMap(weekBase);
+   const ids=new Set([...currentAgg.keys(),...dayAgg.keys(),...weekAgg.keys(),...rows.map(x=>Number(x.netuid))]);
+   historyBySubnet=new Map();
+   for(const id of ids){
+    const value={};
+    if(dayBase){value.day1_realizable_tao=Number(dayAgg.get(id)?.realizable_tao??0);value.latest_realizable_tao=Number(currentAgg.get(id)?.realizable_tao??0);}
+    if(weekBase){value.week1_realizable_tao=Number(weekAgg.get(id)?.realizable_tao??0);value.latest_realizable_tao=Number(currentAgg.get(id)?.realizable_tao??0);}
+    if(Object.keys(value).length)historyBySubnet.set(id,value);
+   }
+   const holdingMap=snapshot=>{
+    const out=new Map();
+    for(const validator of snapshot?.payload?.validators||[]){
+     for(const holding of validator.holdings||[]){
+      const id=Number(holding.netuid);if(!Number.isInteger(id))continue;
+      if(!out.has(id))out.set(id,new Map());
+      try{out.get(id).set(validator.hotkey,BigInt(holding.alpha_rao||'0'))}catch{}
+     }
+    }
+    return out;
+   };
+   const currentHoldings=holdingMap(current),flowMap=new Map();
+   const compare=(base,suffix)=>{
+    if(!base)return;
+    const before=holdingMap(base),allIds=new Set([...before.keys(),...currentHoldings.keys()]);
+    for(const id of allIds){
+     const old=before.get(id)||new Map(),now=currentHoldings.get(id)||new Map();
+     let matched=0,accumulators=0,distributors=0;
+     for(const [hotkey,oldAlpha] of old){
+      if(!now.has(hotkey))continue;
+      const delta=now.get(hotkey)-oldAlpha;matched++;
+      if(delta>0n)accumulators++;else if(delta<0n)distributors++;
+     }
+     const item=flowMap.get(id)||{};
+     item['accumulators_'+suffix]=accumulators;item['distributors_'+suffix]=distributors;item['matched_'+suffix]=matched;
+     flowMap.set(id,item);
+    }
+   };
+   compare(dayBase,'24h');compare(weekBase,'7d');validatorFlowBySubnet=flowMap;
    render();
-   const ready24=[...historyBySubnet.values()].filter(x=>x.day1_realizable_tao!=null).length;
-   const ready7=[...historyBySubnet.values()].filter(x=>x.week1_realizable_tao!=null).length;
+   const ready24=dayBase?historyBySubnet.size:0,ready7=weekBase?historyBySubnet.size:0;
    const validator24=[...validatorFlowBySubnet.values()].filter(x=>x.accumulators_24h!=null).length;
    const validator7=[...validatorFlowBySubnet.values()].filter(x=>x.accumulators_7d!=null).length;
-   if(el)el.textContent='Historique : '+historyBySubnet.size+'/131 subnets · valeur comparable 24 h : '+ready24+' · 7 j : '+ready7+' · validateurs comparables 24 h : '+validator24+' · 7 j : '+validator7+'. Les compteurs comparent les quantités Alpha des mêmes fonds ; les fonds nouveaux ou absents sont exclus.';
-  }catch(e){if(el)el.textContent='Historique temporairement indisponible : '+e.message+'. Les positions actuelles restent consultables.';}
+   if(el)el.textContent='Historique blockchain : '+snapshots.length+' snapshots horaires · comparaison 24 h : '+(dayBase?'disponible':'en constitution')+' · 7 j : '+(weekBase?'disponible':'en constitution')+' · validateurs comparables : '+validator24+' (24 h), '+validator7+' (7 j). Les flux comparent les quantités Alpha des mêmes validateurs ; les entrées/sorties de fonds nouveaux sont exclues.';
+  }catch(e){if(el)el.textContent='Historique on-chain en constitution ou indisponible : '+e.message+'. Les positions actuelles restent consultables.';}
   finally{historyLoading=false;}
  }
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function load(force=false){
-  if(loading)return;loading=true;failed=0;loaded=0;complete=false;loadHistory();
+  if(loading)return;loading=true;failed=0;loaded=0;complete=false;
   const refresh=$('tz-rb-refresh');if(refresh)refresh.disabled=true;
   try{
-   status.textContent='Connexion sécurisée à source principale…';
-   let subnetRows=[],directorySource='source principale';
-   try{
-    const directory=await get('subnets');
-    subnetRows=Array.isArray(directory.data)?directory.data:[];
-    if(!subnetRows.length)throw Error('Répertoire source principale vide');
-   }catch(directoryError){
-    const backup=await fetch('/api/data?path='+encodeURIComponent('subnets/latest'),{headers:{Accept:'application/hal+json, application/json'},cache:'default'});
-    if(!backup.ok)throw directoryError;
-    const backupPayload=await backup.json();
-    subnetRows=Array.isArray(backupPayload._embedded?.subnets)?backupPayload._embedded.subnets:[];
-    directorySource='source de secours';
-   }
-   const ids=subnetRows.map(x=>Number(x.netuid)).filter(n=>Number.isInteger(n)&&n>0&&n<=131).sort((a,b)=>a-b);
-   totalSubnets=ids.length||131;
-   for(const x of subnetRows){const n=Number(x.netuid);if(n>0)names.set(n,x.name||x.subnet_name||x.symbol||x.meta?.name||('Subnet '+n));}
-   if(!ids.length)for(let n=1;n<=131;n++)ids.push(n);
-   rows=ids.map(cachedRow).filter(Boolean);
-   const fresh=new Set(rows.filter(r=>Date.now()-r.savedAt<ttl&&Array.isArray(cache[r.netuid]?.funds)).map(r=>r.netuid));
-   const stale=ids.filter(id=>force||!fresh.has(id)).sort((a,b)=>(Number(cache[b]?.row?.capital)||0)-(Number(cache[a]?.row?.capital)||0));
-   render();
-   if(!stale.length){complete=rows.length===ids.length;render();status.textContent='Données source principale en cache · '+rows.length+'/'+ids.length+' subnets · actualisation possible après expiration du cache.';return;}
-   status.textContent='Positions Root via cache de secours : '+rows.length+'/'+ids.length+' subnets déjà disponibles · répertoire '+directorySource+'. Actualisation progressive des positions.';
-   for(let i=0;i<stale.length;i++){
-    const id=stale[i];let row=null;
-    for(let attempt=0;attempt<2;attempt++){
-     try{
-      const payload=await getRootFunds(id);
-      const savedAt=Date.now(),funds=Array.isArray(payload.data)?payload.data:[];row=normalize(id,payload,savedAt);cache[id]={row,savedAt,funds};window.tzRootFundsBySubnet[id]={funds,savedAt};loaded++;break;
-     }catch(e){
-      if(e.apiCode==='RATE_LIMITED'&&attempt===0){if(e.retryAfter>3600){quotaBlocked=true;const h=Math.floor(e.retryAfter/3600),m=Math.ceil((e.retryAfter%3600)/60);status.textContent='Quota API épuisé. Mode cache activé : '+rows.length+'/'+ids.length+' subnets conservés. Réinitialisation estimée dans '+h+' h '+m+' min. Aucune nouvelle requête ne sera lancée.';break;}const pause=Math.max(65000,e.retryAfter*1000);status.textContent='Limite temporaire : pause de '+Math.ceil(pause/1000)+' s avant reprise…';await wait(pause);continue;}
-      break;
-     }
+   status.textContent='Lecture des positions Root Basket directement sur Subtensor…';
+   if(typeof readChainSnapshotData!=='function')throw Error('Lecteur des snapshots blockchain indisponible');
+   const chain=await readChainSnapshotData(!!force),snapshot=chain?.rootBasket,payload=snapshot?.payload;
+   if(!payload||!Array.isArray(payload.validators))throw Error('Aucun snapshot Root Basket vérifié. Les dernières données locales sont conservées.');
+   const appSubnets=typeof all!=='undefined'&&Array.isArray(all)?all:[];
+   for(const x of appSubnets){const n=Number(x.netuid);if(n>0)names.set(n,x.name||x.subnet_name||x.symbol||('Subnet '+n));}
+   if(typeof chainSubnetRows==='function')for(const x of chainSubnetRows(chain)){if(x.netuid>0&&!names.has(x.netuid))names.set(x.netuid,x.name||('Subnet '+x.netuid));}
+   const ids=[...chain.priceMap.keys()].filter(n=>Number.isInteger(n)&&n>0).sort((a,b)=>a-b);
+   if(!ids.length)throw Error('La liste des subnets n’est pas disponible dans le snapshot');
+   totalSubnets=ids.length;
+   const aggregate=new Map((payload.subnet_aggregates||[]).map(x=>[Number(x.netuid),x]));
+   const fundsBySubnet=new Map();
+   for(const validator of payload.validators){
+    for(const holding of validator.holdings||[]){
+     const id=Number(holding.netuid);if(!Number.isInteger(id)||id<=0)continue;
+     if(!fundsBySubnet.has(id))fundsBySubnet.set(id,[]);
+     fundsBySubnet.get(id).push({
+      hotkey:validator.hotkey,nav_tao:validator.nav_tao,spot_nav_tao:validator.spot_nav_tao,
+      owner_name:null,anchor_height:snapshot.block_number,
+      alpha_rao:holding.alpha_rao,spot_tao_rao:holding.spot_tao_rao,realizable_tao_rao:holding.realizable_tao_rao,
+      alpha:holding.alpha,spot_tao:holding.spot_tao,realizable_tao:holding.realizable_tao,
+      share_of_fund_ratio:Number(validator.spot_nav_tao)>0?Number(holding.spot_tao)/Number(validator.spot_nav_tao):null
+     });
     }
-    if(row){const ix=rows.findIndex(x=>x.netuid===id);if(ix>=0)rows[ix]=row;else rows.push(row);}else failed++;
-    writeCache(cache);render();window.dispatchEvent(new Event('tz-root-funds-updated'));
-    if(quotaBlocked)break;
-    status.textContent='Positions Root Basket : '+rows.length+'/'+ids.length+' subnets chargés · '+loaded+' actualisés pendant cette session · '+failed+' erreurs · progression séquentielle.';
    }
-   if(!quotaBlocked)await loadHistory();
-   complete=rows.length===ids.length&&failed===0;render();
-   if(quotaBlocked)return;
-   status.textContent=complete?'Répartition complète : '+rows.length+' subnets · capital liquidable et nombre de fonds validés · répertoire '+directorySource+'. Les flux Root 24 h / 7 j nécessitent un historique de snapshots distinct.':'Couverture partielle : '+rows.length+'/'+ids.length+' subnets chargés · '+failed+' erreurs · répertoire '+directorySource+'. Les erreurs restantes sont conservées comme données manquantes, jamais comme zéro.';
+   const savedAt=Date.parse(snapshot.captured_at)||Date.now();
+   for(const id of ids){
+    const agg=aggregate.get(id),funds=fundsBySubnet.get(id)||[];
+    const row={
+     netuid:id,name:names.get(id)||('Subnet '+id),
+     capital:Number(agg?.realizable_tao??0),funds:funds.length,
+     validators:Number(agg?.validators_count??funds.length),hotkeys:funds.map(x=>x.hotkey).filter(Boolean),
+     anchor:Number(snapshot.block_number)||0,savedAt
+    };
+    cache[id]={row,savedAt,funds};window.tzRootFundsBySubnet[id]={funds,savedAt};
+   }
+   rows=ids.map(cachedRow).filter(Boolean);writeCache(cache);
+   complete=rows.length===ids.length;render();
+   status.textContent='Positions Root Basket lues directement sur la blockchain · '+payload.validator_count+' validateurs · '+(payload.subnet_aggregates||[]).length+' subnets avec positions · bloc '+fmt(snapshot.block_number,0)+' · accord de '+snapshot.provider_count+' nœuds indépendants.';
+   window.dispatchEvent(new Event('tz-root-funds-updated'));
+   await loadHistory(snapshot);
   }catch(e){
-   if(e.apiCode==='RATE_LIMITED'){const h=Math.floor(e.retryAfter/3600),m=Math.ceil((e.retryAfter%3600)/60);status.textContent='Quota API atteint. Mode cache : '+rows.length+'/'+(totalSubnets||131)+' subnets conservés. Réinitialisation estimée dans '+h+' h '+m+' min.';}else{status.textContent='API source principale indisponible : '+e.message+'. '+(rows.length?'Dernières positions conservées en cache.':'Aucune position locale disponible pour le moment.')+' Vérifier la clé et les droits data:read.';}
+   rows=Object.keys(cache).map(id=>cachedRow(Number(id))).filter(Boolean);complete=false;render();
+   status.textContent='Snapshot blockchain temporairement indisponible : '+e.message+'. '+(rows.length?'Dernières positions locales conservées.':'Aucune position locale disponible pour le moment.');
   }finally{loading=false;if(refresh)refresh.disabled=false;}
  }
  const sort=$('tz-rb-sort'),refresh=$('tz-rb-refresh'),tab=$('tz-root-tab');
