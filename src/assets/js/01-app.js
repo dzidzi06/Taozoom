@@ -185,8 +185,16 @@ async function load(){
   const previousCount=all.length;
   try{
     let chain=null;try{chain=await readChainSnapshotData()}catch(error){console.warn('Direct Subtensor snapshots unavailable',error)}
-    const chainUsdPayload=chain?.taoUsd?.payload||null,chainUsd=Number(chainUsdPayload?.accepted_price_usd);
-    const chainUsdFresh=!!chainUsdPayload?.fresh&&Number.isFinite(chainUsd)&&chainUsd>0;
+    const ageMs=value=>{const time=Date.parse(value||'');return Number.isFinite(time)?Math.max(0,Date.now()-time):Infinity};
+    const markChainStale=age=>{apiStaleCount++;if(Number.isFinite(age))apiStaleAgeMs=Math.max(apiStaleAgeMs,age)};
+    if(chain){
+      const priceAge=ageMs(chain.priceAt);if(priceAge>30*60000)markChainStale(priceAge);
+      const dynamicAges=[...chain.dynamic.values()].map(x=>ageMs(x.captured_at));
+      if(chain.dynamic.size<100||!dynamicAges.length||Math.max(...dynamicAges)>2*3600000)markChainStale(dynamicAges.length?Math.max(...dynamicAges):Infinity);
+      const rootAge=ageMs(chain.rootBasket?.captured_at);if(rootAge>45*60000)markChainStale(rootAge);
+    }
+    const chainUsdPayload=chain?.taoUsd?.payload||null,chainUsd=Number(chainUsdPayload?.accepted_price_usd),chainUsdSnapshotAge=ageMs(chain?.taoUsd?.captured_at);
+    const chainUsdFresh=!!chainUsdPayload?.fresh&&chainUsdSnapshotAge<30*60000&&Number.isFinite(chainUsd)&&chainUsd>0;
     const results=await Promise.allSettled([get('/subnets/latest'),get('/subnet-pools/latest'),chainUsdFresh?Promise.resolve(null):get('/tao/price/latest'),get('/subnet-emissions/latest')]);
     const val=i=>results[i].status==='fulfilled'?results[i].value:null;
     const sr=val(0),pr=val(1),tr=val(2),er=val(3);
@@ -211,10 +219,17 @@ async function load(){
       if(!all.length&&chain?.dynamic?.size>=100)all=chainSubnetRows(chain).map(normSub).filter(x=>x.netuid>=1);
     }catch(error){console.warn('Direct Subtensor snapshots unavailable',error)}
     if(!all.length)throw new Error('Données réseau non disponibles');
-    if(chainUsd>0&&Number.isFinite(chainUsd)){
-      $('taoprice').textContent=money(chainUsd)+(chainUsdFresh?'':'*');
-      $('taoprice').title='Prix oracle TAO/USD lu sur la blockchain · bloc '+(chainUsdPayload.fed_at_block??'—')+(chainUsdFresh?'':' · valeur ancienne de '+chainUsdPayload.age_blocks+' blocs');
-    }else if(tr){const usd=Number(pick(tr,['price_usd','price','usd_price']));if(Number.isFinite(usd)&&usd>0)$('taoprice').textContent=money(usd)}
+    const externalUsd=tr?Number(pick(tr,['price_usd','price','usd_price'])):null;
+    if(chainUsdFresh){
+      $('taoprice').textContent=money(chainUsd);
+      $('taoprice').title='Prix oracle TAO/USD lu sur la blockchain · bloc '+(chainUsdPayload.fed_at_block??'—');
+    }else if(Number.isFinite(externalUsd)&&externalUsd>0){
+      $('taoprice').textContent=money(externalUsd);
+      $('taoprice').title='Prix externe de secours ; oracle blockchain périmé ou indisponible';
+    }else if(chainUsd>0&&Number.isFinite(chainUsd)){
+      $('taoprice').textContent=money(chainUsd)+'*';
+      $('taoprice').title='Dernier prix oracle blockchain conservé · bloc '+(chainUsdPayload.fed_at_block??'—')+' · âge snapshot '+Math.round(chainUsdSnapshotAge/60000)+' min';
+    }
     const pm=new Map(pools.map(p=>[normPool(p),p]));
     all.forEach(x=>{const p=pm.get(x.netuid)||{};for(const [k,keys] of [['change24',['price_change_percent_24h']],['change7',['price_change_percent_1w']],['change30',['price_change_percent_30d']]]){const z=pick(p,keys);if(z!==null)x[k]=Number(z)}});
     $('subcount').textContent=all.length||'—';await loadVolumes();render();lastSuccessfulLoad=Date.now();
