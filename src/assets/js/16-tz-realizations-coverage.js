@@ -37,7 +37,7 @@ if(!known.length&&baseDossiers.includes(id)){host.insertAdjacentHTML("beforeend"
 function enhance(){
  const host=document.getElementById("tz-detail-panel-realisations");if(!host)return;
  const m=(document.getElementById("detailtitle")?.textContent||"").match(/SN\s*(\d+)/i);if(!m)return;
- const id=Number(m[1]);if(!Number.isInteger(id)||id<1||id>131)return;
+ const id=Number(m[1]);if(!Number.isInteger(id)||id<1||id>255)return;
  if(id===91){render91(host);return}
  addCoverage(host,id);
 }
