@@ -193,7 +193,14 @@ Deno.serve(async (req: Request) => {
       }));
       const winner = majority(reads.filter((r: any) => r.ok).map((r: any) => ({ provider: r.provider, value: r.value, key: r.key })));
       if (!winner || winner.providers.length < 2) {
-        failures.push("No 2-of-3 event-data agreement at block " + height);
+        failures.push("No 2-of-3 event-data agreement at block " + height + ": " + JSON.stringify(reads.map((r: any) => ({
+          provider: r.provider, ok: r.ok, error: r.error || null,
+          events_chars: r.value?.events?.length ?? null,
+          extrinsics_count: r.value?.extrinsics?.length ?? null,
+          spec_version: r.value?.spec_version ?? null,
+          timestamp_hex: r.value?.timestamp_hex ?? null,
+          key_prefix: r.key?.slice(0, 100) ?? null
+        }))));
         break;
       }
       await saveBlock(supabaseUrl, serviceKey, {
