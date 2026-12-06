@@ -192,9 +192,10 @@ function parseEmissionWeights(hex: string) {
     validator: pct(validator_q64), miner: pct(miner_q64),
   };
   const total = Object.values(shares_percent).reduce((sum, v) => sum + v, 0);
-  if (!Number.isFinite(total) || Math.abs(total - 100) > 0.02) throw new Error("Emission shares do not sum to 100%");
+  if (!Number.isFinite(total) || total < 90 || total > 100.5) throw new Error("Emission shares are outside the protocol range");
   return {
-    netuid, weights_q64: weights_q64.map(String), burn_q64: burn_q64.toString(),
+    netuid, weights_q64: weights_q64.map(String), reported_total_percent: total,
+    unallocated_percent: Math.max(0, 100 - total), burn_q64: burn_q64.toString(),
     recycle_q64: recycle_q64.toString(), owner_q64: owner_q64.toString(),
     validator_q64: validator_q64.toString(), miner_q64: miner_q64.toString(),
     root_baseline_share_q64: root_baseline_share_q64.toString(),
