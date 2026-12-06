@@ -50,12 +50,23 @@ Deno.serve(async (req: Request) => {
     const errors: string[] = [];
     for (const item of datasets) {
       try {
-        const endpoint = "https://taozoom-git-health-candidate-belgasmiramzi-1400.vercel.app/api/data?path=" + encodeURIComponent(item.path);
-        const response = await fetch(endpoint, {
-          headers: { Accept: "application/json" },
-          signal: AbortSignal.timeout(18000),
-        });
-        if (!response.ok) throw new Error("Cached API returned HTTP " + response.status);
+        const origins = [
+          "https://taozoom.vercel.app",
+          "https://taozoom-git-health-candidate-belgasmiramzi-1400.vercel.app",
+        ];
+        let response: Response | null = null;
+        let originError = "";
+        for (const origin of origins) {
+          try {
+            const candidate = await fetch(origin + "/api/data?path=" + encodeURIComponent(item.path), {
+              headers: { Accept: "application/json" },
+              signal: AbortSignal.timeout(12000),
+            });
+            if (candidate.ok) { response = candidate; break; }
+            originError = "HTTP " + candidate.status;
+          } catch (error) { originError = String(error).slice(0, 120); }
+        }
+        if (!response) throw new Error("Cached API unavailable on primary and fallback origins: " + originError);
         const text = await response.text();
         if (!text || text.length > 2_000_000) throw new Error("Empty or oversized payload");
         const payload = JSON.parse(text);
