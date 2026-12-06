@@ -605,6 +605,7 @@ async function loadTaoswapSubnet(id){
    data.github_repo=identity.github_repo||data.github_repo;
    data.subnet_url=identity.subnet_url||data.subnet_url;
    data.discord=identity.discord||data.discord;
+   const xMatch=String(identity.additional||'').match(/(?:^|\\s)X:\\s*(https?:\\/\\/[^\\s|]+)/i);if(xMatch)data.x_url=xMatch[1];
    data.description=identity.description||data.description;
    data.logo_url=identity.logo_url||data.logo_url;
    data.additional=identity.additional||data.additional;
