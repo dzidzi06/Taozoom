@@ -1,3 +1,5 @@
+import { classifyOwnerLockHealth } from "./owner-lock-health.ts";
+import { blake2b } from "npm:@noble/hashes@2.4.0/blake2.js";
 const jsonHeaders = { "Content-Type": "application/json" };
 
 function rowsFrom(payload: any): any[] {
@@ -35,13 +37,602 @@ function deepNumber(obj: any, keys: string[]): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+
+
+function ownerAlphaFromHolder(row: any): number | null {
+  if (!row || typeof row !== "object") return null;
+  // TaoMarketCap's total_alpha field is returned in Alpha RAO (1e9 RAO = 1 Alpha).
+  const totalRao = row.total_alpha_rao ?? row.total_alpha;
+  if (totalRao !== null && totalRao !== undefined && totalRao !== "") {
+    try {
+      const raw = String(totalRao);
+      if (/^[0-9]+$/.test(raw)) return Number(BigInt(raw)) / 1e9;
+    } catch (_) {}
+    return null;
+  }
+  // Compatibility fallback for older responses exposing decimal Alpha balance and stake separately.
+  const balance = Number(row.balance);
+  const stake = Number(row.stake);
+  if (row.balance !== undefined && row.balance !== null && row.stake !== undefined && row.stake !== null &&
+      Number.isFinite(balance) && balance >= 0 && Number.isFinite(stake) && stake >= 0) {
+    return balance + stake;
+  }
+  return null;
+}
+
+
+async function readOwnerConcentrationBittensor(netuid: number, apiKeys: string[]): Promise<any> {
+  const fetchBittensor = (target: string, timeout = 15000) =>
+    fetchBittensorWithKeyRotation(target, apiKeys, timeout);
+  const dailyResponse = await fetchBittensor(
+    "https://api.bittensor.ai/api/v2/subnets/" + netuid + "/holders/daily?days=7"
+  );
+  const dailyRows = dailyResponse.data?.data;
+  if (!Array.isArray(dailyRows)) throw new Error("Historique holders journalier absent");
+  const subnetRow = dailyRows.find((row: any) => Number(row?.netuid) === netuid) || dailyRows[0];
+  const days = Array.isArray(subnetRow?.days) ? subnetRow.days : [];
+  const day = days[days.length - 1];
+  if (!day) throw new Error("Aucun jour holder clôturé disponible pour ce subnet");
+  if (Number(subnetRow?.netuid) !== netuid) throw new Error("Netuid du snapshot holders incohérent");
+  const height = Number(day.height ?? day.day_end_height);
+  const totalRao = String(day.total_alpha_rao ?? "");
+  if (!Number.isSafeInteger(height) || height <= 0) {
+    throw new Error("Hauteur du snapshot holders invalide");
+  }
+  if (!/^[0-9]+$/.test(totalRao) || BigInt(totalRao) <= 0n) {
+    throw new Error("Total Alpha journalier absent ou nul");
+  }
+  const subnetResponse = await fetchBittensor(
+    "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?at=" + height + "&include=state"
+  );
+  const owner = subnetResponse.data?.data?.state?.owner;
+  const subnetBlock = Number(subnetResponse.data?.meta?.at?.height);
+  const ownerColdkey = String(owner?.coldkey || "");
+  if (subnetBlock !== height || !/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey)) {
+    throw new Error("Coldkey owner non confirmée au bloc du snapshot holders");
+  }
+  const positionsResponse = await fetchBittensor(
+    "https://api.bittensor.ai/api/v2/accounts/" + encodeURIComponent(ownerColdkey) +
+      "/positions?at=" + height
+  );
+  const positions = positionsResponse.data?.data;
+  const positionsBlock = Number(positionsResponse.data?.meta?.at?.height);
+  if (!Array.isArray(positions) || positionsBlock !== height) {
+    throw new Error("Positions owner non alignées au bloc holders");
+  }
+  let ownerRao = 0n;
+  for (const position of positions) {
+    if (Number(position?.netuid) !== netuid) continue;
+    const raw = String(position?.alpha_rao ?? "");
+    if (!/^[0-9]+$/.test(raw)) throw new Error("Position Alpha owner invalide");
+    ownerRao += BigInt(raw);
+  }
+  const total = BigInt(totalRao);
+  if (ownerRao > total) throw new Error("Alpha owner supérieure à la supply holders");
+  const ownerPct = Number(ownerRao) / Number(total) * 100;
+  return {
+    ownerColdkey, ownerPct, ownerAlpha: Number(ownerRao) / 1e9,
+    totalAlpha: Number(total) / 1e9, height, day: String(day.day || "")
+  };
+}
+
+const FINNEY_RPC = "https://entrypoint-finney.opentensor.ai";
+const U64_MASK = (1n << 64n) - 1n;
+const XX_P1 = 11400714785074694791n;
+const XX_P2 = 14029467366897019727n;
+const XX_P3 = 1609587929392839161n;
+const XX_P4 = 9650029242287828579n;
+const XX_P5 = 2870177450012600261n;
+
+function rotl64(value: bigint, bits: bigint): bigint {
+  return ((value << bits) | (value >> (64n - bits))) & U64_MASK;
+}
+function readU64LE(bytes: Uint8Array, offset: number): bigint {
+  let value = 0n;
+  for (let i = 7; i >= 0; i--) value = (value << 8n) | BigInt(bytes[offset + i] || 0);
+  return value;
+}
+function readU32LE(bytes: Uint8Array, offset: number): bigint {
+  const value = ((bytes[offset] || 0) | ((bytes[offset + 1] || 0) << 8) |
+    ((bytes[offset + 2] || 0) << 16) | ((bytes[offset + 3] || 0) << 24)) >>> 0;
+  return BigInt(value);
+}
+function xxRound(acc: bigint, input: bigint): bigint {
+  acc = (acc + input * XX_P2) & U64_MASK;
+  acc = rotl64(acc, 31n);
+  return (acc * XX_P1) & U64_MASK;
+}
+function xxMerge(acc: bigint, value: bigint): bigint {
+  acc ^= xxRound(0n, value);
+  return (acc * XX_P1 + XX_P4) & U64_MASK;
+}
+function xxhash64(bytes: Uint8Array, seed: bigint): bigint {
+  let offset = 0;
+  let hash: bigint;
+  if (bytes.length >= 32) {
+    let v1 = (seed + XX_P1 + XX_P2) & U64_MASK;
+    let v2 = (seed + XX_P2) & U64_MASK;
+    let v3 = seed;
+    let v4 = (seed - XX_P1) & U64_MASK;
+    const limit = bytes.length - 32;
+    while (offset <= limit) {
+      v1 = xxRound(v1, readU64LE(bytes, offset)); offset += 8;
+      v2 = xxRound(v2, readU64LE(bytes, offset)); offset += 8;
+      v3 = xxRound(v3, readU64LE(bytes, offset)); offset += 8;
+      v4 = xxRound(v4, readU64LE(bytes, offset)); offset += 8;
+    }
+    hash = (rotl64(v1, 1n) + rotl64(v2, 7n) + rotl64(v3, 12n) + rotl64(v4, 18n)) & U64_MASK;
+    hash = xxMerge(hash, v1); hash = xxMerge(hash, v2); hash = xxMerge(hash, v3); hash = xxMerge(hash, v4);
+  } else hash = (seed + XX_P5) & U64_MASK;
+  hash = (hash + BigInt(bytes.length)) & U64_MASK;
+  while (offset + 8 <= bytes.length) {
+    const k = xxRound(0n, readU64LE(bytes, offset));
+    hash ^= k; hash = (rotl64(hash, 27n) * XX_P1 + XX_P4) & U64_MASK; offset += 8;
+  }
+  if (offset + 4 <= bytes.length) {
+    hash ^= readU32LE(bytes, offset) * XX_P1;
+    hash &= U64_MASK;
+    hash = (rotl64(hash, 23n) * XX_P2 + XX_P3) & U64_MASK; offset += 4;
+  }
+  while (offset < bytes.length) {
+    hash ^= BigInt(bytes[offset]) * XX_P5;
+    hash &= U64_MASK;
+    hash = (rotl64(hash, 11n) * XX_P1) & U64_MASK; offset++;
+  }
+  hash ^= hash >> 33n; hash = (hash * XX_P2) & U64_MASK;
+  hash ^= hash >> 29n; hash = (hash * XX_P3) & U64_MASK;
+  hash ^= hash >> 32n;
+  return hash & U64_MASK;
+}
+function u64LE(value: bigint): Uint8Array {
+  const out = new Uint8Array(8);
+  let v = value;
+  for (let i = 0; i < 8; i++) { out[i] = Number(v & 255n); v >>= 8n; }
+  return out;
+}
+function twox128(value: string): Uint8Array {
+  const bytes = new TextEncoder().encode(value);
+  return concatBytes(u64LE(xxhash64(bytes, 0n)), u64LE(xxhash64(bytes, 1n)));
+}
+function concatBytes(...arrays: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(arrays.reduce((n, a) => n + a.length, 0));
+  let offset = 0;
+  for (const array of arrays) { out.set(array, offset); offset += array.length; }
+  return out;
+}
+function hexOf(bytes: Uint8Array): string {
+  return "0x" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+function bytesOfHex(value: string): Uint8Array {
+  if (!/^0x(?:[0-9a-f]{2})*$/i.test(value)) throw new Error("Hex RPC invalide");
+  const out = new Uint8Array((value.length - 2) / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(value.slice(2 + i * 2, 4 + i * 2), 16);
+  return out;
+}
+function subnetStorageKey(item: string, netuid: number): string {
+  const prefix = concatBytes(twox128("SubtensorModule"), twox128(item));
+  const key = new Uint8Array([netuid & 255, (netuid >> 8) & 255]);
+  return hexOf(concatBytes(prefix, key)); // These NetUid maps use Identity.
+}
+function hotkeyLockStorageKey(item: string, netuid: number, hotkey: Uint8Array): string {
+  const prefix = concatBytes(twox128("SubtensorModule"), twox128(item));
+  const netuidBytes = new Uint8Array([netuid & 255, (netuid >> 8) & 255]);
+  const hashedHotkey = blake2b(hotkey, { dkLen: 16 });
+  // Current runtime: StorageDoubleMap<Identity, NetUid, Blake2_128Concat, AccountId>.
+  return hexOf(concatBytes(prefix, netuidBytes, hashedHotkey, hotkey));
+}
+function totalHotkeyAlphaStorageKey(hotkey: Uint8Array, netuid: number): string {
+  const prefix = concatBytes(twox128("SubtensorModule"), twox128("TotalHotkeyAlpha"));
+  const hashedHotkey = blake2b(hotkey, { dkLen: 16 });
+  const netuidBytes = new Uint8Array([netuid & 255, (netuid >> 8) & 255]);
+  return hexOf(concatBytes(prefix, hashedHotkey, hotkey, netuidBytes));
+}
+async function rpcPost(payload: any): Promise<any> {
+  const response = await fetch(FINNEY_RPC, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(20000)
+  });
+  if (!response.ok) throw new Error("Finney RPC HTTP " + response.status);
+  const body = await response.json();
+  if (body?.error) throw new Error("Finney RPC " + String(body.error.message || "error").slice(0, 140));
+  return body;
+}
+async function rpcStorageBatch(keys: string[], blockHash: string): Promise<(string | null)[]> {
+  // Substrate's state_queryStorageAt returns all requested keys in one RPC call.
+  // This is much lighter than hundreds of individual state_getStorage requests.
+  try {
+    const response = await rpcPost({
+      jsonrpc: "2.0", id: 9, method: "state_queryStorageAt", params: [keys, blockHash]
+    });
+    const sets = Array.isArray(response.result) ? response.result : [];
+    const values = new Map<string, string | null>();
+    for (const set of sets) {
+      for (const change of (Array.isArray(set?.changes) ? set.changes : [])) {
+        if (typeof change?.[0] === "string") {
+          values.set(change[0].toLowerCase(), typeof change[1] === "string" ? change[1] : null);
+        }
+      }
+    }
+    return keys.map((key) => values.get(key.toLowerCase()) ?? null);
+  } catch (queryError) {
+    // Compatibility fallback for gateways that disable state_queryStorageAt.
+    const requests = keys.map((key, index) => ({
+      jsonrpc: "2.0", id: index + 10, method: "state_getStorage", params: [key, blockHash]
+    }));
+    const response = await fetch(FINNEY_RPC, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify(requests),
+      signal: AbortSignal.timeout(20000)
+    });
+    if (!response.ok) throw new Error("Finney storage RPC HTTP " + response.status + " · " + String(queryError).slice(0, 100));
+    const body = await response.json();
+    if (Array.isArray(body)) {
+      const byId = new Map(body.map((row: any) => [Number(row.id), row]));
+      return requests.map((request) => {
+        const row: any = byId.get(request.id);
+        if (!row || row.error) throw new Error("Finney state_getStorage batch incomplete");
+        return typeof row.result === "string" ? row.result : null;
+      });
+    }
+    throw new Error("Finney RPC ne supporte ni state_queryStorageAt ni le batch state_getStorage");
+  }
+}
+async function rpcStorageBatchChunked(keys: string[], blockHash: string, chunkSize = 500): Promise<(string | null)[]> {
+  const values: (string | null)[] = [];
+  for (let i = 0; i < keys.length; i += chunkSize) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, 1100));
+    values.push(...await rpcStorageBatch(keys.slice(i, i + chunkSize), blockHash));
+  }
+  return values;
+}
+
+function decodeAccountId(value: string | null, label: string): Uint8Array {
+  if (!value) throw new Error(label + " absent sur Finney");
+  const bytes = bytesOfHex(value);
+  if (bytes.length !== 32) throw new Error(label + " invalide (" + bytes.length + " octets)");
+  return bytes;
+}
+function decodeOptionLock(value: string | null, label: string, currentBlock: bigint): { mass: bigint; lastUpdate: bigint } {
+  // OptionQuery affects the query result only: the SCALE value stored on-chain
+  // is the LockState itself (32 bytes), without an Option discriminant byte.
+  if (!value) return { mass: 0n, lastUpdate: currentBlock };
+  const bytes = bytesOfHex(value);
+  if (bytes.length < 32) throw new Error(label + " LockState SCALE invalide · len=" + bytes.length);
+  return { mass: readU64LE(bytes, 0), lastUpdate: readU64LE(bytes, 24) };
+}
+
+async function readOwnerLockChainState(netuid: number, _apiKeys: string[] = []): Promise<any> {
+  const head = await rpcPost({ jsonrpc: "2.0", id: 1, method: "chain_getBlockHash", params: [] });
+  const blockHash = String(head.result || "");
+  if (!/^0x[0-9a-f]{64}$/i.test(blockHash)) throw new Error("Finney block hash absent");
+  const headerResponse = await rpcPost({ jsonrpc: "2.0", id: 2, method: "chain_getHeader", params: [blockHash] });
+  const block = BigInt(String(headerResponse.result?.number || "0x0"));
+  if (block <= 0n) throw new Error("Finney block number invalide");
+
+  const unlockKey = hexOf(concatBytes(twox128("SubtensorModule"), twox128("UnlockRate")));
+  const [hotkeyHex, coldkeyHex, autoLockHex, unlockRateHex] = await rpcStorageBatch([
+    subnetStorageKey("SubnetOwnerHotkey", netuid),
+    subnetStorageKey("SubnetOwner", netuid),
+    subnetStorageKey("OwnerCutAutoLockEnabled", netuid),
+    unlockKey
+  ], blockHash);
+  const hotkeyBytes = decodeAccountId(hotkeyHex, "SubnetOwnerHotkey");
+  const coldkeyBytes = decodeAccountId(coldkeyHex, "SubnetOwner");
+  const [perpetualHex, decayingHex, totalHex] = await rpcStorageBatch([
+    hotkeyLockStorageKey("HotkeyLock", netuid, hotkeyBytes),
+    hotkeyLockStorageKey("DecayingHotkeyLock", netuid, hotkeyBytes),
+    totalHotkeyAlphaStorageKey(hotkeyBytes, netuid)
+  ], blockHash);
+
+  const perpetual = decodeOptionLock(perpetualHex, "HotkeyLock", block);
+  const decayingState = decodeOptionLock(decayingHex, "DecayingHotkeyLock", block);
+  const unlockBytes = unlockRateHex ? bytesOfHex(unlockRateHex) : new Uint8Array();
+  if (unlockRateHex && unlockBytes.length !== 8) throw new Error("UnlockRate SCALE invalide");
+  const unlockRate = unlockBytes.length === 8 ? readU64LE(unlockBytes, 0) : 934866n;
+  if (unlockRate <= 0n) throw new Error("UnlockRate nul sur Finney");
+  if (decayingState.lastUpdate > block) throw new Error("DecayingHotkeyLock last_update futur");
+
+  const totalBytes = totalHex ? bytesOfHex(totalHex) : new Uint8Array();
+  if (totalHex && totalBytes.length !== 8) throw new Error("TotalHotkeyAlpha SCALE invalide");
+  // TotalHotkeyAlpha is ValueQuery with a default of zero: absent storage means
+  // a verified zero balance, not an unavailable data point.
+  const totalRao = totalBytes.length === 8 ? readU64LE(totalBytes, 0) : 0n;
+  if (totalRao <= 0n) throw new Error("TotalHotkeyAlpha nul ou non détenu sur ce subnet");
+
+  const elapsed = block - decayingState.lastUpdate;
+  const scale = 1_000_000_000_000n;
+  const factor = BigInt(Math.floor(Math.exp(-Number(elapsed) / Number(unlockRate)) * Number(scale)));
+  const decayingRao = decayingState.mass * factor / scale;
+  const lockedRao = perpetual.mass + decayingRao;
+  // A lock aggregate can outlive the current hotkey stake. Keep the chain data,
+  // but the classifier will mark this denominator mismatch red rather than invent a ratio.
+  const autoLock = autoLockHex ? bytesOfHex(autoLockHex)[0] === 1 : false;
+
+  return {
+    ownerColdkey: hexOf(coldkeyBytes),
+    ownerHotkey: hexOf(hotkeyBytes),
+    autoLock,
+    decaying: decayingRao > 0n,
+    lockedAlpha: Number(lockedRao) / 1e9,
+    lockedAlphaRao: lockedRao.toString(),
+    perpetualLockedAlphaRao: perpetual.mass.toString(),
+    decayingLockedAlphaRao: decayingRao.toString(),
+    ownerTotalAlpha: Number(totalRao) / 1e9,
+    ownerTotalAlphaRao: totalRao.toString(),
+    ownerTotalAlphaBasis: "TotalHotkeyAlpha · owner hotkey + nominators",
+    hotkeyBlock: block.toString(),
+    blockDelta: 0,
+    lockEntries: (perpetual.mass > 0n ? 1 : 0) + (decayingRao > 0n ? 1 : 0),
+    block: block.toString()
+  };
+}
+
+async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => Promise<any>, subnets: any[], nowIso: string): Promise<number> {
+  const validNetuids = subnets.map((row: any) => Number(row.netuid))
+    .filter((netuid: number) => Number.isInteger(netuid) && netuid >= 1 && netuid <= 65535);
+  if (!validNetuids.length) throw new Error("Aucun netuid valide pour le backfill owner lock");
+
+  const head = await rpcPost({ jsonrpc: "2.0", id: 1, method: "chain_getBlockHash", params: [] });
+  const blockHash = String(head.result || "");
+  if (!/^0x[0-9a-f]{64}$/i.test(blockHash)) throw new Error("Finney block hash absent pour le backfill");
+  const headerResponse = await rpcPost({ jsonrpc: "2.0", id: 2, method: "chain_getHeader", params: [blockHash] });
+  const block = BigInt(String(headerResponse.result?.number || "0x0"));
+  if (block <= 0n) throw new Error("Finney block number invalide pour le backfill");
+
+  const firstKeys: string[] = [];
+  for (const netuid of validNetuids) {
+    firstKeys.push(
+      subnetStorageKey("SubnetOwnerHotkey", netuid),
+      subnetStorageKey("SubnetOwner", netuid),
+      subnetStorageKey("OwnerCutAutoLockEnabled", netuid)
+    );
+  }
+  firstKeys.push(hexOf(concatBytes(twox128("SubtensorModule"), twox128("UnlockRate"))));
+  const firstValues = await rpcStorageBatchChunked(firstKeys, blockHash, 500);
+  const unlockHex = firstValues[firstValues.length - 1];
+  const unlockBytes = unlockHex ? bytesOfHex(unlockHex) : new Uint8Array();
+  if (unlockHex && unlockBytes.length !== 8) throw new Error("UnlockRate SCALE invalide pendant le backfill");
+  const unlockRate = unlockBytes.length === 8 ? readU64LE(unlockBytes, 0) : 934866n;
+  if (unlockRate <= 0n) throw new Error("UnlockRate nul pendant le backfill");
+
+  const candidates: any[] = [];
+  for (let i = 0; i < validNetuids.length; i++) {
+    const offset = i * 3;
+    try {
+      const hotkeyBytes = decodeAccountId(firstValues[offset], "SubnetOwnerHotkey SN" + validNetuids[i]);
+      const coldkeyBytes = decodeAccountId(firstValues[offset + 1], "SubnetOwner SN" + validNetuids[i]);
+      const autoLock = firstValues[offset + 2] ? bytesOfHex(firstValues[offset + 2]!)[0] === 1 : false;
+      candidates.push({ netuid: validNetuids[i], hotkeyBytes, coldkeyHex: hexOf(coldkeyBytes), autoLock });
+    } catch (_) {
+      // Keep rows with missing owner identity untouched; never manufacture a zero.
+    }
+  }
+
+  const secondKeys: string[] = [];
+  for (const candidate of candidates) {
+    secondKeys.push(
+      hotkeyLockStorageKey("HotkeyLock", candidate.netuid, candidate.hotkeyBytes),
+      hotkeyLockStorageKey("DecayingHotkeyLock", candidate.netuid, candidate.hotkeyBytes),
+      totalHotkeyAlphaStorageKey(candidate.hotkeyBytes, candidate.netuid)
+    );
+  }
+  const secondValues = await rpcStorageBatchChunked(secondKeys, blockHash, 500);
+  const currentRows: any[] = [];
+  for (let i = 0; i < candidates.length; i++) {
+    const candidate = candidates[i];
+    try {
+      const offset = i * 3;
+      const perpetual = decodeOptionLock(secondValues[offset], "HotkeyLock SN" + candidate.netuid, block);
+      const decayingState = decodeOptionLock(secondValues[offset + 1], "DecayingHotkeyLock SN" + candidate.netuid, block);
+      const totalRaw = secondValues[offset + 2];
+      const totalBytes = totalRaw ? bytesOfHex(totalRaw) : new Uint8Array();
+      if (totalRaw && totalBytes.length !== 8) continue;
+      const totalRao = totalBytes.length === 8 ? readU64LE(totalBytes, 0) : 0n;
+      if (decayingState.lastUpdate > block) continue;
+
+      const elapsed = block - decayingState.lastUpdate;
+      const scale = 1_000_000_000_000n;
+      const factor = BigInt(Math.floor(Math.exp(-Number(elapsed) / Number(unlockRate)) * Number(scale)));
+      const decayingRao = decayingState.mass * factor / scale;
+      const lockedRao = perpetual.mass + decayingRao;
+      // Preserve verified lock data even when it exceeds current hotkey alpha;
+      // the classifier flags that mismatch red and suppresses the ratio.
+
+      const lockedAlpha = Number(lockedRao) / 1e9;
+      const ownerTotalAlpha = Number(totalRao) / 1e9;
+      const decaying = decayingRao > 0n;
+      const classified = classifyOwnerLockHealth({ autoLock: candidate.autoLock, decaying, lockedAlpha, ownerTotalAlpha });
+      const detail = classified.detail +
+        (classified.ratioPct === null ? "" : " · " + lockedAlpha.toFixed(4) + " / " + ownerTotalAlpha.toFixed(4) + " α") +
+        " · auto-lock " + (candidate.autoLock ? "activé" : "désactivé") +
+        " · mode " + (decaying ? "décroissant" : "perpétuel");
+      currentRows.push({
+        netuid: candidate.netuid,
+        indicator: "lock",
+        status: classified.status,
+        value: {
+          detail,
+          owner_coldkey: candidate.coldkeyHex,
+          owner_cut_auto_lock_enabled: candidate.autoLock,
+          owner_lock_decaying: decaying,
+          owner_locked_alpha: lockedAlpha,
+          owner_locked_alpha_rao: lockedRao.toString(),
+          owner_perpetual_locked_alpha_rao: perpetual.mass.toString(),
+          owner_decaying_locked_alpha_rao: decayingRao.toString(),
+          owner_total_alpha: ownerTotalAlpha,
+          owner_locked_ratio_pct: classified.ratioPct,
+          lock_entries: (perpetual.mass > 0n ? 1 : 0) + (decayingRao > 0n ? 1 : 0),
+          as_of_block: block.toString(),
+          ratio_basis: "HotkeyLock + DecayingHotkeyLock / TotalHotkeyAlpha du hotkey owner (owner + nominators), au même bloc Finney",
+          thresholds: { red_below_pct: 10, yellow_min_pct: 10, yellow_max_pct: 50, green_above_pct: 50 },
+          decay_has_priority: true
+        },
+        source: "Subtensor public RPC · Finney · HotkeyLock + DecayingHotkeyLock + TotalHotkeyAlpha",
+        observed_at: nowIso, verified_at: nowIso, updated_at: nowIso
+      });
+    } catch (_) {}
+  }
+
+  if (currentRows.length < Math.min(validNetuids.length, 100)) {
+    throw new Error("Backfill Finney incomplet : " + currentRows.length + "/" + validNetuids.length + " subnets vérifiés");
+  }
+  const oldRows = await db("taozoom_health_current?indicator=eq.lock&select=netuid,status,value,source&limit=200");
+  const oldByNetuid = new Map((oldRows || []).map((row: any) => [Number(row.netuid), row]));
+  const historyRows = currentRows.filter((row: any) => {
+    const old: any = oldByNetuid.get(row.netuid);
+    return !old || old.status !== row.status || JSON.stringify(old.value) !== JSON.stringify(row.value) || old.source !== row.source;
+  }).map((row: any) => ({
+    netuid: row.netuid, indicator: row.indicator, status: row.status,
+    value: row.value, source: row.source, observed_at: nowIso
+  }));
+  await db("taozoom_health_current?on_conflict=netuid,indicator", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify(currentRows)
+  });
+  if (historyRows.length) {
+    await db("taozoom_health_history", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify(historyRows)
+    });
+  }
+  return currentRows.length;
+}
+
+async function refreshAllBurnMetrics(
+  db: (path: string, init?: RequestInit) => Promise<any>,
+  apiKeys: string[],
+  subnets: any[],
+  nowIso: string
+): Promise<{ count: number; complete: number; partial: number; dataBlock: string | null; dataTime: string | null }> {
+  const { data: payload } = await fetchBittensorWithKeyRotation(
+    "https://api.bittensor.ai/api/v2/subnets?include=buyback",
+    apiKeys,
+    25000
+  );
+  const dataRows = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : [];
+  const allowed = new Set(subnets.map((row: any) => Number(row.netuid)).filter((n: number) => Number.isInteger(n) && n > 0));
+  const liveRows = dataRows.filter((row: any) => Number.isInteger(Number(row?.netuid)) && allowed.has(Number(row.netuid)));
+  if (liveRows.length < Math.min(allowed.size, 100)) {
+    throw new Error("Réponse Bittensor.ai bulk incomplète : " + liveRows.length + "/" + allowed.size + " subnets");
+  }
+
+  const toUnits = (raw: any): number | null => {
+    if (raw === null || raw === undefined || raw === "") return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value / 1e9 : null;
+  };
+  const meta = payload?.meta || {};
+  const dataBlock = meta?.at?.height == null ? null : String(meta.at.height);
+  const dataTime = typeof meta?.at?.time === "string" ? meta.at.time : null;
+  const dataVersion = typeof meta?.data_version === "string" ? meta.data_version : null;
+
+  const currentRows = liveRows.map((row: any) => {
+    const burnAlpha = toUnits(row.alpha_burned_30d_rao);
+    const buybackTao = toUnits(row.owner_buyback_burn_30d_tao_rao);
+    const buybackAlpha = toUnits(row.owner_buyback_burn_30d_alpha_rao);
+    const ownerPoolBuysTao = toUnits(row.owner_pool_buys_30d_tao_rao);
+    const ownerPoolBuysAlpha = toUnits(row.owner_pool_buys_30d_alpha_rao);
+    const fieldCoverage = {
+      alpha_burn_30d: burnAlpha !== null,
+      buyback_tao_30d: buybackTao !== null,
+      buyback_alpha_30d: buybackAlpha !== null,
+      owner_pool_buys_tao_30d: ownerPoolBuysTao !== null,
+      owner_pool_buys_alpha_30d: ownerPoolBuysAlpha !== null
+    };
+    const missingFields = Object.entries(fieldCoverage).filter(([, available]) => !available).map(([field]) => field);
+    const complete = missingFields.length === 0;
+    const ownerBuybackPositive = (buybackTao !== null && buybackTao > 0) || (buybackAlpha !== null && buybackAlpha > 0);
+    const networkBurnPositive = burnAlpha !== null && burnAlpha > 0;
+    const positive = networkBurnPositive || ownerBuybackPositive;
+    const status = complete
+      ? ((networkBurnPositive && ownerBuybackPositive) ? "green" : positive ? "yellow" : "red")
+      : positive ? "yellow" : "unknown";
+    return {
+      netuid: Number(row.netuid),
+      indicator: "burn",
+      status,
+      value: {
+        detail: "Bittensor.ai · burn alpha 30j : " + (burnAlpha === null ? "non publié" : burnAlpha + " α") +
+          " · buyback brûlé owner 30j : " + (buybackTao === null ? "non publié" : buybackTao + " τ") +
+          " · achats pool owner distincts : " + (ownerPoolBuysTao === null ? "non publié" : ownerPoolBuysTao + " τ"),
+        alpha_burn_30d: burnAlpha,
+        buybacks_30d: buybackTao,
+        buyback_alpha_30d: buybackAlpha,
+        owner_pool_buys_tao_30d: ownerPoolBuysTao,
+        owner_pool_buys_alpha_30d: ownerPoolBuysAlpha,
+        alpha_burn_30d_rao: row.alpha_burned_30d_rao ?? null,
+        buyback_tao_30d_rao: row.owner_buyback_burn_30d_tao_rao ?? null,
+        buyback_alpha_30d_rao: row.owner_buyback_burn_30d_alpha_rao ?? null,
+        owner_pool_buys_tao_30d_rao: row.owner_pool_buys_30d_tao_rao ?? null,
+        owner_pool_buys_alpha_30d_rao: row.owner_pool_buys_30d_alpha_rao ?? null,
+        coverage: complete ? "complete" : "partial",
+        field_coverage: fieldCoverage,
+        missing_fields: missingFields,
+        zero_is_measured: true,
+        stale: false,
+        generation: row.generation ?? null,
+        is_current_life: row.is_current_life ?? null,
+        data_block: dataBlock,
+        data_time: dataTime,
+        data_version: dataVersion,
+        source_fields: [
+          "alpha_burned_30d_rao",
+          "owner_buyback_burn_30d_tao_rao",
+          "owner_buyback_burn_30d_alpha_rao",
+          "owner_pool_buys_30d_tao_rao",
+          "owner_pool_buys_30d_alpha_rao"
+        ]
+      },
+      source: "Bittensor.ai API v2 · /subnets?include=buyback · snapshot réseau",
+      observed_at: nowIso,
+      verified_at: nowIso,
+      updated_at: nowIso
+    };
+  });
+
+  const oldRows = await db("taozoom_health_current?indicator=eq.burn&select=netuid,status,value,source&limit=200");
+  const oldByNetuid = new Map((oldRows || []).map((row: any) => [Number(row.netuid), row]));
+  const historyRows = currentRows.filter((row: any) => {
+    const old: any = oldByNetuid.get(row.netuid);
+    return !old || old.status !== row.status || JSON.stringify(old.value) !== JSON.stringify(row.value) || old.source !== row.source;
+  }).map((row: any) => ({
+    netuid: row.netuid, indicator: row.indicator, status: row.status,
+    value: row.value, source: row.source, observed_at: nowIso
+  }));
+
+  await db("taozoom_health_current?on_conflict=netuid,indicator", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify(currentRows)
+  });
+  if (historyRows.length) {
+    await db("taozoom_health_history", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify(historyRows)
+    });
+  }
+  return {
+    count: currentRows.length,
+    complete: currentRows.filter((row: any) => row.value.coverage === "complete").length,
+    partial: currentRows.filter((row: any) => row.value.coverage !== "complete").length,
+    dataBlock,
+    dataTime
+  };
+}
+
 function unknownMetric(source: string, detail: string) {
   return { indicator: "", status: "unknown", value: { detail }, source, verified_at: null };
 }
 
 async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<string,string> = {}): Promise<{data:any,response:Response}> {
-  // Retry transient upstream/network failures; avoid retrying permanent client errors.
-  const retryStatuses = new Set([408, 425, 429, 500, 502, 503, 504]);
+  // Retry only transient upstream failures. A 429 may mean the daily budget is exhausted.
+  const retryStatuses = new Set([408, 425, 500, 502, 503, 504]);
   let lastError: any = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -50,18 +641,47 @@ async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<strin
         signal: AbortSignal.timeout(timeout),
       });
       if (response.ok) return { data: await response.json(), response };
-      const detail = "HTTP " + response.status;
+      const responseText = await response.text().catch(() => "");
+      const responseDetail = [400, 404, 422].includes(response.status)
+        ? " · " + responseText.replace(/\s+/g, " ").slice(0, 180)
+        : "";
+      const retryAfter = response.headers.get("Retry-After");
+      const detail = response.status === 429
+        ? "HTTP 429 (Retry-After " + (retryAfter || "unknown") + ")"
+        : "HTTP " + response.status + responseDetail;
       if (!retryStatuses.has(response.status) || attempt === 2) throw new Error(detail);
       lastError = new Error(detail);
     } catch (e) {
       lastError = e;
       const message = String(e);
-      const permanentHttp = /^Error: HTTP (?!408|425|429|500|502|503|504)\\d{3}/.test(message);
+      const permanentHttp = /^Error: HTTP (?!408|425|500|502|503|504)\d{3}/.test(message);
       if (permanentHttp || attempt === 2) throw e;
     }
     await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
   }
   throw lastError || new Error("Fetch failed");
+}
+
+async function fetchBittensorWithKeyRotation(
+  target: string,
+  apiKeys: string[],
+  timeout = 15000
+): Promise<{data:any,response:Response}> {
+  const validKeys = apiKeys.filter((key) => typeof key === "string" && key.length >= 20);
+  if (!validKeys.length) throw new Error("Aucune clé Bittensor.ai disponible");
+  let lastError: any = null;
+  for (const key of validKeys) {
+    try {
+      return await fetchJson(target, timeout, {
+        Authorization: "Bearer " + key,
+        "X-API-Key": key
+      });
+    } catch (error) {
+      lastError = error;
+      if (!String(error).includes("HTTP 429")) throw error;
+    }
+  }
+  throw lastError || new Error("Toutes les clés Bittensor.ai sont limitées");
 }
 
 Deno.serve(async (req: Request) => {
@@ -106,8 +726,59 @@ Deno.serve(async (req: Request) => {
       return text ? JSON.parse(text) : null;
     };
 
-    const bittensorApiKey = await db("rpc/taozoom_get_bittensor_api_key", { method: "POST", body: "{}" });
-    if (typeof bittensorApiKey !== "string" || bittensorApiKey.length < 20) throw new Error("Bittensor.ai API key unavailable in Supabase Vault");
+    const bittensorApiKeys = await db("rpc/taozoom_get_bittensor_api_keys", { method: "POST", body: "{}" });
+    if (!Array.isArray(bittensorApiKeys) || !bittensorApiKeys.some((key: any) => typeof key === "string" && key.length >= 20)) throw new Error("Aucune clé Bittensor.ai disponible dans Supabase Vault");
+    const validBittensorApiKeys = bittensorApiKeys.filter((key: any) => typeof key === "string" && key.length >= 20);
+    const bittensorApiKey = validBittensorApiKeys[0];
+
+    if (body?.mode === "lock_test") {
+      const testNetuid = Number(body?.netuid);
+      if (!Number.isInteger(testNetuid) || testNetuid < 1 || testNetuid > 65535) throw new Error("Netuid test invalide");
+      const chain = await readOwnerLockChainState(testNetuid, validBittensorApiKeys);
+      const ratio = chain.ownerTotalAlpha > 0 ? chain.lockedAlpha / chain.ownerTotalAlpha * 100 : null;
+      return Response.json({
+        ok: true, netuid: testNetuid, block: chain.block, locked_alpha: chain.lockedAlpha,
+        total_hotkey_alpha: chain.ownerTotalAlpha, ratio_pct: ratio, auto_lock: chain.autoLock,
+        decaying: chain.decaying, lock_entries: chain.lockEntries
+      });
+    }
+
+    // Authenticated one-shot mode used to refresh all lock indicators without
+    // waiting for the normal one-subnet-per-cycle collector.
+    if (body?.mode === "lock_backfill") {
+      const stateRows = await db("taozoom_collector_state?key=eq.subnet_cursor&select=value&limit=1");
+      const state = stateRows?.[0]?.value && typeof stateRows[0].value === "object" ? stateRows[0].value : {};
+      const subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
+      if (!subnets.length) throw new Error("Liste des subnets absente pour le backfill owner lock");
+      const refreshed = await backfillAllOwnerLocks(db, subnets, new Date().toISOString());
+      state.lock_bulk_backfill_v2_done = true;
+      state.lock_bulk_backfill_v2_at = new Date().toISOString();
+      state.lock_bulk_backfill_v2_count = refreshed;
+      await db("taozoom_collector_state?on_conflict=key", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ key: "subnet_cursor", value: state, updated_at: new Date().toISOString() })
+      });
+      return Response.json({ ok: true, mode: "lock_backfill", refreshed, source: "Subtensor public RPC · Finney" });
+    }
+
+    if (body?.mode === "burn_backfill") {
+      const stateRows = await db("taozoom_collector_state?key=eq.subnet_cursor&select=value&limit=1");
+      const state = stateRows?.[0]?.value && typeof stateRows[0].value === "object" ? stateRows[0].value : {};
+      const subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
+      if (!subnets.length) throw new Error("Liste des subnets absente pour le burn bulk");
+      const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, new Date().toISOString());
+      state.burn_bulk_refresh_at = new Date().toISOString();
+      state.burn_bulk_refresh_count = refreshed.count;
+      state.burn_bulk_refresh_block = refreshed.dataBlock;
+      state.burn_bulk_retry_after_at = null;
+      await db("taozoom_collector_state?on_conflict=key", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ key: "subnet_cursor", value: state, updated_at: new Date().toISOString() })
+      });
+      return Response.json({ ok: true, mode: "burn_backfill", ...refreshed, cache_hours: 4 });
+    }
 
     const started = await db("taozoom_collector_runs", {
       method: "POST",
@@ -135,6 +806,59 @@ Deno.serve(async (req: Request) => {
       }
     }
     if (!subnets.length) throw new Error("Subnet list unavailable");
+
+    // One network-wide Burn/Buyback snapshot replaces 132 per-subnet API calls.
+    // Refresh at most once every 4 hours and honor the provider's daily Retry-After.
+    const burnLastAt = state.burn_bulk_refresh_at ? Date.parse(state.burn_bulk_refresh_at) : 0;
+    const burnRetryAt = state.burn_bulk_retry_after_at ? Date.parse(state.burn_bulk_retry_after_at) : 0;
+    const burnCacheStale = !Number.isFinite(burnLastAt) || Date.now() - burnLastAt >= 4 * 60 * 60 * 1000;
+    if (burnCacheStale && (!Number.isFinite(burnRetryAt) || Date.now() >= burnRetryAt)) {
+      try {
+        const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, new Date().toISOString());
+        state.burn_bulk_refresh_at = new Date().toISOString();
+        state.burn_bulk_refresh_count = refreshed.count;
+        state.burn_bulk_refresh_block = refreshed.dataBlock;
+        state.burn_bulk_retry_after_at = null;
+      } catch (error) {
+        const message = String(error);
+        const retryMatch = message.match(/Retry-After\s+(\d+)/i);
+        const retrySeconds = retryMatch ? Math.max(900, Number(retryMatch[1])) : 4 * 60 * 60;
+        state.burn_bulk_retry_after_at = new Date(Date.now() + retrySeconds * 1000).toISOString();
+        state.burn_bulk_last_error = message.slice(0, 180);
+        errors.push("Burn/Buyback bulk: " + message.slice(0, 160));
+      }
+    }
+
+    // Refresh the complete official logo directory in one request; retain the last good snapshot on errors.
+    const logosStale = !state.subnet_logos_refreshed_at || Date.now() - Date.parse(state.subnet_logos_refreshed_at) > 30 * 60 * 1000;
+    if (logosStale) {
+      try {
+        const { data: logoPayload } = await fetchBittensorWithKeyRotation(
+          "https://api.bittensor.ai/api/v2/subnets/names", validBittensorApiKeys, 12000
+        );
+        const logoRows = rowsFrom(logoPayload).map((row: any) => ({
+          netuid: Number(row.netuid),
+          name: row.name == null ? null : String(row.name),
+          symbol: row.symbol == null ? null : String(row.symbol),
+          logo_url: typeof row.logo_url === "string" && /^https:\/\//i.test(row.logo_url) ? row.logo_url : null,
+          logo_url_unavailable_reason: row.logo_url_unavailable_reason == null ? null : String(row.logo_url_unavailable_reason)
+        })).filter((row: any) => Number.isInteger(row.netuid) && row.netuid >= 0 && row.netuid <= 999);
+        if (logoRows.length) { state.subnet_logos = logoRows; state.subnet_logos_refreshed_at = new Date().toISOString(); }
+      } catch (_) { /* Keep the last successful directory snapshot. */ }
+    }
+
+    // One-time full owner-lock refresh: read every subnet from one Finney block,
+    // in batched RPC calls, so old unknown rows do not wait through a 4-hour cursor cycle.
+    if (state.lock_bulk_backfill_v2_done !== true) {
+      try {
+        const refreshed = await backfillAllOwnerLocks(db, subnets, new Date().toISOString());
+        state.lock_bulk_backfill_v2_done = true;
+        state.lock_bulk_backfill_v2_at = new Date().toISOString();
+        state.lock_bulk_backfill_v2_count = refreshed;
+      } catch (error) {
+        errors.push("Owner lock bulk backfill: " + String(error).slice(0, 180));
+      }
+    }
 
     const cursor = Number.isInteger(Number(state.cursor)) ? Number(state.cursor) : 0;
     const index = ((cursor % subnets.length) + subnets.length) % subnets.length;
@@ -203,7 +927,7 @@ Deno.serve(async (req: Request) => {
       51: "https://github.com/Datura-ai/lium-io",
       100: "https://github.com/CortexLM/cortex"
     };
-    if (!subnet.repo && verifiedRepoMap[netuid]) {
+    if (netuid !== null && !subnet.repo && verifiedRepoMap[netuid]) {
       subnet.repo = verifiedRepoMap[netuid];
       if (Array.isArray(state.subnets) && state.subnets[index]) state.subnets[index].repo = subnet.repo;
     }
@@ -233,12 +957,13 @@ Deno.serve(async (req: Request) => {
       const degradedCount = known.filter((row: any) => String(row.status).toLowerCase() === "degraded").length;
       const failedCount = known.filter((row: any) => String(row.status).toLowerCase() === "failed").length;
       const kinds = [...new Set(surfaces.map((row: any) => String(row?.kind || "surface inconnue")))];
-      const status = !known.length ? "unknown" : failedCount === known.length ? "red" : (degradedCount || failedCount) ? "yellow" : "green";
+      const noPublicSurface = surfaces.length === 0;
+      const status = noPublicSurface ? "red" : !known.length ? "unknown" : failedCount === known.length ? "red" : (degradedCount || failedCount) ? "yellow" : "green";
       metrics.push({
         indicator: "api",
         status,
         value: {
-          detail: !known.length ? "Aucune interface publique vérifiée dans le registre" :
+          detail: noPublicSurface ? "Aucune interface publique déclarée et suivie dans le registre contrôlé" : !known.length ? "Interfaces déclarées mais état non vérifiable" :
             okCount + " interface(s) OK · " + degradedCount + " dégradée(s) · " + failedCount + " en échec",
           surfaces_total: surfaces.length,
           surfaces_verified: known.length,
@@ -261,7 +986,7 @@ Deno.serve(async (req: Request) => {
     try {
       const match = String(subnet.repo || "").match(/^https?:\/\/github\.com\/([^/]+)\/([^/#?]+)/i);
       if (!match) {
-        metrics.push({ indicator: "github", status: "unknown", value: { detail: "Dépôt GitHub officiel non identifié" }, source: "GitHub API", verified_at: null });
+        metrics.push({ indicator: "github", status: "red", value: { detail: "Aucun dépôt GitHub officiel communiqué dans les fiches publiques vérifiées (Bittensor.ai, Tao.com, TaoMarketCap et profil metagraph)" }, source: "Répertoires publics · identité subnet", verified_at: nowIso });
       } else {
         const countCommits = async (days: number): Promise<number> => {
           const since = new Date(now.getTime() - days * 86400000).toISOString();
@@ -322,18 +1047,86 @@ Deno.serve(async (req: Request) => {
       metrics.push({indicator:"miners",status,value:{detail:complete?count+" coldkey(s) distincte(s) avec incentive mineur positif · rouge <20 / jaune 20–100 / vert >100":count+" coldkey(s) vérifiée(s) sur "+rewarded.length+" neurone(s) rémunéré(s) · couverture incomplète",miners:count,distinct_rewarded_coldkeys:count,rewarded_neurons:rewarded.length,total_neurons:neurons.length,coldkey_coverage:keys.length+"/"+rewarded.length,missing_coldkeys:missing,block_number:deepNumber(payload,["block_number","source_block","at_block"]),complete,thresholds:{red_max_exclusive:20,yellow_min:20,yellow_max:100,green_min_exclusive:100}},source:minerSource+" · coldkeys distinctes / incentive positif",verified_at:complete?nowIso:null});
     }catch(e){errors.push("SN "+netuid+" miners: "+String(e).slice(0,150));metrics.push({indicator:"miners",status:"unknown",value:{detail:"Aucune source n'a fourni un couple coldkey + incentive complet; zéro non supposé"},source:"TAO.app / TaoMarketCap / Metagraphed",verified_at:null});}
 
-    // Owner conviction from the public TAO data API.
+    // Owner lock health: read the actual Subtensor storage, never infer lock mode from conviction alone.
     try {
-      const { data } = await fetchJson("https://api.tao.com/data/v1/bittensor/subnets/" + netuid + "/conviction");
-      const ownerConviction = deepNumber(data, ["owner_conviction_alpha_rao", "owner_conviction_rao", "owner_conviction_alpha", "owner_conviction"]);
-      if (ownerConviction === null) {
-        metrics.push({ indicator: "lock", status: "unknown", value: { detail: "Conviction owner non publiée" }, source: "TAO Public Data API", verified_at: null });
-      } else {
-        metrics.push({ indicator: "lock", status: ownerConviction > 0 ? "green" : "red", value: { detail: ownerConviction > 0 ? ownerConviction + " α de conviction owner" : "Aucune conviction owner détectée", owner_conviction_alpha: ownerConviction }, source: "TAO Public Data API", verified_at: nowIso });
-      }
+      if (netuid === null) throw new Error("Netuid non résolu");
+      const chain = await readOwnerLockChainState(netuid, validBittensorApiKeys);
+      const ownerColdkey = chain.ownerColdkey;
+
+      const ownerTotalAlpha = chain.ownerTotalAlpha;
+      if (!Number.isFinite(ownerTotalAlpha) || ownerTotalAlpha < 0) throw new Error("Alpha totale owner invalide");
+      const classified = classifyOwnerLockHealth({
+        autoLock: chain.autoLock,
+        decaying: chain.decaying,
+        lockedAlpha: chain.lockedAlpha,
+        ownerTotalAlpha
+      });
+      const detail = classified.detail +
+        (classified.ratioPct === null ? "" : " · " + chain.lockedAlpha.toFixed(4) + " / " + ownerTotalAlpha!.toFixed(4) + " α") +
+        " · auto-lock " + (chain.autoLock ? "activé" : "désactivé") +
+        " · mode " + (chain.decaying ? "décroissant" : "perpétuel");
+      metrics.push({
+        indicator: "lock",
+        status: classified.status,
+        value: {
+          detail,
+          owner_coldkey: ownerColdkey,
+          owner_cut_auto_lock_enabled: chain.autoLock,
+          owner_lock_decaying: chain.decaying,
+          owner_locked_alpha: chain.lockedAlpha,
+          owner_locked_alpha_rao: chain.lockedAlphaRao,
+          owner_perpetual_locked_alpha_rao: chain.perpetualLockedAlphaRao,
+          owner_decaying_locked_alpha_rao: chain.decayingLockedAlphaRao,
+          owner_total_alpha: ownerTotalAlpha,
+          owner_locked_ratio_pct: classified.ratioPct,
+          lock_entries: chain.lockEntries,
+          as_of_block: chain.block,
+          ratio_basis: "HotkeyLock + DecayingHotkeyLock / TotalHotkeyAlpha du hotkey owner (owner + nominators), au même bloc Finney",
+          thresholds: { red_below_pct: 10, yellow_min_pct: 10, yellow_max_pct: 50, green_above_pct: 50 },
+          decay_has_priority: true
+        },
+        source: "Subtensor public RPC · Finney · HotkeyLock + DecayingHotkeyLock + TotalHotkeyAlpha",
+        verified_at: nowIso
+      });
     } catch (e) {
-      errors.push("SN " + netuid + " conviction: " + String(e).slice(0, 120));
-      metrics.push({ indicator: "lock", status: "unknown", value: { detail: "Source conviction indisponible" }, source: "TAO Public Data API", verified_at: null });
+      errors.push("SN " + netuid + " owner lock: " + String(e).slice(0, 160));
+      const cachedRows = await db("taozoom_health_current?netuid=eq." + netuid + "&indicator=eq.lock&select=status,value,source,observed_at,verified_at&limit=1");
+      let cached = cachedRows?.[0] || null;
+      const isVerifiedChainLock = (row: any) => {
+        const value = row?.value || {};
+        return String(row?.source || "").includes("Subtensor") &&
+          typeof value.owner_cut_auto_lock_enabled === "boolean" &&
+          typeof value.owner_lock_decaying === "boolean" &&
+          value.owner_locked_alpha !== null && value.owner_locked_alpha !== undefined &&
+          value.owner_total_alpha !== null && value.owner_total_alpha !== undefined &&
+          Number.isFinite(Number(value.owner_locked_ratio_pct));
+      };
+      // Current rows are overwritten by temporary unknowns. Recover the last
+      // actual on-chain observation from history instead of losing it forever.
+      if (!isVerifiedChainLock(cached)) {
+        const history = await db("taozoom_health_history?netuid=eq." + netuid +
+          "&indicator=eq.lock&source=ilike.*Subtensor*&select=status,value,source,observed_at&order=observed_at.desc&limit=100");
+        cached = (history || []).find((row: any) => isVerifiedChainLock(row)) || cached;
+      }
+      const cachedAt = cached?.verified_at || cached?.observed_at || null;
+      const cacheAgeMs = cachedAt ? Date.now() - Date.parse(cachedAt) : Number.POSITIVE_INFINITY;
+      const cachedValue = cached?.value || {};
+      const cacheUsable = Boolean(isVerifiedChainLock(cached) && cachedAt &&
+        Number.isFinite(cacheAgeMs) && cacheAgeMs >= 0 && cacheAgeMs <= 12 * 60 * 60 * 1000);
+      metrics.push({
+        indicator: "lock",
+        status: cacheUsable ? cached.status : "unknown",
+        value: cacheUsable ? {
+          ...(cached.value || {}),
+          detail: (cached.value?.detail || "Dernière mesure owner lock") +
+            " · dernière mesure on-chain conservée (donnée potentiellement périmée), contrôle actuel indisponible",
+          stale: true,
+          last_verified_at: cachedAt,
+          last_check_error: String(e).slice(0, 100)
+        } : { detail: "Auto-lock, mode et ratio owner non vérifiés · " + String(e).slice(0, 100), last_verified_at: cachedAt },
+        source: cacheUsable ? (cached.source || "Subtensor on-chain") + " · historique récent" : "Subtensor on-chain / TaoMarketCap",
+        verified_at: cacheUsable ? cachedAt : null
+      });
     }
 
     // Owner concentration: top 20 plus an exact coldkey lookup.
@@ -374,14 +1167,31 @@ Deno.serve(async (req: Request) => {
           topPayload?.pagination?.total ?? topPayload?.total_count ?? null;
         const holdersCount = rawHoldersCount === null ? null : Number(rawHoldersCount);
         if (holdersCount === 0) {
+          if (netuid === null) throw new Error("Netuid non résolu pour le fallback owner concentration");
+          const concentration = await readOwnerConcentrationBittensor(netuid, validBittensorApiKeys);
+          const ownerStatus = concentration.ownerPct > 30 ? "red" : concentration.ownerPct > 11 ? "yellow" : "green";
           metrics.push({
             indicator: "owner",
-            status: "unknown",
-            value: { detail: "Aucun détenteur Alpha publié par TaoMarketCap pour ce subnet · concentration non calculable", holders_count: 0, coverage: "empty_source" },
-            source: "TaoMarketCap · subnet holders",
-            verified_at: null
+            status: ownerStatus,
+            value: {
+              detail: "Owner " + concentration.ownerPct.toFixed(2) + "% de la supply Alpha · snapshot journalier Bittensor.ai · rang Top 20 non publié",
+              owner_pct: concentration.ownerPct,
+              owner_alpha: concentration.ownerAlpha,
+              total_alpha: concentration.totalAlpha,
+              owner_rank: null,
+              owner_coldkey: concentration.ownerColdkey,
+              holders_count: null,
+              top5_pct: null,
+              top10_pct: null,
+              top20_pct: null,
+              snapshot_day: concentration.day,
+              as_of_block: concentration.height,
+              percentage_basis: "Alpha owner / total_alpha_rao Bittensor.ai au même bloc"
+            },
+            source: "Bittensor.ai · holders daily + owner positions",
+            verified_at: nowIso
           });
-        } else if (!Number.isInteger(holdersCount) || holdersCount < 1 || topRows.length < Math.min(20, holdersCount)) {
+        } else if (holdersCount === null || !Number.isInteger(holdersCount) || holdersCount < 1 || topRows.length < Math.min(20, holdersCount)) {
           throw new Error("Réponse holders non exploitable · count=" + String(rawHoldersCount) + " · lignes=" + topRows.length + " · clés=" + Object.keys(topPayload || {}).join(",").slice(0, 100));
         }
 
@@ -464,13 +1274,35 @@ Deno.serve(async (req: Request) => {
       const ownerColdkey = ownerPayload.owner_coldkey ?? null;
       const blindSpots = Array.isArray(ownerPayload.blind_spots) ? ownerPayload.blind_spots : [];
       const latestOwnerPoint = ownerPoints[0] ?? null;
+      // The protocol owner cut is the intended owner allocation. Emission paid to
+      // UIDs held by the owner's coldkey is an additional capture from participant
+      // emissions (validator/miner leg), and is flagged red per the health rule.
+      const ownerUidAlpha30d = ownerPoints.reduce((sum: number, point: any) => {
+        const amount = Number(point?.owner_uid_alpha ?? 0);
+        return sum + (Number.isFinite(amount) && amount > 0 ? amount : 0);
+      }, 0);
+      const ownerAttributedShare30d = ownerPoints.reduce((sum: number, point: any) => {
+        const share = Number(point?.owner_attributed_share ?? 0);
+        return sum + (Number.isFinite(share) && share > 0 ? share : 0);
+      }, 0);
+      const ownerExtraEmissionDetected = ownerUidAlpha30d > 1e-12 || ownerAttributedShare30d > 1e-12;
+      const ownerCutAlpha30d = ownerPoints.reduce((sum: number, point: any) => {
+        const amount = Number(point?.owner_cut_alpha ?? 0);
+        return sum + (Number.isFinite(amount) && amount > 0 ? amount : 0);
+      }, 0);
       metrics.push({
         indicator: "owner_economics",
-        status: ownerPointCount > 0 ? "green" : "unknown",
+        status: ownerExtraEmissionDetected ? "red" : ownerPointCount > 0 ? "green" : "unknown",
         value: {
-          detail: ownerPointCount > 0
-            ? ownerPointCount + " point(s) d'émission owner sur 30 jours · cut protocole et émissions sur UID owner séparés"
-            : "Aucun historique d'émission owner mesuré sur cette fenêtre",
+          detail: ownerExtraEmissionDetected
+            ? "ALERTE : émission supplémentaire attribuée à des UID détenus par l'owner, en plus de son cut protocolaire"
+            : ownerPointCount > 0
+              ? ownerPointCount + " point(s) mesuré(s) · aucune émission supplémentaire détectée sur les UID détenus par l'owner"
+              : "Aucun historique d'émission owner mesuré sur cette fenêtre",
+          owner_extra_emission_detected: ownerExtraEmissionDetected,
+          owner_extra_emission_alpha_30d: ownerUidAlpha30d,
+          owner_extra_emission_share_sum_30d: ownerAttributedShare30d,
+          owner_protocol_cut_alpha_30d: ownerCutAlpha30d,
           window: ownerPayload.window ?? "30d",
           point_count: ownerPointCount,
           owner_coldkey: ownerColdkey,
@@ -532,92 +1364,8 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Prefer authenticated Bittensor.ai chain-level 30d burn and owner buyback metrics.
-    // Rაო values are converted to TAO/alpha by dividing by 1e9. Gross owner pool buys remain separate.
-    try {
-      const { data: btPayload } = await fetchJson(
-        "https://api.bittensor.ai/api/v2/subnets/" + netuid + "?include=buyback",
-        12000,
-        { Authorization: "Bearer " + bittensorApiKey, "X-API-Key": bittensorApiKey }
-      );
-      const toUnits = (raw: any): number | null => {
-        if (raw === null || raw === undefined || raw === "") return null;
-        const n = Number(raw);
-        return Number.isFinite(n) ? n / 1e9 : null;
-      };
-      const burnAlpha = toUnits(deepValue(btPayload, ["alpha_burned_30d_rao"]));
-      const buybackTao = toUnits(deepValue(btPayload, ["owner_buyback_burn_30d_tao_rao"]));
-      const buybackAlpha = toUnits(deepValue(btPayload, ["owner_buyback_burn_30d_alpha_rao"]));
-      const ownerPoolBuysTao = toUnits(deepValue(btPayload, ["owner_pool_buys_30d_tao_rao"]));
-      const ownerPoolBuysAlpha = toUnits(deepValue(btPayload, ["owner_pool_buys_30d_alpha_rao"]));
-      if (burnAlpha === null && buybackTao === null && buybackAlpha === null && ownerPoolBuysTao === null && ownerPoolBuysAlpha === null) {
-        throw new Error("Bittensor.ai response does not contain numeric 30d buyback fields");
-      }
-      const fieldCoverage = { alpha_burn_30d: burnAlpha !== null, buyback_tao_30d: buybackTao !== null, buyback_alpha_30d: buybackAlpha !== null, owner_pool_buys_tao_30d: ownerPoolBuysTao !== null, owner_pool_buys_alpha_30d: ownerPoolBuysAlpha !== null };
-      const missingFields = Object.entries(fieldCoverage).filter(([, available]) => !available).map(([field]) => field);
-      const complete = missingFields.length === 0;
-      // A buyback burn may be reported in TAO or Alpha; gross pool purchases are deliberately excluded.\n      const ownerBuybackPositive = (buybackTao !== null && buybackTao > 0) || (buybackAlpha !== null && buybackAlpha > 0);\n      const networkBurnPositive = burnAlpha !== null && burnAlpha > 0;\n      const positive = networkBurnPositive || ownerBuybackPositive;
-      metrics.push({
-        indicator: "burn",
-        status: complete ? ((networkBurnPositive && ownerBuybackPositive) ? "green" : positive ? "yellow" : "red") : positive ? "yellow" : "unknown",
-        value: {
-          detail: "Bittensor.ai · burn alpha 30j : " + (burnAlpha === null ? "non publié" : burnAlpha + " α") +
-            " · buyback brûlé owner 30j : " + (buybackTao === null ? "non publié" : buybackTao + " τ") +
-            " · achats pool owner distincts : " + (ownerPoolBuysTao === null ? "non publié" : ownerPoolBuysTao + " τ"),
-          alpha_burn_30d: burnAlpha,
-          buybacks_30d: buybackTao,
-          buyback_alpha_30d: buybackAlpha,
-          owner_pool_buys_tao_30d: ownerPoolBuysTao,
-          owner_pool_buys_alpha_30d: ownerPoolBuysAlpha,
-          coverage: complete ? "complete" : "partial",
-          field_coverage: fieldCoverage,
-          missing_fields: missingFields,
-          zero_is_measured: true,
-          source_fields: ["alpha_burned_30d_rao", "owner_buyback_burn_30d_tao_rao", "owner_buyback_burn_30d_alpha_rao", "owner_pool_buys_30d_tao_rao", "owner_pool_buys_30d_alpha_rao"]
-        },
-        source: "Bittensor.ai API v2 · /subnets/{netuid}?include=buyback",
-        verified_at: nowIso
-      });
-    } catch (btError) {
-      // Preserve the previous public source as a fallback; never interpret missing values as zero.
-      try {
-        const { data } = await fetchJson("https://taozoom-belgasmiramzi-1400.vercel.app/api/economics?netuid=" + netuid);
-        const parseOptionalMetric = (raw: any): number | null => {
-          if (raw === null || raw === undefined || raw === "") return null;
-          const value = Number(raw);
-          return Number.isFinite(value) ? value : null;
-        };
-        const burn = parseOptionalMetric(data?.alphaBurn30d?.value);
-        const buybacks = parseOptionalMetric(data?.buybacks30d?.value);
-        const hasBurnData = burn !== null;
-        const hasBuybackData = buybacks !== null;
-        if (!hasBurnData && !hasBuybackData) {
-          metrics.push({
-            indicator: "burn", status: "unknown",
-            value: { detail: "Bittensor.ai indisponible (" + String(btError).slice(0,90) + ") · aucune mesure publique exploitable", alpha_burn_30d: null, buybacks_30d: null, coverage: "none", source_scope: "aggregate_fallback_not_chain_verified" },
-            source: "Bittensor.ai + TaoZoom / tao.eco", verified_at: null
-          });
-        } else {
-          metrics.push({
-            indicator: "burn", status: "unknown",
-            value: {
-              detail: "Source secondaire tao.eco · mesures agrégées non assimilées aux champs chain-level Bittensor.ai · " + (hasBurnData ? "Burn Alpha 30j : " + burn + " α" : "Burn Alpha 30j : non publié") +
-                " · Buybacks 30j : " + (hasBuybackData ? buybacks + " τ" : "non publiés"),
-              alpha_burn_30d: null, buybacks_30d: null,
-              fallback_metrics: { alpha_burn_30d: burn, buybacks_30d: buybacks },
-              coverage: "partial", source_scope: "aggregate_fallback_not_chain_verified",
-              missing_fields: ["alpha_burn_30d", "buyback_tao_30d", "buyback_alpha_30d", "owner_pool_buys_tao_30d", "owner_pool_buys_alpha_30d"],
-              primary_source_error: String(btError).slice(0, 180)
-            },
-            source: "TaoZoom / tao.eco · agrégat secondaire, non chain-verified",
-            verified_at: null
-          });
-        }
-      } catch (fallbackError) {
-        errors.push("SN " + netuid + " Bittensor.ai: " + String(btError).slice(0,100) + " · fallback: " + String(fallbackError).slice(0,80));
-        metrics.push({ indicator: "burn", status: "unknown", value: { detail: "Sources de burn/buyback indisponibles; aucune valeur assimilée à zéro", alpha_burn_30d: null, buybacks_30d: null, coverage: "unavailable" }, source: "Bittensor.ai + TaoZoom fallback", verified_at: null });
-      }
-    }
+    // Burn/Buyback is maintained by the network-wide 4-hour snapshot above.
+    // No per-subnet Bittensor.ai request is made in this collector cycle.
 
     // Enrich official social links from the verified subnet repository README.
     let officialReadme = "";
@@ -700,8 +1448,9 @@ Deno.serve(async (req: Request) => {
         thresholds:{red:0,yellow_min:1,yellow_max:3,green_min:4}
       },source:"Taosis RSS · catégorie official · auteur exact",verified_at:complete?nowIso:null});
     }catch(e){
-      if(!String(e).includes("aucun compte X officiel attribuable"))errors.push("SN "+netuid+" X RSS: "+String(e).slice(0,120));
-      metrics.push({indicator:"x",status:"unknown",value:{detail:"Compte ou flux X non attribuable sur 30 jours · "+String(e).slice(0,90),account_verified:false,account_url:null,window_days:30},source:"Taosis public RSS · X",verified_at:null});
+      const noOfficialAccount=String(e).includes("aucun compte X officiel attribuable");
+      if(!noOfficialAccount)errors.push("SN "+netuid+" X RSS: "+String(e).slice(0,120));
+      metrics.push({indicator:"x",status:noOfficialAccount?"red":"unknown",value:{detail:noOfficialAccount?"Aucun compte X officiel communiqué dans les fiches publiques vérifiées ni attribuable dans le flux Taosis":"Compte ou flux X non vérifiable actuellement · "+String(e).slice(0,90),account_verified:false,account_url:null,window_days:30,absence_confirmed:noOfficialAccount},source:"Répertoires publics + Taosis RSS · X",verified_at:noOfficialAccount?nowIso:null});
     }
     const oldRows = await db("taozoom_health_current?netuid=eq." + netuid + "&select=indicator,status,value,source,observed_at,verified_at");
     const oldByIndicator = new Map((oldRows || []).map((r: any) => [r.indicator, r]));
@@ -732,7 +1481,9 @@ Deno.serve(async (req: Request) => {
       if (hasPreviousMeasurement) {
         const lastVerifiedAt = previousBurn.verified_at || previousBurn.observed_at || null;
         const lastVerifiedLabel = lastVerifiedAt ? new Date(lastVerifiedAt).toLocaleString("fr-FR", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + " UTC" : "date non disponible";
-        burnMetric.status = "unknown";
+        // A preserved historical measurement is shown yellow (watch) rather than blue:
+        // the value is real, but its freshness is no longer sufficient for a green/red conclusion.
+        burnMetric.status = "yellow";
         burnMetric.value = {
           ...previousBurnValue,
           detail: "Dernière mesure conservée · Burn Alpha 30j : " +

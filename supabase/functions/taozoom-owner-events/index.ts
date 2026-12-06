@@ -1,66 +1,164 @@
+import { Metadata, TypeRegistry } from "npm:@polkadot/types@16.5.6";
+
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
 };
+const JSON_HEADERS = { "Content-Type": "application/json" };
 
-// Bounded outbound requests: a timeout or transient 5xx gets one retry.
-async function fetchWithRetry(url: string, init: RequestInit = {}, timeoutMs = 5000, retries = 1): Promise<Response> {
-  let lastError: unknown = null;
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const response = await fetch(url, { ...init, signal: controller.signal });
-      if ((response.status >= 500 || response.status === 429) && attempt < retries) { await response.body?.cancel(); await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1))); continue; }
-      return response;
-    } catch (error) { lastError = error; if (attempt < retries) { await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1))); continue; } }
-    finally { clearTimeout(timer); }
-  }
-  throw lastError ?? new Error('Upstream request failed');
+function headers(serviceKey: string) {
+  return { apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...JSON_HEADERS };
 }
-function supabaseHeaders(serviceKey: string) { return { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey, 'Content-Type': 'application/json' }; }
+async function fetchJson(url: string, init: RequestInit, timeoutMs = 8000) {
+  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  const body = await response.json().catch(() => null);
+  return { response, body };
+}
+async function readOwnerSnapshot(baseUrl: string, serviceKey: string, netuid: number) {
+  const q = new URLSearchParams({
+    select: "block_number,captured_at,payload",
+    dataset: "eq.dynamic_info",
+    netuid: "eq." + netuid,
+    order: "block_number.desc",
+    limit: "1",
+  });
+  const { response, body } = await fetchJson(baseUrl + "/rest/v1/taozoom_chain_snapshots?" + q, { headers: headers(serviceKey) });
+  if (!response.ok) throw new Error("owner_snapshot_read_" + response.status);
+  return Array.isArray(body) && body.length ? body[0] : null;
+}
+async function readRuntimeMetadata(baseUrl: string, serviceKey: string) {
+  const q = new URLSearchParams({
+    select: "payload",
+    dataset: "eq.chain_events",
+    "payload->>metadata_hex": "not.is.null",
+    order: "block_number.desc",
+    limit: "1",
+  });
+  const { response, body } = await fetchJson(baseUrl + "/rest/v1/taozoom_chain_snapshots?" + q, { headers: headers(serviceKey) });
+  if (!response.ok) throw new Error("runtime_metadata_read_" + response.status);
+  return Array.isArray(body) && body.length ? body[0]?.payload?.metadata_hex ?? null : null;
+}
 async function readOwnerCache(baseUrl: string, serviceKey: string, netuid: number) {
-  const url = baseUrl + '/rest/v1/taozoom_owner_capture_cache?netuid=eq.' + netuid + '&select=owner_coldkey,confirmed_at,source&limit=1';
-  const response = await fetchWithRetry(url, { headers: supabaseHeaders(serviceKey) }, 3500, 0); if (!response.ok) return null;
-  const rows = await response.json(); return Array.isArray(rows) && rows.length ? rows[0] : null;
+  const q = new URLSearchParams({ select: "owner_coldkey,confirmed_at,source", netuid: "eq." + netuid, limit: "1" });
+  const { response, body } = await fetchJson(baseUrl + "/rest/v1/taozoom_owner_capture_cache?" + q, { headers: headers(serviceKey) });
+  return response.ok && Array.isArray(body) && body.length ? body[0] : null;
 }
 async function writeOwnerCache(baseUrl: string, serviceKey: string, netuid: number, owner: string) {
-  const url = baseUrl + '/rest/v1/taozoom_owner_capture_cache?on_conflict=netuid';
-  const response = await fetchWithRetry(url, { method: 'POST', headers: { ...supabaseHeaders(serviceKey), Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ netuid, owner_coldkey: owner, confirmed_at: new Date().toISOString(), updated_at: new Date().toISOString(), source: 'metagraph.sh owner-capture · SubtensorModule.SubnetOwner' }) }, 3500, 0);
-  if (!response.ok) console.error('owner_cache_write_failed', response.status);
+  const { response } = await fetchJson(baseUrl + "/rest/v1/taozoom_owner_capture_cache?on_conflict=netuid", {
+    method: "POST",
+    headers: { ...headers(serviceKey), Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({ netuid, owner_coldkey: owner, confirmed_at: new Date().toISOString(), updated_at: new Date().toISOString(), source: "Subtensor chain dynamic_info" }),
+  });
+  if (!response.ok) console.error("owner_cache_write_failed", response.status);
 }
 async function clearOwnerCache(baseUrl: string, serviceKey: string, netuid: number) {
-  const url = baseUrl + '/rest/v1/taozoom_owner_capture_cache?netuid=eq.' + netuid;
-  const response = await fetchWithRetry(url, { method: 'DELETE', headers: supabaseHeaders(serviceKey) }, 3500, 0); if (!response.ok) console.error('owner_cache_clear_failed', response.status);
-}
-
-async function readOwnerHistory(baseUrl: string, serviceKey: string, netuid: number) {
-  const params = new URLSearchParams({
-    select: 'owner_coldkey,previous_owner_coldkey,event_type,source,observed_at',
-    netuid: 'eq.' + netuid,
-    order: 'observed_at.desc',
-    limit: '20'
+  const { response } = await fetchJson(baseUrl + "/rest/v1/taozoom_owner_capture_cache?netuid=eq." + netuid, {
+    method: "DELETE", headers: headers(serviceKey),
   });
-  const response = await fetchWithRetry(baseUrl + '/rest/v1/taozoom_owner_identity_history?' + params.toString(), { headers: supabaseHeaders(serviceKey) }, 3500, 0);
-  if (!response.ok) throw new Error('owner_history_read_failed_' + response.status);
-  const rows = await response.json();
-  return Array.isArray(rows) ? rows : [];
+  if (!response.ok) console.error("owner_cache_clear_failed", response.status);
 }
-async function recordOwnerIdentity(baseUrl: string, serviceKey: string, netuid: number, owner: string, previousOwner: string | null, eventType: 'first_seen' | 'owner_changed') {
-  const url = baseUrl + '/rest/v1/taozoom_owner_identity_history';
-  const response = await fetchWithRetry(url, {
-    method: 'POST',
-    headers: { ...supabaseHeaders(serviceKey), Prefer: 'return=minimal' },
+async function readOwnerHistory(baseUrl: string, serviceKey: string, netuid: number) {
+  const q = new URLSearchParams({
+    select: "owner_coldkey,previous_owner_coldkey,event_type,source,observed_at",
+    netuid: "eq." + netuid,
+    order: "observed_at.desc",
+    limit: "20",
+  });
+  const { response, body } = await fetchJson(baseUrl + "/rest/v1/taozoom_owner_identity_history?" + q, { headers: headers(serviceKey) });
+  if (!response.ok) return [];
+  return Array.isArray(body) ? body : [];
+}
+async function recordOwnerIdentity(baseUrl: string, serviceKey: string, netuid: number, owner: string, previous: string | null, eventType: "first_seen" | "owner_changed") {
+  const { response } = await fetchJson(baseUrl + "/rest/v1/taozoom_owner_identity_history", {
+    method: "POST",
+    headers: { ...headers(serviceKey), Prefer: "return=minimal" },
     body: JSON.stringify({
       netuid,
       owner_coldkey: owner,
-      previous_owner_coldkey: previousOwner,
+      previous_owner_coldkey: previous,
       event_type: eventType,
-      source: 'metagraph.sh owner-capture · SubtensorModule.SubnetOwner',
-      observed_at: new Date().toISOString()
-    })
-  }, 3500, 0);
-  if (!response.ok) console.error('owner_identity_history_write_failed', response.status);
+      source: "Subtensor chain dynamic_info",
+      observed_at: new Date().toISOString(),
+    }),
+  });
+  if (!response.ok) console.error("owner_history_write_failed", response.status);
+}
+async function readActivityCoverage(baseUrl: string, serviceKey: string) {
+  const firstQ = new URLSearchParams({ select: "block_number,payload", dataset: "eq.chain_activity", order: "block_number.asc", limit: "1" });
+  const lastQ = new URLSearchParams({ select: "block_number", dataset: "eq.chain_activity", order: "block_number.desc", limit: "1" });
+  const [first, last] = await Promise.all([
+    fetchJson(baseUrl + "/rest/v1/taozoom_chain_snapshots?" + firstQ, { headers: headers(serviceKey) }),
+    fetchJson(baseUrl + "/rest/v1/taozoom_chain_snapshots?" + lastQ, { headers: headers(serviceKey) }),
+  ]);
+  if (!first.response.ok || !last.response.ok || !Array.isArray(first.body) || !first.body.length || !Array.isArray(last.body) || !last.body.length) return null;
+  return {
+    firstBlock: Number(first.body[0].block_number),
+    lastBlock: Number(last.body[0].block_number),
+    timestampMs: Number(first.body[0]?.payload?.timestamp_ms) || null,
+  };
+}
+function parseTime(value: string | null) {
+  if (!value) return null;
+  const numeric = Number(value);
+  if (Number.isFinite(numeric) && numeric > 0) return numeric < 1_000_000_000_000 ? Math.round(numeric * 1000) : Math.round(numeric);
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+function toIso(value: number | null) {
+  return value && Number.isFinite(value) ? new Date(value).toISOString() : null;
+}
+function eventAction(category: string) {
+  if (category === "stake_buy") return "buy";
+  if (category === "stake_sell") return "sell";
+  if (category === "tao_transfer") return "transfer";
+  if (category === "emission_auto_stake") return "emission";
+  if (category === "tao_burn") return "burn";
+  if (category === "root_basket") return "root_basket";
+  if (category === "gamma_spend") return "gamma_spend";
+  if (category === "swap" || category === "stake_or_swap") return "swap";
+  return category || "other";
+}
+function mapEvent(row: any, owner: string) {
+  const event = row.event || {};
+  const args = event.args || {};
+  const category = String(event.category || "other");
+  const from = args.from ?? null;
+  const to = args.to ?? null;
+  const isOwnerSource = args.coldkey === owner || args.owner === owner || from === owner;
+  const isOwnerDestination = to === owner || args.hotkey === owner;
+  let direction = eventAction(category);
+  if (category === "tao_transfer") direction = from === owner ? "outgoing" : to === owner ? "incoming" : "transfer";
+  else if (category === "emission_auto_stake") direction = "incoming";
+  const taoRao = event.tao_amount_rao ?? (category === "tao_transfer" ? args.amount : null);
+  const alphaRao = event.alpha_amount_rao ?? null;
+  const tao = taoRao === null || taoRao === undefined ? null : Number(taoRao) / 1_000_000_000;
+  const alpha = alphaRao === null || alphaRao === undefined ? null : Number(alphaRao) / 1_000_000_000;
+  const timestamp = Number(row.timestamp_ms) || null;
+  return {
+    event_id: event.event_id ?? String(row.block_number) + "-" + String(event.event_index ?? ""),
+    block_number: Number(row.block_number),
+    extrinsic_index: event.extrinsic_index ?? null,
+    event_index: event.event_index ?? null,
+    timestamp: toIso(timestamp),
+    action: eventAction(category),
+    category: category === "stake_buy" ? "buy" : category === "stake_sell" ? "sell" : category === "tao_transfer" ? "transfer" : category,
+    direction,
+    owner_role: isOwnerSource ? "source" : isOwnerDestination ? "destination" : event.signer === owner ? "signer" : "not_resolved",
+    wallet: args.coldkey ?? args.owner ?? event.signer ?? from ?? null,
+    counterparty: to ?? args.hotkey ?? args.coldkey ?? from ?? null,
+    hotkey: args.hotkey ?? args.arg1 ?? null,
+    validator: args.hotkey ?? args.arg1 ?? null,
+    alpha_amount_rao: alphaRao,
+    tao_amount_rao: taoRao,
+    value_tao: tao,
+    price_per_asset_tao: tao !== null && alpha !== null && alpha > 0 ? tao / alpha : null,
+    chain_fee_rao: args.fee ?? args.arg5 ?? null,
+    hash: row.block_hash,
+    netuid: event.netuid ?? null,
+    signer: event.signer ?? null,
+    method: event.method ?? null,
+  };
 }
 
 Deno.serve(async (req: Request) => {
@@ -73,6 +171,9 @@ Deno.serve(async (req: Request) => {
     if (!publicKey || req.headers.get("apikey") !== publicKey) {
       return Response.json({ error: "Unauthorized" }, { status: 401, headers: cors });
     }
+    const baseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    if (!baseUrl || !serviceKey) return Response.json({ error: "Owner activity storage unavailable" }, { status: 503, headers: cors });
 
     const url = new URL(req.url);
     const raw = url.searchParams.get("netuid");
@@ -85,144 +186,118 @@ Deno.serve(async (req: Request) => {
       return Response.json({ error: "limit must be between 1 and 100" }, { status: 400, headers: cors });
     }
 
-    // Resolve the current protocol owner from SubtensorModule.SubnetOwner.
-    const ownerUrl = "https://api.metagraph.sh/api/v1/subnets/" + netuid + "/owner-capture";
-    const ownerResponse = await fetchWithRetry(ownerUrl, { headers: { Accept: "application/json" } }, 5000, 1);
-    const ownerText = await ownerResponse.text();
-    let ownerPayload: any = null;
-    try { ownerPayload = JSON.parse(ownerText); } catch { ownerPayload = null; }
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    const cacheEnabled = Boolean(supabaseUrl && serviceKey);
-    if (!ownerResponse.ok || !ownerPayload || ownerPayload.ok === false ||
-        ownerPayload.meta?.source === "data-worker-unavailable") {
-      let cachedOwner: any = null;
-      if (cacheEnabled) { try { cachedOwner = await readOwnerCache(supabaseUrl!, serviceKey!, netuid); } catch (error) { console.error("owner_cache_read_failed", String(error)); } }
+    const ownerSnapshot = await readOwnerSnapshot(baseUrl, serviceKey, netuid);
+    if (!ownerSnapshot?.payload?.owner_coldkey) {
       return Response.json({
         ok: false, netuid, status: "owner_source_unavailable",
         owner: null, events: null, eventCount: null, counts: null,
-        cachedOwner: cachedOwner ? { coldkey: cachedOwner.owner_coldkey, confirmedAt: cachedOwner.confirmed_at, isCurrent: false } : null,
-        ownerSourceStatus: ownerResponse.status,
-        message: cachedOwner
-          ? "Source owner indisponible. Dernière identité confirmée affichée à titre historique uniquement ; elle n'est pas considérée comme l'owner actuel et aucun flux n'est calculé."
-          : "Identité owner protocolaire indisponible : aucune activité n'est déduite."
+        message: "Identité owner indisponible dans le dernier snapshot Subtensor. Aucun flux n'est calculé.",
+      }, { status: 503, headers: cors });
+    }
+    const snapshotAgeMs = Date.now() - Date.parse(ownerSnapshot.captured_at);
+    if (!Number.isFinite(snapshotAgeMs) || snapshotAgeMs > 2 * 60 * 60 * 1000) {
+      return Response.json({
+        ok: false, netuid, status: "owner_source_stale",
+        owner: null, events: null, eventCount: null, counts: null,
+        ownerSnapshotAt: ownerSnapshot.captured_at,
+        message: "Le snapshot on-chain de l'identité owner est trop ancien. Aucun owner actuel ni flux n'est déduit.",
       }, { status: 503, headers: cors });
     }
 
-    const ownerData = ownerPayload.data ?? ownerPayload;
-    const owner = ownerData.owner_coldkey ?? null;
-    if (cacheEnabled && owner) {
-      try {
-        const previous = await readOwnerCache(supabaseUrl!, serviceKey!, netuid);
-        if (!previous) {
-          await recordOwnerIdentity(supabaseUrl!, serviceKey!, netuid, owner, null, 'first_seen');
-        } else if (previous.owner_coldkey && previous.owner_coldkey !== owner) {
-          await recordOwnerIdentity(supabaseUrl!, serviceKey!, netuid, owner, previous.owner_coldkey, 'owner_changed');
-        }
-        await writeOwnerCache(supabaseUrl!, serviceKey!, netuid, owner);
-      } catch (error) { console.error("owner_identity_tracking_failed", String(error)); }
+    const metadataHex = await readRuntimeMetadata(baseUrl, serviceKey);
+    if (!metadataHex) return Response.json({ ok: false, netuid, status: "owner_decoder_unavailable", owner: null, events: null, eventCount: null, counts: null }, { status: 503, headers: cors });
+    const registry = new TypeRegistry();
+    registry.setMetadata(new Metadata(registry, metadataHex));
+    const ownerHex = String(ownerSnapshot.payload.owner_coldkey);
+    const owner = registry.createType("AccountId", ownerHex).toString();
+
+    const previous = await readOwnerCache(baseUrl, serviceKey, netuid);
+    const allOwnerHistory = await readOwnerHistory(baseUrl, serviceKey, netuid);
+    const ownerHistory = allOwnerHistory.filter((item: any) => item.source === "Subtensor chain dynamic_info");
+    if (!previous || previous.source !== "Subtensor chain dynamic_info") {
+      await recordOwnerIdentity(baseUrl, serviceKey, netuid, owner, null, "first_seen");
+    } else if (previous.owner_coldkey && previous.owner_coldkey !== owner) {
+      await recordOwnerIdentity(baseUrl, serviceKey, netuid, owner, previous.owner_coldkey, "owner_changed");
     }
-    if (!owner) {
-      if (cacheEnabled) { try { await clearOwnerCache(supabaseUrl!, serviceKey!, netuid); } catch (error) { console.error("owner_cache_clear_failed", String(error)); } }
+    await writeOwnerCache(baseUrl, serviceKey, netuid, owner);
+
+    const startMs = parseTime(url.searchParams.get("start"));
+    const endMs = parseTime(url.searchParams.get("end"));
+    const cursorRaw = url.searchParams.get("cursor");
+    const cursorParts = cursorRaw ? cursorRaw.split(":") : [];
+    const beforeBlock = cursorParts[0] && /^\d+$/.test(cursorParts[0]) ? Number(cursorParts[0]) : null;
+    const beforeEventIndex = cursorParts[1] && /^\d+$/.test(cursorParts[1]) ? Number(cursorParts[1]) : null;
+    const { response: activityResponse, body: activityRows } = await fetchJson(baseUrl + "/rest/v1/rpc/taozoom_get_owner_chain_events", {
+      method: "POST",
+      headers: headers(serviceKey),
+      body: JSON.stringify({
+        p_netuid: netuid,
+        p_owner: owner,
+        p_limit: Math.min(101, requestedLimit + 1),
+        p_start_ms: startMs,
+        p_end_ms: endMs,
+        p_before_block: beforeBlock,
+        p_before_event_index: beforeEventIndex,
+      }),
+    }, 12000);
+    if (!activityResponse.ok || !Array.isArray(activityRows)) {
       return Response.json({
-        ok: true, netuid, status: "owner_not_captured",
-        owner: null, events: [], eventCount: null, counts: null,
-        ownerSource: "Metagraphed owner-capture · SubtensorModule.SubnetOwner",
-        message: "Aucune identité owner capturée pour ce subnet. Ce résultat ne signifie pas zéro activité."
-      }, { headers: { ...cors, "Cache-Control": "public, max-age=30, s-maxage=60" } });
+        ok: false, netuid, status: "activity_source_unavailable", owner,
+        events: null, eventCount: null, counts: null, ownerHistory,
+        ownerSource: "Subtensor chain runtime",
+        message: "Identité owner confirmée on-chain, mais lecture de l'historique d'événements indisponible.",
+      }, { status: 503, headers: cors });
     }
 
-    let ownerHistory: any[] = [];
-    if (cacheEnabled) {
-      try { ownerHistory = await readOwnerHistory(supabaseUrl!, serviceKey!, netuid); }
-      catch (error) { console.error("owner_history_read_failed", String(error)); }
-    }
-    const ownerConfirmedAt = ownerData.confirmed_at ?? ownerData.observed_at ?? ownerHistory[0]?.observed_at ?? null;
-    const ownerDataQuality = ownerHistory.length ? "verified_with_history" : "verified_history_not_available";
-
-    // Canonical subnet stake activity, including buys, sells and direct transfers.
-    // The API is public; wallet filtering includes the owner as source or transfer counterparty.
-    const tradesUrl = new URL("https://api.tao.com/data/v1/bittensor/subnets/" + netuid + "/trades");
-    tradesUrl.searchParams.set("wallet", owner);
-    tradesUrl.searchParams.set("limit", String(requestedLimit));
-    const cursor = url.searchParams.get("cursor");
-    if (cursor) tradesUrl.searchParams.set("cursor", cursor);
-    const start = url.searchParams.get("start");
-    const end = url.searchParams.get("end");
-    if (start) tradesUrl.searchParams.set("start", start);
-    if (end) tradesUrl.searchParams.set("end", end);
-
-    const upstream = await fetchWithRetry(tradesUrl.toString(), { headers: { Accept: "application/hal+json, application/json" } }, 7000, 1);
-    const upstreamText = await upstream.text();
-    let payload: any = null;
-    try { payload = JSON.parse(upstreamText); } catch { payload = null; }
-    if (!upstream.ok || !payload || payload.error) {
-      return Response.json({
-        ok: false, netuid, status: "trades_source_unavailable", owner,
-        upstreamStatus: upstream.status,
-        upstreamErrorCode: payload?.error?.code ?? null,
-        upstreamMessage: payload?.error?.message ?? null,
-        events: null, eventCount: null, counts: null, ownerHistory, ownerConfirmedAt, ownerDataQuality,
-        ownerSource: "Metagraphed owner-capture · SubtensorModule.SubnetOwner",
-        source: "TAO Data API",
-        message: "Owner confirmé, mais le flux canonique d'opérations est indisponible."
-      }, { status: upstream.status === 400 ? 400 : 503, headers: cors });
-    }
-
-    const rawTrades = Array.isArray(payload._embedded?.trades) ? payload._embedded.trades : [];
-    const events = rawTrades.map((trade: any) => {
-      const action = String(trade.action ?? trade.type ?? "unknown").toLowerCase();
-      const isSource = trade.wallet === owner;
-      const isDestination = trade.counterparty === owner;
-      const direction = action === "transfer"
-        ? (isSource ? "outgoing" : isDestination ? "incoming" : "unknown")
-        : action === "buy" ? "buy"
-        : action === "sell" ? "sell"
-        : action;
-      return {
-        event_id: trade.event_id ?? null,
-        block_number: trade.block_number ?? null,
-        extrinsic_index: trade.extrinsic_index ?? null,
-        event_index: trade.event_index ?? null,
-        timestamp: trade.timestamp ?? null,
-        action,
-        category: action === "buy" ? "buy" : action === "sell" ? "sell" : action === "transfer" ? "transfer" : "other",
-        direction,
-        owner_role: isSource ? "source" : isDestination ? "destination" : "not_resolved",
-        wallet: trade.wallet ?? null,
-        counterparty: trade.counterparty ?? null,
-        hotkey: trade.hotkey ?? null,
-        validator: trade.validator ?? null,
-        alpha_amount_rao: trade.tokens?.alpha_amount_rao ?? null,
-        tao_amount_rao: trade.tokens?.tao_amount_rao ?? null,
-        value_tao: trade.value_tao ?? null,
-        price_per_asset_tao: trade.price_per_asset_tao ?? null,
-        chain_fee_rao: trade.chain_fee_rao ?? null,
-        hash: trade.hash ?? null
-      };
-    });
-
-    const counts = { buy: 0, sell: 0, transfer_in: 0, transfer_out: 0, other: 0 };
+    const coverage = await readActivityCoverage(baseUrl, serviceKey);
+    const hasMore = activityRows.length > requestedLimit;
+    const selectedRows = activityRows.slice(0, requestedLimit);
+    const events = selectedRows.map((row: any) => mapEvent(row, owner));
+    const counts = { buy: 0, sell: 0, transfer_in: 0, transfer_out: 0, emission: 0, other: 0 };
     for (const event of events) {
       if (event.category === "buy") counts.buy++;
       else if (event.category === "sell") counts.sell++;
       else if (event.category === "transfer" && event.direction === "incoming") counts.transfer_in++;
       else if (event.category === "transfer" && event.direction === "outgoing") counts.transfer_out++;
+      else if (event.category === "emission_auto_stake") counts.emission++;
       else counts.other++;
     }
 
+    const coverageFromMs = coverage?.timestampMs ?? null;
+    const requestedWindowMs = startMs ?? (Date.now() - 24 * 60 * 60 * 1000);
+    const coverageComplete = coverageFromMs !== null && coverageFromMs <= requestedWindowMs;
+    const status = coverageComplete ? "measured" : "collecting";
+    const lastSelected = selectedRows[selectedRows.length - 1];
+    const nextCursor = hasMore && lastSelected
+      ? String(lastSelected.block_number) + ":" + String(lastSelected.event?.event_index ?? 0)
+      : null;
+    const hasMeasuredEvents = events.length > 0;
+
     return Response.json({
-      ok: true, netuid, status: "measured", owner,
-      ownerSource: "Metagraphed owner-capture · SubtensorModule.SubnetOwner",
-      eventCount: events.length, events, counts, ownerHistory, ownerConfirmedAt, ownerDataQuality,
-      nextCursor: payload.pagination?.next_cursor ?? null,
-      hasMore: Boolean(payload.pagination?.next_cursor),
-      limit: payload.pagination?.limit ?? requestedLimit,
-      source: "TAO Data API · canonical subnet stake activity",
-      sourceMeta: payload.freshness ?? null,
-      generatedAt: new Date().toISOString()
+      ok: true, netuid, status, owner,
+      ownerSource: "Subtensor chain runtime · dynamic_info",
+      ownerSnapshotBlock: Number(ownerSnapshot.block_number),
+      ownerSnapshotAt: ownerSnapshot.captured_at,
+      ownerConfirmedAt: ownerSnapshot.captured_at,
+      ownerDataQuality: ownerHistory.length ? "verified_with_history" : "verified_history_not_available",
+      eventCount: !coverageComplete && !hasMeasuredEvents ? null : events.length,
+      events,
+      counts: !coverageComplete && !hasMeasuredEvents ? null : counts,
+      ownerHistory,
+      coverageFrom: toIso(coverageFromMs),
+      coverageThroughBlock: coverage?.lastBlock ?? null,
+      coverageComplete,
+      nextCursor,
+      hasMore,
+      limit: requestedLimit,
+      source: "Direct Subtensor event index",
+      generatedAt: new Date().toISOString(),
+      message: !coverageComplete
+        ? "Historique on-chain en cours de constitution. Les chiffres affichés couvrent uniquement la période déjà indexée ; l'absence d'événements ne signifie pas zéro activité sur 24 h."
+        : null,
     }, { headers: { ...cors, "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=120" } });
-  } catch (_error) {
-    return Response.json({ error: "Owner events temporarily unavailable" }, { status: 500, headers: cors });
+  } catch (error) {
+    console.error("owner chain activity failed", error);
+    return Response.json({ error: "Owner events temporarily unavailable", detail: String(error).slice(0, 300) }, { status: 500, headers: cors });
   }
 });

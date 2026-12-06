@@ -1,0 +1,117 @@
+const jsonHeaders = { "Content-Type": "application/json" };
+
+function countRows(value: any, depth = 0): number {
+  if (Array.isArray(value)) return value.length;
+  if (!value || typeof value !== "object" || depth > 6) return 1;
+  if (typeof value.count === "number" && Number.isFinite(value.count)) return value.count;
+  for (const key of ["data", "results", "items", "subnets", "pools", "emissions"]) {
+    if (Array.isArray(value[key])) return value[key].length;
+  }
+  for (const key of ["data", "result", "payload"]) {
+    if (value[key] && typeof value[key] === "object") return countRows(value[key], depth + 1);
+  }
+  return 1;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
+  try {
+    const body = await req.json().catch(() => ({}));
+    const token = typeof body?.token === "string" ? body.token : "";
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+    const serviceKey = secretKeys.default || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!supabaseUrl || !serviceKey || token.length < 32) {
+      return Response.json({ error: "Snapshot collector authentication unavailable" }, { status: 503 });
+    }
+
+    const auth = await fetch(supabaseUrl + "/rest/v1/rpc/taozoom_validate_collector_token", {
+      method: "POST",
+      headers: { apikey: serviceKey, ...jsonHeaders },
+      body: JSON.stringify({ candidate: token }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!auth.ok || (await auth.json()) !== true) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const now = new Date();
+    const wideSnapshot = body?.mode === "full" || (now.getUTCMinutes() < 3 && now.getUTCHours() % 4 === 0);
+    const datasets = [
+      { dataset: "tao_price", path: "/tao/price/latest", minutes: 15 },
+      ...(wideSnapshot ? [
+        { dataset: "subnet_metrics", path: "/subnets/latest", minutes: 240 },
+        { dataset: "subnet_pools", path: "/subnet-pools/latest", minutes: 240 },
+        { dataset: "subnet_emissions", path: "/subnet-emissions/latest", minutes: 240 },
+      ] : []),
+    ];
+
+    const results: any[] = [];
+    const errors: string[] = [];
+    for (const item of datasets) {
+      try {
+        const endpoint = "https://taozoom-git-health-candidate-belgasmiramzi-1400.vercel.app/api/data?path=" + encodeURIComponent(item.path);
+        const response = await fetch(endpoint, {
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(18000),
+        });
+        if (!response.ok) throw new Error("Cached API returned HTTP " + response.status);
+        const text = await response.text();
+        if (!text || text.length > 2_000_000) throw new Error("Empty or oversized payload");
+        const payload = JSON.parse(text);
+        if (!payload || typeof payload !== "object" || (!Array.isArray(payload) && Object.keys(payload).length === 0) || payload.error) {
+          throw new Error("Payload is empty or reports an error");
+        }
+        const slotMs = item.minutes * 60_000;
+        const slot = new Date(Math.floor(now.getTime() / slotMs) * slotMs).toISOString();
+        const insert = await fetch(supabaseUrl + "/rest/v1/taozoom_market_snapshots?on_conflict=dataset,snapshot_slot", {
+          method: "POST",
+          headers: {
+            apikey: serviceKey,
+            ...jsonHeaders,
+            Prefer: "resolution=ignore-duplicates,return=minimal",
+          },
+          body: JSON.stringify({
+            dataset: item.dataset,
+            snapshot_slot: slot,
+            captured_at: now.toISOString(),
+            row_count: countRows(payload),
+            payload,
+          }),
+          signal: AbortSignal.timeout(12000),
+        });
+        if (!insert.ok) throw new Error("Database HTTP " + insert.status + ": " + (await insert.text()).slice(0, 180));
+        results.push({ dataset: item.dataset, slot, rows: countRows(payload), bytes: text.length });
+      } catch (error) {
+        errors.push(item.dataset + ": " + String(error).slice(0, 180));
+      }
+    }
+
+    // Keep 90 days of central market history; cleanup runs only on the four-hour pass.
+    let pruned = 0;
+    if (wideSnapshot) {
+      const cutoff = new Date(now.getTime() - 90 * 86400_000).toISOString();
+      const cleanup = await fetch(supabaseUrl + "/rest/v1/taozoom_market_snapshots?captured_at=lt." + encodeURIComponent(cutoff), {
+        method: "DELETE",
+        headers: { apikey: serviceKey, Prefer: "return=representation" },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (cleanup.ok) {
+        const removed = await cleanup.json().catch(() => []);
+        pruned = Array.isArray(removed) ? removed.length : 0;
+      } else {
+        errors.push("retention cleanup: HTTP " + cleanup.status);
+      }
+    }
+
+    return Response.json({
+      ok: results.length > 0,
+      captured_at: now.toISOString(),
+      saved: results,
+      pruned,
+      errors,
+    }, { status: results.length ? 200 : 502 });
+  } catch (error) {
+    return Response.json({ error: "Snapshot collector failed", detail: String(error).slice(0, 240) }, { status: 500 });
+  }
+});
