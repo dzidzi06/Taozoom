@@ -1,25 +1,121 @@
 module.exports = async function handler(req, res) {
-  if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ error: 'Method not allowed' }); }
+  if (req.method !== "GET") { res.setHeader("Allow", "GET"); return res.status(405).json({ error: "Method not allowed" }); }
+
+  const decode = (value) => String(value || "")
+    .replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1")
+    .replace(/&#(x[0-9a-f]+|[0-9]+);/gi, (_, code) => {
+      const n = code[0].toLowerCase() === "x" ? parseInt(code.slice(1), 16) : parseInt(code, 10);
+      return Number.isFinite(n) ? String.fromCodePoint(Math.min(n, 0x10ffff)) : _;
+    })
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&apos;|&#0?39;/g, "'");
+  const clean = (value) => decode(value).replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
+    .replace(/<style[\\s\\S]*?<\\/style>/gi, " ").replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/\\s+/g, " ").trim();
+  const field = (block, name) => {
+    const safe = name.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&");
+    const match = block.match(new RegExp("<" + safe + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/" + safe + ">", "i"));
+    return match ? decode(match[1]).trim() : "";
+  };
+  const atomLink = (block) => {
+    const links = [...block.matchAll(/<link\\b([^>]*)\\/?\\s*>/gi)];
+    for (const match of links) {
+      const attrs = match[1];
+      const href = (attrs.match(/\\bhref=["']([^"']+)["']/i) || [])[1];
+      const rel = (attrs.match(/\\brel=["']([^"']+)["']/i) || [])[1] || "alternate";
+      if (href && (rel === "alternate" || !rel)) return decode(href);
+    }
+    return "";
+  };
+  const aliases = {
+    3:["Teutonic"],4:["Targon"],6:["Numinous"],7:["Allways"],8:["Vanta"],9:["IOTA"],
+    11:["TrajectoryRL"],12:["Horde"],13:["Data Universe"],14:["Cacheon"],17:["404GEN"],
+    18:["Zeus"],19:["BlockMachine"],20:["Bounty Hunter"],22:["Desearch"],23:["Trishool"],
+    24:["MS Computer","MS Computer"],25:["URnetwork","UR Network"],26:["Perturb"],27:["Komms"],
+    28:["SayGM"],33:["ReadyAI"],34:["BitMind"],40:["Ralph"],41:["Almanac"],42:["CADmind"],
+    44:["Score","Manako"],48:["Quantum Compute"],49:["Nepher Robotics"],50:["Synth"],
+    51:["Lium"],53:["Engy"],55:["NIOME"],58:["Attune","Robotensor"],60:["Bitsec"],
+    61:["RedTeam"],62:["Ridges"],63:["Enigma"],64:["Chutes"],65:["TPN"],66:["Conjectures","TorchLean"],
+    67:["Harnyx","Tenexium"],68:["NOVA","MetaNova"],70:["Fugal"],74:["Gittensor"],
+    75:["Hippius"],77:["Liquidity"],79:["MVTRX"],80:["OpenRoboto"],81:["Reliquary"],
+    82:["Noah"],85:["Vidaio"],87:["Provenonce"],88:["Investing"],90:["KubeTEE"],
+    91:["Cascade"],92:["REAX"],93:["Bitcast"],94:["Cathedral"],95:["Actual"],
+    97:["Ingot"],99:["Axonry"],103:["Terza Inference"],105:["Beam"],106:["Nodexo"],
+    110:["Green Compute"],111:["Claims"],112:["THOR"],117:["Everyframe"],120:["Affine"],
+    121:["Sundae","Sundae Bar"],127:["Zils"],132:["Kitani"]
+  };
+  const extractSubnetIds = (text) => {
+    const ids = new Set();
+    for (const regex of [/\\b(?:SN|subnet|netuid)\\s*#?\\s*(\\d{1,3})\\b/gi, /\\bSN[-_ ]?(\\d{1,3})\\b/gi]) {
+      let match;
+      while ((match = regex.exec(text))) {
+        const id = Number(match[1]);
+        if (id >= 1 && id <= 255) ids.add(id);
+      }
+    }
+    const normalized = text.toLowerCase();
+    for (const [id, terms] of Object.entries(aliases)) {
+      if (terms.some((term) => new RegExp("(^|[^a-z0-9])" + term.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&").toLowerCase() + "([^a-z0-9]|$)", "i").test(normalized))) ids.add(Number(id));
+    }
+    return [...ids].sort((a,b) => a-b);
+  };
+  const normalizeItem = (raw) => {
+    const title = clean(raw.title?.rendered || raw.title || "");
+    const description = raw.excerpt?.rendered || raw.description || raw["content:encoded"] || raw.content?.rendered || raw.content || "";
+    const link = raw.link || raw.url || "";
+    let valid = false;
+    try { const host = new URL(link).hostname; valid = host === "taodaily.io" || host.endsWith(".taodaily.io"); } catch (_) {}
+    if (!title || !valid) return null;
+    const excerpt = clean(description).slice(0, 900);
+    const date = raw.pubDate || raw.isoDate || raw.date || raw.published || raw.updated || "";
+    const id = String(raw.guid || raw.id || link || title);
+    return { id, title, link, date, excerpt, subnets: extractSubnetIds(title + " " + excerpt + " " + link), source: "TAO Daily" };
+  };
+  const parseXml = (xml) => {
+    const blocks = [...xml.matchAll(/<(item|entry)(?:\\s[^>]*)?>([\\s\\S]*?)<\\/\\1>/gi)];
+    return blocks.map((match) => {
+      const block = match[2];
+      const title = field(block, "title");
+      const link = field(block, "link") || atomLink(block);
+      const content = field(block, "content:encoded") || field(block, "content") || field(block, "description") || field(block, "summary");
+      return normalizeItem({
+        title, link, description: content,
+        pubDate: field(block, "pubDate") || field(block, "published") || field(block, "updated") || field(block, "dc:date"),
+        guid: field(block, "guid") || field(block, "id") || link
+      });
+    }).filter(Boolean);
+  };
+  const fetchText = async (url, accept) => {
+    const response = await fetch(url, { headers: { accept }, signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error("Upstream returned " + response.status);
+    return response.text();
+  };
+
   try {
-    const upstream = await fetch('https://taodaily.io/feed/', { headers: { accept: 'application/rss+xml, application/xml, text/xml' }, signal: AbortSignal.timeout(10000) });
-    if (!upstream.ok) throw new Error('RSS upstream returned ' + upstream.status);
-    const xml = await upstream.text();
-    const decode = s => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
-    const tag = (block, name) => { const m = block.match(new RegExp('<' + name + '(?:\\s[^>]*)?>([\\s\\S]*?)<\\/' + name + '>', 'i')); return m ? decode(m[1]).trim() : ''; };
-    const clean = s => String(s || '').replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-    const items = [...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].slice(0, 100).map(m => {
-      const b=m[1], title=clean(tag(b,'title')), link=tag(b,'link') || ((b.match(/<link[^>]*href=["']([^"']+)/i)||[])[1]||'');
-      const description=tag(b,'description')||tag(b,'content:encoded'), pubDate=tag(b,'pubDate')||tag(b,'dc:date'), guid=tag(b,'guid')||link||title;
-      const body=clean(title+' '+description), ids=new Set();
-      for(const re of [/\bSN\s*#?\s*(\d{1,3})\b/gi,/\bsubnet\s*#?\s*(\d{1,3})\b/gi,/\bnetuid\s*#?\s*(\d{1,3})\b/gi]) { let x; while((x=re.exec(body))){const n=Number(x[1]);if(n>=1&&n<=131)ids.add(n);} }
-      let valid=false;try{valid=new URL(link).hostname==='taodaily.io';}catch(_){}
-      return {id:String(guid),title,link,date:pubDate,excerpt:clean(description).slice(0,700),subnets:[...ids],valid};
-    }).filter(x=>x.title&&x.valid).map(({valid,...x})=>x);
-    res.setHeader('Content-Type','application/json; charset=utf-8');
-    res.setHeader('Cache-Control','s-maxage=1800, stale-while-revalidate=3600, stale-if-error=604800');
-    return res.status(200).json({items,fetchedAt:new Date().toISOString(),count:items.length});
+    let items = [], source = "rss";
+    try {
+      const xml = await fetchText("https://taodaily.io/feed/", "application/rss+xml, application/atom+xml, application/xml, text/xml");
+      items = parseXml(xml);
+      if (!items.length) throw new Error("Feed XML contains no readable entries");
+    } catch (_) {
+      source = "wordpress-api";
+      const json = await fetchText("https://taodaily.io/wp-json/wp/v2/posts?per_page=100&_fields=id,date,link,title,excerpt,content", "application/json");
+      const posts = JSON.parse(json);
+      if (!Array.isArray(posts)) throw new Error("No article list returned");
+      items = posts.map(normalizeItem).filter(Boolean);
+      if (!items.length) throw new Error("No readable TAO Daily posts");
+    }
+    const unique = new Map();
+    for (const item of items) {
+      const key = item.id || item.link;
+      if (!unique.has(key)) unique.set(key, item);
+    }
+    const result = [...unique.values()].sort((a,b) => (Date.parse(b.date)||0) - (Date.parse(a.date)||0)).slice(0,100);
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=3600, stale-if-error=604800");
+    return res.status(200).json({ items: result, fetchedAt: new Date().toISOString(), count: result.length, source });
   } catch (_) {
-    res.setHeader('Cache-Control','no-store');
-    return res.status(502).json({error:'TAO Daily RSS temporarily unavailable',detail:'Previously saved subnet dossiers remain available.'});
+    res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
+    return res.status(502).json({ error: "TAO Daily feed temporarily unavailable", items: [], detail: "The subnet dossiers already saved in TaoZoom remain available." });
   }
 };
