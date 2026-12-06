@@ -346,19 +346,45 @@ Deno.serve(async (req: Request) => {
     let activitySource = "TAO Data API · canonical subnet stake activity";
     let sourceMeta: any = payload?.freshness ?? null;
 
-    // Plan B: Taoswap's complete account ledger. Use it when the primary trade
-    // history is unavailable or empty; the Subtensor owner identity remains authoritative.
-    if (!upstream.response.ok || !payload || payload.error || events.length === 0) {
+    // Taoswap is the complementary ledger: it includes alpha transfers, subnet
+    // moves, burns, gamma mints and rewards that a pool-trades feed may omit.
+    // Query it on the first page and on its own continuation pages; keep the
+    // Subtensor-derived owner as the sole authority for wallet identity.
+    const shouldQueryTaoswap = !cursor || cursor.startsWith("taoswap-page:")
+      || !upstream.response.ok || !payload || Boolean(payload.error) || events.length === 0;
+    if (shouldQueryTaoswap) {
       const fallbackCursor = cursor?.startsWith("taoswap-page:") ? cursor : null;
       const fallback = await fetchTaoswapLedger(
         owner, netuid, requestedLimit, fallbackCursor,
         url.searchParams.get("start"), url.searchParams.get("end"),
       );
       if (fallback.ok) {
-        events = fallback.events;
-        nextCursor = fallback.nextCursor;
-        activitySource = "Taoswap account ledger · fallback";
-        sourceMeta = { page: fallback.page, totalPages: fallback.totalPages };
+        if (events.length) {
+          const seen = new Set(events.map((event: any) =>
+            event.block_number != null && event.event_index != null
+              ? String(event.block_number) + ":" + String(event.event_index)
+              : String(event.event_id ?? "")
+          ));
+          const additions = fallback.events.filter((event: any) => {
+            const key = event.block_number != null && event.event_index != null
+              ? String(event.block_number) + ":" + String(event.event_index)
+              : String(event.event_id ?? "");
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+          events = [...events, ...additions].sort((a: any, b: any) =>
+            (parseTime(b.timestamp) ?? 0) - (parseTime(a.timestamp) ?? 0)
+          ).slice(0, requestedLimit);
+          activitySource = additions.length
+            ? "TAO Data API + Taoswap account ledger"
+            : activitySource;
+        } else {
+          events = fallback.events;
+          activitySource = "Taoswap account ledger · fallback";
+        }
+        nextCursor = fallback.nextCursor ?? nextCursor;
+        sourceMeta = { primary: payload?.freshness ?? null, taoswapPage: fallback.page, taoswapTotalPages: fallback.totalPages };
       } else if (!upstream.response.ok || !payload || payload.error) {
         return Response.json({
           ok: false, netuid, status: "trades_source_unavailable", owner,
