@@ -465,7 +465,7 @@ function renderTaoswapEmissionSplit(data){
  if(ownerShare===null)ownerShare=validatorShare!==null&&minerShare!==null&&validatorShare+minerShare<=100.5?Math.max(0,100-validatorShare-minerShare):18;
  if(validatorShare===null&&minerShare!==null&&minerShare+ownerShare<=100.5)validatorShare=Math.max(0,100-minerShare-ownerShare);
  if(minerShare===null&&validatorShare!==null&&validatorShare+ownerShare<=100.5)minerShare=Math.max(0,100-validatorShare-ownerShare);
- if(validatorShare===null&&minerShare===null){validatorShare=41;minerShare=41;protocolFallback=true;}
+ if(validatorShare===null&&minerShare===null){validatorShare=(100-ownerShare)/2;minerShare=(100-ownerShare)/2;protocolFallback=true;}
  if(ownerShare===18&&(weights.owner===undefined&&d.owner_emission===undefined))protocolFallback=true;
  const subnetDailyTao=typeof selected==='number'?emissionFields(emissionData(selected)).tao:null;
  const ownerShareEstimate=subnetDailyTao!==null&&ownerShare!==null?subnetDailyTao*ownerShare/100:null;
