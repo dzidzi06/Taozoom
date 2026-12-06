@@ -178,3 +178,20 @@ Le script de configuration est enregistré dans `supabase/operations/cron-schedu
 ## Conclusion mise à jour
 
 Les corrections de cache, la réduction des lectures répétées, la mise en cache des événements owner, le rééquilibrage des cron jobs et la synchronisation GitHub sont effectués. **TaoZoom n'est pas encore certifié disponible 24 h/24** : le point bloquant restant est la stabilité réelle de Supabase et la confirmation de cycles de collecte réussis après les correctifs. En cas de persistance des timeouts avec la cadence réduite, il faudra faire intervenir Supabase (ou augmenter la capacité du projet) plutôt que masquer les erreurs ou afficher de fausses données fraîches.
+
+
+## Dernière passe de réduction de charge — après déploiement des correctifs
+
+- `taozoom-chain-events` v8 et `taozoom-chain-decoder` v6 : validation du jeton mise en cache 3 minutes, curseur et metadata mis en cache, requêtes metadata limitées aux colonnes nécessaires.
+- `taozoom-collector` v102 : validation du jeton mise en cache 3 min 30 s et clés Bittensor.ai 10 minutes.
+- `taozoom-owner-events` v22 : les lectures Supabase ne récupèrent plus les payloads complets lorsque seuls l'identité owner ou le metadata hex sont nécessaires.
+- Ces sources sont enregistrées dans GitHub sur `health-candidate` et les versions Supabase sont déclarées ACTIVE.
+
+### Dernière vérification disponible
+
+- À 20:19 UTC, les exécutions du collecteur de surface et du décodeur ont été enregistrées comme réussies par pg_cron.
+- À 20:20 UTC, `taozoom-chain-events` a de nouveau rencontré `job startup timeout`.
+- Les derniers journaux Edge disponibles à 20:19 montraient encore des requêtes issues des anciennes versions de chain-events/decoder, antérieures aux derniers déploiements.
+- La tentative de contrôle suivante a échoué avec `Connection terminated due to connection timeout` sur la connexion SQL Supabase.
+
+**Conséquence :** les correctifs sont déployés et enregistrés, mais la stabilité après leur activation n'a pas encore pu être démontrée. Le point bloquant reste la capacité/ disponibilité de la base et du planificateur Supabase. Il ne faut pas présenter l'incident comme résolu tant que plusieurs exécutions successives des versions courantes retournent HTTP 200 et que les collecteurs écrivent de nouvelles lignes.
