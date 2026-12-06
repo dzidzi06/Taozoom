@@ -1,0 +1,284 @@
+import { Metadata, TypeRegistry } from "npm:@polkadot/types@16.5.6";
+
+const JSON_HEADERS = { "Content-Type": "application/json" };
+const MAX_BLOCKS_PER_RUN = 8;
+const RETENTION_DAYS = 7;
+
+function category(section: string, method: string) {
+  const name = section + "." + method;
+  if (name === "balances.Transfer") return "tao_transfer";
+  if (name === "balances.Burned") return "tao_burn";
+  if (name === "transactionPayment.TransactionFeePaid") return "transaction_fee";
+  if (section === "swap") return "swap";
+  if (section !== "subtensorModule") return "other";
+  if (["StakeAdded", "AutoStakeAdded"].includes(method)) return "stake_buy";
+  if (method === "StakeRemoved") return "stake_sell";
+  if (method === "GammaSpent") return "gamma_spend";
+  if (/Basket/.test(method)) return "root_basket";
+  if (/SubnetOwner|NetworkAdded|NetworkRemoved|SubnetIdentity/.test(method)) return "subnet_owner_or_identity";
+  if (/Burn|Emission/.test(method)) return "emission_or_burn";
+  if (/Stake|Swap/.test(method)) return "stake_or_swap";
+  return "other";
+}
+
+function isRelevant(section: string, method: string) {
+  if (section === "balances" && ["Transfer", "Burned"].includes(method)) return true;
+  if (section === "transactionPayment" && method === "TransactionFeePaid") return true;
+  if (section === "swap") return true;
+  if (section !== "subtensorModule") return false;
+  return /StakeAdded|StakeRemoved|AutoStakeAdded|StakeMoved|StakeTransferred|GammaSpent|Basket|SubnetOwner|NetworkAdded|NetworkRemoved|SubnetIdentity|AlphaSwapped|Burn|Emission|LeaseDividend/.test(method);
+}
+
+function phaseExtrinsicIndex(phase: any): number | null {
+  try { return phase?.isApplyExtrinsic ? phase.asApplyExtrinsic.toNumber() : null; }
+  catch { return null; }
+}
+
+function timestampMs(hex: string | null) {
+  if (!hex || !/^0x[0-9a-f]{16}$/i.test(hex)) return null;
+  const bytes = hexBytes(hex);
+  let value = 0n;
+  for (let i = bytes.length - 1; i >= 0; i--) value = (value << 8n) | BigInt(bytes[i]);
+  return Number(value);
+}
+
+function hexBytes(hex: string) {
+  if (!/^0x(?:[0-9a-f]{2})*$/i.test(hex)) throw new Error("Invalid SCALE hex");
+  return Array.from({ length: (hex.length - 2) / 2 }, (_, i) => parseInt(hex.slice(2 + i * 2, 4 + i * 2), 16));
+}
+
+function netuidFromArgs(args: any, typeDef: any[], argsList: any[]) {
+  if (args && typeof args === "object") {
+    for (const key of ["netuid", "subnet_id", "origin_netuid", "destination_netuid"]) {
+      const value = Number(args[key]);
+      if (args[key] !== undefined && Number.isInteger(value) && value >= 0 && value <= 65535) return value;
+    }
+    if (args.netuid_index !== undefined) {
+      const value = Number(args.netuid_index);
+      if (Number.isInteger(value) && value >= 0) return value % 4096;
+    }
+  }
+  for (let i = 0; i < (typeDef || []).length; i++) {
+    const root = String(typeDef[i]?.lookupNameRoot || "");
+    if (/NetUidStorageIndex/.test(root)) {
+      const value = Number(argsList[i]);
+      if (Number.isInteger(value) && value >= 0) return value % 4096;
+    }
+    if (/NetUid$/.test(root)) {
+      const value = Number(argsList[i]);
+      if (Number.isInteger(value) && value >= 0 && value <= 65535) return value;
+    }
+  }
+  return null;
+}
+function typedAmount(argsList: any[], typeDef: any[], pattern: RegExp) {
+  const index = (typeDef || []).findIndex((field: any) => pattern.test(String(field?.lookupNameRoot || "") + " " + String(field?.typeName || "")));
+  return index >= 0 ? argsList[index] ?? null : null;
+}
+
+async function validateToken(url: string, key: string, token: string) {
+  const response = await fetch(url + "/rest/v1/rpc/taozoom_validate_collector_token", {
+    method: "POST",
+    headers: { apikey: key, Authorization: "Bearer " + key, ...JSON_HEADERS },
+    body: JSON.stringify({ candidate: token }),
+    signal: AbortSignal.timeout(7000),
+  });
+  return response.ok && (await response.json()) === true;
+}
+
+async function readCursor(url: string, key: string): Promise<number | null> {
+  const q = new URLSearchParams({ select: "block_number", dataset: "eq.chain_activity", order: "block_number.desc", limit: "1" });
+  const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
+    headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(7000),
+  });
+  if (!response.ok) throw new Error("Activity cursor read HTTP " + response.status);
+  const rows = await response.json();
+  return Array.isArray(rows) && rows.length ? Number(rows[0].block_number) : null;
+}
+
+async function readPending(url: string, key: string, cursor: number | null) {
+  const q = new URLSearchParams({ select: "block_number,block_hash,provider_count,providers,payload", dataset: "eq.chain_events", order: "block_number.asc", limit: String(MAX_BLOCKS_PER_RUN) });
+  if (cursor !== null) q.set("block_number", "gt." + cursor);
+  const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
+    headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(9000),
+  });
+  if (!response.ok) throw new Error("Pending raw blocks read HTTP " + response.status);
+  const rows = await response.json();
+  return Array.isArray(rows) ? rows : [];
+}
+
+async function readMetadata(url: string, key: string) {
+  const q = new URLSearchParams({
+    select: "payload",
+    dataset: "eq.chain_events",
+    "payload->>metadata_hex": "not.is.null",
+    order: "block_number.desc",
+    limit: "20",
+  });
+  const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
+    headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(9000),
+  });
+  if (!response.ok) throw new Error("Runtime metadata read HTTP " + response.status);
+  const rows = await response.json();
+  const map = new Map<number, string>();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const version = Number(row?.payload?.spec_version);
+    const hex = row?.payload?.metadata_hex;
+    if (Number.isInteger(version) && typeof hex === "string" && hex.startsWith("0x") && !map.has(version)) map.set(version, hex);
+  }
+  return map;
+}
+
+async function saveActivity(url: string, key: string, row: any) {
+  const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?on_conflict=dataset,netuid,block_hash", {
+    method: "POST",
+    headers: { apikey: key, Authorization: "Bearer " + key, ...JSON_HEADERS, Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify(row),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw new Error("Activity snapshot write HTTP " + response.status + ": " + (await response.text()).slice(0, 180));
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
+  const started = Date.now();
+  const body = await req.json().catch(() => ({}));
+  const token = typeof body?.token === "string" ? body.token : "";
+  const url = Deno.env.get("SUPABASE_URL") ?? "";
+  const secrets = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+  const key = secrets.default || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  if (!url || !key || token.length < 32) return Response.json({ error: "Collector authentication unavailable" }, { status: 503 });
+
+  try {
+    if (!(await validateToken(url, key, token))) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    const cursor = await readCursor(url, key);
+    const [blocks, metadataByVersion] = await Promise.all([
+      readPending(url, key, cursor),
+      readMetadata(url, key),
+    ]);
+    if (!blocks.length) return Response.json({ ok: true, status: "caught_up", cursor, blocks_decoded: 0, duration_ms: Date.now() - started });
+
+    const registries = new Map<number, TypeRegistry>();
+    const decodedBlocks: number[] = [];
+    const failures: string[] = [];
+    let totalRelevantEvents = 0;
+
+    for (const row of blocks) {
+      const payload = row.payload;
+      const version = Number(payload?.spec_version);
+      let metadataHex = typeof payload?.metadata_hex === "string" ? payload.metadata_hex : metadataByVersion.get(version) || null;
+      if (!metadataHex) {
+        failures.push("Missing runtime metadata for spec version " + version + " at block " + row.block_number);
+        break;
+      }
+      let registry = registries.get(version);
+      if (!registry) {
+        registry = new TypeRegistry();
+        const metadata = new Metadata(registry, metadataHex);
+        registry.setMetadata(metadata);
+        registries.set(version, registry);
+      }
+
+      try {
+        const rawEvents = registry.createType("Vec<FrameSystemEventRecord>", payload.events_hex);
+        const extrinsics = (payload.extrinsics_hex || []).map((hex: string) => {
+          try {
+            const ext: any = registry!.createType("Extrinsic", hex);
+            return {
+              signer: ext.isSigned ? ext.signer.toString() : null,
+              call: String(ext.method.section) + "." + String(ext.method.method),
+              call_args: ext.method.args.map((item: any) => item.toJSON()),
+            };
+          } catch {
+            return null;
+          }
+        });
+        const events: any[] = [];
+        const counts: Record<string, number> = {};
+        for (let index = 0; index < rawEvents.length; index++) {
+          const record: any = rawEvents[index];
+          const event = record.event;
+          const section = String(event.section);
+          const method = String(event.method);
+          if (!isRelevant(section, method)) continue;
+          const argsList = event.data.map((item: any) => item.toJSON());
+          const typeDef = event.typeDef || [];
+          const metaFields = event.meta?.fields || [];
+          const args: Record<string, any> = {};
+          argsList.forEach((value: any, i: number) => {
+            const metaName = metaFields[i]?.name?.toString?.() || "";
+            const fieldName = metaName || "arg" + i;
+            args[fieldName] = value;
+          });
+          const extIndex = phaseExtrinsicIndex(record.phase);
+          const ext = extIndex !== null ? extrinsics[extIndex] : null;
+          const kind = category(section, method);
+          counts[kind] = (counts[kind] || 0) + 1;
+          events.push({
+            event_id: String(row.block_number) + "-" + index,
+            event_index: index,
+            extrinsic_index: extIndex,
+            phase: record.phase.toString(),
+            section,
+            method,
+            category: kind,
+            netuid: netuidFromArgs(args, typeDef, argsList),
+            tao_amount_rao: typedAmount(argsList, typeDef, /TaoBalance/),
+            alpha_amount_rao: typedAmount(argsList, typeDef, /AlphaBalance/),
+            args,
+            args_list: argsList,
+            signer: ext?.signer ?? null,
+            call: ext?.call ?? null,
+            call_args: ext?.call_args ?? null,
+          });
+        }
+
+        totalRelevantEvents += events.length;
+        await saveActivity(url, key, {
+          dataset: "chain_activity",
+          netuid: -1,
+          block_number: Number(row.block_number),
+          block_hash: row.block_hash,
+          captured_at: new Date().toISOString(),
+          providers: row.providers || [],
+          provider_count: row.provider_count || 0,
+          payload: {
+            block_number: Number(row.block_number),
+            block_hash: row.block_hash,
+            spec_version: version,
+            timestamp_ms: timestampMs(payload.timestamp_hex),
+            total_event_count: rawEvents.length,
+            relevant_event_count: events.length,
+            counts,
+            events,
+          },
+        });
+        decodedBlocks.push(Number(row.block_number));
+      } catch (error) {
+        failures.push("Decode block " + row.block_number + ": " + String(error).slice(0, 260));
+        break;
+      }
+    }
+
+    const cutoff = new Date(Date.now() - RETENTION_DAYS * 86400_000).toISOString();
+    const cleanup = await fetch(url + "/rest/v1/taozoom_chain_snapshots?dataset=eq.chain_activity&captured_at=lt." + encodeURIComponent(cutoff), {
+      method: "DELETE", headers: { apikey: key, Authorization: "Bearer " + key, Prefer: "return=minimal" }, signal: AbortSignal.timeout(8000),
+    });
+    if (!cleanup.ok) failures.push("Activity retention cleanup HTTP " + cleanup.status);
+
+    return Response.json({
+      ok: decodedBlocks.length > 0,
+      status: decodedBlocks.length === blocks.length ? "complete" : decodedBlocks.length ? "partial" : "failed",
+      previous_cursor: cursor,
+      first_block: decodedBlocks[0] ?? null,
+      last_block: decodedBlocks[decodedBlocks.length - 1] ?? null,
+      blocks_decoded: decodedBlocks.length,
+      relevant_events: totalRelevantEvents,
+      failures,
+      duration_ms: Date.now() - started,
+    }, { status: decodedBlocks.length ? 200 : 502 });
+  } catch (error) {
+    console.error("chain activity decoder failed", error);
+    return Response.json({ error: "Chain activity decoding failed", detail: String(error).slice(0, 700), duration_ms: Date.now() - started }, { status: 502 });
+  }
+});
