@@ -2,7 +2,7 @@
 import { Metadata, TypeRegistry } from "npm:@polkadot/types@16.5.6";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
-const MAX_BLOCKS_PER_RUN = 8;
+const MAX_BLOCKS_PER_RUN = 12;
 const RETENTION_DAYS = 7;
 
 function category(section: string, method: string) {
