@@ -113,6 +113,12 @@ class ScaleReader {
   fixedHex(length: number) {
     return "0x" + Array.from(this.take(length)).map((v) => v.toString(16).padStart(2, "0")).join("");
   }
+  fixedUnsigned(length: number) {
+    const raw = this.take(length);
+    let value = 0n;
+    for (let i = raw.length - 1; i >= 0; i--) value = (value << 8n) | BigInt(raw[i]);
+    return value;
+  }
   finish() {
     if (this.offset !== this.bytes.length) throw new Error("Unexpected trailing SCALE bytes: " + (this.bytes.length - this.offset));
   }
@@ -212,6 +218,59 @@ function parseBlockEmission(hex: string) {
   for (let i = raw.length - 1; i >= 0; i--) value = (value << 8n) | BigInt(raw[i]);
   return value;
 }
+function parseBasketSummaries(hex: string) {
+  const r = new ScaleReader(hex);
+  const count = Number(r.compact());
+  if (count > 512) throw new Error("Unexpectedly large validator basket list");
+  const validators: any[] = [];
+  const aggregates = new Map<number, any>();
+  for (let i = 0; i < count; i++) {
+    const hotkey = r.fixedHex(32);
+    const nav = r.fixedUnsigned(8);
+    const spotNav = r.fixedUnsigned(8);
+    const shares = r.fixedUnsigned(8);
+    const deposited = r.fixedUnsigned(8);
+    const redeemed = r.fixedUnsigned(8);
+    const holdingCount = Number(r.compact());
+    if (holdingCount > 256) throw new Error("Unexpectedly many basket holdings");
+    const holdings: any[] = [];
+    for (let j = 0; j < holdingCount; j++) {
+      const netuid = Number(r.fixedUnsigned(2));
+      const alpha = r.fixedUnsigned(8);
+      const spot = r.fixedUnsigned(8);
+      const realizable = r.fixedUnsigned(8);
+      holdings.push({
+        netuid, alpha_rao: alpha.toString(), spot_tao_rao: spot.toString(),
+        realizable_tao_rao: realizable.toString(),
+        alpha: Number(alpha) / 1e9, spot_tao: Number(spot) / 1e9,
+        realizable_tao: Number(realizable) / 1e9,
+      });
+      const row = aggregates.get(netuid) || { netuid, alpha_rao: 0n, spot_tao_rao: 0n, realizable_tao_rao: 0n, validators_count: 0 };
+      row.alpha_rao += alpha; row.spot_tao_rao += spot; row.realizable_tao_rao += realizable; row.validators_count++;
+      aggregates.set(netuid, row);
+    }
+    validators.push({
+      hotkey, nav_tao_rao: nav.toString(), spot_nav_tao_rao: spotNav.toString(),
+      shares: shares.toString(), deposited_tao_rao: deposited.toString(), redeemed_tao_rao: redeemed.toString(),
+      nav_tao: Number(nav) / 1e9, spot_nav_tao: Number(spotNav) / 1e9,
+      deposited_tao: Number(deposited) / 1e9, redeemed_tao: Number(redeemed) / 1e9,
+      holdings,
+    });
+  }
+  r.finish();
+  const subnet_aggregates = [...aggregates.values()].map((row) => ({
+    netuid: row.netuid, alpha_rao: row.alpha_rao.toString(),
+    spot_tao_rao: row.spot_tao_rao.toString(), realizable_tao_rao: row.realizable_tao_rao.toString(),
+    alpha: Number(row.alpha_rao) / 1e9, spot_tao: Number(row.spot_tao_rao) / 1e9,
+    realizable_tao: Number(row.realizable_tao_rao) / 1e9, validators_count: row.validators_count,
+  })).sort((a, b) => b.spot_tao - a.spot_tao);
+  return {
+    validators, subnet_aggregates, validator_count: validators.length,
+    total_spot_nav_tao: validators.reduce((sum, row) => sum + row.spot_nav_tao, 0),
+    total_realizable_nav_tao: validators.reduce((sum, row) => sum + row.nav_tao, 0),
+  };
+}
+
 
 function encodeNetuid(netuid: number) {
   return "0x" + (netuid & 255).toString(16).padStart(2, "0") + ((netuid >> 8) & 255).toString(16).padStart(2, "0");
@@ -360,6 +419,37 @@ Deno.serve(async (req: Request) => {
       });
       saved.push({ dataset: "block_emission", providers: blockEmissionWinner.providers });
     } else errors.push("block_emission: no 2-of-3 RPC agreement");
+
+    stage = "read on-chain Root Basket";
+    const basketResults = await Promise.all(PROVIDERS.map(async (provider) => {
+      try {
+        const basketsHex = String(await rpc(provider, "state_call", ["BetaBasketRuntimeApi_get_all_validator_baskets", "0x", blockHash])).toLowerCase();
+        const totalNavHex = String(await rpc(provider, "state_call", ["BetaBasketRuntimeApi_get_root_basket_total_nav", "0x", blockHash])).toLowerCase();
+        return { provider: provider.name, basketsHex, totalNavHex, ok: true };
+      } catch (error) {
+        return { provider: provider.name, ok: false, error: String(error).slice(0, 180) };
+      }
+    }));
+    const basketWinner = majority(basketResults.filter((r: any) => r.ok).map((r: any) => ({
+      provider: r.provider, value: { basketsHex: r.basketsHex, totalNavHex: r.totalNavHex },
+      key: r.basketsHex + "|" + r.totalNavHex,
+    })));
+    if (basketWinner && basketWinner.providers.length >= 2) {
+      try {
+        const baskets = parseBasketSummaries(basketWinner.value.basketsHex);
+        const totalNav = parseBlockEmission(basketWinner.value.totalNavHex);
+        await saveSnapshot(supabaseUrl, serviceKey, {
+          dataset: "root_baskets", netuid: -1, block_number: blockNumber, block_hash: blockHash,
+          captured_at: now, providers: basketWinner.providers, provider_count: basketWinner.providers.length,
+          payload: {
+            ...baskets, runtime_total_nav_rao: totalNav.toString(),
+            runtime_total_nav_tao: Number(totalNav) / 1e9,
+            nav_difference_tao: Number(totalNav) / 1e9 - baskets.total_realizable_nav_tao,
+          },
+        });
+        saved.push({ dataset: "root_baskets", validators: baskets.validator_count, subnets: baskets.subnet_aggregates.length, providers: basketWinner.providers });
+      } catch (error) { errors.push("root_baskets decode: " + String(error).slice(0, 180)); }
+    } else errors.push("root_baskets: no 2-of-3 RPC agreement");
 
     stage = "select subnet batch";
     const allNetuids = priceResult.rows.map((r: any) => r.netuid).filter((n: number) => n > 0);
