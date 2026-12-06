@@ -1,45 +1,51 @@
 (()=>{
 "use strict";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const dossier91={
- name:"Cascade",
- updated:"6 décembre 2026",
- items:[
-  {title:"Cascade dépasse Salesforce Moirai 2.0 sur le score probabiliste GIFT-Eval",status:"Résultat de benchmark rapporté",date:"18 novembre 2026",body:"Cascade rapporte un CRPS de 0,511 sur GIFT-Eval, contre 0,5164 pour Moirai 2.0 de Salesforce. Le benchmark couvre 144 000 séries temporelles et 177 millions de points de données sur sept domaines.",facts:["Le résultat est rapporté par l'équipe Cascade et relayé dans l'article : il doit encore être reproduit ou confirmé indépendamment sur le classement officiel.","Un CRPS plus faible est meilleur : l'écart annoncé est réel mais reste étroit.","Cascade atteint également 86,2 % de la performance de Mistral Timestral sur MASE ; cela ne signifie pas qu'il le dépasse.","La compétition de formation a commencé le 30 octobre 2026."],url:"https://taodaily.io/cascade-sn91-just-beatsalesforces-ai-forecasting-model-it-took-19-days/",label:"Consulter le benchmark et ses limites"},
-  {title:"Modèle mixture-of-experts d'environ 1,23 milliard de paramètres",status:"Développement technique rapporté",date:"octobre-novembre 2026",body:"La deuxième compétition Cascade entraîne un modèle mixture-of-experts d'environ 1,23 milliard de paramètres, avec approximativement 112 à 120 millions de paramètres actifs par token selon les présentations publiées.",facts:["Les miners produisent des données synthétiques évaluées sur des tâches de prévision.","Les évaluations citées incluent GIFT-Eval, TIME, BOOM et fev-bench.","La performance reste à suivre sur des tests reproductibles et des usages réels."],url:"https://taodaily.io/cascade-sn91s-road-from-miner-competition-to-commercial-ai-forecasting/",label:"Consulter le fonctionnement et la feuille de route"},
-  {title:"Ephemeris : API de prévision avec sept modèles",status:"Produit disponible selon l'équipe",date:"novembre 2026",body:"Cascade présente Ephemeris comme une API donnant accès à sept modèles de prévision, dont Mistral Timestral, pour les développeurs et les entreprises.",facts:["C'est un produit commercialisable, mais les articles consultés ne publient pas de chiffre d'affaires vérifié ni de contrats clients chiffrés.","Alphacast propose des prévisions sur TAO et les tokens de subnets ; Gnomon fournit un environnement ouvert pour les agents et intégrations MCP."],url:"https://taodaily.io/cascade-sn91s-road-from-miner-competition-to-commercial-ai-forecasting/",label:"Consulter les produits et la feuille de route"},
-  {title:"Soutien en crédits de calcul par Targon",status:"Soutien annoncé",date:"1 septembre 2026",body:"Targon a fourni des crédits de calcul à Cascade pour accélérer sa recherche. Le programme aurait permis 184 expériences d'entraînement réparties sur 24 groupes en neuf jours.",facts:["Soutien en nature : ce n'est pas un revenu commercial de Cascade.","La collaboration relie Bitstarter, Targon (SN4) et Cascade (SN91)."],url:"https://taodaily.io/targon-backs-cascade-with-compute-credits-for-bittensor-subnet-91-research/",label:"Consulter l'annonce du soutien"}
- ]
+const names={1:"Apex",3:"Teutonic",4:"Targon",8:"Vanta",9:"IOTA",18:"Zeus",22:"Desearch",23:"Trishool",28:"SayGM",34:"BitMind",41:"Almanac",44:"Score",51:"Lium",53:"Engy",55:"NIOME",56:"Gradients",60:"Bitsec",62:"Ridges",64:"Chutes",66:"Conjectures",68:"NOVA / MetaNova",75:"Hippius",80:"OpenRoboto",85:"Vidaio",91:"Cascade",92:"REAX",93:"Bitcast",95:"Actual",110:"Green Compute",120:"Affine"};
+const articles={
+51:[{title:"Lium : croissance des facturations GPU et usage commercial",status:"Revenus rapportés par la presse",date:"novembre 2026",body:"TAO Daily rapporte que Lium a facturé 2,32 M$ de services GPU en octobre, en hausse de 74 %, et qu'il représente une part majeure des dépenses Gamma observées. Ces montants doivent être lus comme des facturations/activité rapportées, pas comme un bénéfice net.",url:"https://taodaily.io/a-lot-has-been-happening-in-bittensor-lately-lets-unpack-them/",label:"Consulter l'analyse TAO Daily"}],
+64:[{title:"Partenariat avec Alibaba Cloud",status:"Partenariat annoncé",date:"17 novembre 2026",body:"TAO Daily rapporte un partenariat de Chutes avec Alibaba Cloud, ainsi que l'intégration de nouveaux modèles et l'usage de son API d'inférence compatible OpenAI. Vérifier la portée exacte du partenariat et les conditions commerciales avant d'en déduire un revenu.",url:"https://taodaily.io/category/tao-news/",label:"Voir les annonces TAO Daily"},{title:"Réponse publique sur les burns, locks et gouvernance",status:"Communication officielle rapportée",date:"1 décembre 2026",body:"L'équipe a publié une réponse aux questions sur les buy-burns, les émissions owner et la gouvernance. La déclaration est à distinguer d'une preuve on-chain de chaque flux.",url:"https://taodaily.io/chutes-breaks-its-silence-on-burns-locks-and-leadership/",label:"Lire l'analyse"}],
+75:[{title:"Évolution du stockage vers le confidential computing",status:"Évolution produit rapportée",date:"septembre 2026",body:"Hippius a fait évoluer son infrastructure de stockage vers Arion, lancé sa propre blockchain et préparé des VM de calcul confidentiel. TAO Daily rapporte également plusieurs intégrations avec d'autres subnets.",url:"https://taodaily.io/hippius-sn75-outbuilt-its-way-from-storage-into-confidential-computing/",label:"Lire le dossier Hippius"}],
+66:[{title:"TorchLean : inférence 137 fois plus rapide avec preuve d'équivalence",status:"Résultat technique rapporté",date:"novembre 2026",body:"TAO Daily rapporte qu'un gagnant de TorchLean a réduit le temps d'inférence d'un facteur 137 sur x86, avec une preuve Lean que les sorties restent identiques. Résultat à replacer dans le cadre précis de la tâche évaluée.",url:"https://taodaily.io/category/tao-news/",label:"Voir les publications TAO Daily"}],
+93:[{title:"Bitcast : activité d'inférence et modèle économique",status:"Activité commerciale rapportée",date:"novembre 2026",body:"Bitcast figure parmi les subnets cités pour ses volumes d'inférence et dans les analyses de revenus du réseau. Les chiffres agrégés publiés doivent être vérifiés au niveau du subnet et ne constituent pas automatiquement un revenu net.",url:"https://taodaily.io/bittensor-subnets-are-already-generating-28-35-million-a-year/",label:"Lire l'analyse des revenus"}],
+41:[{title:"Almanac ajuste ses allocations eTAO en faveur des miners",status:"Changement on-chain rapporté",date:"19 octobre 2026",body:"Selon TAO Daily, Almanac a réduit l'allocation owner de 18 % à 10 % et augmenté la part miners à 50 %, avec 40 % pour les validateurs, lors de l'activation d'eTAO. À recontrôler sur la chaîne pour la configuration actuelle.",url:"https://taodaily.io/etao-goes-live-as-bittensor-subnets-make-their-first-moves-on-emissions/",label:"Lire l'analyse eTAO"}],
+9:[{title:"IOTA : entraînement distribué et modèles de décision",status:"Développement produit rapporté",date:"novembre 2026",body:"IOTA est cité pour ses travaux d'entraînement distribué et le modèle IOTA Decide 4B. Les performances et l'adoption commerciale doivent être évaluées sur des benchmarks et usages documentés.",url:"https://taodaily.io/category/ai-news/",label:"Voir les publications TAO Daily"}],
+28:[{title:"SayGM : intégration dans des assistants et services d'inférence",status:"Intégration rapportée",date:"novembre 2026",body:"SayGM est cité comme fournisseur d'inférence pour des applications multi-subnets, notamment yuBot et Bitts. Une intégration ne prouve pas à elle seule un volume facturé ou un contrat exclusif.",url:"https://taodaily.io/score-sn44-launches-yubot-an-ai-assistant-powered-by-bittensor-subnets/",label:"Lire le cas yuBot"}],
+4:[{title:"Targon SDK v4 et crédits de calcul",status:"Produit / soutien rapporté",date:"novembre 2026",body:"Targon a publié le SDK v4 pour réunir son cloud de calcul et ses outils développeurs. Le subnet a également fourni des crédits de calcul à Cascade (SN91), soutien en nature qui ne doit pas être compté comme revenu commercial.",url:"https://taodaily.io/category/tao-news/",label:"Voir les publications TAO Daily"}],
+53:[{title:"Engy : volumes élevés d'inférence et intégrations multi-subnets",status:"Usage produit rapporté",date:"novembre 2026",body:"Engy est cité parmi les réseaux qui traitent des volumes importants de tokens et comme fournisseur d'inférence pour yuBot. Les volumes d'usage ne sont pas assimilables à des revenus encaissés.",url:"https://taodaily.io/consts-keynote-at-exploit-summit-harness-the-exploit-build-a-mind-outside-the-state/",label:"Lire le bilan de l'écosystème"}]
 };
-function addSearchLink(host,id){
- if(host.querySelector(".tz-realizations-source-search"))return;
- const box=document.createElement("div");
- box.className="tz-realizations-empty tz-realizations-source-search";
- box.innerHTML='<strong>Veille complémentaire du subnet SN'+id+'</strong><br>Consulter les publications et annonces associées à ce numéro de subnet. Les résultats externes doivent être vérifiés avant d’être considérés comme des réalisations confirmées.<br><a href="https://taodaily.io/?s=SN'+id+'" target="_blank" rel="noopener noreferrer">Explorer les publications ↗</a>';
- host.appendChild(box);
-}
 function render91(host){
- host.innerHTML='<div data-tz-coverage="91"><div class="tz-realizations-intro"><strong>Cascade · SN91</strong><br>Recherche, produits et avancées publiques. Les résultats d’équipe sont distingués des validations indépendantes ; aucun chiffre d’affaires n’est inventé.<br><span class="small">Dernière vérification éditoriale : '+esc(dossier91.updated)+'</span></div><div class="tz-realizations-list">'+dossier91.items.map(x=>'<article class="tz-realization-card"><div class="tz-realization-head"><h4>'+esc(x.title)+'</h4><span class="tz-realization-status reported">'+esc(x.status)+'</span></div><div class="small">'+esc(x.date)+'</div><p>'+esc(x.body)+'</p><ul>'+x.facts.map(f=>'<li>'+esc(f)+'</li>').join("")+'</ul><div class="tz-realization-foot"><span>Information publique · '+esc(x.date)+'</span><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.label)+' ↗</a></div></article>').join("")+'</div>';
+ const old=host.querySelector('[data-tz-coverage="91"]');if(old)return;
+ const data=[
+ {title:"Cascade bat de peu Salesforce Moirai 2.0 sur GIFT-Eval",status:"Benchmark rapporté par l'équipe",date:"18 novembre 2026",body:"Cascade rapporte un CRPS de 0,511 contre 0,5164 pour Moirai 2.0 sur GIFT-Eval, couvrant 144 000 séries temporelles. L'écart est faible et doit être reproduit indépendamment.",url:"https://taodaily.io/cascade-sn91-just-beatsalesforces-ai-forecasting-model-it-took-19-days/"},
+ {title:"Modèle mixture-of-experts d'environ 1,23 milliard de paramètres",status:"Développement technique rapporté",date:"octobre-novembre 2026",body:"La compétition Cascade entraîne un modèle MoE d'environ 1,23 milliard de paramètres. Les évaluations citées incluent GIFT-Eval, TIME, BOOM et fev-bench.",url:"https://taodaily.io/cascade-sn91s-road-from-miner-competition-to-commercial-ai-forecasting/"},
+ {title:"Ephemeris, Alphacast et Gnomon",status:"Produits présentés par l'équipe",date:"novembre 2026",body:"Cascade présente une API de prévision, des outils de prévision de marché et un environnement pour agents. Aucun chiffre d'affaires client vérifié n'est publié dans l'article.",url:"https://taodaily.io/cascade-sn91s-road-from-miner-competition-to-commercial-ai-forecasting/"},
+ {title:"Crédits de calcul de Targon",status:"Soutien en nature annoncé",date:"1 septembre 2026",body:"Targon aurait fourni des crédits de calcul ayant permis 184 expériences sur 24 groupes en neuf jours. Ce soutien ne constitue pas un revenu commercial.",url:"https://taodaily.io/targon-backs-cascade-with-compute-credits-for-bittensor-subnet-91-research/"}
+ ];
+ host.insertAdjacentHTML("beforeend",'<div data-tz-coverage="91" class="tz-realizations-list">'+data.map(x=>'<article class="tz-realization-card"><div class="tz-realization-head"><h4>'+esc(x.title)+'</h4><span class="tz-realization-status reported">'+esc(x.status)+'</span></div><div class="small">'+esc(x.date)+'</div><p>'+esc(x.body)+'</p><div class="tz-realization-foot"><span>Source publique · TAO Daily</span><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Lire la source ↗</a></div></article>').join("")+'</div>');
+}
+function addCoverage(host,id){
+ if(host.querySelector('[data-tz-coverage-id="'+id+'"]'))return;
+ const known=articles[id]||[];
+ const name=names[id]||("Subnet "+id);
+ const search='https://taodaily.io/?s='+encodeURIComponent("SN"+id);
+ const x='<section data-tz-coverage-id="'+id+'" class="tz-realizations-source-search"><div class="tz-realizations-intro"><strong>Veille subnet '+id+' · '+esc(name)+'</strong><br>Cette fiche est suivie individuellement. Les réalisations ci-dessous sont des annonces ou résultats rapportés, pas des garanties de revenus ou de contrats exécutés.</div>'+(known.length?known.map(a=>'<article class="tz-realization-card"><div class="tz-realization-head"><h4>'+esc(a.title)+'</h4><span class="tz-realization-status reported">'+esc(a.status)+'</span></div><div class="small">'+esc(a.date)+'</div><p>'+esc(a.body)+'</p><div class="tz-realization-foot"><span>Source : TAO Daily</span><a href="'+esc(a.url)+'" target="_blank" rel="noopener noreferrer">'+esc(a.label)+' ↗</a></div></article>').join(""):'<div class="tz-realizations-empty"><strong>Aucune réalisation suffisamment vérifiée n’est encore intégrée à cette fiche.</strong><br>Ce n’est pas une conclusion sur l’activité du subnet : la recherche reste à compléter. Aucune réalisation, aucun partenariat et aucun revenu ne sont inventés.</div>')+'<div class="tz-realizations-foot"><a href="'+search+'" target="_blank" rel="noopener noreferrer">Rechercher les articles TAO Daily pour SN'+id+' ↗</a></div></section>';
+ host.insertAdjacentHTML("beforeend",x);
 }
 function enhance(){
- const host=document.getElementById("tz-detail-panel-realisations");
- if(!host)return;
- const m=(document.getElementById("detailtitle")?.textContent||"").match(/SN\s*(\d+)/i);
- if(!m)return;
- const id=Number(m[1]);
- if(id===91){if(!host.querySelector('[data-tz-coverage="91"]'))render91(host);return}
- addSearchLink(host,id);
+ const host=document.getElementById("tz-detail-panel-realisations");if(!host)return;
+ const m=(document.getElementById("detailtitle")?.textContent||"").match(/SN\s*(\d+)/i);if(!m)return;
+ const id=Number(m[1]);if(!Number.isInteger(id)||id<1||id>131)return;
+ if(id===91){render91(host);return}
+ addCoverage(host,id);
 }
-const start=()=>{
- const host=document.getElementById("tz-detail-panel-realisations");
- if(!host)return;
- new MutationObserver(()=>enhance()).observe(host,{childList:true,subtree:true});
- const title=document.getElementById("detailtitle");
- if(title)new MutationObserver(()=>enhance()).observe(title,{childList:true,characterData:true,subtree:true});
+function start(){
+ const host=document.getElementById("tz-detail-panel-realisations");if(!host)return;
+ new MutationObserver(enhance).observe(host,{childList:true,subtree:true});
+ const title=document.getElementById("detailtitle");if(title)new MutationObserver(enhance).observe(title,{childList:true,characterData:true,subtree:true});
  document.querySelector("#tz-detail-tabs")?.addEventListener("click",e=>{if(e.target.closest('[data-tab="realisations"]'))setTimeout(enhance,0)});
- const modal=document.getElementById("modal");
- if(modal)new MutationObserver(()=>{if(modal.classList.contains("open"))enhance()}).observe(modal,{attributes:true,attributeFilter:["class"]});
+ const modal=document.getElementById("modal");if(modal)new MutationObserver(()=>{if(modal.classList.contains("open"))enhance()}).observe(modal,{attributes:true,attributeFilter:["class"]});
  enhance();
-};
+}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});else start();
 })();
