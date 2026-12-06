@@ -15,7 +15,7 @@ function addSearchLink(host,id){
  if(host.querySelector(".tz-realizations-source-search"))return;
  const box=document.createElement("div");
  box.className="tz-realizations-empty tz-realizations-source-search";
- box.innerHTML='<strong>Veille complémentaire du subnet SN'+id+'</strong><br>Consulter les publications et annonces associées à ce numéro de subnet. Les résultats externes doivent être vérifiés avant d'être considérés comme des réalisations confirmées.<br><a href="https://taodaily.io/?s=SN'+id+'" target="_blank" rel="noopener noreferrer">Explorer les publications ↗</a>';
+ box.innerHTML='<strong>Veille complémentaire du subnet SN'+id+'</strong><br>Consulter les publications et annonces associées à ce numéro de subnet. Les résultats externes doivent être vérifiés avant d’être considérés comme des réalisations confirmées.<br><a href="https://taodaily.io/?s=SN'+id+'" target="_blank" rel="noopener noreferrer">Explorer les publications ↗</a>';
  host.appendChild(box);
 }
 function render91(host){
