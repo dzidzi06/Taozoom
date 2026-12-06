@@ -1,5 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+const healthResponseCache = new Map<string, { expiresAt: number; body: any }>();
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
@@ -44,6 +46,11 @@ Deno.serve(async (req: Request) => {
     const netuidParam = url.searchParams.get("netuid");
     if (netuidParam !== null && !/^\d{1,3}$/.test(netuidParam)) {
       return Response.json({ error: "Invalid netuid" }, { status: 400, headers: corsHeaders });
+    }
+    const cacheKey = netuidParam === null ? "all" : netuidParam;
+    const cached = healthResponseCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return Response.json(cached.body, { headers: { ...corsHeaders, "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400" } });
     }
     const supabase = createClient(supabaseUrl, secretKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const data: any[] = [];
@@ -103,7 +110,7 @@ Deno.serve(async (req: Request) => {
       acc[row.freshness] = (acc[row.freshness] || 0) + 1;
       return acc;
     }, {});
-    return Response.json({
+    const responseBody = {
       ok: true, count: enriched.length, generated_at: now.toISOString(), logos,
       freshness_policy: {
         basis: "verified_at; unknown/null verification is unverified",
@@ -113,10 +120,15 @@ Deno.serve(async (req: Request) => {
       },
       freshness_summary: freshnessSummary,
       data: enriched,
-    }, {
-      headers: { ...corsHeaders, "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=120" },
+    };
+    healthResponseCache.set(cacheKey, { expiresAt: Date.now() + 60_000, body: responseBody });
+    if (healthResponseCache.size > 20) {
+      for (const [key, value] of healthResponseCache) if (value.expiresAt <= Date.now()) healthResponseCache.delete(key);
+    }
+    return Response.json(responseBody, {
+      headers: { ...corsHeaders, "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400" },
     });
   } catch (_error) {
-    return Response.json({ error: "Health data temporarily unavailable" }, { status: 500, headers: corsHeaders });
+    return Response.json({ error: "Health data temporarily unavailable" }, { status: 503, headers: { ...corsHeaders, "Cache-Control": "public, s-maxage=5, stale-if-error=86400" } });
   }
 });
