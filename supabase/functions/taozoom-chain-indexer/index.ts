@@ -254,7 +254,7 @@ async function getConsensusPrices(blockHash: string) {
     }
   }));
   const accepted = results.filter((r: any) => r.ok);
-  const winner = majority(accepted);
+  const winner = majority(accepted.map((r: any) => ({ provider: r.provider, value: r.rows, key: r.key })));
   if (!winner || winner.providers.length < 2) throw new Error("No 2-of-3 RPC agreement for Alpha prices");
   return { rows: winner.value, providers: winner.providers, health: results.map((r: any) => ({ provider: r.provider, ok: r.ok, error: r.error || null })) };
 }
