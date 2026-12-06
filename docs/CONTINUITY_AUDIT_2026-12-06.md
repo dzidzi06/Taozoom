@@ -9,7 +9,7 @@ Production : non promue, branche `main` laissée inchangée.
 ## 1. Sauvegarde GitHub
 
 - Les développements sont conservés dans le dépôt `dzidzi06/Taozoom`, branche `health-candidate`.
-- Au contrôle, la branche contenait 437 commits d'avance sur `main` et aucun retard par rapport à `main`.
+- Au contrôle, la branche contenait 441 commits d'avance sur `main` et aucun retard par rapport à `main`.
 - Le dernier correctif de continuité hors ligne est enregistré dans le commit `8f3d501714cd9a73e376d5f365e47f00447e17e2`.
 - La révision de l'enregistrement du service worker est enregistrée dans `54d6dfd30463d69d9d1e44c23f7351b98624e6ca`.
 - Le workflow CI a été élargi dans `b9758fe6d6bd4963fd68cdccaa4c76008ad26fa4`.
@@ -42,7 +42,7 @@ Ces tests confirment les réponses HTTP et la présence des ressources, pas le r
 ### CI GitHub
 - Le workflow `.github/workflows/taozoom-health-ui-check.yml` vérifiait auparavant seulement quelques scripts.
 - Il a été modifié pour contrôler tous les fichiers JavaScript de `src/assets/js`, `src/api` et `src/sw.js`.
-- Le workflow existant a déjà réussi sur le commit précédent ; le nouveau contrôle élargi doit être confirmé par son exécution après le commit de mise à jour.
+- Le workflow élargi a réussi sur le commit de cet audit : tous les contrôles JavaScript, le type-check du collecteur Supabase et les tests owner-lock ont terminé avec succès (run GitHub Actions #760).
 
 ## 3. Supabase et collecte continue
 
