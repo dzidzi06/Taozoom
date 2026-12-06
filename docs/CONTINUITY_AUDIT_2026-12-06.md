@@ -1,111 +1,105 @@
-# TaoZoom — audit de continuité et disponibilité
+# TaoZoom — audit de continuité et indépendance des données
 
-Date : 6 décembre 2026 (contrôles entre 06:00 et 06:12 UTC)  
+Date : 6 décembre 2026 · contrôles finaux entre 06:30 et 06:55 UTC  
 Branche : `health-candidate`  
-Dernier déploiement Preview testé : `dpl_E5kWnpD6vAK5MGjvBS4Ad1nWHey3`  
-URL publique assignée à la Preview : https://taozoom.vercel.app  
-Production : non promue, branche `main` laissée inchangée.
+Dernier commit documenté : `79b60fe236c4ce66dc4e0d37850b97d0519c40e8`  
+Production : non promue ; la branche `main` reste inchangée.
 
-## 1. Sauvegarde GitHub
+## 1. Sauvegarde GitHub et CI
 
-- Les développements sont conservés dans le dépôt `dzidzi06/Taozoom`, branche `health-candidate`.
-- Au contrôle, la branche contenait 441 commits d'avance sur `main` et aucun retard par rapport à `main`.
-- Le dernier correctif de continuité hors ligne est enregistré dans le commit `8f3d501714cd9a73e376d5f365e47f00447e17e2`.
-- La révision de l'enregistrement du service worker est enregistrée dans `54d6dfd30463d69d9d1e44c23f7351b98624e6ca`.
-- Le workflow CI a été élargi dans `b9758fe6d6bd4963fd68cdccaa4c76008ad26fa4`.
+- Dépôt : `dzidzi06/Taozoom`.
+- `health-candidate` est à 493 commits devant `main`, sans retard.
+- Le workflow `.github/workflows/taozoom-health-ui-check.yml` contrôle tous les scripts JS du frontend et des routes API, le service worker, les types du collecteur santé et du nouvel indexeur Subtensor, ainsi que les tests Owner Lock.
+- Le dernier run observé sur le commit `9d8f0c02558f263c7e24902dcd1ea93a30be5fbe` a réussi, y compris le type-check du nouvel indexeur. Les dernières modifications frontend/API doivent rester soumises au run déclenché par le commit courant.
 - Ne pas promouvoir `main` sans validation visuelle et autorisation explicite.
 
-## 2. Contrôles effectués
+## 2. Indexeur Subtensor autonome côté données
 
-### Frontend et proxy
-- 12 scripts frontend, le service worker et 3 handlers API contrôlés : syntaxe JavaScript valide.
-- Le défaut d'expression régulière du service worker a été corrigé. Le script servi publiquement répond HTTP 200 et contient désormais le motif JSON correctement échappé.
-- Le cache du service worker ne concerne que les requêtes GET de `/api/data`, jusqu'à 100 entrées, 512 KiB par réponse, durée maximale de secours de 7 jours.
-- Le proxy serveur applique des caches CDN et `stale-if-error=604800` (7 jours) aux routes de données. Bittensor.ai utilise une rotation de trois clés avec cooldown pour 401/403, 429, 5xx et erreurs réseau.
-- Le navigateur conserve également des données principales dans localStorage et le module Revenue possède ses propres caches de quatre heures.
-- Le fallback Supabase central est disponible pour quatre jeux de données : prix TAO, métriques subnet, pools et émissions.
+Nouvelle fonction Supabase : `taozoom-chain-indexer`, exécutée par Cron toutes les 15 minutes. Elle interroge trois RPC publics indépendants, choisit un bloc finalisé commun et exige une majorité 2/3 pour enregistrer les valeurs.
 
-### Tests HTTP publics
-Les ressources suivantes ont répondu HTTP 200 pendant le contrôle :
-- page publique ;
-- `/sw.js` ;
-- scripts principaux et Revenue ;
-- `/api/data?path=/subnets/latest` ;
-- `/api/data?path=/subnet-pools/latest` ;
-- `/api/data?path=/tao/price/latest` ;
-- `/api/data?path=/subnet-emissions/latest` ;
-- `/api/data?path=taoswap/network-metrics` ;
-- répertoire `bittensor-ai/subnets`.
+### Données déjà lues directement sur la blockchain
 
-Ces tests confirment les réponses HTTP et la présence des ressources, pas le rendu visuel complet dans tous les navigateurs.
+- **Prix Alpha :** toutes les subnets, à chaque cycle de 15 minutes.
+- **TAO/USD :** lecture directe de `SubtensorModule.TaoUsdPrice`, avec prix accepté, prix du dernier feed et âge en blocs. Le dernier test a donné 146.257042755 USD/TAO, confirmé par 3 RPC, feed vieux de 11 blocs au bloc lu.
+- **Pools et identité :** `SubnetInfoRuntimeApi_get_all_dynamic_info`, lecture groupée des 135 entrées, une fois par heure, confirmée par 3 RPC.
+- **Parts d'émission :** `get_subnet_emission_weights`, 9 subnets par cycle de 15 minutes ; couverture complète prévue sur environ 3 h 45, puis rotation continue. Les valeurs sont conservées telles quelles, avec la part non attribuée séparée.
+- **Émission réseau par bloc :** lecture runtime directe, confirmée par 3 RPC.
+- **Root Basket :** `BetaBasketRuntimeApi_get_all_validator_baskets` et NAV total, lus toutes les 15 minutes et confirmés par au moins 2 RPC.
 
-### CI GitHub
-- Le workflow `.github/workflows/taozoom-health-ui-check.yml` vérifiait auparavant seulement quelques scripts.
-- Il a été modifié pour contrôler tous les fichiers JavaScript de `src/assets/js`, `src/api` et `src/sw.js`.
-- Le workflow élargi a réussi sur le commit de cet audit : tous les contrôles JavaScript, le type-check du collecteur Supabase et les tests owner-lock ont terminé avec succès (run GitHub Actions #760).
+### Test Root Basket mesuré
 
-## 3. Supabase et collecte continue
+Au bloc 9 661 293 :
+- 191 portefeuilles de validateurs ;
+- 133 subnets avec positions ;
+- 7 790 positions Alpha ;
+- NAV réalisable agrégée : 45 403.456044299 TAO ;
+- NAV renvoyée par le runtime : 45 403.456044299 TAO ;
+- écart de calcul : environ 0.000000000015 TAO.
 
-- Projet Supabase : `pathzbfbsgztwgdhkvxp`, état `ACTIVE_HEALTHY`.
-- Les fonctions Edge de collecte et de cache sont actives.
-- Sur les dernières 24 heures contrôlées :
-  - collecteur santé : 720 exécutions Cron réussies ;
-  - préchauffage marché : 720 exécutions Cron réussies ;
-  - préchauffage Root Basket : 720 exécutions Cron réussies ;
-  - sondes de disponibilité : 96 exécutions Cron réussies ;
-  - snapshots : 55 exécutions Cron réussies.
-- Historique du collecteur : 779 exécutions `success`, 37 `partial`, aucune `failed`.
-- Les exécutions partielles sont liées principalement à des liens GitHub 404, à des champs de concentration owner absents ou nuls, et à quelques réponses 502/503. Les champs manquants doivent rester inconnus, pas être transformés en zéro.
-- Sur les requêtes HTTP de collecte enregistrées : 1 118 réponses HTTP 200 et 10 erreurs de framing HTTP/2 en trois épisodes ; aucune de ces dix erreurs n'était un timeout.
-- Snapshots présents : 56 points de prix TAO et 4 points pour chacun des jeux de données larges (métriques, pools, émissions). La rétention configurée est de 90 jours, mais l'historique large est encore récent et ne contient pas encore 90 jours de données.
+Le tableau Root Basket et le détail d'un subnet lisent maintenant ces snapshots, sans appeler l'ancien endpoint Root Basket de Bittensor.ai. Le préchauffage Cron de cet ancien endpoint a été désactivé.
+
+### Historique et stockage
+
+- La dernière vue complète Root Basket est conservée dans une seule ligne mise à jour toutes les 15 minutes.
+- Les positions Alpha compressées et les agrégats historiques sont enregistrés toutes les 4 heures, avec rétention configurée à 90 jours.
+- Les snapshots larges des pools/identités sont horaires ; les prix TAO/Alpha sont plus fréquents.
+- L'historique 24 h et 7 j est encore en constitution : il faut attendre que les fenêtres correspondantes soient remplies. Aucun delta historique ne doit être inventé avant cela.
+
+## 3. Intégration dans le site
+
+- Le tableau principal utilise les prix Alpha, les réserves, les identités et liens officiels on-chain lorsque ces snapshots sont disponibles.
+- Le détail d'un subnet utilise la répartition Owner/Validators/Miners issue du runtime Subtensor. La part non attribuée est affichée séparément.
+- Le prix TAO/USD privilégie l'oracle on-chain ; l'âge du snapshot est contrôlé et une valeur ancienne est marquée comme telle.
+- Root Basket utilise les positions directes et indique le bloc, le nombre de RPC concordants et l'âge du snapshot.
+- `/api/economics` ne relaie plus un ancien déploiement Vercel : il lit maintenant les snapshots Supabase directs. Il renvoie explicitement indisponibles les champs que l'indexeur ne sait pas reconstruire.
+- Les montants quotidiens par acteur, burn/buyback, revenus commerciaux et crédits de service Gamma ne sont pas déduits artificiellement des seules parts d'émission.
 
 ## 4. Plans de continuité
 
 ### Plan A — fonctionnement normal
-- API publiques et fournisseurs actuels.
-- Cache CDN, cache navigateur et collecte Supabase planifiée.
-- Affichage des états et valeurs inconnus sans fabriquer de zéro.
+- Indexeur Subtensor toutes les 15 minutes.
+- Majorité 2/3 sur les lectures importantes.
+- Pools et identité complets horaires ; Root Basket actualisé toutes les 15 minutes ; historique Root Basket toutes les 4 heures.
+- Données chain-level prioritaires dans le tableau et les vues Root Basket.
 
-### Plan B — panne ou quota temporaire
-Déjà en place :
-1. rotation des trois clés Bittensor.ai ;
-2. retries et cooldown sur les erreurs temporaires ;
-3. cache CDN avec stale-while-revalidate et stale-if-error jusqu'à 7 jours ;
-4. cache service worker de secours jusqu'à 7 jours après qu'une réponse JSON valide a été visitée ;
-5. localStorage pour les principaux jeux de données et cache de quatre heures pour Revenue ;
-6. snapshots Supabase persistants pour prix TAO, métriques, pools et émissions ;
-7. cache central Root Basket et historique de santé persisté dans Supabase.
+### Plan B — panne d'une API de données ou d'un RPC
+- Les vues principales ne dépendent plus de Bittensor.ai/TaoSwap pour prix Alpha, pools, identité, parts d'émission disponibles et Root Basket.
+- Trois RPC sont interrogés ; deux réponses concordantes suffisent. Une panne isolée ne bloque donc pas la collecte.
+- Les snapshots restent dans Supabase même si les fournisseurs d'API tombent.
+- Les caches Vercel conservent les dernières réponses valides jusqu'à 7 jours pour les routes compatibles ; le service worker garde jusqu'à 7 jours de réponses JSON déjà vues, après installation.
+- Le Root Basket n'appelle plus le préchauffage Bittensor.ai.
+- Les âges de snapshots sont contrôlés ; les valeurs anciennes sont signalées au lieu d'être présentées comme fraîches.
 
-Limite : les snapshots centraux ne couvrent pas encore chaque endpoint secondaire, notamment toutes les données Revenue/Gamma, tous les événements owner et chaque endpoint TaoSwap. Le service worker doit d'abord avoir été installé par le navigateur et avoir déjà vu une réponse valide pour pouvoir la réutiliser.
+Limite : si deux RPC sur trois tombent, l'indexeur ne peut plus confirmer une majorité ; il arrête d'enregistrer de nouvelles valeurs et le site conserve les dernières données sauvegardées.
 
-Point de fragilité supplémentaire : la route `/api/economics` répond actuellement HTTP 200 pour SN51, mais son handler relaie encore les réponses d'un ancien déploiement TaoZoom. Elle dépend donc de cet ancien service et n'est pas encore autonome ; cette dépendance doit être supprimée avant de considérer le Plan C comme complet.
+### Plan C — indépendance totale de l'infrastructure RPC
+Pas encore terminé :
+- Les trois RPC utilisés sont des nœuds publics appartenant à des opérateurs tiers.
+- Ils rendent TaoZoom indépendant des API de données Bittensor.ai/TaoSwap pour les domaines ci-dessus, mais pas indépendant de toute infrastructure RPC externe.
+- Pour supprimer aussi cette dépendance, il faut héberger et maintenir notre propre nœud Subtensor (stockage, CPU, mémoire, bande passante, mises à jour et supervision).
+- Cette infrastructure n'est pas déployée et aucun coût n'a été engagé. L'offre Vercel Hobby et Supabase Edge ne peuvent pas héberger un nœud Subtensor complet.
 
-### Plan C — indépendance des fournisseurs
-Partiellement engagé, mais pas terminé :
-- les snapshots centraux et historiques Root/Health sont persistants ;
-- il n'existe pas encore de deuxième fournisseur indépendant validé pour toutes les routes Bittensor.ai et TaoSwap ;
-- aucun indexeur on-chain TaoZoom complet, alimenté par plusieurs RPC indépendants, ne remplace encore les API externes ;
-- un RPC Subtensor secondaire, une validation au même bloc et une reconstruction autonome de l'historique restent à développer ;
-- toute infrastructure ou API payante devra être autorisée avant activation.
+## 5. Données qui restent dépendantes ou non reconstruites
 
-Le Plan C est donc une feuille de route, pas une redondance complète déjà opérationnelle.
+- **Revenue/Gamma :** revenus commerciaux déclarés, contrats, crédits de service et certains historiques restent issus de fournisseurs externes. Le site doit afficher « indisponible » si ces API ne répondent pas.
+- **Burn/buyback owner :** l'indexeur autonome ne reconstitue pas encore les événements et les flux de destruction/achats owner. Les champs non publiés restent inconnus.
+- **Volume achat/vente 24 h / 7 j et historique détaillé des actions owner :** il faut encore indexer et décoder les événements de blocs pour remplacer entièrement les API spécialisées.
+- **Route economics :** le proxy vers un ancien déploiement a été supprimé ; la route actuelle sert les snapshots on-chain et laisse les champs hors chaîne explicitement indisponibles.
 
-## 5. Disponibilité 24 h/24 : portée réelle
+## 6. Disponibilité 24 h/24
 
-- Les pages statiques sont hébergées par le CDN Vercel et ne dépendent pas du téléphone ou de l'ordinateur de l'utilisateur.
-- Les tâches de collecte tournent côté Supabase, indépendamment du navigateur.
-- Le projet Vercel est actuellement sur l'offre Hobby et le domaine public `taozoom.vercel.app` est attaché au dernier déploiement Preview (cible Vercel `null`), pas à un déploiement Production promu.
-- Les variables `BITTENSOR_AI_API_KEY`, `BITTENSOR_AI_API_KEY_2` et `BITTENSOR_AI_API_KEY_3` sont configurées pour Preview uniquement. Aucune variable de production n'a été exposée dans l'inventaire consulté.
-- Les journaux d'exécution Vercel sur Hobby ont une rétention courte (environ une heure). Les groupes d'erreurs visibles sur sept jours étaient anciens, le dernier datant du 1er décembre ; aucun groupe plus récent n'a été retourné par ce contrôle.
-- Une disponibilité 24/7 sans interruption ni SLA ne peut pas être garantie sur les offres gratuites et avec des fournisseurs externes. Le site peut rester accessible même si les données deviennent temporairement périmées ; la fraîcheur doit rester visible.
+- Vercel héberge les pages sans dépendre du téléphone ou de l'ordinateur de l'utilisateur.
+- Supabase exécute les collecteurs et les snapshots indépendamment du navigateur.
+- Les services gratuits n'offrent pas de garantie contractuelle 24/7 ni de SLA.
+- Le site peut rester accessible si une API tombe, mais les données ne peuvent plus se rafraîchir si deux RPC sur trois ou Supabase deviennent indisponibles.
+- Le domaine public n'est pas encore une preuve de déploiement Production promu. Le contrôle visuel mobile et la configuration des variables Production restent à faire avant toute promotion.
 
-## 6. Actions avant une vraie mise en Production
+## 7. Prochaines étapes techniques
 
-1. Confirmer l'exécution réussie du workflow CI élargi.
-2. Effectuer un test visuel navigateur/mobile sur les onglets Overview, Subnet, Root Basket, Metrics, Revenue et Chart.
-3. Vérifier la fraîcheur et les erreurs sur plusieurs subnets, y compris les subnets ayant des champs manquants.
-4. Si une promotion Production est décidée, configurer d'abord les variables API de Production et vérifier les routes avec cet environnement.
-5. Simuler des réponses 429, 403, timeout et panne totale pour les fournisseurs principaux.
-6. Tester la restauration depuis snapshots et le comportement offline sur un navigateur réel.
+1. Vérifier visuellement Overview, Subnet, Root Basket, Metrics, Revenue et Chart sur mobile après le nouveau déploiement Preview.
+2. Tester les pannes simulées d'un RPC, de deux RPC, de Supabase, des API Revenue et de TaoSwap.
+3. Compléter l'indexeur d'événements pour volumes 24 h/7 j, burn/buyback et actions owner.
+4. Étudier l'hébergement d'un nœud Subtensor propre si l'indépendance vis-à-vis des RPC publics est requise et si un budget serveur est autorisé.
+5. N'effectuer aucune promotion Production sans validation explicite.
 
-Aucun secret, jeton collector ou clé service_role n'est enregistré dans ce document.
+Aucun jeton collector, secret Supabase ou clé de service n'est inclus dans ce rapport.
