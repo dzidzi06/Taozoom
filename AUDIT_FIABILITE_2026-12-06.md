@@ -129,3 +129,52 @@ TaoZoom dispose déjà de plusieurs mécanismes de secours utiles : rotation de 
 Le site n'est donc pas encore qualifiable de « 24 h/24 avec plans B et C complets ». Les corrections prioritaires sont la réduction des lectures répétées, le cache on-chain persistant, la stabilisation des tâches planifiées, la rétention des données et la clarification du déploiement public.
 
 Aucune modification de base, de fréquence cron ou de déploiement de production n'a été appliquée pendant cet audit.
+
+
+---
+
+# Correctifs appliqués après l'audit — 6 décembre 2026
+
+## Code enregistré et déployé
+
+### Frontend et API Vercel
+- `src/assets/js/01-app.js` : snapshots on-chain sauvegardés localement jusqu'à 7 jours, rechargement du dernier snapshot validé si Supabase échoue, lectures de snapshots limitées à deux vagues de requêtes au lieu de sept simultanées, délai maximal de 10 secondes par lecture.
+- `src/assets/js/01-app.js` : cache des mouvements owner en mémoire et dans le navigateur pendant 45 secondes, pour éviter de redemander les mêmes événements à chaque rafraîchissement du graphique.
+- `src/api/health.js` : cache partagé de 60 secondes, revalidation jusqu'à 5 minutes et conservation d'une réponse précédente en cas d'erreur pendant 24 heures.
+- Déploiement Vercel READY : `dpl_5uTACJSrK42FQMUoZzDDt4VQNxU2`, cible `production`, commit frontend `8a597c1539465233c5e88a08f932ad085a36f282`.
+- L'alias public `taozoom.vercel.app` a été réaffecté à ce déploiement de production.
+- Aucun log runtime Vercel de niveau error/fatal n'a été retourné sur la fenêtre de 20 minutes contrôlée.
+
+### Fonctions Supabase actives
+- `taozoom-health` v9 : cache de réponse en mémoire pendant 60 secondes, cache partagé avec stale-if-error 24 h, seuil de fraîcheur des métriques subnet ajusté à 8 h fraîches / 14 h vieillissantes pour correspondre à la rotation réelle du collecteur.
+- `taozoom-owner-events` v22 : cache de réponse 30 secondes, cache runtime metadata 10 minutes, lecture des seuls champs owner/metadata nécessaires, écriture de l'identité owner uniquement lors d'une première détection ou d'un changement.
+- `taozoom-chain-events` v8 : cache du curseur 3 minutes, cache des versions metadata 1 heure, lecture de la seule version metadata au lieu de 500 payloads complets, traitement jusqu'à 12 blocs par exécution.
+- `taozoom-chain-decoder` v6 : cache du curseur 3 minutes, sélection limitée aux champs metadata utiles, traitement jusqu'à 12 blocs par exécution.
+- `taozoom-collector` v102 : validation du jeton conservée 3 min 30 s par instance et clés API Bittensor.ai conservées 10 minutes pour limiter les appels de base de données.
+- `taozoom-snapshot-collector` v4 : domaine public `taozoom.vercel.app` utilisé en premier, ancien domaine preview en repli.
+- Les sources de ces fonctions sont synchronisées dans `supabase/functions/` sur GitHub.
+
+## Réorganisation des tâches planifiées
+
+Les tâches ont été espacées pour réduire les démarrages simultanés :
+- collecteur santé : toutes les 3 minutes ;
+- chain-events : minutes paires ;
+- chain-decoder : minutes impaires ;
+- préchauffage marché : toutes les 10 minutes ;
+- surface health : toutes les 15 minutes, décalé ;
+- snapshots marché : toutes les 15 minutes, décalé ;
+- chain-indexer : toutes les 15 minutes, décalé.
+
+Le script de configuration est enregistré dans `supabase/operations/cron-schedules.sql`.
+
+## Limites encore ouvertes — ne pas considérer l'incident clos
+
+1. **Supabase reste instable sous charge.** Les derniers retours pg_net contrôlés avant les derniers correctifs montraient encore des timeouts de 7 secondes sur chain-events/decoder et un timeout du collecteur. Une lecture SQL ultérieure a aussi échoué par timeout de connexion. Les changements de cache et de cadence sont déployés, mais il faut confirmer plusieurs cycles réussis consécutifs avant de déclarer la collecte rétablie.
+2. **La capacité PostgreSQL est limitée.** `max_worker_processes=6`, `max_connections=60`, `cron.max_running_jobs=32`. Les échecs `job startup timeout` ont été observés. La configuration `max_worker_processes` est un paramètre postmaster et ne peut pas être modifiée par une simple requête SQL ; aucune modification de capacité ni redémarrage n'a été effectué.
+3. **Rétention de `cron.job_run_details`.** La création d'un index et d'un nettoyage quotidien a été tentée via migration, mais Supabase a refusé car le rôle n'est pas propriétaire de cette table système. Aucun changement n'a été appliqué à cette table.
+4. **Test navigateur complet.** Le déploiement et l'alias sont vérifiés dans Vercel, mais le navigateur de contrôle ne pouvait pas ouvrir directement le site/API pour simuler chaque interaction de chaque onglet. Les vérifications fonctionnelles des vues doivent encore être confirmées sur le site.
+5. **Quota Vercel gratuit.** La limite de 100 déploiements/jour a été atteinte pendant cette intervention. Le build frontend READY actuellement publié contient les corrections frontend/API ; les commits ultérieurs ne concernent que les sources Edge Functions déjà déployées. Aucun nouveau build Vercel n'est possible avant le rétablissement du quota.
+
+## Conclusion mise à jour
+
+Les corrections de cache, la réduction des lectures répétées, la mise en cache des événements owner, le rééquilibrage des cron jobs et la synchronisation GitHub sont effectués. **TaoZoom n'est pas encore certifié disponible 24 h/24** : le point bloquant restant est la stabilité réelle de Supabase et la confirmation de cycles de collecte réussis après les correctifs. En cas de persistance des timeouts avec la cadence réduite, il faudra faire intervenir Supabase (ou augmenter la capacité du projet) plutôt que masquer les erreurs ou afficher de fausses données fraîches.
