@@ -74,7 +74,8 @@ async function readChainSnapshotData(force=false){
 function chainSubnetRows(chain){
  return [...chain.dynamic.entries()].map(([netuid,row])=>{
   const p=row.payload||{},identity=p.subnet_identity||{};
-  return {netuid,name:identity.subnet_name||p.subnet_name||('Subnet '+netuid),symbol:p.token_symbol||'α',price_tao:chain.priceMap.get(netuid)||null,github_repo:identity.github_repo||null,logo_url:identity.logo_url||null,subnet_url:identity.subnet_url||null,description:identity.description||null,owner_hotkey:p.owner_hotkey||null,owner_coldkey:p.owner_coldkey||null};
+  const xMatch=String(identity.additional||'').match(/(?:^|\s)X:\s*(https?:\/\/[^\s|]+)/i);
+  return {netuid,name:identity.subnet_name||p.subnet_name||('Subnet '+netuid),symbol:p.token_symbol||'α',price_tao:chain.priceMap.get(netuid)||null,github_repo:identity.github_repo||null,logo_url:identity.logo_url||null,subnet_url:identity.subnet_url||null,website:identity.subnet_url||null,x_url:xMatch?.[1]||null,additional:identity.additional||null,description:identity.description||null,owner_hotkey:p.owner_hotkey||null,owner_coldkey:p.owner_coldkey||null};
  }).filter(x=>Number.isInteger(x.netuid));
 }
 function chainPoolRows(chain){
@@ -192,7 +193,12 @@ async function load(){
     if(er)emissions=embedded(er);
     try{
       if(chain?.priceMap?.size){
-        all.forEach(x=>{const direct=chain.priceMap.get(x.netuid);if(Number.isFinite(direct)&&direct>0)x.price=direct});
+        const chainDirectory=chainSubnetRows(chain),byNetuid=new Map(chainDirectory.map(x=>[x.netuid,x]));
+        all.forEach(x=>{
+          const direct=chain.priceMap.get(x.netuid),onchain=byNetuid.get(x.netuid);
+          if(Number.isFinite(direct)&&direct>0)x.price=direct;
+          if(onchain){x.name=onchain.name||x.name;x.symbol=onchain.symbol||x.symbol;x.github_repo=onchain.github_repo||x.github_repo;x.repo_url=onchain.github_repo||x.repo_url;x.logo_url=onchain.logo_url||x.logo_url;x.website=onchain.website||x.website;x.subnet_url=onchain.subnet_url||x.subnet_url;x.x_url=onchain.x_url||x.x_url;x.owner_hotkey=onchain.owner_hotkey||x.owner_hotkey;x.owner_coldkey=onchain.owner_coldkey||x.owner_coldkey;}
+        });
       }
       const directPools=chain?chainPoolRows(chain):[];
       if(directPools.length){
