@@ -1091,9 +1091,15 @@ async function loadOwnerChartEvents(period,pts){
       return '<div class="owner-history-item '+(changed?'changed':'')+'"><span class="owner-history-dot"></span><div><strong>'+(changed?'Changement d’owner détecté':'Première identité observée')+'</strong><small>'+(changed?'Ancien : '+esc(shortKey(h.previous_owner_coldkey))+' → Nouveau : ':'Owner : ')+esc(shortKey(h.owner_coldkey))+' · '+esc(date)+'</small></div></div>';
     }).join(''):'<div class="owner-history-empty">Aucun changement d’owner enregistré depuis le début du suivi. Le point de référence initial est conservé.</div>';
     const panel=$('ownerhistory');
-    if(panel) panel.innerHTML='<div class="owner-history-head"><span class="owner-history-title">IDENTITÉ & CHANGEMENTS OWNER</span><span class="owner-history-quality">'+quality+'</span></div><div class="owner-history-current">Owner protocolaire actuel : <strong>'+esc(shortKey(payload.owner))+'</strong><br>Identité observée depuis : '+esc(confirmed)+'<br>Source : Metagraph · SubtensorModule.SubnetOwner</div><div class="owner-history-list">'+historyHtml+'</div>';
+    if(panel) panel.innerHTML='<div class="owner-history-head"><span class="owner-history-title">IDENTITÉ & CHANGEMENTS OWNER</span><span class="owner-history-quality">'+quality+'</span></div><div class="owner-history-current">Owner protocolaire actuel : <strong>'+esc(shortKey(payload.owner))+'</strong><br>Identité observée depuis : '+esc(confirmed)+'<br>Source : chaîne Bittensor (Subtensor)</div><div class="owner-history-list">'+historyHtml+'</div>';
    }
-   if(payload.status!=='measured'||!Array.isArray(payload.events))throw new Error(payload.message||'Flux owner non mesuré.');
+   if(!['measured','collecting'].includes(payload.status)||!Array.isArray(payload.events))throw new Error(payload.message||'Flux owner non mesuré.');
+   if(payload.status==='collecting'&&page===0){
+    const coverage=payload.coverageFrom?new Date(payload.coverageFrom).toLocaleString('fr-FR'):'date non disponible';
+    const panel=$('ownerhistory');
+    if(panel)panel.innerHTML+='<div class="owner-history-empty">Historique partiel depuis '+esc(coverage)+'. Les opérations affichées ne couvrent pas encore toute la période demandée.</div>';
+    if(!payload.events.length){$('ownerbubbles').innerHTML='<div class="bubble-empty">Historique on-chain en cours de constitution. Aucune conclusion de zéro activité ne peut encore être tirée.</div>';return[]}
+   }
    all.push(...payload.events);cursor=payload.nextCursor||null;hasMore=!!payload.hasMore;page++;
   }while(cursor&&page<10);
   const truncated=!!cursor||hasMore,byId=new Map();
