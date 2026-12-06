@@ -519,7 +519,6 @@ Deno.serve(async (req: Request) => {
       saved.push({ dataset: "block_emission", providers: blockEmissionWinner.providers });
     } else errors.push("block_emission: no 2-of-3 RPC agreement");
 
-    if (body?.mode === "test" || new Date().getUTCMinutes() < 15) {
     stage = "read on-chain Root Basket";
     const basketResults = await Promise.all(PROVIDERS.map(async (provider) => {
       try {
@@ -538,27 +537,41 @@ Deno.serve(async (req: Request) => {
       try {
         const baskets = parseBasketSummaries(basketWinner.value.basketsHex);
         const totalNav = parseBlockEmission(basketWinner.value.totalNavHex);
+        const source = { source_block_hash: blockHash, source_block_number: blockNumber };
+        const rootPayload = {
+          ...baskets, ...source, runtime_total_nav_rao: totalNav.toString(),
+          runtime_total_nav_tao: Number(totalNav) / 1e9,
+          nav_difference_tao: Number(totalNav) / 1e9 - baskets.total_realizable_nav_tao,
+        };
         await saveSnapshot(supabaseUrl, serviceKey, {
-          dataset: "root_baskets", netuid: -1, block_number: blockNumber, block_hash: blockHash,
+          dataset: "root_baskets", netuid: -1, block_number: blockNumber, block_hash: "latest",
           captured_at: now, providers: basketWinner.providers, provider_count: basketWinner.providers.length,
-          payload: {
-            ...baskets, runtime_total_nav_rao: totalNav.toString(),
-            runtime_total_nav_tao: Number(totalNav) / 1e9,
-            nav_difference_tao: Number(totalNav) / 1e9 - baskets.total_realizable_nav_tao,
-          },
+          payload: rootPayload,
         });
+        const hotkeys = [...new Set(baskets.validators.map((validator: any) => validator.hotkey))];
+        const hotkeyIndex = new Map(hotkeys.map((hotkey, index) => [hotkey, index]));
         const alpha_positions = baskets.validators.flatMap((validator: any) =>
-          validator.holdings.map((holding: any) => [holding.netuid, validator.hotkey, holding.alpha_rao])
+          validator.holdings.map((holding: any) => [holding.netuid, hotkeyIndex.get(validator.hotkey), holding.alpha_rao])
         );
+        const flowPayload = {
+          ...source, hotkeys, alpha_positions, subnet_aggregates: baskets.subnet_aggregates,
+          validator_count: baskets.validator_count, total_realizable_nav_tao: baskets.total_realizable_nav_tao,
+        };
         await saveSnapshot(supabaseUrl, serviceKey, {
-          dataset: "root_basket_flows", netuid: -1, block_number: blockNumber, block_hash: blockHash,
+          dataset: "root_basket_flows", netuid: -1, block_number: blockNumber, block_hash: "latest",
           captured_at: now, providers: basketWinner.providers, provider_count: basketWinner.providers.length,
-          payload: { alpha_positions, subnet_aggregates: baskets.subnet_aggregates, validator_count: baskets.validator_count },
+          payload: flowPayload,
         });
+        if (body?.mode === "test" || (new Date().getUTCHours() % 4 === 0 && new Date().getUTCMinutes() < 15)) {
+          await saveSnapshot(supabaseUrl, serviceKey, {
+            dataset: "root_basket_history", netuid: -1, block_number: blockNumber, block_hash: blockHash,
+            captured_at: now, providers: basketWinner.providers, provider_count: basketWinner.providers.length,
+            payload: flowPayload,
+          });
+        }
         saved.push({ dataset: "root_baskets", validators: baskets.validator_count, subnets: baskets.subnet_aggregates.length, alpha_positions: alpha_positions.length, providers: basketWinner.providers });
       } catch (error) { errors.push("root_baskets decode: " + String(error).slice(0, 180)); }
     } else errors.push("root_baskets: no 2-of-3 RPC agreement");
-    }
 
     stage = "select subnet batch";
     const allNetuids = priceResult.rows.map((r: any) => r.netuid).filter((n: number) => n > 0);
