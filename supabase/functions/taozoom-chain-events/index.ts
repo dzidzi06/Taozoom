@@ -40,9 +40,11 @@ function twox128(value: string) {
     return Array.from({ length: 8 }, (_, i) => Number((hash >> BigInt(i * 8)) & 255n).toString(16).padStart(2, "0")).join("");
   }).join("");
 }
-function rpcHexNumber(value: string) {
-  if (typeof value !== "string" || !/^0x[0-9a-f]+$/i.test(value)) throw new Error("Invalid hex integer");
-  return Number.parseInt(value.slice(2), 16);
+function rpcHexNumber(value: unknown) {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return value;
+  if (typeof value === "string" && /^0x[0-9a-f]+$/i.test(value)) return Number.parseInt(value.slice(2), 16);
+  if (typeof value === "string" && /^\\d+$/.test(value)) return Number(value);
+  throw new Error("Invalid RPC integer: " + String(value).slice(0, 40));
 }
 async function rpc(provider: any, method: string, params: unknown[] = []) {
   const response = await fetch(provider.url, {
