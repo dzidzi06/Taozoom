@@ -1,3 +1,4 @@
+// Deno type-checked by .github/workflows/chain-activity.yml
 import { Metadata, TypeRegistry } from "npm:@polkadot/types@16.5.6";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
