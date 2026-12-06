@@ -420,6 +420,7 @@ Deno.serve(async (req: Request) => {
       saved.push({ dataset: "block_emission", providers: blockEmissionWinner.providers });
     } else errors.push("block_emission: no 2-of-3 RPC agreement");
 
+    if (body?.mode === "test" || new Date().getUTCMinutes() < 15) {
     stage = "read on-chain Root Basket";
     const basketResults = await Promise.all(PROVIDERS.map(async (provider) => {
       try {
@@ -450,6 +451,9 @@ Deno.serve(async (req: Request) => {
         saved.push({ dataset: "root_baskets", validators: baskets.validator_count, subnets: baskets.subnet_aggregates.length, providers: basketWinner.providers });
       } catch (error) { errors.push("root_baskets decode: " + String(error).slice(0, 180)); }
     } else errors.push("root_baskets: no 2-of-3 RPC agreement");
+    } else {
+      errors.push("root_baskets snapshot cadence: hourly");
+    }
 
     stage = "select subnet batch";
     const allNetuids = priceResult.rows.map((r: any) => r.netuid).filter((n: number) => n > 0);
