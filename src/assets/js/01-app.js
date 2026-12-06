@@ -488,6 +488,7 @@ function renderTaoswapEmissionSplit(data){
  const mainTaoKnown=main.every(e=>e.tao!==null),mainTao=mainTaoKnown?main.reduce((s,e)=>s+e.tao,0):null;
  const gammaTaoKnown=gammaEntries.length>0&&gammaEntries.every(e=>e.tao!==null),gammaTao=gammaTaoKnown?gammaEntries.reduce((s,e)=>s+e.tao,0):null;
  const notes=[];
+ if(d._sourceUnavailable)notes.push('La source détaillée TaoSwap ne répond pas pour ce subnet. La barre affiche uniquement la répartition protocolaire indicative 41 % / 41 % / 18 % ; les montants individuels non publiés restent indisponibles.');
  if(!pctComplete)notes.push('Répartition principale incomplète : certaines parts ne sont pas publiées.');
  if(pctComplete&&!barValid)notes.push('Les parts Owner, Validators et Miners ne totalisent pas 100 % ; la barre proportionnelle est masquée.');
  if(!mainTaoKnown)notes.push('Montants TAO/jour partiels : une ou plusieurs récompenses de rôle ne sont pas disponibles.');
@@ -515,7 +516,7 @@ async function loadTaoswapSubnet(id){
   const x=all.find(s=>s.netuid===id),p=pools.find(p=>normPool(p)===id)||{},r=reserve(p),lp=Number(pick(p,['price_tao','alpha_price_tao','price'])),hc=Number.isFinite(lp)&&x?.price>0?(lp/x.price-1)*100:null,v=volumeData(id),em=emissionFields(emissionData(id));
   $('flowgrid').innerHTML='<div class="detail"><span class="klabel">Émission TAO</span><strong>'+fmt(em.tao,5)+'</strong></div><div class="detail"><span class="klabel">Part émission réseau</span><strong>'+(em.share===null?'—':fmt(em.share*100,3)+'%')+'</strong></div>'+(em.share===null?'':progressBar(em.share,'Part émission réseau'))+progressBar(firstValue([data],['miner_burn','miner_burn_percent','miner_burn_percentage']),'Miner burn')+progressBar(firstValue([data],['root_proportion','root_emission_proportion','root_percentage']),'Root proportion');
  }catch(error){
-  if(selected===id){subnetSocialLinks(id,{});if(social)social.innerHTML+='<div class="small">Complément TaoSwap indisponible : '+esc(error.message)+'. Les liens issus des métadonnées publiques restent affichés.</div>';if(split)split.innerHTML='<div class="bubble-empty">Répartition TaoSwap indisponible : '+esc(error.message)+'</div>'}
+  if(selected===id){subnetSocialLinks(id,{});if(social)social.innerHTML+='<div class="small">Complément TaoSwap indisponible : '+esc(error.message)+'. Les liens issus des métadonnées publiques restent affichés.</div>';if(split)renderTaoswapEmissionSplit({_sourceUnavailable:true})}
  }finally{clearTimeout(timer)}
 }
 
