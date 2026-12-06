@@ -239,6 +239,54 @@ function parseBlockEmission(hex: string) {
   for (let i = raw.length - 1; i >= 0; i--) value = (value << 8n) | BigInt(raw[i]);
   return value;
 }
+function xxhash64(input: number[], seed = 0n) {
+  const mask = (1n << 64n) - 1n;
+  const P1 = 11400714785074694791n, P2 = 14029467366897019727n, P3 = 1609587929392839161n;
+  const P4 = 9650029242287828579n, P5 = 2870177450012600261n;
+  const rot = (x: bigint, n: number) => ((x << BigInt(n)) | (x >> BigInt(64 - n))) & mask;
+  const read64 = (i: number) => {
+    let value = 0n;
+    for (let j = 7; j >= 0; j--) value = (value << 8n) | BigInt(input[i + j]);
+    return value;
+  };
+  let i = 0, hash = (seed + P5 + BigInt(input.length)) & mask;
+  while (i + 8 <= input.length) {
+    let lane = (read64(i) * P2) & mask;
+    lane = rot(lane, 31); lane = (lane * P1) & mask;
+    hash ^= lane; hash = (rot(hash, 27) * P1 + P4) & mask; i += 8;
+  }
+  if (i + 4 <= input.length) {
+    const lane = BigInt(input[i]) | (BigInt(input[i + 1]) << 8n) | (BigInt(input[i + 2]) << 16n) | (BigInt(input[i + 3]) << 24n);
+    hash ^= (lane * P1) & mask; hash = (rot(hash, 23) * P2 + P3) & mask; i += 4;
+  }
+  while (i < input.length) { hash ^= (BigInt(input[i]) * P5) & mask; hash = (rot(hash, 11) * P1) & mask; i++; }
+  hash ^= hash >> 33n; hash = (hash * P2) & mask; hash ^= hash >> 29n; hash = (hash * P3) & mask; hash ^= hash >> 32n;
+  return hash & mask;
+}
+function twox128(value: string) {
+  const bytes = Array.from(value).map((char) => char.charCodeAt(0));
+  return [0n, 1n].map((seed) => {
+    const hash = xxhash64(bytes, seed);
+    return Array.from({ length: 8 }, (_, i) => Number((hash >> BigInt(i * 8)) & 255n).toString(16).padStart(2, "0")).join("");
+  }).join("");
+}
+function taoUsdStorageKey() {
+  return "0x" + twox128("SubtensorModule") + twox128("TaoUsdPrice");
+}
+function parseTaoUsdPrice(hex: string, currentBlock: number) {
+  const r = new ScaleReader(hex);
+  const exists = r.byte();
+  if (exists === 0) { r.finish(); return null; }
+  if (exists !== 1) throw new Error("Invalid TAO/USD price option");
+  const accepted = r.fixedUnsigned(8), feed = r.fixedUnsigned(8), fedAt = r.fixedUnsigned(8);
+  r.finish();
+  const fedAtBlock = Number(fedAt), ageBlocks = Math.max(0, currentBlock - fedAtBlock);
+  return {
+    accepted_rao_per_usd: accepted.toString(), feed_rao_per_usd: feed.toString(),
+    accepted_price_usd: Number(accepted) / 1e9, feed_price_usd: Number(feed) / 1e9,
+    fed_at_block: fedAtBlock, age_blocks: ageBlocks, fresh: ageBlocks <= 300 && accepted > 0n,
+  };
+}
 function parseBasketSummaries(hex: string) {
   const r = new ScaleReader(hex);
   const count = Number(r.compact());
@@ -430,6 +478,29 @@ Deno.serve(async (req: Request) => {
       payload: { unit: "rao_per_alpha", decimals: 9, prices: priceResult.rows },
     });
     saved.push({ dataset: "alpha_prices", rows: priceResult.rows.length, providers: priceResult.providers });
+
+    stage = "read TAO/USD chain oracle";
+    const taoUsdResults = await Promise.all(PROVIDERS.map(async (provider) => {
+      try {
+        const hex = await rpc(provider, "state_getStorage", [taoUsdStorageKey(), blockHash]);
+        return { provider: provider.name, hex: typeof hex === "string" ? hex.toLowerCase() : null, ok: typeof hex === "string" };
+      } catch (error) {
+        return { provider: provider.name, ok: false, error: String(error).slice(0, 160) };
+      }
+    }));
+    const taoUsdWinner = majority(taoUsdResults.filter((r: any) => r.ok && r.hex).map((r: any) => ({ provider: r.provider, value: r.hex, key: r.hex })));
+    if (taoUsdWinner && taoUsdWinner.providers.length >= 2) {
+      try {
+        const payload = parseTaoUsdPrice(taoUsdWinner.value, blockNumber);
+        if (payload) {
+          await saveSnapshot(supabaseUrl, serviceKey, {
+            dataset: "tao_usd_price", netuid: -1, block_number: blockNumber, block_hash: blockHash,
+            captured_at: now, providers: taoUsdWinner.providers, provider_count: taoUsdWinner.providers.length, payload,
+          });
+          saved.push({ dataset: "tao_usd_price", providers: taoUsdWinner.providers, price_usd: payload.accepted_price_usd, fresh: payload.fresh });
+        } else errors.push("tao_usd_price: oracle value is not set");
+      } catch (error) { errors.push("tao_usd_price decode: " + String(error).slice(0, 160)); }
+    } else errors.push("tao_usd_price: no 2-of-3 RPC agreement");
 
     stage = "read block emission";
     const blockEmissionResults = await Promise.all(PROVIDERS.map(async (provider) => {
