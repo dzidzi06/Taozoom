@@ -107,9 +107,9 @@ module.exports = async function handler(req, res) {
     } catch (_) { return ""; }
   };
   const enrichFrenchAndRelevance = async (items) => {
-    const queue = items.slice(0, 20);
+    const queue = items.slice(0, 12);
     let cursor = 0;
-    await Promise.all(Array.from({length: 4}, async () => {
+    await Promise.all(Array.from({length: 12}, async () => {
       while (cursor < queue.length) {
         const item = queue[cursor++];
         const original = [item.title, item.excerpt].filter(Boolean).join("\n\n");
@@ -126,7 +126,7 @@ module.exports = async function handler(req, res) {
         }
       }
     }));
-    for (const item of items.slice(20)) {
+    for (const item of items.slice(12)) {
       item.titleFr = item.title; item.excerptFr = item.excerpt; item.translationStatus = "original";
     }
   };

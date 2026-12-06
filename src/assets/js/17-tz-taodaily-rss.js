@@ -65,11 +65,11 @@ const render = async () => {
     if (!items.length) {
       list.innerHTML = '<div class="tz-realizations-empty">Aucune publication n’a été retrouvée pour SN' + id + ' dans les recherches automatiques actuelles. Cela ne signifie pas que le subnet est inactif. <a href="https://taodaily.io/?s=SN' + id + '" target="_blank" rel="noopener noreferrer">Lancer une recherche complémentaire ↗</a></div>';
     } else {
-      list.innerHTML = items.slice(0,20).map(item =>
-        '<article class="tz-realization-card"><div class="tz-realization-head"><h4>' + esc(item.titleFr || item.title) + '</h4><span class="tz-realization-status reported">Publication détectée</span></div><div class="small">' + esc(formatDate(item.date)) + '</div>' +
+      list.innerHTML = items.slice(0,12).map(item =>
+        '<article class="tz-realization-card"><div class="tz-realization-head"><h4>' + esc(item.translationStatus === 'original' ? 'Publication en anglais — traduction française indisponible' : (item.titleFr || item.title)) + '</h4><span class="tz-realization-status reported">Publication détectée</span></div><div class="small">' + esc(formatDate(item.date)) + '</div>' +
         (item.relevance ? '<div class="tz-relevance-badge ' + esc(item.relevance.level) + '" title="' + esc(item.relevance.reason) + '"><i></i>' + esc(item.relevance.label) + '</div>' : '') +
-        (item.translationStatus === "original" ? '<p class="tz-translation-note">Traduction française indisponible pour le moment · titre original conservé</p>' : '') +
-        ((item.excerptFr || item.excerpt) ? '<p>' + esc(item.excerptFr || item.excerpt) + '</p>' : '') +
+        (item.translationStatus === "original" ? '<p class="tz-translation-note">Le contenu original n’est pas affiché afin de conserver une lecture entièrement en français. Consultez la publication source si nécessaire.</p>' : '') +
+        (item.translationStatus !== "original" && (item.excerptFr || item.excerpt) ? '<p>' + esc(item.excerptFr || item.excerpt) + '</p>' : '') +
         '<div class="tz-realization-foot"><span>Veille éditoriale</span><a href="' + esc(item.link) + '" target="_blank" rel="noopener noreferrer">Lire la publication ↗</a></div></article>'
       ).join("");
     }
