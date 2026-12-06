@@ -547,7 +547,15 @@ Deno.serve(async (req: Request) => {
             nav_difference_tao: Number(totalNav) / 1e9 - baskets.total_realizable_nav_tao,
           },
         });
-        saved.push({ dataset: "root_baskets", validators: baskets.validator_count, subnets: baskets.subnet_aggregates.length, providers: basketWinner.providers });
+        const alpha_positions = baskets.validators.flatMap((validator: any) =>
+          validator.holdings.map((holding: any) => [holding.netuid, validator.hotkey, holding.alpha_rao])
+        );
+        await saveSnapshot(supabaseUrl, serviceKey, {
+          dataset: "root_basket_flows", netuid: -1, block_number: blockNumber, block_hash: blockHash,
+          captured_at: now, providers: basketWinner.providers, provider_count: basketWinner.providers.length,
+          payload: { alpha_positions, subnet_aggregates: baskets.subnet_aggregates, validator_count: baskets.validator_count },
+        });
+        saved.push({ dataset: "root_baskets", validators: baskets.validator_count, subnets: baskets.subnet_aggregates.length, alpha_positions: alpha_positions.length, providers: basketWinner.providers });
       } catch (error) { errors.push("root_baskets decode: " + String(error).slice(0, 180)); }
     } else errors.push("root_baskets: no 2-of-3 RPC agreement");
     }
