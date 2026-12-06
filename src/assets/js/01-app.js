@@ -26,6 +26,59 @@ async function readCentralSnapshot(path){
   const at=Date.parse(row.captured_at);
   return {data:row.payload,at:Number.isFinite(at)?at:Date.now()};
 }
+const CHAIN_SNAPSHOT_URL='https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_chain_snapshots';
+let chainSnapshotCache=null,chainSnapshotReadAt=0,chainSnapshotPromise=null;
+async function readChainSnapshotData(force=false){
+ if(!force&&chainSnapshotCache&&Date.now()-chainSnapshotReadAt<120000)return chainSnapshotCache;
+ if(chainSnapshotPromise)return chainSnapshotPromise;
+ chainSnapshotPromise=(async()=>{
+  const headers={apikey:CENTRAL_SNAPSHOT_KEY,Authorization:'Bearer '+CENTRAL_SNAPSHOT_KEY,Accept:'application/json'};
+  const fetchRows=async(params)=>{
+   const q=new URLSearchParams(params);
+   const response=await fetch(CHAIN_SNAPSHOT_URL+'?'+q.toString(),{headers,cache:'no-store'});
+   if(!response.ok)throw Error('Chain snapshot HTTP '+response.status);
+   return response.json();
+  };
+  const [prices,dynamic,weights,blockEmission]=await Promise.all([
+   fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.alpha_prices',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
+   fetchRows({select:'netuid,payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.dynamic_info',order:'captured_at.desc',limit:'1000'}),
+   fetchRows({select:'netuid,payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.emission_weights',order:'captured_at.desc',limit:'1000'}),
+   fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.block_emission',netuid:'eq.-1',order:'block_number.desc',limit:'1'})
+  ]);
+  const priceRow=Array.isArray(prices)?prices.find(x=>Number(x.provider_count)>=2):null;
+  const priceMap=new Map((priceRow?.payload?.prices||[]).map(x=>[Number(x.netuid),Number(x.price_rao)/1e9]).filter(x=>Number.isInteger(x[0])&&Number.isFinite(x[1])&&x[1]>0));
+  const latestByNetuid=(rows)=>{
+   const out=new Map();
+   for(const row of Array.isArray(rows)?rows:[]){
+    const id=Number(row.netuid);
+    if(!Number.isInteger(id)||Number(row.provider_count)<2||out.has(id)||!row.payload)continue;
+    out.set(id,{payload:row.payload,block_number:Number(row.block_number),block_hash:row.block_hash,captured_at:row.captured_at,provider_count:Number(row.provider_count)});
+   }
+   return out;
+  };
+  const result={
+   priceMap,priceBlock:priceRow?Number(priceRow.block_number):null,
+   priceAt:priceRow?.captured_at||null,
+   dynamic:latestByNetuid(dynamic),emissions:latestByNetuid(weights),
+   blockEmission:Array.isArray(blockEmission)&&blockEmission[0]?.provider_count>=2?blockEmission[0]:null,
+   readAt:Date.now()
+  };
+  chainSnapshotCache=result;chainSnapshotReadAt=Date.now();return result;
+ })();
+ try{return await chainSnapshotPromise}finally{chainSnapshotPromise=null}
+}
+function chainSubnetRows(chain){
+ return [...chain.dynamic.entries()].map(([netuid,row])=>{
+  const p=row.payload||{},identity=p.subnet_identity||{};
+  return {netuid,name:identity.subnet_name||p.subnet_name||('Subnet '+netuid),symbol:p.token_symbol||'α',price_tao:chain.priceMap.get(netuid)||null,github_repo:identity.github_repo||null,logo_url:identity.logo_url||null,subnet_url:identity.subnet_url||null,description:identity.description||null,owner_hotkey:p.owner_hotkey||null,owner_coldkey:p.owner_coldkey||null};
+ }).filter(x=>Number.isInteger(x.netuid));
+}
+function chainPoolRows(chain){
+ return [...chain.dynamic.entries()].map(([netuid,row])=>{
+  const p=row.payload||{};
+  return {netuid,tao_in_tao:Number(p.tao_in_rao)/1e9,alpha_in_tao:Number(p.alpha_in_rao)/1e9,price_tao:chain.priceMap.get(netuid)||null,chain_block:row.block_number,chain_captured_at:row.captured_at};
+ }).filter(x=>Number.isInteger(x.netuid)&&Number.isFinite(x.tao_in_tao)&&Number.isFinite(x.alpha_in_tao));
+}
 function readSaved(path){try{const raw=localStorage.getItem('taozoom:v1:'+path);return raw?JSON.parse(raw):null}catch(e){return null}}
 function saveGood(path,data){apiMemory.set(path,{data,at:Date.now()});if(CACHEABLE.includes(path)){try{localStorage.setItem('taozoom:v1:'+path,JSON.stringify({data,at:Date.now()}))}catch(e){}}}
 async function get(path){
