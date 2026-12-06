@@ -552,7 +552,7 @@ function renderTaoswapEmissionSplit(data){
  // Ne jamais masquer la barre si TaoSwap renvoie des parts presentes mais incoherentes.
  // Dans ce cas, afficher explicitement la repartition protocolaire indicative 41/41/18.
  const reportedTotal=(validatorShare??0)+(minerShare??0)+(ownerShare??0);
- if(![validatorShare,minerShare,ownerShare].every(v=>v!==null)||reportedTotal<99.5||reportedTotal>100.5){
+ if(!chainWeights&&(![validatorShare,minerShare,ownerShare].every(v=>v!==null)||reportedTotal<99.5||reportedTotal>100.5)){
   validatorShare=41;minerShare=41;ownerShare=18;protocolFallback=true;
  }
  const subnetDailyTao=typeof selected==='number'?emissionFields(emissionData(selected)).tao:null;
