@@ -47,8 +47,10 @@ These are functional tests over recent blocks, not proof of uninterrupted 24/7 o
 
 ## Remaining work and limits
 
-- The existing `taozoom-owner-events` endpoint still uses `api.metagraph.sh` for owner capture and `api.tao.com` for trade history. It has **not** yet been switched to the new on-chain activity data.
-- The new decoded activity is stored and validated, but it is not yet wired into the public UI, owner transaction history, or 24h/7d volume calculations.
+- The `taozoom-owner-events` endpoint has now been switched to the on-chain path: owner identity comes from `dynamic_info.owner_coldkey`, converted to SS58 with the Subtensor runtime metadata; owner activity comes from `taozoom_get_owner_chain_events` over the decoded `chain_activity` snapshots. It no longer calls metagraph.sh or the TAO Data API.
+- The endpoint was tested for SN51: it returned the current owner from the chain, stored a direct-chain baseline, and correctly returned `collecting` with no false zero because the event history is not yet 24 hours old.
+- The public frontend has been updated on `health-candidate` to accept partial `collecting` responses without presenting them as complete. That frontend change has not yet been deployed to Vercel.
+- The decoded activity is not yet used for complete 24h/7d volume totals. Those calculations must wait until the history has accumulated and been checked.
 - Initial decoded blocks collected before the category correction may label `AutoStakeAdded` as `stake_buy`; the corrected decoder now labels new blocks as `emission_auto_stake`. Do not use the initial rows for market-buy totals without rebuilding them.
 - Raw event snapshots are retained for 24h and decoded activity for 7 days. Longer history requires a compact aggregate or longer-term storage policy.
 - The three RPC operators are still third parties. This removes dependence on market-data APIs for the captured chain activity, but it does not make the infrastructure independent of public RPC operators. Full RPC independence requires hosting and maintaining our own Subtensor node.
@@ -56,4 +58,4 @@ These are functional tests over recent blocks, not proof of uninterrupted 24/7 o
 
 ## Next implementation step
 
-Replace `taozoom-owner-events` owner/trade lookups with the on-chain owner identity in `dynamic_info` and the decoded `chain_activity` feed. Then add verified owner, subnet, burn, and 24h/7d aggregates to the UI only after the history has accumulated and been checked.
+Continue replacing remaining provider-dependent market and off-chain metrics, then add verified owner, subnet, burn, and 24h/7d aggregates to the UI only after the history has accumulated and been checked.
