@@ -104,7 +104,7 @@ module.exports = async function handler(req, res) {
   if (rawNetuid && (!Number.isInteger(netuid) || netuid < 1 || netuid > 255)) {
     return res.status(400).json({ error: "Invalid netuid" });
   }
-  const subnetName = queryValue("name").replace(/[<>]/g, "").replace(/[\\u0000-\\u001f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 80);
+  const subnetName = queryValue("name").replace(/[<>]/g, "").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
   const searchTerms = netuid ? [...new Set([
     "SN" + netuid,
     "subnet " + netuid,

@@ -5,13 +5,13 @@ const cache = new Map();
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const titleText = () => document.getElementById("detailtitle")?.textContent || "";
 const subnetId = () => {
-  const match = titleText().match(/SN\\s*#?\\s*(\\d{1,3})/i);
+  const match = titleText().match(/SN\s*#?\s*(\d{1,3})/i);
   const id = match ? Number(match[1]) : 0;
   return id >= 1 && id <= 255 ? id : 0;
 };
 const subnetName = () => {
-  const name = titleText().replace(/\\bSN\\s*#?\\s*\\d{1,3}\\b/i, "")
-    .replace(/^[\\s:·—–|/,-]+|[\\s:·—–|/,-]+$/g, "").trim();
+  const name = titleText().replace(/\bSN\s*#?\s*\d{1,3}\b/i, "")
+    .replace(/^[\s:·—–|/,-]+|[\s:·—–|/,-]+$/g, "").trim();
   return name.length >= 3 ? name : "";
 };
 const getFeed = async (id, name, force = false) => {
