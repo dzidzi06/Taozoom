@@ -39,11 +39,12 @@ module.exports = async function handler(req, res) {
     const dynamic = dynamicRow.payload || {};
     const weights = weightsRow?.payload || {};
     const shares = weights.shares_percent || {};
+    const share = (value) => value === null || value === undefined || value === "" ? null : Number.isFinite(Number(value)) ? Number(value) / 100 : null;
     const points = weightsRow ? [{
-      owner_share: Number.isFinite(Number(shares.owner)) ? Number(shares.owner) / 100 : null,
-      validator_share: Number.isFinite(Number(shares.validator)) ? Number(shares.validator) / 100 : null,
-      miner_share: Number.isFinite(Number(shares.miner)) ? Number(shares.miner) / 100 : null,
-      unallocated_share: Number.isFinite(Number(weights.unallocated_percent)) ? Number(weights.unallocated_percent) / 100 : null,
+      owner_share: share(shares.owner),
+      validator_share: share(shares.validator),
+      miner_share: share(shares.miner),
+      unallocated_share: share(weights.unallocated_percent),
       block_number: weightsRow.block_number,
       provider_count: weightsRow.provider_count,
     }] : [];
