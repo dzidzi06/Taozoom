@@ -116,7 +116,7 @@ module.exports = async function handler(req, res) {
     const json = await fetchText(url, "application/json");
     const posts = JSON.parse(json);
     if (!Array.isArray(posts)) throw new Error("Invalid search response");
-    return posts;
+    return { term, posts };
   })) : Promise.resolve([]);
 
   try {
@@ -139,7 +139,24 @@ module.exports = async function handler(req, res) {
     const searched = await searchPromise;
     for (const result of searched) {
       if (result.status !== "fulfilled") continue;
-      for (const post of result.value) {
+      const { term, posts } = result.value;
+      for (const post of posts) {
+        const title = clean(post.title?.rendered || post.title || "");
+        const excerpt = clean(post.excerpt?.rendered || post.excerpt || "");
+        const content = clean(post.content?.rendered || post.content || "");
+        const searchable = (title + " " + excerpt + " " + content).toLowerCase();
+        const numericTerm = term.match(/^(?:SN|subnet\\s+)(\\d{1,3})$/i);
+        let matches = false;
+        if (numericTerm) {
+          const id = Number(numericTerm[1]);
+          const numericPattern = new RegExp("\\b(?:SN|subnet|netuid)\\s*#?\\s*" + id + "\\b|\\bSN[-_ ]" + id + "\\b", "i");
+          matches = numericPattern.test(searchable);
+        } else {
+          const normalizedText = searchable.replace(/[^a-z0-9]+/g, " ").trim();
+          const normalizedTerm = term.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+          matches = normalizedTerm.length >= 3 && normalizedText.includes(normalizedTerm);
+        }
+        if (!matches) continue;
         const item = normalizeItem(post);
         if (!item) continue;
         if (netuid) item.subnets = [...new Set([...(item.subnets || []), netuid])];
