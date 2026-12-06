@@ -41,7 +41,7 @@ async function readRuntimeMetadata(baseUrl: string, serviceKey: string) {
   const { response, body } = await fetchJson(baseUrl + "/rest/v1/taozoom_chain_snapshots?" + q, { headers: headers(serviceKey) });
   if (!response.ok) throw new Error("runtime_metadata_read_" + response.status);
   const value = Array.isArray(body) && body.length ? body[0]?.metadata_hex ?? null : null;
-  if (typeof value === "string" && value.startsWith("0x")) runtimeMetadataCache = { value, expiresAt: Date.now() + 60 * 60 * 1000 };
+  if (typeof value === "string" && value.startsWith("0x")) runtimeMetadataCache = { value, expiresAt: Date.now() + 10 * 60 * 1000 };
   return value;
 }
 async function readOwnerCache(baseUrl: string, serviceKey: string, netuid: number) {
