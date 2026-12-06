@@ -14,11 +14,13 @@ function setText(id,value){const el=$(id);if(el)el.textContent=value??'—';}
 function rowName(r){return r.meta?.display_name||r.display_name||r.name||r.subnet_name||('SN'+r.netuid);}
 function historyValue(r,field){return historyByNetuid[String(r.netuid)]?.[period]?.[field]??null;}
 function sumHistory(field){let sum=0,count=0;for(const r of rows){if(Number(r.netuid)===0)continue;const v=historyValue(r,field);if(v!=null&&Number.isFinite(v)){sum+=v;count++;}}return {sum:count?sum:null,count,total:rows.filter(r=>Number(r.netuid)>0).length};}
+function sumHistoryDailyAverage(field){const result=sumHistory(field),days=PERIOD_DAYS[period]||1;return {...result,sum:result.sum==null?null:result.sum/days};}
 function periodField(r,field){if(period!=='30d')return null;const v=r[field];return rao(v);}
 function buyTao(r){return periodField(r,'owner_pool_buys_30d_tao_rao')??periodField(r,'owner_buyback_30d_tao_rao');}
 function burnTao(r){return periodField(r,'owner_buyback_burn_30d_tao_rao');}
 function sumKnown(list,fn){let sum=0,n=0;for(const r of list){const v=fn(r);if(v!=null&&Number.isFinite(v)){sum+=v;n++;}}return n?sum:null;}
-function dailyComponent(r,key){const days=PERIOD_DAYS[period];if(!days||days>30)return null;const x=r.emission?.['by_component_'+days+'d_rao']||r.emission?.['by_component_'+(days===1?'1d':days+'d')+'_rao']||{};return rao(x[key]);}
+function dailyComponent(r,key){const x=r.emission?.by_component_1d_rao||{};return rao(x[key]);}
+function dailyAverage(v){const days=PERIOD_DAYS[period]||1;return v==null?null:v/days;}
 function flowValue(r){
  const d=PERIOD_DAYS[period];if(!d||![7,30].includes(d))return null;
  const names=['net_flow_'+d+'d_tao_rao','net_flow_'+d+'d_rao','net_tao_flow_'+d+'d_rao','pool_net_flow_'+d+'d_tao_rao','tao_net_flow_'+d+'d_rao'];
@@ -168,9 +170,9 @@ function render(){
   const pool=buyTao(r),burn=burnTao(r),gamma=gammaTotalsFor(r);
   const coverage=h.coverageDays||0,required=PERIOD_DAYS[period];
   const sourceTag=h.complete?'Complet · '+coverage+' j':coverage?'Partiel · '+coverage+'/'+required+' j':'Non disponible';
-  return '<tr><td><b>'+safe(rowName(r))+'</b><small>SN'+safe(r.netuid)+'</small></td><td>'+money(h.ownerCutTao)+'</td><td>'+money(h.ownerDivTao)+'</td><td>'+money(h.registrationTao)+'</td><td>'+money(pool)+'</td><td>'+money(burn)+'</td><td><span class="tz-revenue-tag">Non communiqué</span></td><td>'+gammaFmt(gamma?.minted??null)+'</td><td>'+gammaFmt(gamma?.spent??null)+'</td><td>'+money(gamma?.paidTao??null)+'</td><td><span class="tz-revenue-tag">Blockchain · '+sourceTag+' · Gamma '+(gamma?'complet':'indisponible')+'</span></td></tr>';
+  return '<tr><td><b>'+safe(rowName(r))+'</b><small>SN'+safe(r.netuid)+'</small></td><td>'+money(dailyAverage(h.ownerCutTao))+'</td><td>'+money(dailyAverage(h.ownerDivTao))+'</td><td>'+money(dailyAverage(h.registrationTao))+'</td><td>'+money(pool)+'</td><td>'+money(burn)+'</td><td><span class="tz-revenue-tag">Non communiqué</span></td><td>'+gammaFmt(gamma?.minted??null)+'</td><td>'+gammaFmt(gamma?.spent??null)+'</td><td>'+money(gamma?.paidTao??null)+'</td><td><span class="tz-revenue-tag">Blockchain · '+sourceTag+' · Gamma '+(gamma?'complet':'indisponible')+'</span></td></tr>';
  }).join(''):'<tr><td colspan="11">Aucune donnée disponible pour ce filtre.</td></tr>';
- const owner=sumHistory('ownerCutTao'),dividends=sumHistory('ownerDivTao'),recycled=sumHistory('registrationTao');
+ const owner=sumHistoryDailyAverage('ownerCutTao'),dividends=sumHistoryDailyAverage('ownerDivTao'),recycled=sumHistoryDailyAverage('registrationTao');
  const gm=sumGamma('minted'),gs=sumGamma('spent'),gt=sumGamma('paidTao'),ga=sumGamma('burnedAlpha'),gsk=sumGamma('fromStake'),gem=sumGamma('fromEmission');
  renderGammaServices();
  setText('tr-gamma-minted',gammaFmt(gm.sum));setText('tr-gamma-spent',gammaFmt(gs.sum));setText('tr-gamma-tao',money(gt.sum));setText('tr-gamma-alpha',ga.sum==null?'—':fmt(ga.sum)+' α');setText('tr-gamma-stake',gammaFmt(gsk.sum));setText('tr-gamma-emission',gammaFmt(gem.sum));
@@ -196,17 +198,17 @@ function render(){
  foot('tr-emission-ratio','Somme des subnets couverts · '+recycled.count+'/'+recycled.total);
  $('tz-revenue-updated').textContent=rows.length+' subnets · '+label+' · '+directorySource+' · couverture owner cut '+coverage+(historyProviderUnavailable?' · historique source principale indisponible':'');
  const setPrev=(id,text)=>{const el=$(id)?.previousElementSibling;if(el)el.textContent=text;};
- setPrev('tr-nature-owner','Owner cut · '+label+' (alpha)');
- setPrev('tr-nature-validator','Dividendes validators · '+label+' (alpha)');
- setPrev('tr-nature-miner','Miner incentive · '+label+' (alpha, si disponible)');
+ setPrev('tr-nature-owner','Owner cut · moyenne quotidienne sur '+label+' (alpha)');
+ setPrev('tr-nature-validator','Dividendes validators · moyenne quotidienne sur '+label+' (alpha)');
+ setPrev('tr-nature-miner','Miner incentive · dernier jour fourni (alpha)');
  setPrev('tr-nature-pool','Achats owner via pool · 30 j uniquement');
  setPrev('tr-nature-burn','Buybacks owner par burn · 30 j uniquement');
- setPrev('tr-nature-registration','TAO recyclé par inscriptions · '+label);
+ setPrev('tr-nature-registration','TAO recyclé par inscriptions · moyenne quotidienne sur '+label);
  setPrev('tr-flow-net30','Flux net TAO du pool · '+label+' (7 j / 30 j uniquement)');
  setPrev('tr-flow-ownerbuy','Achats bruts owner · 30 j uniquement');
  setPrev('tr-flow-ownerburn','Buybacks owner par burn · 30 j uniquement');
  setPrev('tr-flow-registration','TAO recyclé par inscriptions · '+label);
- $('tz-revenue-status').textContent='Lecture simple : les montants en TAO/Alpha ci-dessus décrivent des mouvements internes à Bittensor, pas le chiffre d’affaires des entreprises. Les ventes aux clients sont hors blockchain et restent « Non communiqué » tant qu’une source publique exploitable et datée n’est pas disponible. Couverture de l’historique owner : '+coverage+'. Les périodes incomplètes restent vides. Les données historiques sont mises en cache 4 h.'+(historyProviderUnavailable?' L’API source principale est limitée ou indisponible'+(historyQuotaBlocked?' (HTTP 429).':' ; les historiques concernés restent vides.')+' Les données Gamma restent disponibles via le fournisseur secondaire.':'');
+ $('tz-revenue-status').textContent='Lecture simple : dans « Ce que reçoit le subnet », Owner, validateurs et inscriptions sont affichés en moyenne quotidienne sur la période choisie ; les mineurs correspondent au dernier montant quotidien fourni. Dans le tableau, les trois premières colonnes sont aussi des moyennes quotidiennes. Les montants en TAO/Alpha décrivent des mouvements internes à Bittensor, pas le chiffre d’affaires des entreprises. Les ventes aux clients sont hors blockchain et restent « Non communiqué » tant qu’une source publique exploitable et datée n’est pas disponible. Couverture de l’historique owner : '+coverage+'. Les périodes incomplètes restent vides. Les données historiques sont mises en cache 4 h.'+(historyProviderUnavailable?' L’API source principale est limitée ou indisponible'+(historyQuotaBlocked?' (HTTP 429).':' ; les historiques concernés restent vides.')+' Les données Gamma restent disponibles via le fournisseur secondaire.':'');
 }
 async function load(){
  if(loading)return;loading=true;historyProviderUnavailable=false;historyQuotaBlocked=false;directorySource='source principale';
