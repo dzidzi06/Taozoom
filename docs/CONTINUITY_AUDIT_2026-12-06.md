@@ -8,9 +8,9 @@ Production : non promue ; la branche `main` reste inchangée.
 ## 1. Sauvegarde GitHub et CI
 
 - Dépôt : `dzidzi06/Taozoom`.
-- `health-candidate` est à 493 commits devant `main`, sans retard.
+- `health-candidate` est à 509 commits devant `main`, sans retard.
 - Le workflow `.github/workflows/taozoom-health-ui-check.yml` contrôle tous les scripts JS du frontend et des routes API, le service worker, les types du collecteur santé et du nouvel indexeur Subtensor, ainsi que les tests Owner Lock.
-- Le dernier run observé sur le commit `9d8f0c02558f263c7e24902dcd1ea93a30be5fbe` a réussi, y compris le type-check du nouvel indexeur. Les dernières modifications frontend/API doivent rester soumises au run déclenché par le commit courant.
+- Le run GitHub Actions #766 (commit `ef4a3a2a1dcc0fe72d61810d4d93525e3716cd61`) a réussi : syntaxe de tous les scripts, type-check du collecteur Subtensor et tests Owner Lock.
 - Ne pas promouvoir `main` sans validation visuelle et autorisation explicite.
 
 ## 2. Indexeur Subtensor autonome côté données
@@ -92,7 +92,7 @@ Pas encore terminé :
 - Supabase exécute les collecteurs et les snapshots indépendamment du navigateur.
 - Les services gratuits n'offrent pas de garantie contractuelle 24/7 ni de SLA.
 - Le site peut rester accessible si une API tombe, mais les données ne peuvent plus se rafraîchir si deux RPC sur trois ou Supabase deviennent indisponibles.
-- Le domaine public n'est pas encore une preuve de déploiement Production promu. Le contrôle visuel mobile et la configuration des variables Production restent à faire avant toute promotion.
+- Le déploiement Vercel le plus récent est `dpl_AgEYZcaopFEdEW93d1FUWBYXgvrq`, prêt mais construit sur le commit plus ancien `a94b3fa37b8f3fe33bf586b97f5860f5f9b92b99`. Le déploiement du commit courant `ef4a3a2a1dcc0fe72d61810d4d93525e3716cd61` a été refusé par Vercel avec HTTP 402 (`api-deployments-free-per-day`), quota gratuit de 100 déploiements/jour, nouvelle tentative possible après 86 400 secondes. Aucun CLI Vercel n'est installé dans l'environnement de travail. Le domaine `taozoom.vercel.app` pointe donc encore vers l'ancien déploiement ; les dernières modifications frontend et `/api/economics` ne sont pas encore visibles publiquement. Aucun changement de plan ou paiement n'a été effectué. Le contrôle visuel mobile et la configuration des variables Production restent à faire avant toute promotion.
 
 ## 7. Prochaines étapes techniques
 
