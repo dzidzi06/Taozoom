@@ -11,7 +11,9 @@ on:
     paths:
       - "src/assets/js/01-app.js"
       - "src/assets/js/11-tz-rootbasket-analytics.js"
-      - "src/assets/js/03-taozoom-investor-health-script.js"
+      - "src/assets/js/**"
+      - "src/api/**"
+      - "src/sw.js"
       - "src/assets/css/taozoom.css"
       - "src/index.html"
       - "supabase/functions/taozoom-collector/index.ts"
@@ -28,12 +30,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate main application JavaScript
-        run: node --check src/assets/js/01-app.js
-      - name: Validate health help JavaScript
-        run: node --check src/assets/js/03-taozoom-investor-health-script.js
-      - name: Validate Root Basket analytics JavaScript
-        run: node --check src/assets/js/11-tz-rootbasket-analytics.js
+      - name: Validate all frontend and API JavaScript
+        run: |
+          find src/assets/js src/api -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+          node --check src/sw.js
       - name: Set up Deno for collector type-check
         uses: denoland/setup-deno@v2
         with:
