@@ -137,7 +137,7 @@
    }
    rows=ids.map(cachedRow).filter(Boolean);writeCache(cache);
    complete=rows.length===ids.length;render();
-   status.textContent='Positions Root Basket lues directement sur la blockchain · '+payload.validator_count+' validateurs · '+(payload.subnet_aggregates||[]).length+' subnets avec positions · bloc '+fmt(snapshot.block_number,0)+' · accord de '+snapshot.provider_count+' nœuds indépendants.';
+   const snapshotAge=Math.max(0,Math.round((Date.now()-savedAt)/60000));status.textContent='Positions Root Basket lues directement sur la blockchain · '+payload.validator_count+' validateurs · '+(payload.subnet_aggregates||[]).length+' subnets avec positions · bloc '+fmt(snapshot.block_number,0)+' · accord de '+snapshot.provider_count+' nœuds indépendants · snapshot il y a '+snapshotAge+' min.';
    window.dispatchEvent(new Event('tz-root-funds-updated'));
    await loadHistory(snapshot,chain.rootBasketFlows);
   }catch(e){
