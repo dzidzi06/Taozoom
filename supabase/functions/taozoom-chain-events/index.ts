@@ -8,6 +8,8 @@ const RETENTION_HOURS = 24;
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const EVENTS_KEY = "0x" + twox128("System") + twox128("Events");
 const TIMESTAMP_KEY = "0x" + twox128("Timestamp") + twox128("Now");
+let chainEventsCursorCache: { value: number | null; expiresAt: number } | null = null;
+let knownMetadataVersionCache: { value: number[]; expiresAt: number } | null = null;
 
 function xxhash64(input: number[], seed = 0n) {
   const mask = (1n << 64n) - 1n;
@@ -86,35 +88,39 @@ async function validateToken(url: string, serviceKey: string, token: string) {
   return response.ok && (await response.json()) === true;
 }
 async function readCursor(url: string, serviceKey: string): Promise<number | null> {
+  if (chainEventsCursorCache && chainEventsCursorCache.expiresAt > Date.now()) return chainEventsCursorCache.value;
   const query = new URLSearchParams({ select: "block_number", dataset: "eq.chain_events", order: "block_number.desc", limit: "1" });
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + query, {
     headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
-    signal: AbortSignal.timeout(7000),
+    signal: AbortSignal.timeout(12000),
   });
   if (!response.ok) throw new Error("Cursor read HTTP " + response.status);
   const rows = await response.json();
-  return Array.isArray(rows) && rows.length ? Number(rows[0].block_number) : null;
+  const value = Array.isArray(rows) && rows.length ? Number(rows[0].block_number) : null;
+  chainEventsCursorCache = { value, expiresAt: Date.now() + 180_000 };
+  return value;
 }
 async function readKnownMetadataVersions(url: string, serviceKey: string): Promise<Set<number>> {
+  if (knownMetadataVersionCache && knownMetadataVersionCache.expiresAt > Date.now()) return new Set(knownMetadataVersionCache.value);
   const query = new URLSearchParams({
-    select: "payload",
+    select: "spec_version:payload->spec_version",
     dataset: "eq.chain_events",
+    "payload->>metadata_hex": "not.is.null",
     order: "block_number.desc",
-    limit: "500",
+    limit: "50",
   });
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + query, {
     headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
-    signal: AbortSignal.timeout(7000),
+    signal: AbortSignal.timeout(12000),
   });
   if (!response.ok) throw new Error("Metadata version lookup HTTP " + response.status);
   const rows = await response.json();
   const versions = new Set<number>();
   for (const row of Array.isArray(rows) ? rows : []) {
-    const version = Number(row?.payload?.spec_version);
-    if (Number.isInteger(version) && typeof row?.payload?.metadata_hex === "string" && row.payload.metadata_hex.startsWith("0x")) {
-      versions.add(version);
-    }
+    const version = Number(row?.spec_version);
+    if (Number.isInteger(version)) versions.add(version);
   }
+  knownMetadataVersionCache = { value: [...versions], expiresAt: Date.now() + 60 * 60 * 1000 };
   return versions;
 }
 async function saveBlock(url: string, serviceKey: string, row: any) {
@@ -269,6 +275,8 @@ Deno.serve(async (req: Request) => {
       });
       saved.push(height);
     }
+
+    if (saved.length) chainEventsCursorCache = { value: saved[saved.length - 1], expiresAt: Date.now() + 180_000 };
 
     const cutoff = new Date(Date.now() - RETENTION_HOURS * 3600_000).toISOString();
     const cleanup = await fetch(
