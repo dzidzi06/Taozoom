@@ -237,9 +237,7 @@ Deno.serve(async (req: Request) => {
     const upstream = await fetchJson(tradesUrl.toString(), {
       headers: { Accept: "application/hal+json, application/json" },
     }, 10000);
-    const upstreamText = await upstream.response.text();
-    let payload: any = null;
-    try { payload = JSON.parse(upstreamText); } catch { payload = null; }
+    const payload: any = upstream.body;
     if (!upstream.response.ok || !payload || payload.error) {
       return Response.json({
         ok: false, netuid, status: "trades_source_unavailable", owner,
