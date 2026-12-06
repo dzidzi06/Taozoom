@@ -550,8 +550,6 @@ Deno.serve(async (req: Request) => {
         saved.push({ dataset: "root_baskets", validators: baskets.validator_count, subnets: baskets.subnet_aggregates.length, providers: basketWinner.providers });
       } catch (error) { errors.push("root_baskets decode: " + String(error).slice(0, 180)); }
     } else errors.push("root_baskets: no 2-of-3 RPC agreement");
-    } else {
-      errors.push("root_baskets snapshot cadence: hourly");
     }
 
     stage = "select subnet batch";
@@ -588,8 +586,6 @@ Deno.serve(async (req: Request) => {
           saved.push({ dataset: "dynamic_info", rows: rows.length, providers: dynamicWinner.providers });
         } catch (error) { errors.push("dynamic_info all-subnets decode: " + String(error).slice(0, 180)); }
       } else errors.push("dynamic_info all-subnets: no 2-of-3 RPC agreement");
-    } else {
-      errors.push("dynamic_info all-subnets cadence: hourly");
     }
 
     stage = "collect subnet emission weights";
