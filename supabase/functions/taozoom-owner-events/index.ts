@@ -383,7 +383,7 @@ Deno.serve(async (req: Request) => {
           events = fallback.events;
           activitySource = "Taoswap account ledger · fallback";
         }
-        nextCursor = fallback.nextCursor ?? nextCursor;
+        nextCursor = cursor?.startsWith("taoswap-page:") ? fallback.nextCursor : (fallback.nextCursor ?? nextCursor);
         sourceMeta = { primary: payload?.freshness ?? null, taoswapPage: fallback.page, taoswapTotalPages: fallback.totalPages };
       } else if (!upstream.response.ok || !payload || payload.error) {
         return Response.json({
@@ -418,7 +418,7 @@ Deno.serve(async (req: Request) => {
       eventCount: events.length, events, counts, ownerHistory,
       coverageFrom: null,
       coverageThroughBlock: null,
-      coverageComplete: true,
+      coverageComplete: !nextCursor,
       nextCursor,
       hasMore: Boolean(nextCursor),
       limit: payload?.pagination?.limit ?? requestedLimit,
