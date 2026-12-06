@@ -39,12 +39,13 @@ async function readChainSnapshotData(force=false){
    if(!response.ok)throw Error('Chain snapshot HTTP '+response.status);
    return response.json();
   };
-  const [prices,dynamic,weights,blockEmission,rootBasket]=await Promise.all([
+  const [prices,dynamic,weights,blockEmission,rootBasket,taoUsd]=await Promise.all([
    fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.alpha_prices',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
    fetchRows({select:'netuid,payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.dynamic_info',order:'captured_at.desc',limit:'1000'}),
    fetchRows({select:'netuid,payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.emission_weights',order:'captured_at.desc',limit:'1000'}),
    fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.block_emission',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
-   fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_baskets',netuid:'eq.-1',order:'block_number.desc',limit:'1'})
+   fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_baskets',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
+   fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.tao_usd_price',netuid:'eq.-1',order:'block_number.desc',limit:'1'})
   ]);
   const priceRow=Array.isArray(prices)?prices.find(x=>Number(x.provider_count)>=2):null;
   const priceMap=new Map((priceRow?.payload?.prices||[]).map(x=>[Number(x.netuid),Number(x.price_rao)/1e9]).filter(x=>Number.isInteger(x[0])&&Number.isFinite(x[1])&&x[1]>0));
@@ -63,6 +64,7 @@ async function readChainSnapshotData(force=false){
    dynamic:latestByNetuid(dynamic),emissions:latestByNetuid(weights),
    blockEmission:Array.isArray(blockEmission)&&blockEmission[0]?.provider_count>=2?blockEmission[0]:null,
    rootBasket:Array.isArray(rootBasket)&&rootBasket[0]?.provider_count>=2?rootBasket[0]:null,
+   taoUsd:Array.isArray(taoUsd)&&taoUsd[0]?.provider_count>=2?taoUsd[0]:null,
    readAt:Date.now()
   };
   chainSnapshotCache=result;chainSnapshotReadAt=Date.now();return result;
