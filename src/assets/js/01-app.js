@@ -183,6 +183,19 @@ async function load(){
     if(sr){const next=embedded(sr).map(normSub).filter(x=>Number.isFinite(x.netuid));if(next.length)all=next.filter(x=>Number.isInteger(x.netuid)&&x.netuid>=1)}
     if(pr){const next=embedded(pr);if(next.length)pools=next}
     if(er)emissions=embedded(er);
+    try{
+      const chain=await readChainSnapshotData();
+      if(chain.priceMap.size){
+        all.forEach(x=>{const direct=chain.priceMap.get(x.netuid);if(Number.isFinite(direct)&&direct>0)x.price=direct});
+      }
+      const directPools=chainPoolRows(chain);
+      if(directPools.length){
+        const merged=new Map(pools.map(p=>[normPool(p),p]));
+        directPools.forEach(p=>merged.set(p.netuid,{...(merged.get(p.netuid)||{}),...p}));
+        pools=[...merged.values()];
+      }
+      if(!all.length&&chain.dynamic.size>=100)all=chainSubnetRows(chain).map(normSub).filter(x=>x.netuid>=1);
+    }catch(error){console.warn('Direct Subtensor snapshots unavailable',error)}
     if(!all.length)throw new Error('Données réseau non disponibles');
     if(tr){const usd=Number(pick(tr,['price_usd','price','usd_price']));if(Number.isFinite(usd)&&usd>0)$('taoprice').textContent=money(usd)}
     const pm=new Map(pools.map(p=>[normPool(p),p]));
