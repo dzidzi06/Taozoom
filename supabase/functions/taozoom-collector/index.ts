@@ -1,6 +1,8 @@
 import { classifyOwnerLockHealth } from "./owner-lock-health.ts";
 import { blake2b } from "npm:@noble/hashes@2.4.0/blake2.js";
 const jsonHeaders = { "Content-Type": "application/json" };
+let collectorTokenCache: { value: string; expiresAt: number } | null = null;
+let bittensorApiKeysCache: { value: string[]; expiresAt: number } | null = null;
 
 function rowsFrom(payload: any): any[] {
   if (Array.isArray(payload)) return payload;
@@ -701,15 +703,18 @@ Deno.serve(async (req: Request) => {
       return Response.json({ error: "Collector authentication unavailable" }, { status: 503 });
     }
 
-    const rpcResponse = await fetch(url + "/rest/v1/rpc/taozoom_validate_collector_token", {
-      method: "POST",
-      headers: { apikey: secretKey, ...jsonHeaders },
-      body: JSON.stringify({ candidate: token }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!rpcResponse.ok || (await rpcResponse.json()) !== true) {
-      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    let tokenValid = !!(collectorTokenCache && collectorTokenCache.value === token && collectorTokenCache.expiresAt > Date.now());
+    if (!tokenValid) {
+      const rpcResponse = await fetch(url + "/rest/v1/rpc/taozoom_validate_collector_token", {
+        method: "POST",
+        headers: { apikey: secretKey, ...jsonHeaders },
+        body: JSON.stringify({ candidate: token }),
+        signal: AbortSignal.timeout(12000),
+      });
+      tokenValid = rpcResponse.ok && (await rpcResponse.json()) === true;
+      if (tokenValid) collectorTokenCache = { value: token, expiresAt: Date.now() + 210_000 };
     }
+    if (!tokenValid) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
     const db = async (path: string, init: RequestInit = {}) => {
       const response = await fetch(url + "/rest/v1/" + path, {
@@ -726,9 +731,15 @@ Deno.serve(async (req: Request) => {
       return text ? JSON.parse(text) : null;
     };
 
-    const bittensorApiKeys = await db("rpc/taozoom_get_bittensor_api_keys", { method: "POST", body: "{}" });
-    if (!Array.isArray(bittensorApiKeys) || !bittensorApiKeys.some((key: any) => typeof key === "string" && key.length >= 20)) throw new Error("Aucune clé Bittensor.ai disponible dans Supabase Vault");
-    const validBittensorApiKeys = bittensorApiKeys.filter((key: any) => typeof key === "string" && key.length >= 20);
+    let validBittensorApiKeys = bittensorApiKeysCache && bittensorApiKeysCache.expiresAt > Date.now()
+      ? bittensorApiKeysCache.value
+      : [];
+    if (!validBittensorApiKeys.length) {
+      const fetchedKeys = await db("rpc/taozoom_get_bittensor_api_keys", { method: "POST", body: "{}" });
+      validBittensorApiKeys = Array.isArray(fetchedKeys) ? fetchedKeys.filter((key: any) => typeof key === "string" && key.length >= 20) : [];
+      if (validBittensorApiKeys.length) bittensorApiKeysCache = { value: validBittensorApiKeys, expiresAt: Date.now() + 10 * 60 * 1000 };
+    }
+    if (!validBittensorApiKeys.length) throw new Error("Aucune clé Bittensor.ai disponible dans Supabase Vault");
     const bittensorApiKey = validBittensorApiKeys[0];
 
     if (body?.mode === "lock_test") {
