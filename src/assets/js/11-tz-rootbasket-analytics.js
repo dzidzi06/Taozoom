@@ -37,7 +37,7 @@
    const currentAt=Date.parse(currentFlows.captured_at);
    const fetchBaseline=async(target,tolerance)=>{
     const from=new Date(target-tolerance).toISOString(),to=new Date(target).toISOString();
-    const q=new URLSearchParams({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_basket_flows',netuid:'eq.-1',order:'captured_at.desc',limit:'1',and:'(captured_at.gte.'+from+',captured_at.lte.'+to+')'});
+    const q=new URLSearchParams({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_basket_history',netuid:'eq.-1',order:'captured_at.desc',limit:'1',and:'(captured_at.gte.'+from+',captured_at.lte.'+to+')'});
     const response=await fetch('https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_chain_snapshots?'+q.toString(),{
      headers:{apikey:'sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen',Authorization:'Bearer sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen',Accept:'application/json'},cache:'no-store'
     });
@@ -45,8 +45,8 @@
     const found=await response.json();return Array.isArray(found)?found.find(x=>Number(x.provider_count)>=2&&Array.isArray(x.payload?.alpha_positions))||null:null;
    };
    const [dayBase,weekBase]=await Promise.all([
-    fetchBaseline(currentAt-86400000,2*3600000),
-    fetchBaseline(currentAt-7*86400000,6*3600000)
+    fetchBaseline(currentAt-86400000,4*3600000),
+    fetchBaseline(currentAt-7*86400000,8*3600000)
    ]);
    const aggregateMap=snapshot=>new Map((snapshot?.payload?.subnet_aggregates||[]).map(x=>[Number(x.netuid),x]));
    const currentAgg=aggregateMap(currentFlows),dayAgg=aggregateMap(dayBase),weekAgg=aggregateMap(weekBase);
@@ -60,9 +60,10 @@
    }
    const holdingMap=snapshot=>{
     const out=new Map();
+    const hotkeys=snapshot?.payload?.hotkeys||[];
     for(const entry of snapshot?.payload?.alpha_positions||[]){
      if(!Array.isArray(entry)||entry.length<3)continue;
-     const id=Number(entry[0]),hotkey=String(entry[1]||'');
+     const id=Number(entry[0]),hotkey=String(hotkeys[Number(entry[1])]||'');
      if(!Number.isInteger(id)||!hotkey)continue;
      if(!out.has(id))out.set(id,new Map());
      try{out.get(id).set(hotkey,BigInt(entry[2]||'0'))}catch{}
@@ -90,7 +91,7 @@
    render();
    const validator24=[...validatorFlowBySubnet.values()].filter(x=>x.accumulators_24h!=null).length;
    const validator7=[...validatorFlowBySubnet.values()].filter(x=>x.accumulators_7d!=null).length;
-   if(el)el.textContent='Historique blockchain compact : comparaison 24 h '+(dayBase?'disponible':'en constitution')+' · 7 j '+(weekBase?'disponible':'en constitution')+' · validateurs comparables : '+validator24+' (24 h), '+validator7+' (7 j). Les flux comparent les quantités Alpha des mêmes validateurs ; les entrées/sorties de fonds nouveaux sont exclues.';
+   if(el)el.textContent='Historique blockchain (snapshots 4 h) : comparaison 24 h '+(dayBase?'disponible':'en constitution')+' · 7 j '+(weekBase?'disponible':'en constitution')+' · validateurs comparables : '+validator24+' (24 h), '+validator7+' (7 j). Les flux comparent les quantités Alpha des mêmes validateurs ; les entrées/sorties de fonds nouveaux sont exclues.';
   }catch(e){if(el)el.textContent='Historique on-chain en constitution ou indisponible : '+e.message+'. Les positions actuelles restent consultables.';}
   finally{historyLoading=false;}
  }
