@@ -562,7 +562,7 @@ Deno.serve(async (req: Request) => {
           captured_at: now, providers: basketWinner.providers, provider_count: basketWinner.providers.length,
           payload: flowPayload,
         });
-        if (body?.mode === "test" || (new Date().getUTCHours() % 4 === 0 && new Date().getUTCMinutes() < 15)) {
+        if (new Date().getUTCHours() % 4 === 0 && new Date().getUTCMinutes() < 15) {
           await saveSnapshot(supabaseUrl, serviceKey, {
             dataset: "root_basket_history", netuid: -1, block_number: blockNumber, block_hash: blockHash,
             captured_at: now, providers: basketWinner.providers, provider_count: basketWinner.providers.length,
