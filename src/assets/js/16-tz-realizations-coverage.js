@@ -19,7 +19,7 @@ function addSearchLink(host,id){
  host.appendChild(box);
 }
 function render91(host){
- host.innerHTML='<div class="tz-realizations-intro"><strong>Cascade · SN91</strong><br>Recherche, produits et avancées publiques. Les résultats d’équipe sont distingués des validations indépendantes ; aucun chiffre d’affaires n’est inventé.<br><span class="small">Dernière vérification éditoriale : '+esc(dossier91.updated)+'</span></div><div class="tz-realizations-list">'+dossier91.items.map(x=>'<article class="tz-realization-card"><div class="tz-realization-head"><h4>'+esc(x.title)+'</h4><span class="tz-realization-status reported">'+esc(x.status)+'</span></div><div class="small">'+esc(x.date)+'</div><p>'+esc(x.body)+'</p><ul>'+x.facts.map(f=>'<li>'+esc(f)+'</li>').join("")+'</ul><div class="tz-realization-foot"><span>Information publique · '+esc(x.date)+'</span><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.label)+' ↗</a></div></article>').join("")+'</div>';
+ host.innerHTML='<div data-tz-coverage="91"><div class="tz-realizations-intro"><strong>Cascade · SN91</strong><br>Recherche, produits et avancées publiques. Les résultats d’équipe sont distingués des validations indépendantes ; aucun chiffre d’affaires n’est inventé.<br><span class="small">Dernière vérification éditoriale : '+esc(dossier91.updated)+'</span></div><div class="tz-realizations-list">'+dossier91.items.map(x=>'<article class="tz-realization-card"><div class="tz-realization-head"><h4>'+esc(x.title)+'</h4><span class="tz-realization-status reported">'+esc(x.status)+'</span></div><div class="small">'+esc(x.date)+'</div><p>'+esc(x.body)+'</p><ul>'+x.facts.map(f=>'<li>'+esc(f)+'</li>').join("")+'</ul><div class="tz-realization-foot"><span>Information publique · '+esc(x.date)+'</span><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.label)+' ↗</a></div></article>').join("")+'</div>';
 }
 function enhance(){
  const host=document.getElementById("tz-detail-panel-realisations");
@@ -27,7 +27,7 @@ function enhance(){
  const m=(document.getElementById("detailtitle")?.textContent||"").match(/SN\s*(\d+)/i);
  if(!m)return;
  const id=Number(m[1]);
- if(id===91){render91(host);return}
+ if(id===91){if(!host.querySelector('[data-tz-coverage="91"]'))render91(host);return}
  addSearchLink(host,id);
 }
 const start=()=>{
