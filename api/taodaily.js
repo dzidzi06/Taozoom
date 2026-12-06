@@ -94,6 +94,52 @@ module.exports = async function handler(req, res) {
     return response.text();
   };
 
+
+  const translateToFrench = async (value) => {
+    const text = String(value || "").trim();
+    if (!text || /[àâçéèêëîïôùûüÿœæ]/i.test(text)) return text;
+    try {
+      const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t&q=" + encodeURIComponent(text.slice(0, 3200));
+      const response = await fetch(url, { signal: AbortSignal.timeout(4500) });
+      if (!response.ok) return "";
+      const data = await response.json();
+      return Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("").trim() : "";
+    } catch (_) { return ""; }
+  };
+  const enrichFrenchAndRelevance = async (items) => {
+    const queue = items.slice(0, 20);
+    let cursor = 0;
+    await Promise.all(Array.from({length: 4}, async () => {
+      while (cursor < queue.length) {
+        const item = queue[cursor++];
+        const original = [item.title, item.excerpt].filter(Boolean).join("\n\n");
+        const translated = await translateToFrench(original);
+        if (translated) {
+          const parts = translated.split(/\n\s*\n/);
+          item.titleFr = parts[0] || item.title;
+          item.excerptFr = parts.slice(1).join("\n\n") || item.excerpt;
+          item.translationStatus = "fr";
+        } else {
+          item.titleFr = item.title;
+          item.excerptFr = item.excerpt;
+          item.translationStatus = "original";
+        }
+      }
+    }));
+    for (const item of items.slice(20)) {
+      item.titleFr = item.title; item.excerptFr = item.excerpt; item.translationStatus = "original";
+    }
+  };
+  const classifyRelevance = (item) => {
+    const text = (item.title + " " + item.excerpt).toLowerCase();
+    const hardEvidence = /on-chain|on chain|transaction hash|independent benchmark|benchmark indépendant|third-party benchmark|benchmark tiers|public dataset|jeu de données public|open[- ]source weights|poids ouverts|public api|api publique|verified revenue|revenu.*vérifi|audited|audité/i.test(text);
+    const weak = /rumou?r|speculation|may launch|could launch|plans to|aims to|ambition|teaser|roadmap|coming soon|exploring|vision|en discussion|pourrait|envisage|à venir/i.test(text);
+    const announcement = /announc|partnership|partner|launch|launched|release|released|pilot|deal|agreement|collaboration|annonce|partenariat|lancement|lancé|accord|pilote|collaboration/i.test(text);
+    if (hardEvidence) return {level:"high",label:"Pertinente",reason:"Élément concret ou vérifiable mentionné dans la publication"};
+    if (weak || (!announcement && text.length < 180)) return {level:"low",label:"Faible valeur",reason:"Information trop vague ou sans élément concret suffisant"};
+    return {level:"medium",label:"À surveiller",reason:"Annonce ou résultat rapporté qui demande une confirmation indépendante"};
+  };
+
   const queryValue = (key) => {
     const value = req.query && req.query[key];
     if (typeof value === "string") return value;
@@ -175,6 +221,8 @@ module.exports = async function handler(req, res) {
       }
     }
     const result = [...unique.values()].sort((a,b) => (Date.parse(b.date)||0) - (Date.parse(a.date)||0)).slice(0,100);
+    await enrichFrenchAndRelevance(result);
+    for (const item of result) item.relevance = classifyRelevance(item);
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=3600, stale-if-error=604800");
     return res.status(200).json({ items: result, fetchedAt: new Date().toISOString(), count: result.length, source, netuid });

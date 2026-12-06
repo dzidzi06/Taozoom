@@ -1121,3 +1121,14 @@ body[data-theme="light"] #econarea .detail {
 @media(min-width:421px) and (max-width:700px){
   #tz-detail-tabs button{font-size:11px!important;padding:8px 3px!important}
 }
+
+/* Réalisations — pertinence éditoriale et traduction */
+.tz-relevance-badge{display:inline-flex;align-items:center;gap:7px;width:max-content;max-width:100%;margin-top:9px;padding:5px 9px;border-radius:20px;font-size:10px;font-weight:800;border:1px solid}
+.tz-relevance-badge i{width:8px;height:8px;border-radius:50%;display:inline-block;flex:0 0 8px;background:currentColor;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 15%,transparent)}
+.tz-relevance-badge.high{color:#39c98a;background:rgba(39,180,117,.10);border-color:rgba(57,201,138,.42)}
+.tz-relevance-badge.medium{color:#e6b84e;background:rgba(230,184,78,.10);border-color:rgba(230,184,78,.42)}
+.tz-relevance-badge.low{color:#ef7180;background:rgba(239,113,128,.10);border-color:rgba(239,113,128,.42)}
+.tz-translation-note{font-size:10px!important;color:var(--muted)!important;font-style:italic}
+body[data-theme="light"] .tz-relevance-badge.high{color:#087b57;background:#e5f7ee;border-color:#8acdaf}
+body[data-theme="light"] .tz-relevance-badge.medium{color:#8a6200;background:#fff5d9;border-color:#e4c36e}
+body[data-theme="light"] .tz-relevance-badge.low{color:#b4233d;background:#ffe9ec;border-color:#e8aab4}
