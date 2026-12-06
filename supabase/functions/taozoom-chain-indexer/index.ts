@@ -600,8 +600,9 @@ Deno.serve(async (req: Request) => {
         try {
           const dynamicRows = parseAllDynamicInfo(dynamicWinner.value);
           const rows = dynamicRows.map((payload) => ({
-            dataset: "dynamic_info", netuid: payload.netuid, block_number: blockNumber, block_hash: blockHash,
-            captured_at: now, providers: dynamicWinner.providers, provider_count: dynamicWinner.providers.length, payload,
+            dataset: "dynamic_info", netuid: payload.netuid, block_number: blockNumber, block_hash: "latest",
+            captured_at: now, providers: dynamicWinner.providers, provider_count: dynamicWinner.providers.length,
+            payload: { ...payload, source_block_hash: blockHash, source_block_number: blockNumber },
           }));
           await saveSnapshots(supabaseUrl, serviceKey, rows);
           saved.push({ dataset: "dynamic_info", rows: rows.length, providers: dynamicWinner.providers });
