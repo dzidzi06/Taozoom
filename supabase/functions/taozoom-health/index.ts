@@ -13,7 +13,7 @@ function freshnessLimits(indicator: string) {
   // one subnet every 2 min (~4.4 h full sweep); owner concentration is refreshed daily.
   if (indicator === "api") return { fresh: 30 * 60, aging: 2 * 60 * 60 };
   if (indicator === "owner") return { fresh: 30 * 60 * 60, aging: 48 * 60 * 60 };
-  return { fresh: 6 * 60 * 60, aging: 12 * 60 * 60 };
+  return { fresh: 8 * 60 * 60, aging: 14 * 60 * 60 };
 }
 
 function addFreshness(row: any, nowMs: number) {
@@ -115,7 +115,7 @@ Deno.serve(async (req: Request) => {
       freshness_policy: {
         basis: "verified_at; unknown/null verification is unverified",
         api: { fresh_max_minutes: 30, aging_max_hours: 2, stale_after_hours: 2 },
-        subnet_metrics: { fresh_max_hours: 6, aging_max_hours: 12, stale_after_hours: 12 },
+        subnet_metrics: { fresh_max_hours: 8, aging_max_hours: 14, stale_after_hours: 14 },
         owner_concentration: { refresh_target_hours: 24, fresh_max_hours: 30, aging_max_hours: 48, stale_after_hours: 48 }
       },
       freshness_summary: freshnessSummary,
