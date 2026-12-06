@@ -104,6 +104,19 @@ async function get(path){
       if(attempt<2){await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));continue}
     }
   }
+  if(path==='/subnets/latest'||path==='/subnet-pools/latest'){
+    try{
+      const chain=await readChainSnapshotData();
+      const dynamicRows=chainSubnetRows(chain),poolRows=chainPoolRows(chain);
+      const sourceRows=path==='/subnets/latest'?dynamicRows:poolRows;
+      if(sourceRows.length&&(path!=='/subnets/latest'||sourceRows.length>=100)){
+        const stamps=[...chain.dynamic.values()].map(x=>Date.parse(x.captured_at)).filter(Number.isFinite);
+        const at=stamps.length?Math.min(...stamps):Date.now();
+        apiStaleCount++;apiStaleAgeMs=Math.max(apiStaleAgeMs,Date.now()-at);
+        return path==='/subnets/latest'?{_embedded:{subnets:dynamicRows}}:{_embedded:{subnet_pools:poolRows}};
+      }
+    }catch(error){lastError=lastError||error}
+  }
   if(CACHEABLE.includes(path)){
     try{
       const central=await readCentralSnapshot(path);
