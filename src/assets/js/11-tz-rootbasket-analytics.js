@@ -26,31 +26,30 @@
   const newest=Math.max(0,...rows.map(r=>Number(r.savedAt)||0));setText('tz-rb-updated',newest?new Date(newest).toLocaleString('fr-FR'):'—');
   setText('tz-updated','snapshot on-chain · Root Basket');
  }
- async function loadHistory(currentSnapshot=null){
+ async function loadHistory(currentSnapshot=null,currentFlows=null){
   if(historyLoading)return;historyLoading=true;
   const el=$('tz-rb-history-status');
   try{
-   if(!currentSnapshot&&typeof readChainSnapshotData==='function'){
-    const chain=await readChainSnapshotData();currentSnapshot=chain?.rootBasket||null;
+   if((!currentSnapshot||!currentFlows)&&typeof readChainSnapshotData==='function'){
+    const chain=await readChainSnapshotData();currentSnapshot=currentSnapshot||chain?.rootBasket||null;currentFlows=currentFlows||chain?.rootBasketFlows||null;
    }
-   if(!currentSnapshot?.payload?.validators)throw Error('Aucun snapshot Root Basket on-chain disponible');
-   const cutoff=new Date(Date.now()-8*86400000).toISOString();
-   const q=new URLSearchParams({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_baskets',netuid:'eq.-1',captured_at:'gte.'+cutoff,order:'block_number.desc',limit:'220'});
-   const response=await fetch('https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_chain_snapshots?'+q.toString(),{
-    headers:{apikey:'sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen',Authorization:'Bearer sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen',Accept:'application/json'},cache:'no-store'
-   });
-   if(!response.ok)throw Error('Historique on-chain HTTP '+response.status);
-   const fetched=await response.json(),snapshots=(Array.isArray(fetched)?fetched:[]).filter(x=>Number(x.provider_count)>=2&&Array.isArray(x.payload?.validators));
-   if(!snapshots.some(x=>x.block_hash===currentSnapshot.block_hash))snapshots.push(currentSnapshot);
-   snapshots.sort((x,y)=>Date.parse(x.captured_at)-Date.parse(y.captured_at));
-   const current=snapshots[snapshots.length-1],currentAt=Date.parse(current.captured_at);
-   const baseline=(target,tolerance)=>{
-    const prior=snapshots.filter(x=>Date.parse(x.captured_at)<=target).sort((x,y)=>Date.parse(y.captured_at)-Date.parse(x.captured_at))[0];
-    return prior&&target-Date.parse(prior.captured_at)<=tolerance?prior:null;
+   if(!currentSnapshot?.payload?.validators||!currentFlows?.payload?.alpha_positions)throw Error('Snapshots Root Basket on-chain indisponibles');
+   const currentAt=Date.parse(currentFlows.captured_at);
+   const fetchBaseline=async(target,tolerance)=>{
+    const from=new Date(target-tolerance).toISOString(),to=new Date(target).toISOString();
+    const q=new URLSearchParams({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_basket_flows',netuid:'eq.-1',order:'captured_at.desc',limit:'1',and:'(captured_at.gte.'+from+',captured_at.lte.'+to+')'});
+    const response=await fetch('https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_chain_snapshots?'+q.toString(),{
+     headers:{apikey:'sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen',Authorization:'Bearer sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen',Accept:'application/json'},cache:'no-store'
+    });
+    if(!response.ok)throw Error('Historique on-chain HTTP '+response.status);
+    const found=await response.json();return Array.isArray(found)?found.find(x=>Number(x.provider_count)>=2&&Array.isArray(x.payload?.alpha_positions))||null:null;
    };
-   const dayBase=baseline(currentAt-86400000,2*3600000),weekBase=baseline(currentAt-7*86400000,6*3600000);
+   const [dayBase,weekBase]=await Promise.all([
+    fetchBaseline(currentAt-86400000,2*3600000),
+    fetchBaseline(currentAt-7*86400000,6*3600000)
+   ]);
    const aggregateMap=snapshot=>new Map((snapshot?.payload?.subnet_aggregates||[]).map(x=>[Number(x.netuid),x]));
-   const currentAgg=aggregateMap(current),dayAgg=aggregateMap(dayBase),weekAgg=aggregateMap(weekBase);
+   const currentAgg=aggregateMap(currentFlows),dayAgg=aggregateMap(dayBase),weekAgg=aggregateMap(weekBase);
    const ids=new Set([...currentAgg.keys(),...dayAgg.keys(),...weekAgg.keys(),...rows.map(x=>Number(x.netuid))]);
    historyBySubnet=new Map();
    for(const id of ids){
@@ -61,16 +60,16 @@
    }
    const holdingMap=snapshot=>{
     const out=new Map();
-    for(const validator of snapshot?.payload?.validators||[]){
-     for(const holding of validator.holdings||[]){
-      const id=Number(holding.netuid);if(!Number.isInteger(id))continue;
-      if(!out.has(id))out.set(id,new Map());
-      try{out.get(id).set(validator.hotkey,BigInt(holding.alpha_rao||'0'))}catch{}
-     }
+    for(const entry of snapshot?.payload?.alpha_positions||[]){
+     if(!Array.isArray(entry)||entry.length<3)continue;
+     const id=Number(entry[0]),hotkey=String(entry[1]||'');
+     if(!Number.isInteger(id)||!hotkey)continue;
+     if(!out.has(id))out.set(id,new Map());
+     try{out.get(id).set(hotkey,BigInt(entry[2]||'0'))}catch{}
     }
     return out;
    };
-   const currentHoldings=holdingMap(current),flowMap=new Map();
+   const currentHoldings=holdingMap(currentFlows),flowMap=new Map();
    const compare=(base,suffix)=>{
     if(!base)return;
     const before=holdingMap(base),allIds=new Set([...before.keys(),...currentHoldings.keys()]);
@@ -89,15 +88,14 @@
    };
    compare(dayBase,'24h');compare(weekBase,'7d');validatorFlowBySubnet=flowMap;
    render();
-   const ready24=dayBase?historyBySubnet.size:0,ready7=weekBase?historyBySubnet.size:0;
    const validator24=[...validatorFlowBySubnet.values()].filter(x=>x.accumulators_24h!=null).length;
    const validator7=[...validatorFlowBySubnet.values()].filter(x=>x.accumulators_7d!=null).length;
-   if(el)el.textContent='Historique blockchain : '+snapshots.length+' snapshots horaires · comparaison 24 h : '+(dayBase?'disponible':'en constitution')+' · 7 j : '+(weekBase?'disponible':'en constitution')+' · validateurs comparables : '+validator24+' (24 h), '+validator7+' (7 j). Les flux comparent les quantités Alpha des mêmes validateurs ; les entrées/sorties de fonds nouveaux sont exclues.';
+   if(el)el.textContent='Historique blockchain compact : comparaison 24 h '+(dayBase?'disponible':'en constitution')+' · 7 j '+(weekBase?'disponible':'en constitution')+' · validateurs comparables : '+validator24+' (24 h), '+validator7+' (7 j). Les flux comparent les quantités Alpha des mêmes validateurs ; les entrées/sorties de fonds nouveaux sont exclues.';
   }catch(e){if(el)el.textContent='Historique on-chain en constitution ou indisponible : '+e.message+'. Les positions actuelles restent consultables.';}
   finally{historyLoading=false;}
  }
  async function load(force=false){
-  if(loading)return;loading=true;failed=0;loaded=0;complete=false;
+  if(loading)return;loading=true;complete=false;
   const refresh=$('tz-rb-refresh');if(refresh)refresh.disabled=true;
   try{
    status.textContent='Lecture des positions Root Basket directement sur Subtensor…';
@@ -140,7 +138,7 @@
    complete=rows.length===ids.length;render();
    status.textContent='Positions Root Basket lues directement sur la blockchain · '+payload.validator_count+' validateurs · '+(payload.subnet_aggregates||[]).length+' subnets avec positions · bloc '+fmt(snapshot.block_number,0)+' · accord de '+snapshot.provider_count+' nœuds indépendants.';
    window.dispatchEvent(new Event('tz-root-funds-updated'));
-   await loadHistory(snapshot);
+   await loadHistory(snapshot,chain.rootBasketFlows);
   }catch(e){
    rows=Object.keys(cache).map(id=>cachedRow(Number(id))).filter(Boolean);complete=false;render();
    status.textContent='Snapshot blockchain temporairement indisponible : '+e.message+'. '+(rows.length?'Dernières positions locales conservées.':'Aucune position locale disponible pour le moment.');
