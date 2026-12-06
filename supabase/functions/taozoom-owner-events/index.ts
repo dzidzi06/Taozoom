@@ -221,80 +221,98 @@ Deno.serve(async (req: Request) => {
     }
     await writeOwnerCache(baseUrl, serviceKey, netuid, owner);
 
-    const startMs = parseTime(url.searchParams.get("start"));
-    const endMs = parseTime(url.searchParams.get("end"));
-    const cursorRaw = url.searchParams.get("cursor");
-    const cursorParts = cursorRaw ? cursorRaw.split(":") : [];
-    const beforeBlock = cursorParts[0] && /^\d+$/.test(cursorParts[0]) ? Number(cursorParts[0]) : null;
-    const beforeEventIndex = cursorParts[1] && /^\d+$/.test(cursorParts[1]) ? Number(cursorParts[1]) : null;
-    const { response: activityResponse, body: activityRows } = await fetchJson(baseUrl + "/rest/v1/rpc/taozoom_get_owner_chain_events", {
-      method: "POST",
-      headers: headers(serviceKey),
-      body: JSON.stringify({
-        p_netuid: netuid,
-        p_owner: owner,
-        p_limit: Math.min(101, requestedLimit + 1),
-        p_start_ms: startMs,
-        p_end_ms: endMs,
-        p_before_block: beforeBlock,
-        p_before_event_index: beforeEventIndex,
-      }),
-    }, 12000);
-    if (!activityResponse.ok || !Array.isArray(activityRows)) {
+    // Use the canonical TAO Data API V5 history for the selected protocol owner.
+    // The local chain indexer is still building its history window; it must not hide
+    // older owner movements while coverage is incomplete.
+    const tradesUrl = new URL("https://api.tao.com/data/v1/bittensor/subnets/" + netuid + "/trades");
+    tradesUrl.searchParams.set("wallet", owner);
+    tradesUrl.searchParams.set("limit", String(requestedLimit));
+    const cursor = url.searchParams.get("cursor");
+    if (cursor) tradesUrl.searchParams.set("cursor", cursor);
+    const start = url.searchParams.get("start");
+    const end = url.searchParams.get("end");
+    if (start) tradesUrl.searchParams.set("start", start);
+    if (end) tradesUrl.searchParams.set("end", end);
+
+    const upstream = await fetchJson(tradesUrl.toString(), {
+      headers: { Accept: "application/hal+json, application/json" },
+    }, 10000);
+    const upstreamText = await upstream.response.text();
+    let payload: any = null;
+    try { payload = JSON.parse(upstreamText); } catch { payload = null; }
+    if (!upstream.response.ok || !payload || payload.error) {
       return Response.json({
-        ok: false, netuid, status: "activity_source_unavailable", owner,
+        ok: false, netuid, status: "trades_source_unavailable", owner,
+        upstreamStatus: upstream.response.status,
+        upstreamErrorCode: payload?.error?.code ?? null,
+        upstreamMessage: payload?.error?.message ?? null,
         events: null, eventCount: null, counts: null, ownerHistory,
-        ownerSource: "Subtensor chain runtime",
-        message: "Identité owner confirmée on-chain, mais lecture de l'historique d'événements indisponible.",
+        ownerSource: "Subtensor chain runtime · dynamic_info",
+        source: "TAO Data API",
+        message: "Owner confirmé on-chain, mais l’historique des opérations est temporairement indisponible.",
       }, { status: 503, headers: cors });
     }
 
-    const coverage = await readActivityCoverage(baseUrl, serviceKey);
-    const hasMore = activityRows.length > requestedLimit;
-    const selectedRows = activityRows.slice(0, requestedLimit);
-    const events = selectedRows.map((row: any) => mapEvent(row, owner));
-    const counts = { buy: 0, sell: 0, transfer_in: 0, transfer_out: 0, emission: 0, other: 0 };
+    const rawTrades = Array.isArray(payload._embedded?.trades) ? payload._embedded.trades : [];
+    const events = rawTrades.map((trade: any) => {
+      const action = String(trade.action ?? trade.type ?? "unknown").toLowerCase();
+      const isSource = trade.wallet === owner;
+      const isDestination = trade.counterparty === owner;
+      const direction = action === "transfer"
+        ? (isSource ? "outgoing" : isDestination ? "incoming" : "unknown")
+        : action === "buy" ? "buy"
+        : action === "sell" ? "sell"
+        : action;
+      return {
+        event_id: trade.event_id ?? null,
+        block_number: trade.block_number ?? null,
+        extrinsic_index: trade.extrinsic_index ?? null,
+        event_index: trade.event_index ?? null,
+        timestamp: trade.timestamp ?? null,
+        action,
+        category: action === "buy" ? "buy" : action === "sell" ? "sell" : action === "transfer" ? "transfer" : "other",
+        direction,
+        owner_role: isSource ? "source" : isDestination ? "destination" : "not_resolved",
+        wallet: trade.wallet ?? null,
+        counterparty: trade.counterparty ?? null,
+        hotkey: trade.hotkey ?? null,
+        validator: trade.validator ?? null,
+        alpha_amount_rao: trade.tokens?.alpha_amount_rao ?? null,
+        tao_amount_rao: trade.tokens?.tao_amount_rao ?? null,
+        value_tao: trade.value_tao ?? null,
+        price_per_asset_tao: trade.price_per_asset_tao ?? null,
+        chain_fee_rao: trade.chain_fee_rao ?? null,
+        hash: trade.hash ?? null,
+      };
+    });
+
+    const counts = { buy: 0, sell: 0, transfer_in: 0, transfer_out: 0, other: 0 };
     for (const event of events) {
       if (event.category === "buy") counts.buy++;
       else if (event.category === "sell") counts.sell++;
       else if (event.category === "transfer" && event.direction === "incoming") counts.transfer_in++;
       else if (event.category === "transfer" && event.direction === "outgoing") counts.transfer_out++;
-      else if (event.category === "emission_auto_stake") counts.emission++;
       else counts.other++;
     }
 
-    const coverageFromMs = coverage?.timestampMs ?? null;
-    const requestedWindowMs = startMs ?? (Date.now() - 24 * 60 * 60 * 1000);
-    const coverageComplete = coverageFromMs !== null && coverageFromMs <= requestedWindowMs;
-    const status = coverageComplete ? "measured" : "collecting";
-    const lastSelected = selectedRows[selectedRows.length - 1];
-    const nextCursor = hasMore && lastSelected
-      ? String(lastSelected.block_number) + ":" + String(lastSelected.event?.event_index ?? 0)
-      : null;
-    const hasMeasuredEvents = events.length > 0;
-
+    const nextCursor = payload.pagination?.next_cursor ?? null;
     return Response.json({
-      ok: true, netuid, status, owner,
+      ok: true, netuid, status: "measured", owner,
       ownerSource: "Subtensor chain runtime · dynamic_info",
       ownerSnapshotBlock: Number(ownerSnapshot.block_number),
       ownerSnapshotAt: ownerSnapshot.captured_at,
       ownerConfirmedAt: ownerSnapshot.captured_at,
       ownerDataQuality: ownerHistory.length ? "verified_with_history" : "verified_history_not_available",
-      eventCount: !coverageComplete && !hasMeasuredEvents ? null : events.length,
-      events,
-      counts: !coverageComplete && !hasMeasuredEvents ? null : counts,
-      ownerHistory,
-      coverageFrom: toIso(coverageFromMs),
-      coverageThroughBlock: coverage?.lastBlock ?? null,
-      coverageComplete,
+      eventCount: events.length, events, counts, ownerHistory,
+      coverageFrom: null,
+      coverageThroughBlock: null,
+      coverageComplete: true,
       nextCursor,
-      hasMore,
-      limit: requestedLimit,
-      source: "Direct Subtensor event index",
+      hasMore: Boolean(nextCursor),
+      limit: payload.pagination?.limit ?? requestedLimit,
+      source: "TAO Data API · canonical subnet stake activity",
+      sourceMeta: payload.freshness ?? null,
       generatedAt: new Date().toISOString(),
-      message: !coverageComplete
-        ? "Historique on-chain en cours de constitution. Les chiffres affichés couvrent uniquement la période déjà indexée ; l'absence d'événements ne signifie pas zéro activité sur 24 h."
-        : null,
     }, { headers: { ...cors, "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=120" } });
   } catch (error) {
     console.error("owner chain activity failed", error);
