@@ -275,9 +275,6 @@ function taoUsdStorageKey() {
 }
 function parseTaoUsdPrice(hex: string, currentBlock: number) {
   const r = new ScaleReader(hex);
-  const exists = r.byte();
-  if (exists === 0) { r.finish(); return null; }
-  if (exists !== 1) throw new Error("Invalid TAO/USD price option");
   const accepted = r.fixedUnsigned(8), feed = r.fixedUnsigned(8), fedAt = r.fixedUnsigned(8);
   r.finish();
   const fedAtBlock = Number(fedAt), ageBlocks = Math.max(0, currentBlock - fedAtBlock);
