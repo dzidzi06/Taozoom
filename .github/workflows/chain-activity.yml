@@ -1,0 +1,34 @@
+name: TaoZoom chain activity validation
+
+on:
+  push:
+    branches: [health-candidate]
+    paths:
+      - "supabase/functions/taozoom-chain-events/**"
+      - "supabase/functions/taozoom-chain-decoder/**"
+      - "supabase/functions/taozoom-owner-events/**"
+      - "supabase/migrations/**"
+  pull_request:
+    branches: [health-candidate]
+    paths:
+      - "supabase/functions/taozoom-chain-events/**"
+      - "supabase/functions/taozoom-chain-decoder/**"
+      - "supabase/functions/taozoom-owner-events/**"
+      - "supabase/migrations/**"
+
+jobs:
+  deno-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check raw Subtensor event collector
+        run: deno check --node-modules-dir=auto supabase/functions/taozoom-chain-events/index.ts
+      - name: Type-check metadata-aware activity decoder
+        run: deno check --node-modules-dir=auto supabase/functions/taozoom-chain-decoder/index.ts
+      - name: Type-check on-chain owner activity endpoint
+        run: deno check --node-modules-dir=auto supabase/functions/taozoom-owner-events/index.ts
