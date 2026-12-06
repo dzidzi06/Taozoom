@@ -72,7 +72,7 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(CACHE_NAME);
     try {
       const response = await fetch(request);
-      if (response.ok && /application\\/(?:[a-z.+-]*\\+)?json/i.test(response.headers.get('content-type') || '')) {
+      if (response.ok && /application\/(?:[a-z.+-]*\+)?json/i.test(response.headers.get('content-type') || '')) {
         try {
           const bytes = await response.clone().arrayBuffer();
           if (bytes.byteLength <= MAX_RESPONSE_BYTES) {
