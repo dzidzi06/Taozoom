@@ -1089,6 +1089,25 @@ document.querySelectorAll('[data-chain-tab]').forEach(b=>b.addEventListener('cli
 function chartDate(v){if(v===null||v===undefined||v==='')return null;const s=String(v).trim();if(typeof v==='number'||/^[0-9]+$/.test(s)){let n=Number(s);if(!Number.isFinite(n))return null;if(n<1e12)n*=1000;const d=new Date(n);return Number.isNaN(d.getTime())?null:d}const d=new Date(s);return Number.isNaN(d.getTime())?null:d}
 async function loadOwnerChartEvents(period,pts){
  const netuid=Number(selected),dates=pts.map(p=>chartDate(p.x??p.time)).filter(Boolean).sort((a,b)=>a-b);if(!dates.length)throw new Error('Dates des chandeliers invalides');const start=dates[0].toISOString(),end=dates[dates.length-1].toISOString();
+ const cachePrefix=netuid+'|'+period+'|';
+ for(const [key,value] of ownerEventsCache.entries()){
+  if(key.startsWith(cachePrefix)&&Date.now()-value.time<45000){
+   selectedOwnerKey=value.owner||key.slice(cachePrefix.length);
+   renderOwnerEventCards(value.rows,value.truncated);
+   return value.rows;
+  }
+ }
+ const storedKey='taozoom:owner-events:v1:'+netuid+':'+period;
+ try{
+  const saved=JSON.parse(localStorage.getItem(storedKey)||'null');
+  if(saved&&saved.owner&&Array.isArray(saved.rows)&&Date.now()-Number(saved.time||0)<45000){
+   const rows=saved.rows.map(e=>({...e,time:chartDate(e.time)})).filter(e=>e.time);
+   selectedOwnerKey=saved.owner;
+   ownerEventsCache.set(netuid+'|'+period+'|'+String(saved.owner).toLowerCase(),{time:Number(saved.time),rows,truncated:!!saved.truncated,owner:saved.owner});
+   renderOwnerEventCards(rows,!!saved.truncated);
+   return rows;
+  }
+ }catch(e){}
  const endpoint='https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-owner-events';
  const publicKey='sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen';
  $('ownerbubbles').innerHTML='<div class="bubble-empty">Vérification de l’owner protocolaire et chargement des opérations…</div>';
@@ -1096,7 +1115,7 @@ async function loadOwnerChartEvents(period,pts){
   let cursor=null,page=0,all=[],canonicalOwner=null,hasMore=false;
   do{
    const u=new URL(endpoint);u.searchParams.set('netuid',String(netuid));u.searchParams.set('limit','100');u.searchParams.set('start',start);u.searchParams.set('end',end);if(cursor)u.searchParams.set('cursor',cursor);
-   const response=await fetch(u.toString(),{headers:{apikey:publicKey,Accept:'application/json'}});
+   const response=await fetch(u.toString(),{headers:{apikey:publicKey,Accept:'application/json'},signal:AbortSignal.timeout(20000)});
    let payload={};try{payload=await response.json()}catch(e){}
    if(!response.ok){const msg=payload.message||(payload.status==='owner_source_unavailable'?'Source de l’owner protocolaire indisponible.':'Source des opérations indisponible.');throw new Error(msg)}
    if(payload.status==='owner_not_captured'||!payload.owner){selectedOwnerKey=null;$('ownerbubbles').innerHTML='<div class="bubble-empty">Owner protocolaire non identifié pour SN '+netuid+'. Aucun détenteur Alpha ne sera utilisé à sa place.</div>';return[]}
@@ -1138,7 +1157,10 @@ async function loadOwnerChartEvents(period,pts){
    byId.set(id,{id,direction,time,amountTao,amountAlpha,valueTao,block:e.block_number,extrinsic:e.hash||e.extrinsic_index,eventIndex:e.event_index});
   }
   const events=[...byId.values()].sort((a,b)=>a.time-b.time);
-  ownerEventsCache.set(netuid+'|'+period+'|'+canonicalOwner.toLowerCase(),{time:Date.now(),rows:events,truncated});renderOwnerEventCards(events,truncated);return events;
+  const savedAt=Date.now(),cacheKey=netuid+'|'+period+'|'+canonicalOwner.toLowerCase();
+  ownerEventsCache.set(cacheKey,{time:savedAt,rows:events,truncated,owner:canonicalOwner});
+  try{localStorage.setItem('taozoom:owner-events:v1:'+netuid+':'+period,JSON.stringify({time:savedAt,owner:canonicalOwner,rows:events,truncated}))}catch(e){}
+  renderOwnerEventCards(events,truncated);return events;
  }catch(error){$('ownerbubbles').innerHTML='<div class="bubble-empty">Flux owner indisponible : '+esc(error&&error.message?error.message:'erreur source')+'. Les autres données du subnet restent consultables.</div>';return[]}
 }
 function renderOwnerEventCards(events,truncated=false){
