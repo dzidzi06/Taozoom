@@ -19,7 +19,7 @@ async function fetchJson(url: string, init: RequestInit, timeoutMs = 8000) {
 }
 async function readOwnerSnapshot(baseUrl: string, serviceKey: string, netuid: number) {
   const q = new URLSearchParams({
-    select: "block_number,captured_at,payload",
+    select: "block_number,captured_at,owner_coldkey:payload->>owner_coldkey",
     dataset: "eq.dynamic_info",
     netuid: "eq." + netuid,
     order: "block_number.desc",
@@ -32,7 +32,7 @@ async function readOwnerSnapshot(baseUrl: string, serviceKey: string, netuid: nu
 async function readRuntimeMetadata(baseUrl: string, serviceKey: string) {
   if (runtimeMetadataCache && runtimeMetadataCache.expiresAt > Date.now()) return runtimeMetadataCache.value;
   const q = new URLSearchParams({
-    select: "payload",
+    select: "metadata_hex:payload->>metadata_hex",
     dataset: "eq.chain_events",
     "payload->>metadata_hex": "not.is.null",
     order: "block_number.desc",
@@ -40,7 +40,7 @@ async function readRuntimeMetadata(baseUrl: string, serviceKey: string) {
   });
   const { response, body } = await fetchJson(baseUrl + "/rest/v1/taozoom_chain_snapshots?" + q, { headers: headers(serviceKey) });
   if (!response.ok) throw new Error("runtime_metadata_read_" + response.status);
-  const value = Array.isArray(body) && body.length ? body[0]?.payload?.metadata_hex ?? null : null;
+  const value = Array.isArray(body) && body.length ? body[0]?.metadata_hex ?? null : null;
   if (typeof value === "string" && value.startsWith("0x")) runtimeMetadataCache = { value, expiresAt: Date.now() + 60 * 60 * 1000 };
   return value;
 }
@@ -272,7 +272,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const ownerSnapshot = await readOwnerSnapshot(baseUrl, serviceKey, netuid);
-    if (!ownerSnapshot?.payload?.owner_coldkey) {
+    if (!ownerSnapshot?.owner_coldkey) {
       return Response.json({
         ok: false, netuid, status: "owner_source_unavailable",
         owner: null, events: null, eventCount: null, counts: null,
@@ -293,7 +293,7 @@ Deno.serve(async (req: Request) => {
     if (!metadataHex) return Response.json({ ok: false, netuid, status: "owner_decoder_unavailable", owner: null, events: null, eventCount: null, counts: null }, { status: 503, headers: cors });
     const registry = new TypeRegistry();
     registry.setMetadata(new Metadata(registry, metadataHex));
-    const ownerHex = String(ownerSnapshot.payload.owner_coldkey);
+    const ownerHex = String(ownerSnapshot.owner_coldkey);
     const owner = registry.createType("AccountId", ownerHex).toString();
 
     const previous = await readOwnerCache(baseUrl, serviceKey, netuid);
