@@ -1069,3 +1069,18 @@ body[data-theme="light"] #econarea .detail {
 #tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table td:nth-child(5){width:124px!important;text-align:right}
 #tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table th{white-space:normal;line-height:1.25}
 #tz-root .tz-layout > .tz-panel:first-child .tz-scroll > .tz-table td{white-space:nowrap}
+
+/* Subnet achievements / partnerships */
+.tz-realizations-intro{margin:10px 0 14px;padding:13px 14px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--muted);font-size:12px;line-height:1.6}
+.tz-realizations-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tz-realization-card{min-width:0;border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:13px}
+.tz-realization-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tz-realization-card h4{margin:0;font-size:13px;line-height:1.45}
+.tz-realization-status{display:inline-flex;align-items:center;border:1px solid #347a62;border-radius:20px;padding:4px 8px;color:#75dfb5;font-size:9px;font-weight:800;letter-spacing:.3px}
+.tz-realization-status.reported{border-color:#9a7939;color:#f0cc75}
+.tz-realization-card p{margin:9px 0;color:var(--txt);font-size:12px;line-height:1.6}
+.tz-realization-card ul{margin:8px 0 0;padding-left:17px;color:var(--muted);font-size:11px;line-height:1.65}
+.tz-realization-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:11px;padding-top:9px;border-top:1px solid var(--line);font-size:10px;color:var(--muted)}
+.tz-realization-foot a{font-weight:700}
+.tz-realizations-empty{padding:16px;border:1px dashed var(--line);border-radius:11px;color:var(--muted);font-size:12px;line-height:1.6}
+@media(max-width:650px){.tz-realizations-list{grid-template-columns:1fr}}
