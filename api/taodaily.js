@@ -89,10 +89,35 @@ module.exports = async function handler(req, res) {
     }).filter(Boolean);
   };
   const fetchText = async (url, accept) => {
-    const response = await fetch(url, { headers: { accept }, signal: AbortSignal.timeout(10000) });
+    const response = await fetch(url, { headers: { accept }, signal: AbortSignal.timeout(7000) });
     if (!response.ok) throw new Error("Upstream returned " + response.status);
     return response.text();
   };
+
+  const queryValue = (key) => {
+    const value = req.query && req.query[key];
+    if (typeof value === "string") return value;
+    try { return new URL(req.url || "/", "https://taozoom.local").searchParams.get(key) || ""; } catch (_) { return ""; }
+  };
+  const rawNetuid = queryValue("netuid").trim();
+  const netuid = rawNetuid ? Number(rawNetuid) : null;
+  if (rawNetuid && (!Number.isInteger(netuid) || netuid < 1 || netuid > 255)) {
+    return res.status(400).json({ error: "Invalid netuid" });
+  }
+  const subnetName = queryValue("name").replace(/[<>]/g, "").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  const searchTerms = netuid ? [...new Set([
+    "SN" + netuid,
+    "subnet " + netuid,
+    ...(subnetName.length >= 3 ? [subnetName] : [])
+  ])] : [];
+  const searchPromise = searchTerms.length ? Promise.allSettled(searchTerms.map(async (term) => {
+    const url = "https://taodaily.io/wp-json/wp/v2/posts?search=" + encodeURIComponent(term) +
+      "&per_page=50&orderby=date&order=desc&_fields=id,date,link,title,excerpt,content";
+    const json = await fetchText(url, "application/json");
+    const posts = JSON.parse(json);
+    if (!Array.isArray(posts)) throw new Error("Invalid search response");
+    return posts;
+  })) : Promise.resolve([]);
 
   try {
     let items = [], source = "rss";
@@ -101,24 +126,43 @@ module.exports = async function handler(req, res) {
       items = parseXml(xml);
       if (!items.length) throw new Error("Feed XML contains no readable entries");
     } catch (_) {
-      source = "wordpress-api";
-      const json = await fetchText("https://taodaily.io/wp-json/wp/v2/posts?per_page=100&_fields=id,date,link,title,excerpt,content", "application/json");
-      const posts = JSON.parse(json);
-      if (!Array.isArray(posts)) throw new Error("No article list returned");
-      items = posts.map(normalizeItem).filter(Boolean);
-      if (!items.length) throw new Error("No readable TAO Daily posts");
+      source = netuid ? "wordpress-search" : "wordpress-api";
+      if (!netuid) {
+        try {
+          const json = await fetchText("https://taodaily.io/wp-json/wp/v2/posts?per_page=100&_fields=id,date,link,title,excerpt,content", "application/json");
+          const posts = JSON.parse(json);
+          if (Array.isArray(posts)) items = posts.map(normalizeItem).filter(Boolean);
+        } catch (_) { /* Search requests below remain an independent fallback. */ }
+      }
     }
+
+    const searched = await searchPromise;
+    for (const result of searched) {
+      if (result.status !== "fulfilled") continue;
+      for (const post of result.value) {
+        const item = normalizeItem(post);
+        if (!item) continue;
+        if (netuid) item.subnets = [...new Set([...(item.subnets || []), netuid])];
+        items.push(item);
+      }
+    }
+    if (!items.length) throw new Error("No readable publications returned");
+
     const unique = new Map();
     for (const item of items) {
       const key = item.id || item.link;
       if (!unique.has(key)) unique.set(key, item);
+      else if (netuid) {
+        const current = unique.get(key);
+        current.subnets = [...new Set([...(current.subnets || []), ...(item.subnets || [])])];
+      }
     }
     const result = [...unique.values()].sort((a,b) => (Date.parse(b.date)||0) - (Date.parse(a.date)||0)).slice(0,100);
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=3600, stale-if-error=604800");
-    return res.status(200).json({ items: result, fetchedAt: new Date().toISOString(), count: result.length, source });
+    return res.status(200).json({ items: result, fetchedAt: new Date().toISOString(), count: result.length, source, netuid });
   } catch (_) {
     res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
-    return res.status(502).json({ error: "TAO Daily feed temporarily unavailable", items: [], detail: "The subnet dossiers already saved in TaoZoom remain available." });
+    return res.status(502).json({ error: "Subnet publications temporarily unavailable", items: [], detail: "The saved subnet dossiers remain available; retry the live search shortly." });
   }
 };
