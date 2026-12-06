@@ -592,22 +592,58 @@ async function loadTaoswapSubnet(id){
  const social=$('socialarea'),split=$('emissionsplit');
  if(social)social.innerHTML='<div class="bubble-empty">Lecture des liens GitHub, X et site officiel…</div>';
  if(split)split.innerHTML='<div class="bubble-empty">Lecture de la répartition des émissions…</div>';
+ let chain=null;
+ try{chain=await readChainSnapshotData()}catch(error){console.warn('Direct subnet chain snapshot unavailable',error)}
+ const enrich=(source)=>{
+  const data={...(source||{})},dynamic=chain?.dynamic.get(id),emission=chain?.emissions.get(id);
+  if(dynamic){
+   const p=dynamic.payload||{},identity=p.subnet_identity||{};
+   data._chainDynamicInfo={...p,block_number:dynamic.block_number,captured_at:dynamic.captured_at,provider_count:dynamic.provider_count};
+   data.owner_hotkey=p.owner_hotkey||data.owner_hotkey;
+   data.owner_coldkey=p.owner_coldkey||data.owner_coldkey;
+   data.name=identity.subnet_name||p.subnet_name||data.name;
+   data.github_repo=identity.github_repo||data.github_repo;
+   data.subnet_url=identity.subnet_url||data.subnet_url;
+   data.discord=identity.discord||data.discord;
+   data.description=identity.description||data.description;
+   data.logo_url=identity.logo_url||data.logo_url;
+   data.additional=identity.additional||data.additional;
+  }
+  if(emission){
+   const p=emission.payload||{},shares=p.shares_percent||{};
+   data.emission_weights={...(data.emission_weights||{}),burn:shares.burn,recycle:shares.recycle,owner:shares.owner,validator:shares.validator,miner:shares.miner};
+   data._chainEmissionWeights={...shares,unallocated_percent:p.unallocated_percent,reported_total_percent:p.reported_total_percent,provider_count:emission.provider_count,block_number:emission.block_number,block_hash:emission.block_hash};
+   data.as_of_block=emission.block_number;
+  }
+  return data;
+ };
+ const render=(data)=>{
+  taoswapSubnetCache.set(id,data);
+  if(selected!==id)return;
+  subnetSocialLinks(id,data);renderTaoswapEmissionSplit(data);
+ };
  if(taoswapSubnetCache.has(id)){
-  const cached=taoswapSubnetCache.get(id);if(selected===id){subnetSocialLinks(id,cached);renderTaoswapEmissionSplit(cached)}return cached;
+  const cached=enrich(taoswapSubnetCache.get(id));render(cached);return cached;
  }
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  try{
   const response=await fetch('https://api.taoswap.org/v2/subnets/'+encodeURIComponent(id)+'/?omit=conviction,hyperparameters',{headers:{Accept:'application/json'},cache:'no-store',signal:controller.signal});
   if(!response.ok)throw new Error('TaoSwap HTTP '+response.status);
-  const payload=await response.json(),data=payload.data&&typeof payload.data==='object'?payload.data:payload;
-  if(!data||typeof data!=='object')throw new Error('Réponse TaoSwap invalide');
-  taoswapSubnetCache.set(id,data);
-  if(selected!==id)return data;
-  subnetSocialLinks(id,data);renderTaoswapEmissionSplit(data);
-  const x=all.find(s=>s.netuid===id),p=pools.find(p=>normPool(p)===id)||{},r=reserve(p),lp=Number(pick(p,['price_tao','alpha_price_tao','price'])),hc=Number.isFinite(lp)&&x?.price>0?(lp/x.price-1)*100:null,v=volumeData(id),em=emissionFields(emissionData(id));
+  const payload=await response.json(),raw=payload.data&&typeof payload.data==='object'?payload.data:payload;
+  if(!raw||typeof raw!=='object')throw new Error('Réponse TaoSwap invalide');
+  const data=enrich(raw);render(data);
+  const x=all.find(s=>s.netuid===id),p=pools.find(p=>normPool(p)===id)||{},r=reserve(p),lp=Number(pick(p,['price_tao','alpha_price_tao','price'])),hc=Number.isFinite(lp)&&x?.price>0?(lp/x.price-1)*100:null,em=emissionFields(emissionData(id));
   $('flowgrid').innerHTML='<div class="detail"><span class="klabel">Émission TAO</span><strong>'+fmt(em.tao,5)+'</strong></div><div class="detail"><span class="klabel">Part émission réseau</span><strong>'+(em.share===null?'—':fmt(em.share*100,3)+'%')+'</strong></div>'+(em.share===null?'':progressBar(em.share,'Part émission réseau'))+progressBar(firstValue([data],['miner_burn','miner_burn_percent','miner_burn_percentage']),'Miner burn')+progressBar(firstValue([data],['root_proportion','root_emission_proportion','root_percentage']),'Root proportion');
+  return data;
  }catch(error){
-  if(selected===id){subnetSocialLinks(id,{});if(social)social.innerHTML+='<div class="small">Complément TaoSwap indisponible : '+esc(error.message)+'. Les liens issus des métadonnées publiques restent affichés.</div>';if(split)renderTaoswapEmissionSplit({_sourceUnavailable:true})}
+  const chainOnly=enrich({_sourceUnavailable:true});
+  if(chainOnly._chainEmissionWeights||chainOnly._chainDynamicInfo){
+   render(chainOnly);
+   if(selected===id&&social)social.innerHTML+='<div class="small">Les informations complémentaires du fournisseur sont indisponibles ; les données d’identité et d’émissions on-chain restent affichées.</div>';
+   return chainOnly;
+  }
+  if(selected===id){subnetSocialLinks(id,{});if(social)social.innerHTML+='<div class="small">Complément indisponible : '+esc(error.message)+'. Les liens issus des métadonnées publiques restent affichés.</div>';if(split)renderTaoswapEmissionSplit({_sourceUnavailable:true})}
+  return null;
  }finally{clearTimeout(timer)}
 }
 
