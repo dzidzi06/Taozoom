@@ -233,7 +233,7 @@ async function saveSnapshot(supabaseUrl: string, serviceKey: string, row: any) {
 
 async function readLastNetuid(supabaseUrl: string, serviceKey: string) {
   const query = new URLSearchParams({
-    select: "netuid", dataset: "eq.emission_weights", order: "captured_at.desc", limit: "1",
+    select: "netuid,id", dataset: "eq.emission_weights", order: "id.desc", limit: "1",
   });
   const response = await fetch(supabaseUrl + "/rest/v1/taozoom_chain_snapshots?" + query, {
     headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, Accept: "application/json" },
