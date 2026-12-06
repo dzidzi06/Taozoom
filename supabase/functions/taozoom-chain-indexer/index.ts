@@ -124,8 +124,7 @@ class ScaleReader {
   }
 }
 
-function parseDynamicInfo(hex: string) {
-  const r = new ScaleReader(hex);
+function parseDynamicInfoReader(r: ScaleReader) {
   const exists = r.byte();
   if (exists === 0) return null;
   if (exists !== 1) throw new Error("Invalid DynamicInfo option");
@@ -163,7 +162,6 @@ function parseDynamicInfo(hex: string) {
     };
   } else if (hasIdentity !== 0) throw new Error("Invalid subnet identity option");
   const moving_price_q64 = r.fixedHex(16);
-  r.finish();
   return {
     netuid, owner_hotkey, owner_coldkey, subnet_name, token_symbol, tempo,
     last_step, blocks_since_last_step, emission_rao, alpha_in_rao, alpha_out_rao,
@@ -171,6 +169,29 @@ function parseDynamicInfo(hex: string) {
     pending_alpha_emission_rao, pending_root_emission_rao, subnet_volume_rao,
     network_registered_at, subnet_identity, moving_price_q64,
   };
+}
+
+function parseDynamicInfo(hex: string) {
+  const r = new ScaleReader(hex);
+  const value = parseDynamicInfoReader(r);
+  r.finish();
+  return value;
+}
+
+function parseAllDynamicInfo(hex: string) {
+  const r = new ScaleReader(hex);
+  const count = Number(r.compact());
+  if (count < 100 || count > 512) throw new Error("Unexpected dynamic info subnet count: " + count);
+  const rows: any[] = [];
+  for (let i = 0; i < count; i++) {
+    const row = parseDynamicInfoReader(r);
+    if (row) rows.push(row);
+  }
+  r.finish();
+  if (rows.length < 100) throw new Error("Incomplete dynamic info snapshot");
+  const unique = new Set(rows.map((row) => row.netuid));
+  if (unique.size !== rows.length) throw new Error("Duplicate subnet in dynamic info snapshot");
+  return rows.sort((a, b) => a.netuid - b.netuid);
 }
 
 function parseEmissionWeights(hex: string) {
@@ -290,6 +311,17 @@ async function saveSnapshot(supabaseUrl: string, serviceKey: string, row: any) {
   if (!response.ok) throw new Error("Snapshot DB HTTP " + response.status + ": " + (await response.text()).slice(0, 160));
 }
 
+async function saveSnapshots(supabaseUrl: string, serviceKey: string, rows: any[]) {
+  if (!rows.length) return;
+  const response = await fetch(supabaseUrl + "/rest/v1/taozoom_chain_snapshots?on_conflict=dataset,netuid,block_hash", {
+    method: "POST",
+    headers: { apikey: serviceKey, ...JSON_HEADERS, Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify(rows),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) throw new Error("Bulk snapshot DB HTTP " + response.status + ": " + (await response.text()).slice(0, 180));
+}
+
 async function readLastNetuid(supabaseUrl: string, serviceKey: string) {
   const query = new URLSearchParams({
     select: "netuid,id", dataset: "eq.emission_weights", order: "id.desc", limit: "1",
@@ -321,10 +353,9 @@ async function getConsensusPrices(blockHash: string) {
 
 async function collectSubnet(provider: any, netuid: number, blockHash: string) {
   const data = encodeNetuid(netuid);
-  const dynamicHex = await rpc(provider, "state_call", ["SubnetInfoRuntimeApi_get_dynamic_info", data, blockHash]);
   const weightsHex = await rpc(provider, "state_call", ["SubnetInfoRuntimeApi_get_subnet_emission_weights", data, blockHash]);
-  if (typeof dynamicHex !== "string" || typeof weightsHex !== "string") throw new Error("Runtime API returned a non-hex value");
-  return { dynamicHex: dynamicHex.toLowerCase(), weightsHex: weightsHex.toLowerCase() };
+  if (typeof weightsHex !== "string") throw new Error("Runtime API returned a non-hex emission weight value");
+  return { weightsHex: weightsHex.toLowerCase() };
 }
 
 Deno.serve(async (req: Request) => {
@@ -467,7 +498,33 @@ Deno.serve(async (req: Request) => {
       selected = Array.from({ length: Math.min(9, allNetuids.length) }, (_, i) => allNetuids[(start + i) % allNetuids.length]);
     }
 
-    stage = "collect subnet runtime data";
+    if (testMode || new Date().getUTCMinutes() < 15) {
+      stage = "read all on-chain subnet dynamic info";
+      const dynamicResults = await Promise.all(PROVIDERS.map(async (provider) => {
+        try {
+          const hex = String(await rpc(provider, "state_call", ["SubnetInfoRuntimeApi_get_all_dynamic_info", "0x", blockHash])).toLowerCase();
+          return { provider: provider.name, hex, ok: true };
+        } catch (error) {
+          return { provider: provider.name, ok: false, error: String(error).slice(0, 180) };
+        }
+      }));
+      const dynamicWinner = majority(dynamicResults.filter((r: any) => r.ok).map((r: any) => ({ provider: r.provider, value: r.hex, key: r.hex })));
+      if (dynamicWinner && dynamicWinner.providers.length >= 2) {
+        try {
+          const dynamicRows = parseAllDynamicInfo(dynamicWinner.value);
+          const rows = dynamicRows.map((payload) => ({
+            dataset: "dynamic_info", netuid: payload.netuid, block_number: blockNumber, block_hash: blockHash,
+            captured_at: now, providers: dynamicWinner.providers, provider_count: dynamicWinner.providers.length, payload,
+          }));
+          await saveSnapshots(supabaseUrl, serviceKey, rows);
+          saved.push({ dataset: "dynamic_info", rows: rows.length, providers: dynamicWinner.providers });
+        } catch (error) { errors.push("dynamic_info all-subnets decode: " + String(error).slice(0, 180)); }
+      } else errors.push("dynamic_info all-subnets: no 2-of-3 RPC agreement");
+    } else {
+      errors.push("dynamic_info all-subnets cadence: hourly");
+    }
+
+    stage = "collect subnet emission weights";
     const providerRows = await Promise.all(PROVIDERS.map(async (provider) => {
       const rows = new Map<number, any>();
       for (const netuid of selected) {
@@ -480,29 +537,15 @@ Deno.serve(async (req: Request) => {
       }
       return rows;
     }));
-
-    stage = "decode and save subnet data";
+    const weightSnapshots: any[] = [];
     for (const netuid of selected) {
       const subnetRows = providerRows.map((rows) => rows.get(netuid)).filter((row) => row && !row.error);
-      const dynamicWinner = majority(subnetRows.filter((r) => r.dynamicHex).map((r) => ({ provider: r.provider, value: r.dynamicHex, key: r.dynamicHex })));
       const weightsWinner = majority(subnetRows.filter((r) => r.weightsHex).map((r) => ({ provider: r.provider, value: r.weightsHex, key: r.weightsHex })));
-      if (dynamicWinner && dynamicWinner.providers.length >= 2) {
-        try {
-          const payload = parseDynamicInfo(dynamicWinner.value);
-          if (payload && payload.netuid === netuid) {
-            await saveSnapshot(supabaseUrl, serviceKey, {
-              dataset: "dynamic_info", netuid, block_number: blockNumber, block_hash: blockHash,
-              captured_at: now, providers: dynamicWinner.providers, provider_count: dynamicWinner.providers.length, payload,
-            });
-            saved.push({ dataset: "dynamic_info", netuid, providers: dynamicWinner.providers });
-          }
-        } catch (error) { errors.push("dynamic_info SN" + netuid + ": " + String(error).slice(0, 150)); }
-      } else errors.push("dynamic_info SN" + netuid + ": no 2-of-3 RPC agreement");
       if (weightsWinner && weightsWinner.providers.length >= 2) {
         try {
           const payload = parseEmissionWeights(weightsWinner.value);
           if (payload && payload.netuid === netuid) {
-            await saveSnapshot(supabaseUrl, serviceKey, {
+            weightSnapshots.push({
               dataset: "emission_weights", netuid, block_number: blockNumber, block_hash: blockHash,
               captured_at: now, providers: weightsWinner.providers, provider_count: weightsWinner.providers.length, payload,
             });
@@ -511,6 +554,7 @@ Deno.serve(async (req: Request) => {
         } catch (error) { errors.push("emission_weights SN" + netuid + ": " + String(error).slice(0, 150)); }
       } else errors.push("emission_weights SN" + netuid + ": no 2-of-3 RPC agreement");
     }
+    await saveSnapshots(supabaseUrl, serviceKey, weightSnapshots);
 
     stage = "save RPC health";
     await saveSnapshot(supabaseUrl, serviceKey, {
