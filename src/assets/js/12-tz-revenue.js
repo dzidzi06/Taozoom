@@ -178,7 +178,7 @@ function render(){
  setText('tr-gamma-minted',gammaFmt(gm.sum));setText('tr-gamma-spent',gammaFmt(gs.sum));setText('tr-gamma-tao',money(gt.sum));setText('tr-gamma-alpha',ga.sum==null?'—':fmt(ga.sum)+' α');setText('tr-gamma-stake',gammaFmt(gsk.sum));setText('tr-gamma-emission',gammaFmt(gem.sum));
  setText('tz-gamma-coverage','Couverture Gamma : '+gm.count+'/'+gm.total+' subnets complets sur la période. Source : API publique TaoSwap ; cache local 4 h. Les périodes incomplètes ou les requêtes en échec restent indisponibles.');
  setText('tr-onchain',money(owner.sum));setText('tr-buybacks',money(dividends.sum));setText('tr-emission-ratio',money(recycled.sum));setText('tr-company','Non communiqué');
- const ownerAlpha=sumHistory('ownerCutAlpha'),dividendAlpha=sumHistory('ownerDivAlpha');
+ const ownerAlpha=sumHistoryDailyAverage('ownerCutAlpha'),dividendAlpha=sumHistoryDailyAverage('ownerDivAlpha');
  const miner=sumKnown(rows,r=>dailyComponent(r,'miner_incentive'));
  setText('tr-nature-owner',ownerAlpha.sum==null?'—':fmt(ownerAlpha.sum)+' α');
  setText('tr-nature-validator',dividendAlpha.sum==null?'—':fmt(dividendAlpha.sum)+' α');
@@ -193,9 +193,9 @@ function render(){
  setText('tr-flow-registration',money(recycled.sum));
  const coverage=owner.count+'/'+owner.total+' subnets';
  const foot=(id,msg)=>{const el=$(id)?.nextElementSibling;if(el)el.textContent=msg;};
- foot('tr-onchain','Somme des subnets couverts · '+coverage);
- foot('tr-buybacks','Somme des subnets couverts · '+dividends.count+'/'+dividends.total);
- foot('tr-emission-ratio','Somme des subnets couverts · '+recycled.count+'/'+recycled.total);
+ foot('tr-onchain','Moyenne quotidienne cumulée · '+coverage);
+ foot('tr-buybacks','Moyenne quotidienne cumulée · '+dividends.count+'/'+dividends.total+' subnets');
+ foot('tr-emission-ratio','Moyenne quotidienne cumulée · '+recycled.count+'/'+recycled.total+' subnets');
  $('tz-revenue-updated').textContent=rows.length+' subnets · '+label+' · '+directorySource+' · couverture owner cut '+coverage+(historyProviderUnavailable?' · historique source principale indisponible':'');
  const setPrev=(id,text)=>{const el=$(id)?.previousElementSibling;if(el)el.textContent=text;};
  setPrev('tr-nature-owner','Owner cut · moyenne quotidienne sur '+label+' (alpha)');
