@@ -78,6 +78,8 @@ Déjà en place :
 
 Limite : les snapshots centraux ne couvrent pas encore chaque endpoint secondaire, notamment toutes les données Revenue/Gamma, tous les événements owner et chaque endpoint TaoSwap. Le service worker doit d'abord avoir été installé par le navigateur et avoir déjà vu une réponse valide pour pouvoir la réutiliser.
 
+Point de fragilité supplémentaire : la route `/api/economics` répond actuellement HTTP 200 pour SN51, mais son handler relaie encore les réponses d'un ancien déploiement TaoZoom. Elle dépend donc de cet ancien service et n'est pas encore autonome ; cette dépendance doit être supprimée avant de considérer le Plan C comme complet.
+
 ### Plan C — indépendance des fournisseurs
 Partiellement engagé, mais pas terminé :
 - les snapshots centraux et historiques Root/Health sont persistants ;
