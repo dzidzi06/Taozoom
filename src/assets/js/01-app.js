@@ -510,9 +510,10 @@ function emissionDailyTao(neuron,fallbackPrice=null){
 }
 function renderTaoswapEmissionSplit(data){
  const box=$('emissionsplit');if(!box)return;
- const d=data||{},weights=d.emission_weights||{};
+ const d=data||{},weights=d.emission_weights||{},chainWeights=d._chainEmissionWeights||null;
  // TaoSwap renvoie selon les subnets des parts en fraction (0.41) ou en pourcentage (41).
  const fraction=(v)=>{const n=numericValue(v);if(n===null||n<0)return null;const pct=n<=1?n*100:n;return pct<=100.5?Math.min(100,pct):null};
+ const chainPercent=(v)=>{const n=numericValue(v);return n!==null&&n>=0&&n<=100.5?Math.min(100,n):null};
  const neurons=Array.isArray(d.neurons)?d.neurons:[];
  const tokenPrice=numericValue(d.token_price);
  const roleAmount=(role)=>{
@@ -534,18 +535,20 @@ function renderTaoswapEmissionSplit(data){
  const ownerNeuronTao=roleAmount('owner');
  const ownerAlphaDay=numericValue(d.owner_emission_per_day);
  const ownerAlphaTao=ownerAlphaDay!==null&&tokenPrice!==null?ownerAlphaDay*tokenPrice:null;
- let validatorShare=fraction(weights.validator??d.validator_emission);
- let minerShare=fraction(weights.miner??d.miner_emission);
- let ownerShare=fraction(weights.owner??d.owner_emission);
+ let validatorShare=chainWeights?chainPercent(chainWeights.validator):fraction(weights.validator??d.validator_emission);
+ let minerShare=chainWeights?chainPercent(chainWeights.miner):fraction(weights.miner??d.miner_emission);
+ let ownerShare=chainWeights?chainPercent(chainWeights.owner):fraction(weights.owner??d.owner_emission);
  let protocolFallback=false;
  // Si TaoSwap omet une ou plusieurs parts, reconstruire d'abord la part manquante
  // à partir des deux autres. Si les trois champs sont absents, appliquer la
  // répartition protocolaire Bittensor 41/41/18, explicitement signalée.
- if(ownerShare===null)ownerShare=validatorShare!==null&&minerShare!==null&&validatorShare+minerShare<=100.5?Math.max(0,100-validatorShare-minerShare):18;
- if(validatorShare===null&&minerShare!==null&&minerShare+ownerShare<=100.5)validatorShare=Math.max(0,100-minerShare-ownerShare);
- if(minerShare===null&&validatorShare!==null&&validatorShare+ownerShare<=100.5)minerShare=Math.max(0,100-validatorShare-ownerShare);
- if(validatorShare===null&&minerShare===null){validatorShare=(100-ownerShare)/2;minerShare=(100-ownerShare)/2;protocolFallback=true;}
- if(ownerShare===18&&(weights.owner===undefined&&d.owner_emission===undefined))protocolFallback=true;
+ if(!chainWeights){
+  if(ownerShare===null)ownerShare=validatorShare!==null&&minerShare!==null&&validatorShare+minerShare<=100.5?Math.max(0,100-validatorShare-minerShare):18;
+  if(validatorShare===null&&minerShare!==null&&minerShare+ownerShare<=100.5)validatorShare=Math.max(0,100-minerShare-ownerShare);
+  if(minerShare===null&&validatorShare!==null&&validatorShare+ownerShare<=100.5)minerShare=Math.max(0,100-validatorShare-ownerShare);
+  if(validatorShare===null&&minerShare===null){validatorShare=(100-ownerShare)/2;minerShare=(100-ownerShare)/2;protocolFallback=true;}
+  if(ownerShare===18&&(weights.owner===undefined&&d.owner_emission===undefined))protocolFallback=true;
+ }
  // Ne jamais masquer la barre si TaoSwap renvoie des parts presentes mais incoherentes.
  // Dans ce cas, afficher explicitement la repartition protocolaire indicative 41/41/18.
  const reportedTotal=(validatorShare??0)+(minerShare??0)+(ownerShare??0);
@@ -561,26 +564,29 @@ function renderTaoswapEmissionSplit(data){
   {key:'miner',label:'Miners',pct:minerShare,tao:roleAmount('miner'),cls:'miner'},
   {key:'owner',label:'Owner',pct:ownerShare,tao:ownerTaoDay,cls:'owner'}
  ];
+ const chainUnallocated=chainWeights?(chainPercent(chainWeights.unallocated_percent)||0):0;
  const gamma=Array.isArray(d.gamma_emission_shares)?d.gamma_emission_shares:[];
  const gammaEntries=gamma.map((g,i)=>({key:'gamma-'+i,label:'Gamma · SN'+(g.netuid??'?'),pct:fraction(g.share),tao:numericValue(g.tao_per_day),cls:'gamma'}));
- const pctSum=main.reduce((s,e)=>s+(e.pct??0),0),pctComplete=main.every(e=>e.pct!==null),barValid=pctComplete&&pctSum>=99.5&&pctSum<=100.5;
+ const pctSum=main.reduce((s,e)=>s+(e.pct??0),0),pctComplete=main.every(e=>e.pct!==null),barValid=pctComplete&&(chainWeights?Math.abs(pctSum+chainUnallocated-100)<=0.5:pctSum>=99.5&&pctSum<=100.5);
  const fmtTao=v=>v===null?'—':fmt(v,6)+' τ / jour';
  const fmtPct=v=>v===null?'—':fmt(v,2)+' %';
  const segment=e=>'<span class="emission-split-segment '+e.cls+'" style="width:'+Math.max(0,Math.min(100,e.pct||0))+'%" title="'+esc(e.label)+' · '+fmtPct(e.pct)+'"></span>';
- const mainRows=main.map(e=>'<div class="emission-split-row"><span class="emission-split-name"><i class="'+e.cls+'"></i>'+esc(e.label)+'</span><strong>'+fmtPct(e.pct)+'</strong><span class="emission-split-tao">'+fmtTao(e.tao)+'</span></div>').join('');
+ const mainRows=main.map(e=>'<div class="emission-split-row"><span class="emission-split-name"><i class="'+e.cls+'"></i>'+esc(e.label)+'</span><strong>'+fmtPct(e.pct)+'</strong><span class="emission-split-tao">'+fmtTao(e.tao)+'</span></div>').join('')+(chainWeights&&chainUnallocated>0?'<div class="emission-split-row"><span class="emission-split-name"><i class="unallocated"></i>Non attribué</span><strong>'+fmtPct(chainUnallocated)+'</strong><span class="emission-split-tao">—</span></div>':'');
  const gammaSum=gammaEntries.reduce((s,e)=>s+(e.pct??0),0);
  const gammaRows=gammaEntries.map(e=>'<div class="emission-split-row"><span class="emission-split-name"><i class="gamma"></i>'+esc(e.label)+'</span><strong>'+fmtPct(e.pct)+'</strong><span class="emission-split-tao">'+fmtTao(e.tao)+'</span></div>').join('');
  const mainTaoKnown=main.every(e=>e.tao!==null),mainTao=mainTaoKnown?main.reduce((s,e)=>s+e.tao,0):null;
  const gammaTaoKnown=gammaEntries.length>0&&gammaEntries.every(e=>e.tao!==null),gammaTao=gammaTaoKnown?gammaEntries.reduce((s,e)=>s+e.tao,0):null;
  const notes=[];
- if(d._sourceUnavailable)notes.push('La source détaillée TaoSwap ne répond pas pour ce subnet. La barre affiche uniquement la répartition protocolaire indicative 41 % / 41 % / 18 % ; les montants individuels non publiés restent indisponibles.');
+ if(d._sourceUnavailable&&!chainWeights)notes.push('La source détaillée ne répond pas pour ce subnet. La barre affiche uniquement la répartition protocolaire indicative 41 % / 41 % / 18 % ; les montants individuels non publiés restent indisponibles.');
+ if(d._sourceUnavailable&&chainWeights)notes.push('La source complémentaire TaoSwap ne répond pas. La répartition ci-dessus reste lue directement sur la blockchain.');
+ if(chainWeights)notes.push('Parts lues directement dans le runtime Subtensor au bloc '+(chainWeights.block_number??d.as_of_block??'—')+', avec accord de '+(chainWeights.provider_count??2)+' nœuds. La part non attribuée est conservée séparément ; aucun pourcentage n’est artificiellement redistribué.');
  if(!pctComplete)notes.push('Répartition principale incomplète : certaines parts ne sont pas publiées.');
  if(pctComplete&&!barValid)notes.push('Les parts Owner, Validators et Miners ne totalisent pas 100 % ; la barre proportionnelle est masquée.');
  if(!mainTaoKnown)notes.push('Montants TAO/jour partiels : une ou plusieurs récompenses de rôle ne sont pas disponibles.');
  if(ownerAmountEstimated)notes.push('Montant Owner/jour estimé à partir de l’émission quotidienne du subnet et de sa part Owner ; ce n’est pas une récompense individuelle observée.');
  if(protocolFallback)notes.push('Répartition protocolaire indicative affichée (41 % validateurs / 41 % mineurs / 18 % owner), car les parts TaoSwap sont absentes ou incohérentes ; ce graphique ne représente pas une mesure individuelle vérifiée du subnet.');
  if(gammaEntries.length)notes.push('Gamma est présenté séparément : ses parts sont des allocations sur l’émission Alpha et ne sont pas ajoutées une seconde fois à la barre principale.');
- box.innerHTML='<div class="emission-split-top"><div><span class="klabel">Émission quotidienne · répartition principale</span><strong>'+(mainTao===null?'—':fmt(mainTao,6)+' τ / jour')+'</strong></div><span class="tag">Bloc '+esc(d.as_of_block??'—')+'</span></div>'+(barValid?'<div class="emission-split-bar emission-split-bar-large" role="img" aria-label="Répartition des émissions : '+main.map(e=>e.label+' '+fmtPct(e.pct)).join(', ')+'">'+main.map(segment).join('')+'</div>':'<div class="bubble-empty">Graphique principal indisponible : parts incomplètes ou incohérentes.</div>')+'<div class="emission-split-columns"><span>Acteur</span><span>Part des émissions</span><span>Montant quotidien</span></div><div class="emission-split-legend emission-split-legend-large">'+mainRows+'</div>'+(gammaEntries.length?'<div class="emission-gamma-block"><div class="emission-gamma-heading"><strong>Allocations Gamma</strong><span>'+(gammaTao===null?'—':fmt(gammaTao,6)+' τ / jour')+'</span></div>'+(gammaEntries.every(e=>e.pct!==null)&&gammaSum<=100.5?'<div class="emission-split-bar emission-split-bar-large emission-gamma-bar">'+gammaEntries.filter(e=>e.pct>0).map(segment).join('')+'</div>':'<div class="small">Barre Gamma indisponible : parts non publiées ou incohérentes.</div>')+'<div class="emission-split-columns"><span>Allocation</span><span>Part</span><span>Montant quotidien</span></div><div class="emission-split-legend emission-split-legend-large">'+gammaRows+'</div></div>':'<div class="small emission-no-gamma">Aucune allocation Gamma publiée pour ce subnet.</div>')+'<div class="small emission-split-note">'+notes.map(esc).join(' ')+'</div>';
+ box.innerHTML='<div class="emission-split-top"><div><span class="klabel">Émission quotidienne · répartition principale</span><strong>'+(mainTao===null?'—':fmt(mainTao,6)+' τ / jour')+'</strong></div><span class="tag">Bloc '+esc(d.as_of_block??'—')+'</span></div>'+(barValid?'<div class="emission-split-bar emission-split-bar-large" role="img" aria-label="Répartition des émissions : '+main.map(e=>e.label+' '+fmtPct(e.pct)).join(', ')+(chainWeights&&chainUnallocated>0?', non attribué '+fmtPct(chainUnallocated):'')+'">'+main.map(segment).join('')+(chainWeights&&chainUnallocated>0?segment({cls:'unallocated',label:'Non attribué',pct:chainUnallocated}):'')+'</div>':'<div class="bubble-empty">Graphique principal indisponible : parts incomplètes ou incohérentes.</div>')+'<div class="emission-split-columns"><span>Acteur</span><span>Part des émissions</span><span>Montant quotidien</span></div><div class="emission-split-legend emission-split-legend-large">'+mainRows+'</div>'+(gammaEntries.length?'<div class="emission-gamma-block"><div class="emission-gamma-heading"><strong>Allocations Gamma</strong><span>'+(gammaTao===null?'—':fmt(gammaTao,6)+' τ / jour')+'</span></div>'+(gammaEntries.every(e=>e.pct!==null)&&gammaSum<=100.5?'<div class="emission-split-bar emission-split-bar-large emission-gamma-bar">'+gammaEntries.filter(e=>e.pct>0).map(segment).join('')+'</div>':'<div class="small">Barre Gamma indisponible : parts non publiées ou incohérentes.</div>')+'<div class="emission-split-columns"><span>Allocation</span><span>Part</span><span>Montant quotidien</span></div><div class="emission-split-legend emission-split-legend-large">'+gammaRows+'</div></div>':'<div class="small emission-no-gamma">Aucune allocation Gamma publiée pour ce subnet.</div>')+'<div class="small emission-split-note">'+notes.map(esc).join(' ')+'</div>';
 }
 async function loadTaoswapSubnet(id){
  const social=$('socialarea'),split=$('emissionsplit');
