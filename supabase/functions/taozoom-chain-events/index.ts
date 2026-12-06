@@ -1,0 +1,244 @@
+const PROVIDERS = [
+  { name: "opentensor", url: "https://entrypoint-finney.opentensor.ai" },
+  { name: "blockmachine", url: "https://rpc.blockmachine.io" },
+  { name: "onfinality", url: "https://bittensor-finney.api.onfinality.io/public" },
+];
+const MAX_BLOCKS_PER_RUN = 8;
+const RETENTION_HOURS = 24;
+const JSON_HEADERS = { "Content-Type": "application/json" };
+const EVENTS_KEY = "0x" + twox128("System") + twox128("Events");
+const TIMESTAMP_KEY = "0x" + twox128("Timestamp") + twox128("Now");
+
+function xxhash64(input: number[], seed = 0n) {
+  const mask = (1n << 64n) - 1n;
+  const P1 = 11400714785074694791n, P2 = 14029467366897019727n, P3 = 1609587929392839161n;
+  const P4 = 9650029242287828579n, P5 = 2870177450012600261n;
+  const rot = (x: bigint, n: number) => ((x << BigInt(n)) | (x >> BigInt(64 - n))) & mask;
+  const read64 = (i: number) => {
+    let value = 0n;
+    for (let j = 7; j >= 0; j--) value = (value << 8n) | BigInt(input[i + j]);
+    return value;
+  };
+  let i = 0, hash = (seed + P5 + BigInt(input.length)) & mask;
+  while (i + 8 <= input.length) {
+    let lane = (read64(i) * P2) & mask;
+    lane = rot(lane, 31); lane = (lane * P1) & mask;
+    hash ^= lane; hash = (rot(hash, 27) * P1 + P4) & mask; i += 8;
+  }
+  if (i + 4 <= input.length) {
+    const lane = BigInt(input[i]) | (BigInt(input[i + 1]) << 8n) | (BigInt(input[i + 2]) << 16n) | (BigInt(input[i + 3]) << 24n);
+    hash ^= (lane * P1) & mask; hash = (rot(hash, 23) * P2 + P3) & mask; i += 4;
+  }
+  while (i < input.length) { hash ^= (BigInt(input[i]) * P5) & mask; hash = (rot(hash, 11) * P1) & mask; i++; }
+  hash ^= hash >> 33n; hash = (hash * P2) & mask; hash ^= hash >> 29n; hash = (hash * P3) & mask; hash ^= hash >> 32n;
+  return hash & mask;
+}
+function twox128(value: string) {
+  const bytes = Array.from(value).map((char) => char.charCodeAt(0));
+  return [0n, 1n].map((seed) => {
+    const hash = xxhash64(bytes, seed);
+    return Array.from({ length: 8 }, (_, i) => Number((hash >> BigInt(i * 8)) & 255n).toString(16).padStart(2, "0")).join("");
+  }).join("");
+}
+function rpcHexNumber(value: string) {
+  if (typeof value !== "string" || !/^0x[0-9a-f]+$/i.test(value)) throw new Error("Invalid hex integer");
+  return Number.parseInt(value.slice(2), 16);
+}
+async function rpc(provider: any, method: string, params: unknown[] = []) {
+  const response = await fetch(provider.url, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!response.ok) throw new Error(provider.name + " HTTP " + response.status);
+  const body = await response.json();
+  if (body?.error) throw new Error(provider.name + " " + method + ": " + String(body.error.message || body.error.code));
+  return body.result;
+}
+async function rpcBatch(provider: any, requests: any[]) {
+  const response = await fetch(provider.url, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(requests),
+    signal: AbortSignal.timeout(18000),
+  });
+  if (!response.ok) throw new Error(provider.name + " batch HTTP " + response.status);
+  const body = await response.json();
+  if (!Array.isArray(body)) throw new Error(provider.name + " does not support JSON-RPC batches");
+  const byId = new Map(body.map((item: any) => [item.id, item]));
+  return requests.map((request) => {
+    const item: any = byId.get(request.id);
+    if (!item) throw new Error(provider.name + " batch omitted request " + request.id);
+    if (item.error) throw new Error(provider.name + " " + request.method + ": " + String(item.error.message || item.error.code));
+    return item.result;
+  });
+}
+async function validateToken(url: string, serviceKey: string, token: string) {
+  const response = await fetch(url + "/rest/v1/rpc/taozoom_validate_collector_token", {
+    method: "POST",
+    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...JSON_HEADERS },
+    body: JSON.stringify({ candidate: token }),
+    signal: AbortSignal.timeout(7000),
+  });
+  return response.ok && (await response.json()) === true;
+}
+async function readCursor(url: string, serviceKey: string): Promise<number | null> {
+  const query = new URLSearchParams({ select: "block_number", dataset: "eq.chain_events", order: "block_number.desc", limit: "1" });
+  const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + query, {
+    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!response.ok) throw new Error("Cursor read HTTP " + response.status);
+  const rows = await response.json();
+  return Array.isArray(rows) && rows.length ? Number(rows[0].block_number) : null;
+}
+async function saveBlock(url: string, serviceKey: string, row: any) {
+  const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?on_conflict=dataset,netuid,block_hash", {
+    method: "POST",
+    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...JSON_HEADERS, Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify(row),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw new Error("Snapshot write HTTP " + response.status + ": " + (await response.text()).slice(0, 160));
+}
+function majority(values: { provider: string; value: any; key: string }[]) {
+  const groups = new Map<string, { value: any; providers: string[] }>();
+  for (const item of values) {
+    const group = groups.get(item.key) || { value: item.value, providers: [] };
+    group.providers.push(item.provider);
+    groups.set(item.key, group);
+  }
+  return [...groups.values()].sort((a, b) => b.providers.length - a.providers.length)[0] || null;
+}
+function blockDataKey(data: any) {
+  return JSON.stringify({ events: data.events, extrinsics: data.extrinsics, spec_version: data.spec_version, timestamp_hex: data.timestamp_hex });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
+  const started = Date.now();
+  const body = await req.json().catch(() => ({}));
+  const token = typeof body?.token === "string" ? body.token : "";
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const secrets = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+  const serviceKey = secrets.default || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  if (!supabaseUrl || !serviceKey || token.length < 32) return Response.json({ error: "Collector authentication unavailable" }, { status: 503 });
+
+  try {
+    if (!(await validateToken(supabaseUrl, serviceKey, token))) return Response.json({ error: "Unauthorized" }, { status: 401 });
+
+    const headResults = await Promise.all(PROVIDERS.map(async (provider) => {
+      try {
+        const hash = await rpc(provider, "chain_getFinalizedHead");
+        const header = await rpc(provider, "chain_getHeader", [hash]);
+        return { provider, hash: String(hash).toLowerCase(), height: rpcHexNumber(header.number), ok: true };
+      } catch (error) {
+        return { provider, hash: null, height: 0, ok: false, error: String(error).slice(0, 150) };
+      }
+    }));
+    const liveHeads = headResults.filter((item: any) => item.ok);
+    if (liveHeads.length < 2) throw new Error("Fewer than two finalized RPC heads available");
+    const targetHead = Math.min(...liveHeads.map((item: any) => item.height));
+    const cursor = await readCursor(supabaseUrl, serviceKey);
+    const start = cursor === null ? Math.max(1, targetHead - MAX_BLOCKS_PER_RUN + 1) : cursor + 1;
+    const end = Math.min(targetHead, start + MAX_BLOCKS_PER_RUN - 1);
+    if (start > end) {
+      return Response.json({ ok: true, status: "caught_up", finalized_head: targetHead, cursor, blocks_saved: 0, duration_ms: Date.now() - started });
+    }
+
+    const range = Array.from({ length: end - start + 1 }, (_, index) => start + index);
+    const hashResponses = await Promise.all(PROVIDERS.map(async (provider) => {
+      try {
+        const requests = range.map((height, index) => ({ jsonrpc: "2.0", id: index + 1, method: "chain_getBlockHash", params: [height] }));
+        const hashes = await rpcBatch(provider, requests);
+        return { provider, hashes: hashes.map((hash: string) => String(hash).toLowerCase()), ok: true };
+      } catch (error) {
+        return { provider, hashes: [], ok: false, error: String(error).slice(0, 160) };
+      }
+    }));
+
+    const saved: any[] = [];
+    const failures: string[] = [];
+    for (let i = 0; i < range.length; i++) {
+      const height = range[i];
+      const hashConsensus = majority(hashResponses.filter((r: any) => r.ok).map((r: any) => ({
+        provider: r.provider.name, value: r.hashes[i], key: r.hashes[i],
+      })).filter((r: any) => typeof r.key === "string" && /^0x[0-9a-f]{64}$/.test(r.key)));
+      if (!hashConsensus || hashConsensus.providers.length < 2) {
+        failures.push("No 2-of-3 block-hash agreement at " + height);
+        break;
+      }
+      const blockHash = hashConsensus.value;
+      const reads = await Promise.all(PROVIDERS.map(async (provider) => {
+        try {
+          const requests = [
+            { jsonrpc: "2.0", id: 1, method: "state_getStorage", params: [EVENTS_KEY, blockHash] },
+            { jsonrpc: "2.0", id: 2, method: "chain_getBlock", params: [blockHash] },
+            { jsonrpc: "2.0", id: 3, method: "state_getRuntimeVersion", params: [blockHash] },
+            { jsonrpc: "2.0", id: 4, method: "state_getStorage", params: [TIMESTAMP_KEY, blockHash] },
+          ];
+          const [events, block, runtime, timestamp] = await rpcBatch(provider, requests);
+          if (typeof events !== "string" || !block?.block || !Array.isArray(block.block.extrinsics) || !runtime?.specVersion) throw new Error("Incomplete block event payload");
+          const value = {
+            events: events.toLowerCase(),
+            extrinsics: block.block.extrinsics.map((ext: string) => String(ext).toLowerCase()),
+            spec_version: rpcHexNumber(runtime.specVersion),
+            timestamp_hex: typeof timestamp === "string" ? timestamp.toLowerCase() : null,
+          };
+          return { provider: provider.name, value, key: blockDataKey(value), ok: true };
+        } catch (error) {
+          return { provider: provider.name, ok: false, error: String(error).slice(0, 160) };
+        }
+      }));
+      const winner = majority(reads.filter((r: any) => r.ok).map((r: any) => ({ provider: r.provider, value: r.value, key: r.key })));
+      if (!winner || winner.providers.length < 2) {
+        failures.push("No 2-of-3 event-data agreement at block " + height);
+        break;
+      }
+      await saveBlock(supabaseUrl, serviceKey, {
+        dataset: "chain_events",
+        netuid: -1,
+        block_number: height,
+        block_hash: blockHash,
+        captured_at: new Date().toISOString(),
+        providers: winner.providers,
+        provider_count: winner.providers.length,
+        payload: {
+          block_number: height,
+          block_hash: blockHash,
+          spec_version: winner.value.spec_version,
+          timestamp_hex: winner.value.timestamp_hex,
+          events_hex: winner.value.events,
+          extrinsics_hex: winner.value.extrinsics,
+          event_encoding: "SCALE System.Events; decode with metadata for spec_version",
+        },
+      });
+      saved.push(height);
+    }
+
+    const cutoff = new Date(Date.now() - RETENTION_HOURS * 3600_000).toISOString();
+    const cleanup = await fetch(
+      supabaseUrl + "/rest/v1/taozoom_chain_snapshots?dataset=eq.chain_events&captured_at=lt." + encodeURIComponent(cutoff),
+      { method: "DELETE", headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, Prefer: "return=minimal" }, signal: AbortSignal.timeout(8000) },
+    );
+    if (!cleanup.ok) failures.push("Retention cleanup HTTP " + cleanup.status);
+
+    return Response.json({
+      ok: saved.length > 0,
+      status: saved.length === range.length ? "complete" : saved.length ? "partial" : "failed",
+      finalized_head: targetHead,
+      previous_cursor: cursor,
+      first_block: saved[0] ?? null,
+      last_block: saved[saved.length - 1] ?? null,
+      blocks_saved: saved.length,
+      consensus: "2-of-3 finalized block hashes and raw event/extrinsic data",
+      failures,
+      provider_heads: headResults.map((item: any) => ({ provider: item.provider.name, height: item.height, reachable: item.ok })),
+      duration_ms: Date.now() - started,
+    }, { status: saved.length ? 200 : 502 });
+  } catch (error) {
+    console.error("chain-events collector failed", error);
+    return Response.json({ error: "Chain events collection failed", detail: String(error).slice(0, 600), duration_ms: Date.now() - started }, { status: 502 });
+  }
+});
