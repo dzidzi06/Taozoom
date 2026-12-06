@@ -251,6 +251,7 @@ Deno.serve(async (req: Request) => {
           metadataHex = metadataWinner.value;
           metadataProviders = metadataWinner.providers;
           knownMetadataVersions.add(winner.value.spec_version);
+          knownMetadataVersionCache = { value: [...knownMetadataVersions], expiresAt: Date.now() + 60 * 60 * 1000 };
         }
       }
       await saveBlock(supabaseUrl, serviceKey, {
