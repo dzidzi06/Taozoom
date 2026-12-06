@@ -2,27 +2,27 @@ module.exports = async function handler(req, res) {
   if (req.method !== "GET") { res.setHeader("Allow", "GET"); return res.status(405).json({ error: "Method not allowed" }); }
 
   const decode = (value) => String(value || "")
-    .replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/&#(x[0-9a-f]+|[0-9]+);/gi, (_, code) => {
       const n = code[0].toLowerCase() === "x" ? parseInt(code.slice(1), 16) : parseInt(code, 10);
       return Number.isFinite(n) ? String.fromCodePoint(Math.min(n, 0x10ffff)) : _;
     })
     .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"').replace(/&apos;|&#0?39;/g, "'");
-  const clean = (value) => decode(value).replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
-    .replace(/<style[\\s\\S]*?<\\/style>/gi, " ").replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ").replace(/\\s+/g, " ").trim();
+  const clean = (value) => decode(value).replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
   const field = (block, name) => {
-    const safe = name.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&");
+    const safe = name.replace(/[.*+?^|[\]\\]/g, "\\$&");
     const match = block.match(new RegExp("<" + safe + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/" + safe + ">", "i"));
     return match ? decode(match[1]).trim() : "";
   };
   const atomLink = (block) => {
-    const links = [...block.matchAll(/<link\\b([^>]*)\\/?\\s*>/gi)];
+    const links = [...block.matchAll(/<link\b([^>]*)\/?\s*>/gi)];
     for (const match of links) {
       const attrs = match[1];
-      const href = (attrs.match(/\\bhref=["']([^"']+)["']/i) || [])[1];
-      const rel = (attrs.match(/\\brel=["']([^"']+)["']/i) || [])[1] || "alternate";
+      const href = (attrs.match(/\bhref=["']([^"']+)["']/i) || [])[1];
+      const rel = (attrs.match(/\brel=["']([^"']+)["']/i) || [])[1] || "alternate";
       if (href && (rel === "alternate" || !rel)) return decode(href);
     }
     return "";
@@ -31,7 +31,7 @@ module.exports = async function handler(req, res) {
     3:["Teutonic"],4:["Targon"],6:["Numinous"],7:["Allways"],8:["Vanta"],9:["IOTA"],
     11:["TrajectoryRL"],12:["Horde"],13:["Data Universe"],14:["Cacheon"],17:["404GEN"],
     18:["Zeus"],19:["BlockMachine"],20:["Bounty Hunter"],22:["Desearch"],23:["Trishool"],
-    24:["MS Computer","MS Computer"],25:["URnetwork","UR Network"],26:["Perturb"],27:["Komms"],
+    24:["MS Computer"],25:["URnetwork","UR Network"],26:["Perturb"],27:["Komms"],
     28:["SayGM"],33:["ReadyAI"],34:["BitMind"],40:["Ralph"],41:["Almanac"],42:["CADmind"],
     44:["Score","Manako"],48:["Quantum Compute"],49:["Nepher Robotics"],50:["Synth"],
     51:["Lium"],53:["Engy"],55:["NIOME"],58:["Attune","Robotensor"],60:["Bitsec"],
@@ -46,7 +46,7 @@ module.exports = async function handler(req, res) {
   };
   const extractSubnetIds = (text) => {
     const ids = new Set();
-    for (const regex of [/\\b(?:SN|subnet|netuid)\\s*#?\\s*(\\d{1,3})\\b/gi, /\\bSN[-_ ]?(\\d{1,3})\\b/gi]) {
+    for (const regex of [/\b(?:SN|subnet|netuid)\s*#?\s*(\d{1,3})\b/gi, /\bSN[-_ ]?(\d{1,3})\b/gi]) {
       let match;
       while ((match = regex.exec(text))) {
         const id = Number(match[1]);
@@ -55,7 +55,10 @@ module.exports = async function handler(req, res) {
     }
     const normalized = text.toLowerCase();
     for (const [id, terms] of Object.entries(aliases)) {
-      if (terms.some((term) => new RegExp("(^|[^a-z0-9])" + term.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&").toLowerCase() + "([^a-z0-9]|$)", "i").test(normalized))) ids.add(Number(id));
+      if (terms.some((term) => {
+        const escaped = term.replace(/[.*+?^|[\]\\]/g, "\\$&").toLowerCase().replace(/\s+/g, "\\s+");
+        return new RegExp("(^|[^a-z0-9])" + escaped + "([^a-z0-9]|$)", "i").test(normalized);
+      })) ids.add(Number(id));
     }
     return [...ids].sort((a,b) => a-b);
   };
@@ -72,7 +75,7 @@ module.exports = async function handler(req, res) {
     return { id, title, link, date, excerpt, subnets: extractSubnetIds(title + " " + excerpt + " " + link), source: "TAO Daily" };
   };
   const parseXml = (xml) => {
-    const blocks = [...xml.matchAll(/<(item|entry)(?:\\s[^>]*)?>([\\s\\S]*?)<\\/\\1>/gi)];
+    const blocks = [...xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi)];
     return blocks.map((match) => {
       const block = match[2];
       const title = field(block, "title");
