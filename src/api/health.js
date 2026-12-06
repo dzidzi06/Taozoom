@@ -10,8 +10,8 @@ module.exports = async (req, res) => {
       signal: AbortSignal.timeout(9000)
     });
     const body = await upstream.text();
-    res.setHeader("Cache-Control", "s-maxage=30, stale-while-revalidate=90");
+    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400");
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     return res.status(upstream.status).send(body);
-  } catch (error) { return res.status(502).json({ error: "Indicateurs partagÃ©s temporairement indisponibles" }); }
+  } catch (error) { res.setHeader("Cache-Control", "public, s-maxage=5, stale-while-revalidate=30, stale-if-error=86400"); return res.status(503).json({ error: "Indicateurs partagÃ©s temporairement indisponibles", staleFallback: "Une réponse récente peut être conservée par le cache partagé." }); }
 };
