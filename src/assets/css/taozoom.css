@@ -1084,3 +1084,40 @@ body[data-theme="light"] #econarea .detail {
 .tz-realization-foot a{font-weight:700}
 .tz-realizations-empty{padding:16px;border:1px dashed var(--line);border-radius:11px;color:var(--muted);font-size:12px;line-height:1.6}
 @media(max-width:650px){.tz-realizations-list{grid-template-columns:1fr}}
+
+
+/* Subnet detail tabs: keep all five tabs visible without horizontal scrolling. */
+#tz-detail-tabs{
+  display:grid!important;
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  gap:5px!important;
+  width:100%!important;
+  min-width:0!important;
+  overflow:hidden!important;
+  overflow-x:hidden!important;
+  padding:8px 10px!important;
+  box-sizing:border-box!important;
+}
+#tz-detail-tabs button{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  min-width:0!important;
+  width:100%!important;
+  max-width:100%!important;
+  flex:initial!important;
+  padding:9px 4px!important;
+  min-height:40px!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  text-align:center!important;
+  line-height:1.15!important;
+  font-size:clamp(9px,1.05vw,12px)!important;
+}
+@media(max-width:420px){
+  #tz-detail-tabs{gap:3px!important;padding:7px 7px!important}
+  #tz-detail-tabs button{font-size:9px!important;padding:7px 1px!important;min-height:38px!important;letter-spacing:-.15px}
+}
+@media(min-width:421px) and (max-width:700px){
+  #tz-detail-tabs button{font-size:11px!important;padding:8px 3px!important}
+}
