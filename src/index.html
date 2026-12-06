@@ -2,7 +2,7 @@
 \n
 
 
-<meta name="taozoom-subnet-scope" content="netuid-1-131-only"><!-- tz-exclude-netuid-zero-v1 --><link rel="stylesheet" href="/assets/css/taozoom.css?v=20261206-chain-fallback1">
+<meta name="taozoom-subnet-scope" content="netuid-1-131-only"><!-- tz-exclude-netuid-zero-v1 --><link rel="stylesheet" href="/assets/css/taozoom.css?v=20261206-chain-fallback2">
 </head><body><header><div><span class="brand">TAO<b>ZOOM</b></span><span class="subbrand">BITTENSOR MARKET INTELLIGENCE</span></div><div class="header-actions"><div class="status">● LIVE DATA <span id="updated" class="muted"></span></div><button id="tz-theme-toggle" type="button" class="tz-theme-toggle" aria-label="Changer le thème">☀ Mode clair</button></div></header>
 <main class="wrap"><div class="top"><div><div class="eyebrow">NETWORK OVERVIEW / DTAO</div><h1>Subnet Explorer</h1><p>Prix Alpha, flux de marché, émissions et liquidité du réseau Bittensor.</p></div></div>
 <div class="tz-tabs"><button id="tz-overview" class="tz-tab active">Subnet Explorer</button><button id="tz-root-tab" class="tz-tab">◉ Root Basket</button><button id="tz-metrics-tab" class="tz-tab">▥ Metrics</button><button id="tz-revenue-tab" class="tz-tab">▤ Revenue</button></div><div id="tz-overview-view">
@@ -67,11 +67,11 @@
 </div>
 <div id="chainpanel"><div class="notice">Lecture des données on-chain…</div></div>
 <div class="notice">« Miners rémunérés » compte les miners dont l’incentive ou l’émission publiée est strictement positive sur le snapshot ; ce n’est pas une garantie de paiement futur. Les données de conviction sont affichées uniquement si elles sont publiées.</div><div class="chartstats" id="chartstats"><div class="chartstat"><span>Dernier prix</span><strong>—</strong></div><div class="chartstat"><span>Variation période</span><strong>—</strong></div><div class="chartstat"><span>Plus haut / bas</span><strong>—</strong></div><div class="chartstat"><span>Volume cumulé</span><strong>—</strong></div></div><div class="chartwrap"><canvas id="pricechart"></canvas></div><div class="small" id="chartnote">Prix Alpha en TAO · volume échangé en TAO.</div></div></div>
-<script src="/assets/js/01-app.js?v=20261206-chain-fallback1"></script><script  id="taozoom-investor-health-script" src="/assets/js/03-taozoom-investor-health-script.js"></script>
+<script src="/assets/js/01-app.js?v=20261206-chain-fallback2"></script><script  id="taozoom-investor-health-script" src="/assets/js/03-taozoom-investor-health-script.js"></script>
 <script  id="taozoom-owner-flow-chart-script" src="/assets/js/04-taozoom-owner-flow-chart-script.js"></script>
 <script  id="tz-owner-flow-svg-js" src="/assets/js/05-tz-owner-flow-svg-js.js"></script><script  id="tz-subnet-tabs-js" src="/assets/js/06-tz-subnet-tabs-js.js?v=20261205-economics-infos2"></script><script  id="tz-tabs-recovery-js" src="/assets/js/07-tz-tabs-recovery-js.js"></script>
 <script src="/assets/js/08-app.js"></script>
-<script  id="tz-rootbasket-detail-js" src="/assets/js/09-tz-rootbasket-detail-js.js"></script><script id="tz-taoswap-metrics-js" src="/assets/js/10-taoswap-metrics.js"></script><script id="tz-rootbasket-analytics-js" src="/assets/js/11-tz-rootbasket-analytics.js"></script><script id="tz-revenue-js" src="/assets/js/12-tz-revenue.js?v=20261206-daily-amounts2"></script><script src="/assets/js/13-tz-ui-preferences.js?v=20261205-gamma-services1"></script><script>
+<script  id="tz-rootbasket-detail-js" src="/assets/js/09-tz-rootbasket-detail-js.js?v=20261206-chain-rootbasket1"></script><script id="tz-taoswap-metrics-js" src="/assets/js/10-taoswap-metrics.js"></script><script id="tz-rootbasket-analytics-js" src="/assets/js/11-tz-rootbasket-analytics.js?v=20261206-chain-rootbasket1"></script><script id="tz-revenue-js" src="/assets/js/12-tz-revenue.js?v=20261206-daily-amounts2"></script><script src="/assets/js/13-tz-ui-preferences.js?v=20261205-gamma-services1"></script><script>
 /* TaoZoom local resilience: keep successful public API responses for offline/API-outage fallback. */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
