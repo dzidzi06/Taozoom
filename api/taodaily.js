@@ -100,7 +100,7 @@ module.exports = async function handler(req, res) {
     if (!text || /[àâçéèêëîïôùûüÿœæ]/i.test(text)) return text;
     try {
       const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t&q=" + encodeURIComponent(text.slice(0, 3200));
-      const response = await fetch(url, { signal: AbortSignal.timeout(4500) });
+      const response = await fetch(url, { signal: AbortSignal.timeout(2200) });
       if (!response.ok) return "";
       const data = await response.json();
       return Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("").trim() : "";
