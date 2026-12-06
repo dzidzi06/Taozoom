@@ -66,7 +66,12 @@ module.exports = async function handler(req, res) {
   }
   res.setHeader("Cache-Control", "public, s-maxage=600, stale-while-revalidate=3600");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
-  const results = await Promise.allSettled(FEEDS.map(async url => {
+  const feeds = FEEDS.slice();
+  if (netuid !== null) {
+    feeds.push("https://taodaily.io/?s=SN" + netuid + "&feed=rss2");
+    feeds.push("https://taodaily.io/?s=subnet%20" + netuid + "&feed=rss2");
+  }
+  const results = await Promise.allSettled(feeds.map(async url => {
     const response = await fetch(url, {
       headers: { accept: "application/rss+xml, application/atom+xml, application/xml, text/xml" },
       signal: AbortSignal.timeout(9000)
