@@ -6,6 +6,8 @@ const cors = {
   "Access-Control-Allow-Methods": "GET, OPTIONS",
 };
 const JSON_HEADERS = { "Content-Type": "application/json" };
+const ownerResponseCache = new Map<string, { expiresAt: number; body: any }>();
+let runtimeMetadataCache: { value: string; expiresAt: number } | null = null;
 
 function headers(serviceKey: string) {
   return { apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...JSON_HEADERS };
@@ -28,6 +30,7 @@ async function readOwnerSnapshot(baseUrl: string, serviceKey: string, netuid: nu
   return Array.isArray(body) && body.length ? body[0] : null;
 }
 async function readRuntimeMetadata(baseUrl: string, serviceKey: string) {
+  if (runtimeMetadataCache && runtimeMetadataCache.expiresAt > Date.now()) return runtimeMetadataCache.value;
   const q = new URLSearchParams({
     select: "payload",
     dataset: "eq.chain_events",
@@ -37,7 +40,9 @@ async function readRuntimeMetadata(baseUrl: string, serviceKey: string) {
   });
   const { response, body } = await fetchJson(baseUrl + "/rest/v1/taozoom_chain_snapshots?" + q, { headers: headers(serviceKey) });
   if (!response.ok) throw new Error("runtime_metadata_read_" + response.status);
-  return Array.isArray(body) && body.length ? body[0]?.payload?.metadata_hex ?? null : null;
+  const value = Array.isArray(body) && body.length ? body[0]?.payload?.metadata_hex ?? null : null;
+  if (typeof value === "string" && value.startsWith("0x")) runtimeMetadataCache = { value, expiresAt: Date.now() + 60 * 60 * 1000 };
+  return value;
 }
 async function readOwnerCache(baseUrl: string, serviceKey: string, netuid: number) {
   const q = new URLSearchParams({ select: "owner_coldkey,confirmed_at,source", netuid: "eq." + netuid, limit: "1" });
@@ -257,6 +262,14 @@ Deno.serve(async (req: Request) => {
     if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100) {
       return Response.json({ error: "limit must be between 1 and 100" }, { status: 400, headers: cors });
     }
+    const cursor = url.searchParams.get("cursor");
+    const start = url.searchParams.get("start");
+    const end = url.searchParams.get("end");
+    const responseCacheKey = [netuid, requestedLimit, start || "", end || "", cursor || ""].join("|");
+    const cachedResponse = ownerResponseCache.get(responseCacheKey);
+    if (cachedResponse && cachedResponse.expiresAt > Date.now()) {
+      return Response.json(cachedResponse.body, { headers: { ...cors, "Cache-Control": "public, max-age=15, s-maxage=30, stale-while-revalidate=60, stale-if-error=300" } });
+    }
 
     const ownerSnapshot = await readOwnerSnapshot(baseUrl, serviceKey, netuid);
     if (!ownerSnapshot?.payload?.owner_coldkey) {
@@ -288,10 +301,11 @@ Deno.serve(async (req: Request) => {
     const ownerHistory = allOwnerHistory.filter((item: any) => item.source === "Subtensor chain dynamic_info");
     if (!previous || previous.source !== "Subtensor chain dynamic_info") {
       await recordOwnerIdentity(baseUrl, serviceKey, netuid, owner, null, "first_seen");
+      await writeOwnerCache(baseUrl, serviceKey, netuid, owner);
     } else if (previous.owner_coldkey && previous.owner_coldkey !== owner) {
       await recordOwnerIdentity(baseUrl, serviceKey, netuid, owner, previous.owner_coldkey, "owner_changed");
+      await writeOwnerCache(baseUrl, serviceKey, netuid, owner);
     }
-    await writeOwnerCache(baseUrl, serviceKey, netuid, owner);
 
     // Use the canonical TAO Data API V5 history for the selected protocol owner.
     // The local chain indexer is still building its history window; it must not hide
@@ -299,10 +313,7 @@ Deno.serve(async (req: Request) => {
     const tradesUrl = new URL("https://api.tao.com/data/v1/bittensor/subnets/" + netuid + "/trades");
     tradesUrl.searchParams.set("wallet", owner);
     tradesUrl.searchParams.set("limit", String(requestedLimit));
-    const cursor = url.searchParams.get("cursor");
     if (cursor) tradesUrl.searchParams.set("cursor", cursor);
-    const start = url.searchParams.get("start");
-    const end = url.searchParams.get("end");
     if (start) tradesUrl.searchParams.set("start", start);
     if (end) tradesUrl.searchParams.set("end", end);
 
@@ -408,7 +419,7 @@ Deno.serve(async (req: Request) => {
       else counts.other++;
     }
 
-    return Response.json({
+    const responseBody = {
       ok: true, netuid, status: "measured", owner,
       ownerSource: "Subtensor chain runtime · dynamic_info",
       ownerSnapshotBlock: Number(ownerSnapshot.block_number),
@@ -425,7 +436,12 @@ Deno.serve(async (req: Request) => {
       source: activitySource,
       sourceMeta,
       generatedAt: new Date().toISOString(),
-    }, { headers: { ...cors, "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=120" } });
+    };
+    ownerResponseCache.set(responseCacheKey, { expiresAt: Date.now() + 30_000, body: responseBody });
+    if (ownerResponseCache.size > 500) {
+      for (const [key, value] of ownerResponseCache) if (value.expiresAt <= Date.now()) ownerResponseCache.delete(key);
+    }
+    return Response.json(responseBody, { headers: { ...cors, "Cache-Control": "public, max-age=15, s-maxage=30, stale-while-revalidate=60, stale-if-error=300" } });
   } catch (error) {
     console.error("owner chain activity failed", error);
     return Response.json({ error: "Owner events temporarily unavailable", detail: String(error).slice(0, 300) }, { status: 500, headers: cors });
