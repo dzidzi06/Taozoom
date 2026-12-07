@@ -55,8 +55,9 @@ select cron.alter_job(
   schedule := '11,26,41,56 * * * *'
 );
 
--- The three core jobs now start on separate minute phases. This preserves the
--- three-minute subnet rotation while avoiding same-minute worker starts.
+-- The three core jobs use separate minute phases and preserve the three-minute
+-- subnet rotation. Auxiliary jobs are placed on separate minute marks; at most
+-- one auxiliary task overlaps a core task at a scheduled minute.
 -- Health freshness remains 8h fresh / 14h aging.
 
 
