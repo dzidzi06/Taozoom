@@ -657,7 +657,12 @@ async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<strin
       lastError = e;
       const message = String(e);
       const permanentHttp = /^Error: HTTP (?!408|425|500|502|503|504)\d{3}/.test(message);
-      if (permanentHttp || attempt === 2) throw e;
+      // An AbortSignal timeout is a hard latency budget, not an upstream HTTP
+      // response. Retrying it three times can exceed the Edge Function runtime,
+      // abort the collector before its retry/backoff state is persisted, and
+      // make the same expensive bulk request repeat on every cron tick.
+      const timedOut = /TimeoutError|AbortError|signal timed out|timed out/i.test(message);
+      if (permanentHttp || timedOut || attempt === 2) throw e;
     }
     await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
   }
