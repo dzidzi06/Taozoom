@@ -867,14 +867,31 @@ Deno.serve(async (req: Request) => {
 
     // One-time full owner-lock refresh: read every subnet from one Finney block,
     // in batched RPC calls, so old unknown rows do not wait through a 4-hour cursor cycle.
-    if (state.lock_bulk_backfill_v2_done !== true) {
+    const lockBackfillRetryAt = state.lock_bulk_backfill_v2_retry_after_at
+      ? Date.parse(state.lock_bulk_backfill_v2_retry_after_at) : 0;
+    if (state.lock_bulk_backfill_v2_done !== true &&
+        (!Number.isFinite(lockBackfillRetryAt) || Date.now() >= lockBackfillRetryAt)) {
       try {
         const refreshed = await backfillAllOwnerLocks(db, subnets, new Date().toISOString());
         state.lock_bulk_backfill_v2_done = true;
         state.lock_bulk_backfill_v2_at = new Date().toISOString();
         state.lock_bulk_backfill_v2_count = refreshed;
+        state.lock_bulk_backfill_v2_retry_after_at = null;
       } catch (error) {
-        errors.push("Owner lock bulk backfill: " + String(error).slice(0, 180));
+        // Do not repeat a network-wide RPC backfill on every 3-minute collector tick.
+        // Preserve the last verified health rows and retry after a 6-hour cooldown.
+        state.lock_bulk_backfill_v2_retry_after_at = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString();
+        state.lock_bulk_backfill_v2_last_error = String(error).slice(0, 180);
+        errors.push("Owner lock bulk backfill (retry différé 6h): " + String(error).slice(0, 150));
+        try {
+          await db("taozoom_collector_state?on_conflict=key", {
+            method: "POST",
+            headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+            body: JSON.stringify({ key: "subnet_cursor", value: state, updated_at: new Date().toISOString() })
+          });
+        } catch (_) {
+          // The regular end-of-run state write remains the secondary persistence attempt.
+        }
       }
     }
 
