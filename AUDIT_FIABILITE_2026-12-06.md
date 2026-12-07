@@ -427,3 +427,11 @@ Ce contrôle confirme un premier cycle complet du lot de 60 blocs, après le cyc
 - Nouvelle version Chain Decoder v9 déployée et ACTIVE.
 - Le runbook `supabase/operations/cron-schedules.sql` reflète le nouvel horaire.
 - Validation attendue sur les prochains appels; ne pas considérer la correction confirmée tant que plusieurs exécutions v9 n'ont pas réussi sans HTTP 546.
+
+
+### Premier cycle Chain Decoder v9 — 7 décembre 2026, 07:43 UTC
+- Nouvelle version v9, lot de 40 blocs : HTTP 200, 40 blocs décodés, 1 627 événements pertinents, aucune erreur, durée 5,36 s.
+- Chain Events v14 : nouveau lot de 60 blocs complet (9 664 859 à 9 664 918), HTTP 200, consensus 2-of-4, durée 23,73 s.
+- Snapshot Collector v5 : HTTP 200.
+- Les deux pipelines bruts et décodés avancent de nouveau; la cadence du décodeur est maintenant de 40 blocs toutes les 2 minutes, soit 20 blocs/minute.
+- Le premier succès v9 est encourageant, mais il faut confirmer plusieurs exécutions consécutives sans HTTP 546.
