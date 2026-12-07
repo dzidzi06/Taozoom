@@ -332,3 +332,9 @@ Ce changement cible directement les timeouts d'authentification observés. Il ne
 - 1 367 événements pertinents ont été décodés, sans échec, en 5,8 secondes.
 - Cette mesure valide le lot de 60 pour le décodage et accélère le rattrapage de l'historique brut.
 - Chain Events v10 avait encore échoué car les nœuds publics refusaient le lot de 60 hashes. La version v11 découpe maintenant les requêtes de hashes en lots de 12, tout en gardant un lot de traitement de 60 blocs; son prochain cycle doit valider ce correctif.
+
+
+### Second cycle Santé réussi — 7 décembre 2026, 07:23 UTC
+- Le collecteur v104 a répondu HTTP 200 pour le subnet 96 (Verathos) : 7 indicateurs et 7 lignes d'historique, statut `success`.
+- Le cycle Santé précédent (subnet 94) avait également réussi; le subnet 95 avait été partiel uniquement à cause d'un HTTP 404 sur le dépôt GitHub associé, sans erreur PostgreSQL.
+- L'index `taozoom_chain_events_metadata_idx` est utilisé par le planificateur PostgreSQL : 6 scans, 35 lignes lues, 34 récupérées au dernier relevé.
