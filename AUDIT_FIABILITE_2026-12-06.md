@@ -1,5 +1,29 @@
 # Audit de fiabilité TaoZoom — 6 décembre 2026
 
+## État courant — contrôle du 7 décembre 2026 à 07:47 UTC
+
+**Statut actuel : amélioration vérifiée, disponibilité 24 h/24 pas encore certifiée.**
+
+Les dernières versions actives et les cycles observés :
+- Chain Events v14 : trois cycles consécutifs de 60 blocs en HTTP 200, consensus 2-of-4.
+- Chain Decoder v9 : deux cycles de 40 blocs en HTTP 200, sans erreur après réduction du lot et passage à une cadence de 2 minutes.
+- Chain Indexer v17 : dernier appel HTTP 200; prix Alpha (135 subnets), TAO/USD, émissions, Root Basket (133 subnets) et 9 subnets de poids d'émission enregistrés.
+- Collector v105 : rotation en cours; les subnets 97 à 104 ont été collectés avec succès sur les derniers passages.
+- Surface Health v2 : 134 subnets actualisés sans erreur au dernier cycle.
+- Snapshot Collector v5 : dernier appel HTTP 200.
+- Health API v9 et Owner Events v22 : fonctions toujours ACTIVE.
+
+Le quatrième RPC archive public est maintenant intégré à Chain Events et Chain Indexer. La contrainte SQL autorise quatre fournisseurs. Les événements historiques recommencent à être collectés et le décodeur suit à nouveau le flux.
+
+**À confirmer encore :**
+- Le prochain rafraîchissement global de `dynamic_info` est attendu à 08:01 UTC.
+- La rotation complète des 134 subnets Santé prend environ 6 h 42 à la cadence actuelle; elle n'est pas encore terminée depuis la reprise.
+- Les données owner concentration sont conçues pour un rafraîchissement quotidien par subnet.
+- Les cycles doivent rester stables plusieurs heures; un premier lot de réussites ne suffit pas à prouver une disponibilité permanente.
+
+Les limites de capacité PostgreSQL/Supabase et les erreurs historiques de worker restent documentées ci-dessous. Aucun changement payant, redémarrage du projet ou hausse de capacité n'a été effectué.
+
+
 ## Conclusion
 
 **Statut : dégradé — fiabilité 24 h/24 non démontrée.** Le site Vercel et le projet Supabase sont déclarés actifs, mais des erreurs de base de données, des délais d'attente et des échecs de tâches planifiées affectent plusieurs fonctions. L'audit ne permet pas de garantir une disponibilité continue.
