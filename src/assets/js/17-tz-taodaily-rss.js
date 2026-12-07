@@ -66,9 +66,9 @@ const render = async () => {
       list.innerHTML = '<div class="tz-realizations-empty">Aucune publication n’a été retrouvée pour SN' + id + ' dans les recherches automatiques actuelles. Cela ne signifie pas que le subnet est inactif. <a href="https://taodaily.io/?s=SN' + id + '" target="_blank" rel="noopener noreferrer">Lancer une recherche complémentaire ↗</a></div>';
     } else {
       list.innerHTML = items.slice(0,12).map(item =>
-        '<article class="tz-realization-card"><div class="tz-realization-head"><h4>' + esc(item.titleFr || item.title) + '</h4><span class="tz-realization-status reported">Publication détectée</span></div><div class="small">' + esc(formatDate(item.date)) + '</div>' +
+        '<article class="tz-realization-card"><div class="tz-realization-head"><h4>' + esc(item.titleFr || "Traduction française momentanément indisponible") + '</h4><span class="tz-realization-status reported">Publication détectée</span></div><div class="small">' + esc(formatDate(item.date)) + '</div>' +
         (item.relevance ? '<div class="tz-relevance-badge ' + esc(item.relevance.level) + '" title="' + esc(item.relevance.reason) + '"><i></i>' + esc(item.relevance.label) + '</div>' : '') +
-        (item.translationStatus === "original" ? '<p class="tz-translation-note">Titre original — traduction momentanément indisponible</p>' : '') +
+        (item.translationStatus === "original" ? '<p class="tz-translation-note">La traduction du titre est temporairement indisponible ; la publication d’origine reste accessible.</p>' : '') +
         '<p class="tz-realization-summary">Publication repérée pour ce subnet. Le titre est traduit en français ; consultez la publication pour contrôler les résultats, le périmètre et les éventuelles preuves commerciales.</p>' +
         '<div class="tz-realization-foot"><span>Veille éditoriale</span><a href="' + esc(item.link) + '" target="_blank" rel="noopener noreferrer">Lire la publication ↗</a></div></article>'
       ).join("");
