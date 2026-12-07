@@ -3,7 +3,7 @@ const PROVIDERS = [
   { name: "blockmachine", url: "https://rpc.blockmachine.io" },
   { name: "onfinality", url: "https://bittensor-finney.api.onfinality.io/public" },
 ];
-const MAX_BLOCKS_PER_RUN = 60; // Catch up safely while the archive providers backfill pruned state.
+const MAX_BLOCKS_PER_RUN = 12; // Catch up safely while the archive providers backfill pruned state.
 const RETENTION_HOURS = 24;
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const EVENTS_KEY = "0x" + twox128("System") + twox128("Events");
