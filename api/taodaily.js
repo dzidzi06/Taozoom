@@ -111,7 +111,7 @@ module.exports = async function handler(req, res) {
     } catch (_) { /* Try the independent fallback below. */ }
     // Secondary free service, used only when the primary service fails.
     try {
-      const fallbackUrl = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(title.slice(0, 450)) + "&langpair=autodetect|fr";
+      const fallbackUrl = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(title.slice(0, 450)) + "&langpair=en|fr";
       const fallbackResponse = await fetch(fallbackUrl, { signal: AbortSignal.timeout(5000) });
       if (fallbackResponse.ok) {
         const fallbackData = await fallbackResponse.json();
