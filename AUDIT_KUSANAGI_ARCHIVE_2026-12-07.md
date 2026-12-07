@@ -73,3 +73,36 @@ La disponibilité 24 h/24 n'est pas certifiée à ce stade. Le nouveau fournisse
 ## Statut de l'indexeur v18
 
 La version 18 est ACTIVE et son code embarque le cinquième fournisseur. Les tests ponctuels des endpoints Alpha prices, dynamic info et Root Basket ont réussi contre Kusanagi. La première exécution planifiée de l'indexeur après déploiement reste à vérifier ; ne pas la déclarer réussie avant son résultat HTTP.
+
+
+## Validation supplémentaire — deux exécutions Chain Events v16 et indexeur v18
+
+### Deuxième lot Chain Events v16 — 11:22 UTC
+- HTTP 200, statut `complete`, 60/60 blocs, 11,129 secondes.
+- Curseur : 9 669 288 → 9 669 348.
+- Tête finalisée : 9 669 860 ; cinq fournisseurs joignables.
+- Kusanagi présent dans les fournisseurs gagnants sur les 60/60 blocs.
+- Aucun bloc du lot en `single-archive-fallback`.
+- Nombre de fournisseurs concordants par bloc : de 3 à 4.
+
+Les deux lots v16 successifs totalisent donc 120 blocs complets ; Kusanagi a participé aux 120 blocs et aucun n'a nécessité de fallback à une seule archive.
+
+### Test réel Chain Indexer v18 — 11:22 UTC
+Déclenchement manuel à partir de la commande du cron existant, sans modifier la planification :
+- HTTP 200, aucune erreur, durée 25,669 secondes.
+- Bloc : 9 669 857.
+- 13 groupes de données sauvegardés.
+- 135 prix Alpha avec les cinq fournisseurs concordants.
+- Prix TAO/USD et émission de bloc avec les cinq fournisseurs.
+- Root Basket : 191 validateurs, 133 subnets, 7 792 positions Alpha ; quorum de quatre fournisseurs (Opentensor, Blockmachine, Opentensor Archive, Kusanagi).
+- Les neuf subnets sélectionnés pour les poids d'émission ont été traités ; les cinq fournisseurs figurent dans les résultats.
+- Tableau `errors` vide.
+
+### Fraîcheur à 11:23 UTC
+- API : 134/134 frais sur 8 heures.
+- Burn : 134/134 frais sur 8 heures.
+- Six indicateurs tournants : 84/134 frais sur 8 heures et 90/134 sur 14 heures.
+- Owner : 4/133 frais sur 8 heures, fréquence quotidienne prévue.
+- Root Basket history : dernière capture toujours 08:01 UTC ; capture de 12:01 UTC pas encore due.
+
+Conclusion intermédiaire : les versions Chain Events v16 et Chain Indexer v18 ont chacune réussi un appel réel avec le cinquième fournisseur. Deux lots consécutifs de 60 blocs ont été traités sans source d'archive unique. Il reste à observer les exécutions planifiées suivantes, la capture Root Basket history et la fin du cycle de santé des subnets avant de conclure sur la stabilité prolongée.
