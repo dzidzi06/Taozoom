@@ -243,3 +243,23 @@ Les journaux Supabase consultés entre 05:49 et 05:54 UTC contiennent encore :
 Le watchdog est bien actif dans `cron.job` avec une fréquence de 10 minutes. Il a clôturé les exécutions anciennes bloquées, mais n'a pas réparé les timeouts des nouveaux runs.
 
 **Conclusion opérationnelle mise à jour :** le code corrigé est en production et les garde-fous supplémentaires sont actifs, mais le service de collecte Supabase reste dégradé même après le déploiement et les index. La cause dépasse les seules requêtes frontend : les fonctions de collecte et de chaîne échouent encore. Sans accès aux réglages de capacité/maintenance du projet Supabase, aucune correction logicielle ne permet de garantir la disponibilité 24 h/24. Ne pas clôturer l'incident.
+
+
+## Diagnostic et correctif complémentaire — 7 décembre 2026
+
+### Cause affinée
+- Les journaux détaillés Edge montrent des exceptions `TimeoutError: Signal timed out` dans Chain Events et Chain Decoder. Les appels Supabase REST internes utilisent des délais d'attente de 12 secondes; ce sont des requêtes vers PostgreSQL, et non le délai d'attente pg_net configuré par cron (les appels cron concernés ont un budget de 120 secondes).
+- Les journaux PostgreSQL confirment des requêtes PostgREST annulées avec SQLSTATE `57014`, notamment la validation du jeton collecteur et la mise à jour des lignes d'exécution. Des démarrages de workers pg_cron échouent également.
+- `pg_stat_statements` montre notamment des lectures chain-events/metadata et des opérations d'écriture du suivi collecteur avec des temps moyens élevés. La contention et les dépassements de délai PostgreSQL restent donc la cause principale observée; l'hypothèse d'un timeout pg_net à 12 secondes est écartée.
+- Les recommandations Supabase consultées rappellent de limiter la concurrence cron (pas plus de 8 tâches simultanées recommandées). Le projet ne dispose que de 6 processus workers maximum, avec des démarrages de tâches qui échouent sous charge.
+
+### Correctif code déployé
+- `supabase/functions/taozoom-collector/index.ts` : les erreurs de délai d'attente réseau (`TimeoutError`, `AbortError`) ne sont plus rejouées trois fois dans `fetchJson`. Les erreurs HTTP transitoires conservent leur politique de retry. Cela évite de consommer tout le temps d'exécution sur une requête déjà expirée et permet au collecteur de passer au reste du traitement et d'enregistrer son état de reprise.
+- Version Supabase `taozoom-collector` v103 active. Le fichier helper `owner-lock-health.ts` a été inclus dans le déploiement.
+- Analyse statistique relancée sur `taozoom_collector_runs` et `taozoom_health_current`.
+
+### Limites du correctif
+- Les tentatives d'ajout d'un index partiel pour les métadonnées de chain-events et d'un index partiel watchdog ont été annulées par le délai SQL; aucun de ces deux index n'a été créé.
+- Une vérification ultérieure a encore relevé des HTTP 502 de Chain Events autour de 07:02 UTC sur la version v8. Ces erreurs concernent le worker chain-events et doivent faire l'objet d'un correctif séparé; elles ne sont pas corrigées par le changement du collecteur v103.
+- Une requête de diagnostic SQL a de nouveau expiré, ce qui confirme que l'accès PostgreSQL demeure intermittent.
+- Ne pas déclarer l'incident résolu avant validation de plusieurs cycles post-v103 et reprise stable des tâches chain-events/decoder.
