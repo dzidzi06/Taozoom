@@ -180,7 +180,7 @@ Deno.serve(async (req: Request) => {
     // lagging provider must not freeze the historical cursor for the whole network.
     const sortedFinalizedHeads = liveHeads.map((item: any) => item.height).sort((a: number, b: number) => b - a);
     const targetHead = sortedFinalizedHeads[1];
-    const providerFinalizedHeads = new Map(headResults.filter((item: any) => item.ok).map((item: any) => [item.provider.name, item.height]));
+    const providerFinalizedHeads = new Map<string, number>(headResults.filter((item: any) => item.ok).map((item: any): [string, number] => [item.provider.name, item.height]));
     const cursor = await readCursor(supabaseUrl, serviceKey);
     const knownMetadataVersions = await readKnownMetadataVersions(supabaseUrl, serviceKey);
     const start = cursor === null ? Math.max(1, targetHead - MAX_BLOCKS_PER_RUN + 1) : cursor + 1;
