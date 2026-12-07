@@ -338,3 +338,17 @@ Ce changement cible directement les timeouts d'authentification observés. Il ne
 - Le collecteur v104 a répondu HTTP 200 pour le subnet 96 (Verathos) : 7 indicateurs et 7 lignes d'historique, statut `success`.
 - Le cycle Santé précédent (subnet 94) avait également réussi; le subnet 95 avait été partiel uniquement à cause d'un HTTP 404 sur le dépôt GitHub associé, sans erreur PostgreSQL.
 - L'index `taozoom_chain_events_metadata_idx` est utilisé par le planificateur PostgreSQL : 6 scans, 35 lignes lues, 34 récupérées au dernier relevé.
+
+
+### Optimisations supplémentaires — 7 décembre 2026, 07:25 UTC
+- `taozoom-chain-events` v12 déployée : lot maximum réduit de 60 à 12 blocs par exécution, afin de raccourcir les appels RPC et limiter les délais d'exécution.
+- `taozoom-collector` v105 déployée : le backfill global des verrous owner, lorsqu'il échoue, n'est plus retenté à chaque passage du collecteur. Un délai de reprise de 6 heures est enregistré dans `taozoom_collector_state`; les derniers états owner vérifiés sont conservés. Une réussite ultérieure marque le backfill terminé.
+- Déploiements Supabase confirmés ACTIVE pour ces deux nouvelles versions.
+- Les sources correspondantes sont sauvegardées dans la branche `health-candidate`.
+
+### Planification constatée à 07:25 UTC
+- Health collector : toutes les 3 minutes.
+- Chain Events : toutes les 3 minutes, décalé par rapport au collecteur.
+- Chain Decoder : toutes les 3 minutes, décalé par rapport aux deux autres.
+- Watchdog : quatre exécutions par heure, espacées de 15 minutes.
+Les journaux examinés jusqu'à 07:05 UTC contiennent encore des HTTP 500/502, mais ils précèdent le déploiement v105/v12. Il est donc nécessaire de contrôler les exécutions qui suivent 07:25 UTC avant de conclure sur l'efficacité des changements.
