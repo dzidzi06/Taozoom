@@ -14,7 +14,7 @@ select cron.alter_job(
 
 select cron.alter_job(
   job_id := (select jobid from cron.job where jobname = 'taozoom-chain-decoder'),
-  schedule := '1-58/3 * * * *'
+  schedule := '1-59/2 * * * *'
 );
 
 select cron.alter_job(
