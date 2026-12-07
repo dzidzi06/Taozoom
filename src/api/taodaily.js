@@ -122,7 +122,7 @@ module.exports = async function handler(req, res) {
     return "";
   };
   const enrichFrenchTitles = async (items) => {
-    const queue = items.slice(0, 12);
+    const queue = items;
     let cursor = 0;
     await Promise.all(Array.from({length: 4}, async () => {
       while (cursor < queue.length) {
@@ -132,10 +132,6 @@ module.exports = async function handler(req, res) {
         item.translationStatus = translated ? "fr" : "original";
       }
     }));
-    for (const item of items.slice(12)) {
-      item.titleFr = item.title;
-      item.translationStatus = "original";
-    }
   };
   const classifyRelevance = (item) => {
     const text = (item.title + " " + item.excerpt).toLowerCase();
@@ -227,7 +223,11 @@ module.exports = async function handler(req, res) {
         current.subnets = [...new Set([...(current.subnets || []), ...(item.subnets || [])])];
       }
     }
-    const result = [...unique.values()].sort((a,b) => (Date.parse(b.date)||0) - (Date.parse(a.date)||0)).slice(0,100);
+    // Filtrer par subnet avant traduction : les 12 publications affichées doivent toutes être traduites.
+    const result = [...unique.values()]
+      .filter(item => !netuid || (item.subnets || []).includes(netuid))
+      .sort((a,b) => (Date.parse(b.date)||0) - (Date.parse(a.date)||0))
+      .slice(0,12);
     await enrichFrenchTitles(result);
     for (const item of result) item.relevance = classifyRelevance(item);
     res.setHeader("Content-Type", "application/json; charset=utf-8");
