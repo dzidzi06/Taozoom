@@ -70,3 +70,12 @@ Code modifié dans `src/assets/js/01-app.js`. Syntaxe JavaScript vérifiée avec
 - État Vercel : `READY`, branche `health-candidate`.
 - L'API de déploiement confirme que l'alias `taozoom.vercel.app` est attaché à ce déploiement.
 - La promotion explicite via l'API Vercel a renvoyé 404 « Project not found » ; l'alias est néanmoins listé sur le déploiement READY. L'ouverture visuelle du domaine via l'outil de navigation n'a pas abouti, donc le rendu écran n'a pas pu être contrôlé.
+
+
+## Notation des réalisations — 7 décembre 2026
+
+La notation des bulles de l'onglet Réalisations a été recalibrée. Le vert indique un jalon déjà livré ou un résultat effectivement obtenu : benchmark publié avec résultat, modèle/produit disponible, déploiement présenté, activité commerciale mesurée, usage constaté, flux Gamma observé, ou lancement mainnet avec défi actif. Le jaune reste réservé aux partenariats annoncés, pipelines commerciaux, pilotes annoncés, programmes ouverts et promesses non encore livrées. Le rouge signale une information de faible pertinence éditoriale ; il ne signifie pas que le subnet est mauvais.
+
+Exemples attendus : REAX SN92 (REAX 1.4 et 1.3, modèles publiés et classements obtenus) en vert ; Lium (facturations GPU rapportées et crédits Gamma consommés) en vert ; Engy (volume d'inférence mesuré) en vert ; Axonry et Zils (résultats de benchmarks rapportés) en vert ; RedTeam (banques encore dans le pipeline) en jaune ; OpenRoboto (accord de collecte annoncé) en jaune. Les limites méthodologiques et la distinction annonce / réalisation restent dans les textes.
+
+Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodaily.js`, `src/assets/css/taozoom.css`, cache-busting des scripts dans `src/index.html`. Syntaxe JavaScript vérifiée avant commit.
