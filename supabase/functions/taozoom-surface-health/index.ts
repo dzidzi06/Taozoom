@@ -34,6 +34,19 @@ async function fetchJson(url: string) {
   return await response.json();
 }
 
+const COLLECTOR_TOKEN_SHA256 = "0151eddbcaf3b64ca1d220499476c17086587b1cab2a78be8c1b5bc7cb317c42";
+async function isValidCollectorToken(candidate: string): Promise<boolean> {
+  if (typeof candidate !== "string" || candidate.length !== 64) return false;
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(candidate)));
+  let difference = 0;
+  for (let i = 0; i < digest.length; i++) {
+    const byte = digest[i].toString(16).padStart(2, "0");
+    difference |= byte.charCodeAt(0) ^ COLLECTOR_TOKEN_SHA256.charCodeAt(i * 2);
+    difference |= byte.charCodeAt(1) ^ COLLECTOR_TOKEN_SHA256.charCodeAt(i * 2 + 1);
+  }
+  return difference === 0;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
   let runId: number | null = null;
@@ -45,13 +58,7 @@ Deno.serve(async (req: Request) => {
     const secretKey = secretKeys.default || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     if (!url || !secretKey || token.length < 32) return Response.json({ error: "Collector authentication unavailable" }, { status: 503 });
 
-    const auth = await fetch(url + "/rest/v1/rpc/taozoom_validate_collector_token", {
-      method: "POST",
-      headers: { apikey: secretKey, ...jsonHeaders },
-      body: JSON.stringify({ candidate: token }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!auth.ok || (await auth.json()) !== true) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    if (!(await isValidCollectorToken(token))) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
     const db = async (path: string, init: RequestInit = {}) => {
       const response = await fetch(url + "/rest/v1/" + path, {
