@@ -86,3 +86,15 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Les déploiements Vercel intermédiaires des commits de logique et de style ont été créés en état `READY`.
 - La tentative de déploiement final de l'ensemble a été refusée par Vercel : HTTP 402 `api-deployments-free-per-day`, quota gratuit de 100 déploiements atteint, nouvelle tentative possible après 24 h.
 - Le dernier script de notation (commit `b63f48f7fdca002d8f28c1e5365019f4126c9a1d`) est donc sauvegardé sur GitHub mais son inclusion dans le site public n'est pas encore confirmée. Ne pas annoncer la correction comme visible en production avant un nouveau déploiement.
+
+
+## Localisation française du tableau de bord — 7 décembre 2026, 21:xx CET
+
+- Traduction des libellés principaux de navigation : Explorateur, Panier Root, Indicateurs, Revenus ; titres et en-têtes principaux francisés.
+- Traduction des onglets de détail subnet : Vue d’ensemble, Graphique, Informations, Transactions, Réalisations.
+- Traduction des libellés visibles concernant le propriétaire, les mineurs, les validateurs, les mises en jeu, les retraits, les rachats et les indicateurs de santé.
+- Dans « Réalisations », le serveur filtre maintenant les publications du subnet avant de traduire les 12 titres présentés. Cela évite de laisser en anglais des titres spécifiques à un subnet parce qu’ils se trouvaient au-delà des 12 premiers résultats du flux global.
+- Si un service de traduction est momentanément indisponible, l’interface affiche un message explicatif en français plutôt qu’un titre anglais brut.
+- Les identifiants HTML utilisés par les scripts ont été vérifiés après les changements de libellés ; les scripts concernés passent la vérification de syntaxe JavaScript.
+- Fichiers modifiés : `src/index.html`, scripts `01`, `03` à `07`, `10`, `12`, `14`, `17`, et les deux copies de l’API Tao Daily.
+- Déploiement public : non confirmé. La dernière tentative de déploiement complet de l’interface avait été bloquée par la limite quotidienne gratuite Vercel ; l’API Vercel renvoie actuellement « projet introuvable » avec l’identifiant de projet connu. Les modifications sont sauvegardées sur la branche `health-candidate`, mais elles ne doivent pas être considérées comme visibles sur le site tant qu’un déploiement READY et l’alias public n’ont pas été vérifiés.
