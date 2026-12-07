@@ -310,3 +310,10 @@ Versions déployées et actives :
 - `taozoom-surface-health` v2
 
 Ce changement cible directement les timeouts d'authentification observés. Il ne garantit pas encore que les lectures/écritures de données suivantes aboutiront : les premiers cycles planifiés après ces versions doivent encore être contrôlés.
+
+
+### Résultat du correctif d'index — 7 décembre 2026
+- L'index partiel `taozoom_chain_events_metadata_idx` a finalement été créé avec un délai SQL de construction adapté, après l'échec de la tentative précédente.
+- Vérification par `EXPLAIN` : la requête de recherche des versions metadata utilise maintenant `Index Scan using taozoom_chain_events_metadata_idx`, au lieu de parcourir les snapshots `chain_events`.
+- Le premier cycle Decoder v7 après validation locale du jeton a répondu HTTP 200 : 12 blocs décodés, 305 événements pertinents, durée environ 5,0 secondes.
+- Le premier appel Chain Events après validation locale a échoué avant la création de cet index; son prochain cycle doit confirmer l'amélioration de la lecture metadata.
