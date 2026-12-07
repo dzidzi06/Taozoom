@@ -4,22 +4,22 @@
 
 select cron.alter_job(
   job_id := (select jobid from cron.job where jobname = 'taozoom-health-collector'),
-  schedule := '*/3 * * * *'
+  schedule := '2-59/3 * * * *'
 );
 
 select cron.alter_job(
   job_id := (select jobid from cron.job where jobname = 'taozoom-chain-events'),
-  schedule := '0-58/2 * * * *'
+  schedule := '0-57/3 * * * *'
 );
 
 select cron.alter_job(
   job_id := (select jobid from cron.job where jobname = 'taozoom-chain-decoder'),
-  schedule := '1-59/2 * * * *'
+  schedule := '1-58/3 * * * *'
 );
 
 select cron.alter_job(
   job_id := (select jobid from cron.job where jobname = 'taozoom-market-cache-warmup'),
-  schedule := '1-59/10 * * * *',
+  schedule := '12,27,42,57 * * * *',
   command := $cmd$
     select net.http_get(
       url := 'https://taozoom.vercel.app/api/data?path=%2Fsubnets%2Flatest',
@@ -42,36 +42,27 @@ select cron.alter_job(
 
 select cron.alter_job(
   job_id := (select jobid from cron.job where jobname = 'taozoom-surface-health'),
-  schedule := '4,19,34,49 * * * *'
+  schedule := '9,24,39,54 * * * *'
 );
 
 select cron.alter_job(
   job_id := (select jobid from cron.job where jobname = 'taozoom-market-snapshots'),
-  schedule := '7,22,37,52 * * * *'
+  schedule := '10,25,40,55 * * * *'
 );
 
 select cron.alter_job(
   job_id := (select jobid from cron.job where jobname = 'taozoom-chain-indexer'),
-  schedule := '10,25,40,55 * * * *'
+  schedule := '11,26,41,56 * * * *'
 );
 
--- The collector processes one subnet per run. At three-minute cadence the
--- full 134-subnet rotation is about 6h42m; health freshness is therefore
--- set to 8h fresh / 14h aging to match the actual rotation with a safety margin.
+-- The three core jobs now start on separate minute phases. This preserves the
+-- three-minute subnet rotation while avoiding same-minute worker starts.
+-- Health freshness remains 8h fresh / 14h aging.
 
 
 -- Watchdog: close collector runs that were left in "running" after a worker timeout.
--- Scheduled every 10 minutes; it does not retry or overwrite successful runs.
-select cron.schedule(
-  'taozoom-collector-run-watchdog',
-  '*/10 * * * *',
-  $$
-  update public.taozoom_collector_runs
-     set status = 'failed',
-         finished_at = now(),
-         errors = coalesce(errors, '[]'::jsonb) ||
-           jsonb_build_array('Watchdog: run exceeded 20 minutes without completion.')
-   where status = 'running'
-     and started_at < now() - interval '20 minutes';
-  $$
+-- Staggered watchdog; it does not retry or overwrite successful runs.
+select cron.alter_job(
+  job_id := (select jobid from cron.job where jobname = 'taozoom-collector-run-watchdog'),
+  schedule := '13,28,43,58 * * * *'
 );
