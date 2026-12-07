@@ -19,7 +19,7 @@ select cron.alter_job(
 
 select cron.alter_job(
   job_id := (select jobid from cron.job where jobname = 'taozoom-market-cache-warmup'),
-  schedule := '12,27,42,57 * * * *',
+  schedule := '18,33,48,3 * * * *',
   command := $cmd$
     select net.http_get(
       url := 'https://taozoom.vercel.app/api/data?path=%2Fsubnets%2Flatest',
@@ -47,12 +47,12 @@ select cron.alter_job(
 
 select cron.alter_job(
   job_id := (select jobid from cron.job where jobname = 'taozoom-market-snapshots'),
-  schedule := '10,25,40,55 * * * *'
+  schedule := '12,27,42,57 * * * *'
 );
 
 select cron.alter_job(
   job_id := (select jobid from cron.job where jobname = 'taozoom-chain-indexer'),
-  schedule := '11,26,41,56 * * * *'
+  schedule := '15,30,45,0 * * * *'
 );
 
 -- The three core jobs use separate minute phases and preserve the three-minute
@@ -62,10 +62,10 @@ select cron.alter_job(
 
 
 -- Watchdog: close collector runs that were left in "running" after a worker timeout.
--- Staggered watchdog; it does not retry or overwrite successful runs.
+-- Watchdog; it does not retry or overwrite successful runs.
 select cron.alter_job(
   job_id := (select jobid from cron.job where jobname = 'taozoom-collector-run-watchdog'),
-  schedule := '13,28,43,58 * * * *'
+  schedule := '21,36,51,6 * * * *'
 );
 
 
@@ -79,3 +79,7 @@ CREATE INDEX IF NOT EXISTS taozoom_chain_events_metadata_idx
   WHERE dataset = 'chain_events'
     AND (payload->>'metadata_hex') IS NOT NULL;
 COMMIT;
+
+
+-- Auxiliary jobs are spaced three minutes apart rather than firing in a tight
+-- five-minute cluster. Core health/chain tasks keep their independent phases.
