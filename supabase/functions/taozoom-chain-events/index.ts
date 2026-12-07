@@ -3,6 +3,7 @@ const PROVIDERS = [
   { name: "blockmachine", url: "https://rpc.blockmachine.io" },
   { name: "onfinality", url: "https://bittensor-finney.api.onfinality.io/public" },
   { name: "opentensor-archive", url: "https://archive.chain.opentensor.ai" },
+  { name: "kusanagi-archive", url: "https://archive.kusanagi.ventures" },
 ];
 const MAX_BLOCKS_PER_RUN = 60; // Archive RPC restores historical reads; drain backlog faster than new blocks arrive.
 const RETENTION_HOURS = 24;
@@ -216,7 +217,7 @@ Deno.serve(async (req: Request) => {
         provider: r.provider.name, value: r.hashes.get(height), key: r.hashes.get(height),
       })).filter((r: any) => typeof r.key === "string" && /^0x[0-9a-f]{64}$/.test(r.key)));
       if (!hashConsensus || hashConsensus.providers.length < 2) {
-        failures.push("No 2-of-4 finalized block-hash agreement at " + height + ": " + JSON.stringify(hashResponses.map((r: any) => ({ provider: r.provider.name, finalized_head: providerFinalizedHeads.get(r.provider.name) ?? null, ok: r.ok, hash: r.hashes?.get(height) ?? null, error: r.error || null }))));
+        failures.push("No 2-of-5 finalized block-hash agreement at " + height + ": " + JSON.stringify(hashResponses.map((r: any) => ({ provider: r.provider.name, finalized_head: providerFinalizedHeads.get(r.provider.name) ?? null, ok: r.ok, hash: r.hashes?.get(height) ?? null, error: r.error || null }))));
         break;
       }
       const blockHash = hashConsensus.value;
@@ -242,21 +243,21 @@ Deno.serve(async (req: Request) => {
         }
       }));
       let winner = majority(reads.filter((r: any) => r.ok).map((r: any) => ({ provider: r.provider, value: r.value, key: r.key })));
-      let eventDataConfidence = "2-of-4";
+      let eventDataConfidence = "2-of-5";
       if (!winner || winner.providers.length < 2) {
         const successfulReads = reads.filter((r: any) => r.ok);
         const prunedReads = reads.filter((r: any) => !r.ok && /UnknownBlock|State already discarded|pruned|HTTP 429/i.test(String(r.error || "")));
-        // Preserve 2-of-4 block-hash consensus. For historical state only, allow
+        // Preserve 2-of-5 block-hash consensus. For historical state only, allow
         // one explicit archive source when the other providers are pruned/rate-limited.
         if (successfulReads.length === 1 &&
-            ["onfinality", "opentensor-archive"].includes(successfulReads[0].provider) &&
+            ["onfinality", "opentensor-archive", "kusanagi-archive"].includes(successfulReads[0].provider) &&
             prunedReads.length >= 2) {
           winner = { value: successfulReads[0].value, providers: [successfulReads[0].provider] };
           eventDataConfidence = "single-archive-fallback";
         }
       }
       if (!winner || (winner.providers.length < 2 && eventDataConfidence !== "single-archive-fallback")) {
-        failures.push("No 2-of-4 event-data agreement at block " + height + ": " + JSON.stringify(reads.map((r: any) => ({
+        failures.push("No 2-of-5 event-data agreement at block " + height + ": " + JSON.stringify(reads.map((r: any) => ({
           provider: r.provider, ok: r.ok, error: r.error || null,
           events_chars: r.value?.events?.length ?? null,
           extrinsics_count: r.value?.extrinsics?.length ?? null,
@@ -284,11 +285,11 @@ Deno.serve(async (req: Request) => {
         if (metadataWinner && metadataWinner.providers.length >= 2) {
           metadataHex = metadataWinner.value;
           metadataProviders = metadataWinner.providers;
-          metadataConfidence = "2-of-4";
+          metadataConfidence = "2-of-5";
         } else {
           const prunedMetadataReads = metadataReads.filter((r: any) => !r.ok && /UnknownBlock|State already discarded|pruned|HTTP 429/i.test(String(r.error || "")));
           if (metadataCandidates.length === 1 &&
-              ["onfinality", "opentensor-archive"].includes(metadataCandidates[0].provider) &&
+              ["onfinality", "opentensor-archive", "kusanagi-archive"].includes(metadataCandidates[0].provider) &&
               prunedMetadataReads.length >= 2) {
             metadataHex = metadataCandidates[0].value;
             metadataProviders = [metadataCandidates[0].provider];
@@ -338,12 +339,12 @@ Deno.serve(async (req: Request) => {
       ok: saved.length > 0,
       status: saved.length === range.length ? "complete" : saved.length ? "partial" : "failed",
       finalized_head: targetHead,
-      finalized_head_quorum: "2-of-4 (second-highest reachable finalized head)",
+      finalized_head_quorum: "2-of-5 (second-highest reachable finalized head)",
       previous_cursor: cursor,
       first_block: saved[0] ?? null,
       last_block: saved[saved.length - 1] ?? null,
       blocks_saved: saved.length,
-      consensus: "2-of-4 finalized block hashes and raw event/extrinsic data",
+      consensus: "2-of-5 finalized block hashes and raw event/extrinsic data",
       failures,
       provider_heads: headResults.map((item: any) => ({ provider: item.provider.name, height: item.height, reachable: item.ok })),
       duration_ms: Date.now() - started,
