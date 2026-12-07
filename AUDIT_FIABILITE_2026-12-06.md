@@ -474,3 +474,15 @@ Ce contrôle confirme un premier cycle complet du lot de 60 blocs, après le cyc
 - Chain Indexer v17 : HTTP 200; capture de 135 prix Alpha, prix TAO/USD frais, émission de bloc, Root Basket (191 validateurs, 133 subnets, 7 793 positions Alpha) et 9 nouveaux subnets pour les poids d'émission.
 - Collecteur Santé v105 : subnet 104 enregistré avec 7 indicateurs, HTTP 200.
 - Aucun nouveau HTTP 546 observé sur les deux premières exécutions v9.
+
+
+### Synthèse des journaux — 7 décembre 2026, 07:48 UTC
+Fenêtre contrôlée : 07:30–07:48 UTC.
+- Chain Events : 5 appels HTTP 200, durée moyenne 19,6 s, maximum 45,2 s.
+- Chain Decoder : 5 appels HTTP 200 et 2 HTTP 546. Les deux 546 appartiennent à v8 avant le passage à v9; les deux premières exécutions v9 observées ont réussi.
+- Chain Indexer : 2 appels HTTP 200 et 1 HTTP 502. Le 502 correspond à la première exécution v17 avant correction de la contrainte SQL; les deux exécutions suivantes ont réussi après migration.
+- Collector : 5 appels HTTP 200, durée moyenne 4,36 s.
+- Snapshot Collector : 1 appel HTTP 200.
+- Surface Health : 1 appel HTTP 200, 134 subnets actualisés.
+
+Cette fenêtre montre une reprise opérationnelle nette, mais la disponibilité 24/7 reste non certifiée tant que la rotation Santé complète et le snapshot global `dynamic_info` n'ont pas été validés, et que les cycles continuent sans nouvelles erreurs de ressources.
