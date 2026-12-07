@@ -46,3 +46,20 @@ L'infrastructure de collecte de chaîne fonctionne de manière régulière sur l
 - Le collecteur de subnets a avancé de SN64 à SN65 à 12:32 UTC : HTTP 200, 7 enregistrements et 7 lignes d'historique sauvegardés.
 - Les six indicateurs tournants sont passés de 106/134 à 107/134 frais sur 8 heures. Le rattrapage progresse, mais reste incomplet.
 - Root Basket history n'a pas encore généré de nouvelle capture : la précédente date de 12:02:21 UTC et le délai de quatre heures moins quinze minutes n'est pas encore atteint. Ce n'est pas un échec à ce stade.
+
+
+## Correction de la notation Santé — 7 décembre 2026
+
+À la demande de l'utilisateur, les couleurs des indicateurs de la page principale ont été revues pour éviter que des informations mesurées et utiles restent artificiellement jaunes.
+
+- GitHub : vert si le dépôt officiel est identifié et comporte au moins un commit sur 30 jours ; rouge si le dépôt est confirmé mais sans commit sur la période.
+- X : vert si un compte ou une publication officielle est attribuable ; une absence confirmée reste rouge.
+- API : vert si au moins une interface fonctionne et qu'aucune interface vérifiée n'est en échec ; état partiel/dégradé reste jaune.
+- Burn : vert si la couverture des cinq champs économiques est complète et qu'un burn ou achat owner est mesuré ; l'absence de buyback reste explicitement visible dans le détail et n'est pas assimilée à un buyback positif.
+- Lock : vert si l'auto-lock est actif ou si au moins 50 % de l'Alpha du hotkey owner est verrouillée ; rouge si moins de 10 % ou si le verrouillage est décroissant ; intermédiaire reste jaune.
+- Mineurs : vert à partir de 20 coldkeys avec incentive positif ; jaune entre 1 et 19 ; rouge à zéro.
+- Owner : vert lorsque l'identité owner et sa part de supply sont mesurées ; le pourcentage de concentration reste affiché dans le détail et ne signifie pas que cette concentration est souhaitable.
+- Les données périmées ou non vérifiées restent bleues/neutres ; la fraîcheur est séparée de la couleur du signal.
+- Les indicateurs d'économie owner conservent leurs alertes rouges lorsqu'une émission supplémentaire attribuée à des UID owner est détectée. Aucune alerte défavorable confirmée n'est convertie en vert.
+
+Code modifié dans `src/assets/js/01-app.js`. Syntaxe JavaScript vérifiée avec succès après les deux commits : `f3fdc20bee319f0c792ca7f46630a3f714d86c06` et `1ee5db5230aed0f5a6de1ae95b64ab38d32907af`. Ce changement est frontend : le déploiement Vercel et le rendu public doivent être contrôlés séparément avant de déclarer la correction visible sur le site.
