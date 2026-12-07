@@ -175,7 +175,12 @@ Deno.serve(async (req: Request) => {
     }));
     const liveHeads = headResults.filter((item: any) => item.ok);
     if (liveHeads.length < 2) throw new Error("Fewer than two finalized RPC heads available");
-    const targetHead = Math.min(...liveHeads.map((item: any) => item.height));
+    // Use the second-highest finalized head: at least two independent RPCs
+    // must have finalized a block before it becomes the indexing target. A single
+    // lagging provider must not freeze the historical cursor for the whole network.
+    const sortedFinalizedHeads = liveHeads.map((item: any) => item.height).sort((a: number, b: number) => b - a);
+    const targetHead = sortedFinalizedHeads[1];
+    const providerFinalizedHeads = new Map(headResults.filter((item: any) => item.ok).map((item: any) => [item.provider.name, item.height]));
     const cursor = await readCursor(supabaseUrl, serviceKey);
     const knownMetadataVersions = await readKnownMetadataVersions(supabaseUrl, serviceKey);
     const start = cursor === null ? Math.max(1, targetHead - MAX_BLOCKS_PER_RUN + 1) : cursor + 1;
@@ -187,18 +192,19 @@ Deno.serve(async (req: Request) => {
     const range = Array.from({ length: end - start + 1 }, (_, index) => start + index);
     const hashResponses = await Promise.all(PROVIDERS.map(async (provider) => {
       try {
-        const allHashes: string[] = [];
-        // Keep provider JSON-RPC batches small; some public nodes reject large
-        // batches even when they can serve the individual historical blocks.
-        for (let offset = 0; offset < range.length; offset += 12) {
-          const chunk = range.slice(offset, offset + 12);
+        const eligibleHeights = range.filter((height) => (providerFinalizedHeads.get(provider.name) ?? 0) >= height);
+        const hashesByHeight = new Map<number, string>();
+        // Do not let a provider vote on a block above its own finalized head.
+        // Keep JSON-RPC batches small for public nodes.
+        for (let offset = 0; offset < eligibleHeights.length; offset += 12) {
+          const chunk = eligibleHeights.slice(offset, offset + 12);
           const requests = chunk.map((height, index) => ({ jsonrpc: "2.0", id: index + 1, method: "chain_getBlockHash", params: [height] }));
           const hashes = await rpcBatch(provider, requests);
-          allHashes.push(...hashes.map((hash: string) => String(hash).toLowerCase()));
+          chunk.forEach((height, index) => hashesByHeight.set(height, String(hashes[index]).toLowerCase()));
         }
-        return { provider, hashes: allHashes, ok: true };
+        return { provider, hashes: hashesByHeight, ok: true };
       } catch (error) {
-        return { provider, hashes: [], ok: false, error: String(error).slice(0, 160) };
+        return { provider, hashes: new Map<number, string>(), ok: false, error: String(error).slice(0, 160) };
       }
     }));
 
@@ -206,11 +212,11 @@ Deno.serve(async (req: Request) => {
     const failures: string[] = [];
     for (let i = 0; i < range.length; i++) {
       const height = range[i];
-      const hashConsensus = majority(hashResponses.filter((r: any) => r.ok).map((r: any) => ({
-        provider: r.provider.name, value: r.hashes[i], key: r.hashes[i],
+      const hashConsensus = majority(hashResponses.filter((r: any) => r.ok && r.hashes.has(height)).map((r: any) => ({
+        provider: r.provider.name, value: r.hashes.get(height), key: r.hashes.get(height),
       })).filter((r: any) => typeof r.key === "string" && /^0x[0-9a-f]{64}$/.test(r.key)));
       if (!hashConsensus || hashConsensus.providers.length < 2) {
-        failures.push("No 2-of-4 block-hash agreement at " + height + ": " + JSON.stringify(hashResponses.map((r: any) => ({ provider: r.provider.name, ok: r.ok, hash: r.hashes?.[i] ?? null, error: r.error || null }))));
+        failures.push("No 2-of-4 finalized block-hash agreement at " + height + ": " + JSON.stringify(hashResponses.map((r: any) => ({ provider: r.provider.name, finalized_head: providerFinalizedHeads.get(r.provider.name) ?? null, ok: r.ok, hash: r.hashes?.get(height) ?? null, error: r.error || null }))));
         break;
       }
       const blockHash = hashConsensus.value;
@@ -285,7 +291,7 @@ Deno.serve(async (req: Request) => {
               ["onfinality", "opentensor-archive"].includes(metadataCandidates[0].provider) &&
               prunedMetadataReads.length >= 2) {
             metadataHex = metadataCandidates[0].value;
-            metadataProviders = ["onfinality"];
+            metadataProviders = [metadataCandidates[0].provider];
             metadataConfidence = "single-archive-fallback";
           }
         }
@@ -332,6 +338,7 @@ Deno.serve(async (req: Request) => {
       ok: saved.length > 0,
       status: saved.length === range.length ? "complete" : saved.length ? "partial" : "failed",
       finalized_head: targetHead,
+      finalized_head_quorum: "2-of-4 (second-highest reachable finalized head)",
       previous_cursor: cursor,
       first_block: saved[0] ?? null,
       last_block: saved[saved.length - 1] ?? null,
