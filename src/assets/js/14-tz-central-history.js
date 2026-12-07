@@ -22,10 +22,10 @@ function aggregate(row,dataset){
  }
  if(dataset==='subnet_emissions'){
   const rows=embedded(p,'subnet_emissions');
-  if(one!==null){const item=rows.find(x=>Number(x.netuid)===one),name=subnets.find(x=>x.netuid===one)?.name||('SN'+one);return [{label:'Émission / jour · SN'+one+' '+name,value:n(item?.emissions_per_day_tao),color:palette.gold},{label:'Part owner / jour',value:n(item?.owner_emissions_per_day_tao),color:palette.red}]}
+  if(one!==null){const item=rows.find(x=>Number(x.netuid)===one),name=subnets.find(x=>x.netuid===one)?.name||('SN'+one);return [{label:'Émission / jour · SN'+one+' '+name,value:n(item?.emissions_per_day_tao),color:palette.gold},{label:'Part du propriétaire / jour',value:n(item?.owner_emissions_per_day_tao),color:palette.red}]}
   let total=0,owner=0,valid=false;
   for(const item of rows){if(Number(item.netuid)===0)continue;const e=n(item.emissions_per_day_tao),o=n(item.owner_emissions_per_day_tao);if(e!==null){total+=e;valid=true}if(o!==null)owner+=o}
-  return [{label:'Émissions réseau / jour',value:valid?total:null,color:palette.gold},{label:'Part owners / jour',value:valid?owner:null,color:palette.red}];
+  return [{label:'Émissions réseau / jour',value:valid?total:null,color:palette.gold},{label:'Part des propriétaires / jour',value:valid?owner:null,color:palette.red}];
  }
  return [];
 }
