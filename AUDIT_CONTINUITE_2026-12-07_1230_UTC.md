@@ -63,3 +63,10 @@ L'infrastructure de collecte de chaîne fonctionne de manière régulière sur l
 - Les indicateurs d'économie owner conservent leurs alertes rouges lorsqu'une émission supplémentaire attribuée à des UID owner est détectée. Aucune alerte défavorable confirmée n'est convertie en vert.
 
 Code modifié dans `src/assets/js/01-app.js`. Syntaxe JavaScript vérifiée avec succès après les deux commits : `f3fdc20bee319f0c792ca7f46630a3f714d86c06` et `1ee5db5230aed0f5a6de1ae95b64ab38d32907af`. Ce changement est frontend : le déploiement Vercel et le rendu public doivent être contrôlés séparément avant de déclarer la correction visible sur le site.
+
+
+### Vérification Vercel de la correction Santé
+- Déploiement frontend créé depuis le commit `1ee5db5230aed0f5a6de1ae95b64ab38d32907af` : `dpl_3qhTBnpANtyFGBtAYsuaRq5K3J4u`.
+- État Vercel : `READY`, branche `health-candidate`.
+- L'API de déploiement confirme que l'alias `taozoom.vercel.app` est attaché à ce déploiement.
+- La promotion explicite via l'API Vercel a renvoyé 404 « Project not found » ; l'alias est néanmoins listé sur le déploiement READY. L'ouverture visuelle du domaine via l'outil de navigation n'a pas abouti, donc le rendu écran n'a pas pu être contrôlé.
