@@ -49,3 +49,27 @@ Contrôle DB à 11:19:08 UTC :
 5. Achever le cycle de fraîcheur des six indicateurs tournants sur les 134 subnets.
 
 La disponibilité 24 h/24 n'est pas certifiée à ce stade. Le nouveau fournisseur a réussi les tests ponctuels historiques et runtime, mais les cycles planifiés des versions 16 et 18 doivent encore être observés.
+
+
+## Première exécution réelle de Chain Events v16 — 11:21 UTC
+
+- Exécution planifiée : HTTP 200, statut `complete`, 60/60 blocs enregistrés en 13,673 secondes.
+- Curseur : de 9 669 228 à 9 669 288.
+- Tête finalisée de quorum : 9 669 852.
+- Les cinq fournisseurs ont répondu avec une tête joignable : Opentensor, Blockmachine, OnFinality, Opentensor Archive et Kusanagi Archive.
+- Le résultat annonce explicitement `2-of-5`.
+- Analyse des 60 blocs écrits : Kusanagi apparaît dans les 60 groupes de fournisseurs gagnants ; 30 blocs ont 4 fournisseurs concordants, 27 blocs en ont 3, et 3 blocs en ont 2. Aucun des 60 blocs n'a utilisé le fallback à source unique.
+- Le curseur continue d'avancer ; l'intégration ne s'est donc pas contentée de réussir un test isolé, elle a traité un lot de production planifié.
+
+## Fraîcheur des données après ce cycle — 11:21 UTC
+
+- API : 134/134 subnets frais sur 8 heures.
+- Burn : 134/134 frais sur 8 heures.
+- Les six indicateurs en rotation : 83/134 frais sur 8 heures et 90/134 sur 14 heures.
+- Owner : 4/133 frais sur 8 heures ; ce signal est rafraîchi quotidiennement et reste suivi séparément.
+- Root Basket courant : capture 11:16 UTC.
+- Root Basket history : dernière capture 08:01 UTC ; capture de 12:01 UTC encore à venir.
+
+## Statut de l'indexeur v18
+
+La version 18 est ACTIVE et son code embarque le cinquième fournisseur. Les tests ponctuels des endpoints Alpha prices, dynamic info et Root Basket ont réussi contre Kusanagi. La première exécution planifiée de l'indexeur après déploiement reste à vérifier ; ne pas la déclarer réussie avant son résultat HTTP.
