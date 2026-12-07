@@ -52,7 +52,7 @@ const render = async () => {
     section = document.createElement("section");
     section.className = "tz-realizations-source-search";
     section.dataset.tzRssSubnet = String(id);
-    section.innerHTML = '<div class="tz-realizations-intro"><strong>Actualités du subnet · SN' + id + '</strong><br>Recherche automatique par numéro et nom du projet. Seuls les titres sont traduits en français lorsque possible. Les résumés restent dans leur langue d’origine.</div><div class="tz-realizations-list" data-tz-rss-items><div class="tz-realizations-empty">Recherche des publications…</div></div><div class="tz-realizations-foot"><a href="https://taodaily.io/?s=SN' + id + '" target="_blank" rel="noopener noreferrer">Élargir la recherche ↗</a></div>';
+    section.innerHTML = '<div class="tz-realizations-intro"><strong>Actualités du subnet · SN' + id + '</strong><br>Recherche automatique par numéro et nom du projet. Les titres sont traduits en français. Chaque fiche présente le statut de l’information et son intérêt potentiel ; la publication d’origine reste accessible pour vérifier les détails.</div><div class="tz-realizations-list" data-tz-rss-items><div class="tz-realizations-empty">Recherche des publications…</div></div><div class="tz-realizations-foot"><a href="https://taodaily.io/?s=SN' + id + '" target="_blank" rel="noopener noreferrer">Élargir la recherche ↗</a></div>';
     host.appendChild(section);
   }
   const list = section.querySelector("[data-tz-rss-items]");
@@ -69,7 +69,7 @@ const render = async () => {
         '<article class="tz-realization-card"><div class="tz-realization-head"><h4>' + esc(item.titleFr || item.title) + '</h4><span class="tz-realization-status reported">Publication détectée</span></div><div class="small">' + esc(formatDate(item.date)) + '</div>' +
         (item.relevance ? '<div class="tz-relevance-badge ' + esc(item.relevance.level) + '" title="' + esc(item.relevance.reason) + '"><i></i>' + esc(item.relevance.label) + '</div>' : '') +
         (item.translationStatus === "original" ? '<p class="tz-translation-note">Titre original — traduction momentanément indisponible</p>' : '') +
-        (item.excerpt ? '<p>' + esc(item.excerpt) + '</p>' : '') +
+        '<p class="tz-realization-summary">Publication repérée pour ce subnet. Le titre est traduit en français ; consultez la publication pour contrôler les résultats, le périmètre et les éventuelles preuves commerciales.</p>' +
         '<div class="tz-realization-foot"><span>Veille éditoriale</span><a href="' + esc(item.link) + '" target="_blank" rel="noopener noreferrer">Lire la publication ↗</a></div></article>'
       ).join("");
     }
