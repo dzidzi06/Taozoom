@@ -105,3 +105,9 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Alias public toujours rattaché à `dpl_77LyrgJy84WAFB2Paw4kH8Q5Zika` (READY, commit `242953d82744acdfd6428ee24998606b33e02662`).
 - Tentative explicite de déploiement de la tête de branche : HTTP 402, délai de réessai 86 400 secondes. La dernière version complète des traductions n’est donc pas encore en production.
 - Le nom de projet `taozoom` permet d’accéder aux déploiements Vercel ; l’identifiant de projet passé comme nom est refusé. L’alias a été confirmé en omettant le filtre projectId.
+
+
+### Vérification du classement des couleurs déjà publié
+- Le déploiement auquel pointe `taozoom.vercel.app` est `dpl_77LyrgJy84WAFB2Paw4kH8Q5Zika`, état `READY`, commit `242953d82744acdfd6428ee24998606b33e02662`.
+- Lecture des fichiers au commit déployé : `src/assets/js/18-tz-realizations-relevance.js` contient bien le classement des réalisations concrètes ; `src/assets/css/taozoom.css` contient le style vert `.tz-realization-status.achieved`. Le filtre des publications par subnet avant traduction et le repli français de l’interface Réalisations sont également présents dans les fichiers de ce déploiement.
+- Le classement vert est donc inclus dans la version publique. Les derniers ajustements de langue dans les indicateurs Santé, les panneaux Revenus et certains libellés de détail sont postérieurs à ce commit et attendent le prochain déploiement.
