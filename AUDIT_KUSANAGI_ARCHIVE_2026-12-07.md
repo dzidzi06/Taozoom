@@ -106,3 +106,28 @@ Déclenchement manuel à partir de la commande du cron existant, sans modifier l
 - Root Basket history : dernière capture toujours 08:01 UTC ; capture de 12:01 UTC pas encore due.
 
 Conclusion intermédiaire : les versions Chain Events v16 et Chain Indexer v18 ont chacune réussi un appel réel avec le cinquième fournisseur. Deux lots consécutifs de 60 blocs ont été traités sans source d'archive unique. Il reste à observer les exécutions planifiées suivantes, la capture Root Basket history et la fin du cycle de santé des subnets avant de conclure sur la stabilité prolongée.
+
+
+## Suivi complémentaire — 12:05 UTC
+
+### Exécutions planifiées observées
+- Chain Events v16 : appel 12:00:09 UTC, HTTP 200, 16 blocs sauvegardés, quorum finalisé 2-of-5, aucun échec ; les cinq RPC étaient joignables.
+- Chain Decoder v9 : appel 12:01:04 UTC, HTTP 200.
+- Chain Indexer v18 : appel 12:01:29 UTC, HTTP 200, durée 29,337 s ; prix Alpha (135 lignes), prix TAO/USD, émission de bloc, Root Basket (191 validateurs, 133 subnets, 7 778 positions Alpha), informations dynamiques (135 lignes) et poids d'émission traités ; erreurs vides.
+- TaoZoom Collector v105 : appel 12:02:05 UTC, HTTP 200, durée 4,891 s ; cycle subnet 55 terminé, 7 enregistrements et 7 lignes d'historique sauvegardés.
+- Chain Events / Decoder ont également réussi leurs appels suivants autour de 12:03–12:05 UTC. Les lots décodés ont chacun traité 40 blocs sans échec déclaré.
+
+### Incident santé et reprise
+- Un appel du collecteur santé avait renvoyé HTTP 502 autour de 11:54 UTC.
+- Le cycle de 11:59 UTC a ensuite renvoyé HTTP 200.
+- À 12:05 UTC, les six indicateurs tournants (emission_split, github, lock, miners, owner_economics, x) étaient frais pour 98/134 subnets chacun. Il reste 36 subnets hors fenêtre de fraîcheur de 8 heures ; le cycle de rotation n'est donc pas terminé.
+- L'indicateur Owner suit une cadence distincte et n'est pas assimilé à cette rotation.
+
+### Root Basket history — correction de robustesse
+- Une capture a bien été enregistrée à 12:02:21 UTC ; le contrôle de base de données confirme trois captures sur les dernières 24 heures.
+- Le contrôle horaire précédent dépendait d'une fenêtre UTC de 15 minutes. Il a été remplacé par un contrôle de l'âge réel de la dernière capture : une nouvelle capture est demandée dès que quatre heures se sont écoulées, avec une tolérance d'un cycle de 15 minutes.
+- La modification a été sauvegardée sur `health-candidate` dans le commit `54740f41bc8348d1ab1deae018b14d548905256f` et déployée sur Supabase en version **taozoom-chain-indexer v19 ACTIVE**.
+- La prochaine exécution doit encore confirmer en production que v19 conserve le comportement attendu et qu'une capture est bien faite après l'intervalle prévu.
+
+### État et limites
+Les exécutions observées sont encourageantes, mais elles ne certifient pas une disponibilité 24 h/24. La rotation santé doit atteindre 134/134 pour chaque indicateur, et la stabilité doit être confirmée sur plusieurs cycles planifiés supplémentaires, y compris avec au moins une récupération après panne fournisseur.
