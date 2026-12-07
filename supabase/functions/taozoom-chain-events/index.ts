@@ -79,18 +79,19 @@ async function rpcBatch(provider: any, requests: any[]) {
     return item.result;
   });
 }
-async function validateToken(url: string, serviceKey: string, token: string) {
-  if (chainEventsTokenCache && chainEventsTokenCache.value === token && chainEventsTokenCache.expiresAt > Date.now()) return true;
-  const response = await fetch(url + "/rest/v1/rpc/taozoom_validate_collector_token", {
-    method: "POST",
-    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...JSON_HEADERS },
-    body: JSON.stringify({ candidate: token }),
-    signal: AbortSignal.timeout(12000),
-  });
-  const valid = response.ok && (await response.json()) === true;
-  if (valid) chainEventsTokenCache = { value: token, expiresAt: Date.now() + 180_000 };
-  return valid;
+const COLLECTOR_TOKEN_SHA256 = "0151eddbcaf3b64ca1d220499476c17086587b1cab2a78be8c1b5bc7cb317c42";
+async function isValidCollectorToken(candidate: string): Promise<boolean> {
+  if (typeof candidate !== "string" || candidate.length !== 64) return false;
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(candidate)));
+  let difference = 0;
+  for (let i = 0; i < digest.length; i++) {
+    const byte = digest[i].toString(16).padStart(2, "0");
+    difference |= byte.charCodeAt(0) ^ COLLECTOR_TOKEN_SHA256.charCodeAt(i * 2);
+    difference |= byte.charCodeAt(1) ^ COLLECTOR_TOKEN_SHA256.charCodeAt(i * 2 + 1);
+  }
+  return difference === 0;
 }
+
 async function readCursor(url: string, serviceKey: string): Promise<number | null> {
   if (chainEventsCursorCache && chainEventsCursorCache.expiresAt > Date.now()) return chainEventsCursorCache.value;
   const query = new URLSearchParams({ select: "block_number", dataset: "eq.chain_events", order: "block_number.desc", limit: "1" });
@@ -160,7 +161,7 @@ Deno.serve(async (req: Request) => {
   if (!supabaseUrl || !serviceKey || token.length < 32) return Response.json({ error: "Collector authentication unavailable" }, { status: 503 });
 
   try {
-    if (!(await validateToken(supabaseUrl, serviceKey, token))) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    if (!(await isValidCollectorToken(token))) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
     const headResults = await Promise.all(PROVIDERS.map(async (provider) => {
       try {
