@@ -8,11 +8,11 @@
   if(!host||!Array.isArray(events)||!events.length)return;
   const old=document.getElementById('tz-owner-flow-chart-wrap');if(old)old.remove();
   const wrap=document.createElement('section');wrap.id='tz-owner-flow-chart-wrap';
-  wrap.innerHTML='<div id="tz-owner-flow-chart-title">TAOFLOW · MOUVEMENTS DE L’OWNER</div><canvas id="tz-owner-flow-chart" role="img" aria-label="Graphique chronologique des achats, ventes et transferts owner"></canvas><div id="tz-owner-flow-chart-note">Chaque point représente une opération. Achats et ventes en TAO ; transferts en Alpha, sur un axe distinct.</div>';
+  wrap.innerHTML='<div id="tz-owner-flow-chart-title">TAOFLOW · MOUVEMENTS DU PROPRIÉTAIRE</div><canvas id="tz-owner-flow-chart" role="img" aria-label="Graphique chronologique des achats, ventes et transferts du propriétaire"></canvas><div id="tz-owner-flow-chart-note">Chaque point représente une opération. Achats et ventes en TAO ; transferts en Alpha, sur un axe distinct.</div>';
   host.insertBefore(wrap,host.firstChild);
   const groups=[
-   {key:'buy',label:'Achats / stakes',color:'#55d6a0',axis:'y',rows:events.filter(e=>e.direction==='buy'),field:'amountTao'},
-   {key:'sell',label:'Ventes / unstakes',color:'#ff7185',axis:'y',rows:events.filter(e=>e.direction==='sell'),field:'amountTao'},
+   {key:'buy',label:'Achats / mises en jeu',color:'#55d6a0',axis:'y',rows:events.filter(e=>e.direction==='buy'),field:'amountTao'},
+   {key:'sell',label:'Ventes / retraits',color:'#ff7185',axis:'y',rows:events.filter(e=>e.direction==='sell'),field:'amountTao'},
    {key:'transfer_in',label:'Transferts entrants',color:'#65a8ff',axis:'y1',rows:events.filter(e=>e.direction==='transfer_in'),field:'amountAlpha'},
    {key:'transfer_out',label:'Transferts sortants',color:'#c49bff',axis:'y1',rows:events.filter(e=>e.direction==='transfer_out'),field:'amountAlpha'}
   ];
