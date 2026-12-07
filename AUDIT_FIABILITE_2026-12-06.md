@@ -418,3 +418,12 @@ Ce contrôle confirme un premier cycle complet du lot de 60 blocs, après le cyc
 - Deuxième cycle v14 consécutif : HTTP 200, 60 blocs sauvegardés (9 664 799 à 9 664 858), consensus 2-of-4, durée 11,83 s, aucune erreur.
 - La collecte de santé continue : subnet 101 enregistré avec 7 indicateurs; le contrôle de surface a actualisé les 134 subnets sans erreur (HTTP 200, 4,41 s).
 - Un appel Chain Decoder v8 a toutefois retourné HTTP 546 `WORKER_RESOURCE_LIMIT` à 07:37. Le cycle précédent avait décodé 60 blocs avec succès. Ce nouvel échec est isolé à ce stade; il doit être surveillé sur le déclenchement suivant.
+
+
+### Correction Chain Decoder — 7 décembre 2026, 07:40 UTC
+- Deux appels successifs Chain Decoder v8 ont renvoyé HTTP 546 `WORKER_RESOURCE_LIMIT`.
+- Réduction du lot de 60 à 40 blocs par exécution, afin de diminuer la charge mémoire/CPU de chaque invocation.
+- Fréquence passée de toutes les 3 minutes à toutes les 2 minutes. Débit nominal conservé à 20 blocs/minute, équivalent à la cadence d'arrivée des événements.
+- Nouvelle version Chain Decoder v9 déployée et ACTIVE.
+- Le runbook `supabase/operations/cron-schedules.sql` reflète le nouvel horaire.
+- Validation attendue sur les prochains appels; ne pas considérer la correction confirmée tant que plusieurs exécutions v9 n'ont pas réussi sans HTTP 546.
