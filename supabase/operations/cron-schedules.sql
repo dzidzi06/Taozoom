@@ -52,7 +52,7 @@ select cron.alter_job(
 
 select cron.alter_job(
   job_id := (select jobid from cron.job where jobname = 'taozoom-chain-indexer'),
-  schedule := '15,30,45,0 * * * *'
+  schedule := '31,46,1,16 * * * *'
 );
 
 -- The three core jobs use separate minute phases and preserve the three-minute
