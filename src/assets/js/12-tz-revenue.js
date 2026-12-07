@@ -176,7 +176,7 @@ function render(){
  const gm=sumGamma('minted'),gs=sumGamma('spent'),gt=sumGamma('paidTao'),ga=sumGamma('burnedAlpha'),gsk=sumGamma('fromStake'),gem=sumGamma('fromEmission');
  renderGammaServices();
  setText('tr-gamma-minted',gammaFmt(gm.sum));setText('tr-gamma-spent',gammaFmt(gs.sum));setText('tr-gamma-tao',money(gt.sum));setText('tr-gamma-alpha',ga.sum==null?'—':fmt(ga.sum)+' α');setText('tr-gamma-stake',gammaFmt(gsk.sum));setText('tr-gamma-emission',gammaFmt(gem.sum));
- setText('tz-gamma-coverage','Couverture Gamma : '+gm.count+'/'+gm.total+' subnets complets sur la période. Source : API publique TaoSwap ; cache local 4 h. Les périodes incomplètes ou les requêtes en échec restent indisponibles.');
+ setText('tz-gamma-coverage','Couverture Gamma : '+gm.count+'/'+gm.total+' subnets complets sur la période. Données publiques agrégées ; cache local de 4 h. Les périodes incomplètes ou les requêtes en échec restent indisponibles.');
  setText('tr-onchain',money(owner.sum));setText('tr-buybacks',money(dividends.sum));setText('tr-emission-ratio',money(recycled.sum));setText('tr-company','Non communiqué');
  const ownerAlpha=sumHistoryDailyAverage('ownerCutAlpha'),dividendAlpha=sumHistoryDailyAverage('ownerDivAlpha');
  const miner=sumKnown(rows,r=>dailyComponent(r,'miner_incentive'));
@@ -198,15 +198,15 @@ function render(){
  foot('tr-emission-ratio','Moyenne quotidienne cumulée · '+recycled.count+'/'+recycled.total+' subnets');
  $('tz-revenue-updated').textContent=rows.length+' subnets · '+label+' · '+directorySource+' · couverture owner cut '+coverage+(historyProviderUnavailable?' · historique source principale indisponible':'');
  const setPrev=(id,text)=>{const el=$(id)?.previousElementSibling;if(el)el.textContent=text;};
- setPrev('tr-nature-owner','Owner cut · moyenne quotidienne sur '+label+' (alpha)');
+ setPrev('tr-nature-owner','Part du propriétaire · moyenne quotidienne sur '+label+' (alpha)');
  setPrev('tr-nature-validator','Dividendes validators · moyenne quotidienne sur '+label+' (alpha)');
  setPrev('tr-nature-miner','Miner incentive · dernier jour fourni (alpha)');
- setPrev('tr-nature-pool','Achats owner via pool · 30 j uniquement');
- setPrev('tr-nature-burn','Buybacks owner par burn · 30 j uniquement');
+ setPrev('tr-nature-pool','Achats du propriétaire via le pool · 30 j uniquement');
+ setPrev('tr-nature-burn','Rachats du propriétaire suivis d’une destruction · 30 j uniquement');
  setPrev('tr-nature-registration','TAO recyclé par inscriptions · moyenne quotidienne sur '+label);
  setPrev('tr-flow-net30','Flux net TAO du pool · '+label+' (7 j / 30 j uniquement)');
- setPrev('tr-flow-ownerbuy','Achats bruts owner · 30 j uniquement');
- setPrev('tr-flow-ownerburn','Buybacks owner par burn · 30 j uniquement');
+ setPrev('tr-flow-ownerbuy','Achats bruts du propriétaire · 30 j uniquement');
+ setPrev('tr-flow-ownerburn','Rachats du propriétaire suivis d’une destruction · 30 j uniquement');
  setPrev('tr-flow-registration','TAO recyclé par inscriptions · '+label);
  $('tz-revenue-status').textContent='Lecture simple : dans « Ce que reçoit le subnet », Owner, validateurs et inscriptions sont affichés en moyenne quotidienne sur la période choisie ; les mineurs correspondent au dernier montant quotidien fourni. Dans le tableau, les trois premières colonnes sont aussi des moyennes quotidiennes. Les montants en TAO/Alpha décrivent des mouvements internes à Bittensor, pas le chiffre d’affaires des entreprises. Les ventes aux clients sont hors blockchain et restent « Non communiqué » tant qu’une source publique exploitable et datée n’est pas disponible. Couverture de l’historique owner : '+coverage+'. Les périodes incomplètes restent vides. Les données historiques sont mises en cache 4 h.'+(historyProviderUnavailable?' L’API source principale est limitée ou indisponible'+(historyQuotaBlocked?' (HTTP 429).':' ; les historiques concernés restent vides.')+' Les données Gamma restent disponibles via le fournisseur secondaire.':'');
 }
