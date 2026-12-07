@@ -241,7 +241,7 @@ Deno.serve(async (req: Request) => {
           eventDataConfidence = "single-archive-fallback";
         }
       }
-      if (!winner || winner.providers.length < 1) {
+      if (!winner || (winner.providers.length < 2 && eventDataConfidence !== "single-archive-fallback")) {
         failures.push("No 2-of-3 event-data agreement at block " + height + ": " + JSON.stringify(reads.map((r: any) => ({
           provider: r.provider, ok: r.ok, error: r.error || null,
           events_chars: r.value?.events?.length ?? null,
@@ -254,20 +254,32 @@ Deno.serve(async (req: Request) => {
       }
       let metadataHex: string | null = null;
       let metadataProviders: string[] = [];
+      let metadataConfidence = knownMetadataVersions.has(winner.value.spec_version) ? "known-version-cache" : "unavailable";
       if (!knownMetadataVersions.has(winner.value.spec_version)) {
         const metadataReads = await Promise.all(PROVIDERS.map(async (provider) => {
           try {
             const value = await rpc(provider, "state_getMetadata", [blockHash]);
             if (typeof value !== "string" || !/^0x[0-9a-f]+$/i.test(value)) throw new Error("Invalid metadata response");
-            return { provider: provider.name, value: value.toLowerCase(), key: value.toLowerCase() };
-          } catch {
-            return null;
+            return { provider: provider.name, value: value.toLowerCase(), key: value.toLowerCase(), ok: true };
+          } catch (error) {
+            return { provider: provider.name, ok: false, error: String(error).slice(0, 160) };
           }
         }));
-        const metadataWinner = majority(metadataReads.filter(Boolean) as any[]);
+        const metadataCandidates = metadataReads.filter((r: any) => r.ok);
+        const metadataWinner = majority(metadataCandidates);
         if (metadataWinner && metadataWinner.providers.length >= 2) {
           metadataHex = metadataWinner.value;
           metadataProviders = metadataWinner.providers;
+          metadataConfidence = "2-of-3";
+        } else {
+          const prunedMetadataReads = metadataReads.filter((r: any) => !r.ok && /UnknownBlock|State already discarded|pruned/i.test(String(r.error || "")));
+          if (metadataCandidates.length === 1 && metadataCandidates[0].provider === "onfinality" && prunedMetadataReads.length === 2) {
+            metadataHex = metadataCandidates[0].value;
+            metadataProviders = ["onfinality"];
+            metadataConfidence = "single-archive-fallback";
+          }
+        }
+        if (metadataHex) {
           knownMetadataVersions.add(winner.value.spec_version);
           knownMetadataVersionCache = { value: [...knownMetadataVersions], expiresAt: Date.now() + 60 * 60 * 1000 };
         }
@@ -290,6 +302,7 @@ Deno.serve(async (req: Request) => {
           metadata_hex: metadataHex,
           metadata_providers: metadataProviders,
           data_confidence: eventDataConfidence,
+          metadata_confidence: metadataConfidence,
           event_encoding: "SCALE System.Events; decode with metadata_hex for spec_version",
         },
       });
