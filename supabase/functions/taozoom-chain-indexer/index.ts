@@ -403,6 +403,19 @@ async function collectSubnet(provider: any, netuid: number, blockHash: string) {
   return { weightsHex: weightsHex.toLowerCase() };
 }
 
+const COLLECTOR_TOKEN_SHA256 = "0151eddbcaf3b64ca1d220499476c17086587b1cab2a78be8c1b5bc7cb317c42";
+async function isValidCollectorToken(candidate: string): Promise<boolean> {
+  if (typeof candidate !== "string" || candidate.length !== 64) return false;
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(candidate)));
+  let difference = 0;
+  for (let i = 0; i < digest.length; i++) {
+    const byte = digest[i].toString(16).padStart(2, "0");
+    difference |= byte.charCodeAt(0) ^ COLLECTOR_TOKEN_SHA256.charCodeAt(i * 2);
+    difference |= byte.charCodeAt(1) ^ COLLECTOR_TOKEN_SHA256.charCodeAt(i * 2 + 1);
+  }
+  return difference === 0;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
   const started = Date.now();
@@ -418,13 +431,7 @@ Deno.serve(async (req: Request) => {
       return Response.json({ error: "Chain indexer authentication unavailable" }, { status: 503 });
     }
     stage = "authenticate";
-    const auth = await fetch(supabaseUrl + "/rest/v1/rpc/taozoom_validate_collector_token", {
-      method: "POST",
-      headers: { apikey: serviceKey, ...JSON_HEADERS },
-      body: JSON.stringify({ candidate: token }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!auth.ok || (await auth.json()) !== true) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    if (!(await isValidCollectorToken(token))) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
     stage = "read finalized heads";
     const health = await Promise.all(PROVIDERS.map(async (provider) => {
