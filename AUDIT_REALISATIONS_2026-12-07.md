@@ -55,4 +55,4 @@ Les statuts et précautions sont intégrés dans chaque fiche. Les métriques pr
 - TPN, Axonry, Zils : https://taodaily.io/urnetwork-sn25-tpn-sn65-axonry-sn99-and-zils-sn127-deliver-major-milestones-on-bittensor/
 - Carbon : https://taodaily.io/carbon-sn116-goes-live-on-bittensor-mainnet-with-first-physics-ai-challenge/
 
-Le déploiement public reste bloqué par le quota gratuit Vercel ; ces ajouts sont sauvegardés dans la branche `health-candidate` mais ne sont pas encore présentés comme visibles sur le site.
+Déploiement vérifié après cette extension : commit `4d2b554854fa78fb2cd8bad897c089d6871418b8` publié avec l'état Vercel `READY` (déploiement `dpl_21PMJPESGg7JgNULhRU9ieTGSQaC`). L'alias `taozoom.vercel.app` pointe sur ce déploiement. Les six fichiers contrôlés (`15`, `16`, `17`, endpoint API, `index.html` et cet audit) correspondent au contenu du commit publié. Les quatre scripts JavaScript contrôlés passent une vérification de syntaxe. Le chargement réel dans un navigateur externe n'a toutefois pas pu être automatisé depuis cet environnement.
