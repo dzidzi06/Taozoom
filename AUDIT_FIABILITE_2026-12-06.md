@@ -352,3 +352,24 @@ Ce changement cible directement les timeouts d'authentification observés. Il ne
 - Chain Decoder : toutes les 3 minutes, décalé par rapport aux deux autres.
 - Watchdog : quatre exécutions par heure, espacées de 15 minutes.
 Les journaux examinés jusqu'à 07:05 UTC contiennent encore des HTTP 500/502, mais ils précèdent le déploiement v105/v12. Il est donc nécessaire de contrôler les exécutions qui suivent 07:25 UTC avant de conclure sur l'efficacité des changements.
+
+
+### Premier contrôle après déploiement — 7 décembre 2026, 07:28 UTC
+Les journaux confirment l'utilisation des nouvelles versions et trois réponses positives consécutives :
+- Chain Events v12 : HTTP 200 en 3,94 s; le snapshot `chain_events` a été actualisé à 07:27 UTC, bloc 9 664 714.
+- Chain Decoder v8 : HTTP 200 en 7,97 s.
+- Collector v105 : HTTP 200 en 5,85 s.
+- Le backfill global owner-lock est maintenant marqué terminé dans `taozoom_collector_state`.
+- Aucun run collector n'est resté bloqué plus de 20 minutes au contrôle.
+
+### Limites toujours constatées
+- Sur les 1 205 lignes de santé couvrant 134 subnets, 310 seulement avaient été actualisées dans les 8 dernières heures au moment du contrôle.
+- Les indicateurs API et burn étaient à jour pour les 134 subnets; les autres indicateurs n'avaient que 7 lignes récentes chacun. La rotation complète des subnets n'est donc pas encore démontrée.
+- Les 133 lignes owner concentration sont anciennes (aucune actualisée dans les 8 dernières heures).
+- Le dataset `dynamic_info` reste ancien (dernière capture le 6 décembre à 18:00 UTC), tandis que `emission_weights` a une capture récente à 07:26 UTC.
+- Les dernières statistiques sur une heure comptaient encore des exécutions collector en échec/partielles, malgré les premiers HTTP 200 des nouvelles versions.
+
+### Répartition des tâches planifiées
+Les tâches auxiliaires ont été davantage espacées dans `cron.job` pour éviter leur regroupement autour des mêmes minutes. Les fréquences de base (collecteur Santé, Chain Events et Chain Decoder) restent inchangées. Le fichier `supabase/operations/cron-schedules.sql` reflète les horaires appliqués.
+
+**Conclusion à 07:28 UTC :** les nouvelles versions ont réussi un premier cycle observé et Chain Events recommence à écrire des snapshots. C'est un progrès vérifié, pas encore une validation de disponibilité 24/7 : il faut encore vérifier la continuité sur plusieurs cycles et le rafraîchissement complet des 134 subnets, en particulier owner, dynamic_info et les indicateurs de santé.
