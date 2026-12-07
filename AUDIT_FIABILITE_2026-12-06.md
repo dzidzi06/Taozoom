@@ -231,3 +231,15 @@ Contrôle effectué après les déploiements précédents.
 - Le runbook `supabase/operations/cron-schedules.sql` contient ce watchdog.
 
 **Blocage restant :** les derniers runs observés avant la mise en ligne étaient encore en échec (timeouts Burn/Buyback et owner concentration) et les logs Supabase montraient des HTTP 500/502 et des requêtes annulées pour dépassement de délai. L'absence d'erreurs runtime Vercel ne valide pas les collectes Supabase. Il faut encore observer plusieurs cycles automatiques post-correction avant de certifier la reprise et la disponibilité continue.
+
+
+### Contrôle après déploiement — 7 décembre 2026, 05:54 UTC
+Les journaux Supabase consultés entre 05:49 et 05:54 UTC contiennent encore :
+- 2 réponses HTTP 502 de `taozoom-chain-decoder`;
+- 1 réponse HTTP 502 de `taozoom-chain-events`;
+- 1 réponse HTTP 500 de `taozoom-collector`;
+- 1 réponse HTTP 500 de `taozoom-snapshot-collector`.
+
+Le watchdog est bien actif dans `cron.job` avec une fréquence de 10 minutes. Il a clôturé les exécutions anciennes bloquées, mais n'a pas réparé les timeouts des nouveaux runs.
+
+**Conclusion opérationnelle mise à jour :** le code corrigé est en production et les garde-fous supplémentaires sont actifs, mais le service de collecte Supabase reste dégradé même après le déploiement et les index. La cause dépasse les seules requêtes frontend : les fonctions de collecte et de chaîne échouent encore. Sans accès aux réglages de capacité/maintenance du projet Supabase, aucune correction logicielle ne permet de garantir la disponibilité 24 h/24. Ne pas clôturer l'incident.
