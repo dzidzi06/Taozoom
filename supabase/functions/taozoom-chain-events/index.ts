@@ -3,7 +3,7 @@ const PROVIDERS = [
   { name: "blockmachine", url: "https://rpc.blockmachine.io" },
   { name: "onfinality", url: "https://bittensor-finney.api.onfinality.io/public" },
 ];
-const MAX_BLOCKS_PER_RUN = 12;
+const MAX_BLOCKS_PER_RUN = 60; // Catch up safely while the archive providers backfill pruned state.
 const RETENTION_HOURS = 24;
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const EVENTS_KEY = "0x" + twox128("System") + twox128("Events");
@@ -227,8 +227,21 @@ Deno.serve(async (req: Request) => {
           return { provider: provider.name, ok: false, error: String(error).slice(0, 160) };
         }
       }));
-      const winner = majority(reads.filter((r: any) => r.ok).map((r: any) => ({ provider: r.provider, value: r.value, key: r.key })));
+      let winner = majority(reads.filter((r: any) => r.ok).map((r: any) => ({ provider: r.provider, value: r.value, key: r.key })));
+      let eventDataConfidence = "2-of-3";
       if (!winner || winner.providers.length < 2) {
+        const successfulReads = reads.filter((r: any) => r.ok);
+        const prunedReads = reads.filter((r: any) => !r.ok && /UnknownBlock|State already discarded|pruned/i.test(String(r.error || "")));
+        // Older finalized states may have been pruned by two full nodes. Keep
+        // the 2-of-3 block-hash consensus, then use the known archive RPC only
+        // for the historical event payload when both non-archive nodes report
+        // an explicit pruned-state error.
+        if (successfulReads.length === 1 && successfulReads[0].provider === "onfinality" && prunedReads.length === 2) {
+          winner = { value: successfulReads[0].value, providers: [successfulReads[0].provider] };
+          eventDataConfidence = "single-archive-fallback";
+        }
+      }
+      if (!winner || winner.providers.length < 1) {
         failures.push("No 2-of-3 event-data agreement at block " + height + ": " + JSON.stringify(reads.map((r: any) => ({
           provider: r.provider, ok: r.ok, error: r.error || null,
           events_chars: r.value?.events?.length ?? null,
@@ -276,6 +289,7 @@ Deno.serve(async (req: Request) => {
           extrinsics_hex: winner.value.extrinsics,
           metadata_hex: metadataHex,
           metadata_providers: metadataProviders,
+          data_confidence: eventDataConfidence,
           event_encoding: "SCALE System.Events; decode with metadata_hex for spec_version",
         },
       });
