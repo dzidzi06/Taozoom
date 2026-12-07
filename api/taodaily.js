@@ -99,14 +99,27 @@ module.exports = async function handler(req, res) {
   const translateTitleToFrench = async (value) => {
     const title = String(value || "").trim();
     if (!title) return "";
+    // Primary translation service.
     try {
       const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t&q=" + encodeURIComponent(title.slice(0, 500));
       const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
-      if (!response.ok) return "";
-      const data = await response.json();
-      const translated = Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("").trim() : "";
-      return translated && translated.length > 1 ? translated : "";
-    } catch (_) { return ""; }
+      if (response.ok) {
+        const data = await response.json();
+        const translated = Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("").trim() : "";
+        if (translated && translated.length > 1) return translated;
+      }
+    } catch (_) { /* Try the independent fallback below. */ }
+    // Secondary free service, used only when the primary service fails.
+    try {
+      const fallbackUrl = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(title.slice(0, 450)) + "&langpair=autodetect|fr";
+      const fallbackResponse = await fetch(fallbackUrl, { signal: AbortSignal.timeout(5000) });
+      if (fallbackResponse.ok) {
+        const fallbackData = await fallbackResponse.json();
+        const fallbackText = String(fallbackData?.responseData?.translatedText || "").trim();
+        if (fallbackText && fallbackText.length > 1 && fallbackData?.responseStatus === 200) return fallbackText;
+      }
+    } catch (_) { /* Keep the original title if both translation services are unavailable. */ }
+    return "";
   };
   const enrichFrenchTitles = async (items) => {
     const queue = items.slice(0, 12);
