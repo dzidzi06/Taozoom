@@ -79,3 +79,10 @@ La notation des bulles de l'onglet Réalisations a été recalibrée. Le vert in
 Exemples attendus : REAX SN92 (REAX 1.4 et 1.3, modèles publiés et classements obtenus) en vert ; Lium (facturations GPU rapportées et crédits Gamma consommés) en vert ; Engy (volume d'inférence mesuré) en vert ; Axonry et Zils (résultats de benchmarks rapportés) en vert ; RedTeam (banques encore dans le pipeline) en jaune ; OpenRoboto (accord de collecte annoncé) en jaune. Les limites méthodologiques et la distinction annonce / réalisation restent dans les textes.
 
 Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodaily.js`, `src/assets/css/taozoom.css`, cache-busting des scripts dans `src/index.html`. Syntaxe JavaScript vérifiée avant commit.
+
+
+### Limite de déploiement — bulles Réalisations
+- La correction est sauvegardée sur `health-candidate` dans les commits successifs, dernier commit de logique : `b63f48f7fdca002d8f28c1e5365019f4126c9a1d`.
+- Les déploiements Vercel intermédiaires des commits de logique et de style ont été créés en état `READY`.
+- La tentative de déploiement final de l'ensemble a été refusée par Vercel : HTTP 402 `api-deployments-free-per-day`, quota gratuit de 100 déploiements atteint, nouvelle tentative possible après 24 h.
+- Le dernier script de notation (commit `b63f48f7fdca002d8f28c1e5365019f4126c9a1d`) est donc sauvegardé sur GitHub mais son inclusion dans le site public n'est pas encore confirmée. Ne pas annoncer la correction comme visible en production avant un nouveau déploiement.
