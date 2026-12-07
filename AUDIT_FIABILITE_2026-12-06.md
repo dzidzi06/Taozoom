@@ -400,3 +400,15 @@ Le collecteur Santé v105 a également répondu HTTP 200 à 07:32:05 UTC pour le
 Chain Events v13 a répondu HTTP 200 et enregistré 12 blocs consécutifs à 07:30 UTC. Chain Decoder v8 a décodé 60 blocs à 07:31 UTC sans erreur.
 
 **Point restant :** ces réussites valident le redémarrage du pipeline après correction, mais pas encore la rotation complète des 134 subnets ni le rafraîchissement du dataset `dynamic_info` (prévu sur le passage horaire du début d'heure). La durée du Chain Indexer (54 s) reste à surveiller. L'incident reste ouvert jusqu'à plusieurs cycles stables.
+
+
+### Validation du lot complet Chain Events — 7 décembre 2026, 07:36 UTC
+- Chain Events v14, lot de 60 blocs : HTTP 200, 60 blocs sauvegardés sans erreur, durée 9,94 s.
+- Plage enregistrée : blocs 9 664 739 à 9 664 798; consensus 2-of-4, quatre nœuds joignables.
+- Chain Decoder v8 : 60 blocs décodés, 1 170 événements pertinents, aucune erreur, durée 9,80 s.
+- Collecteur Santé v105 : succès consécutifs sur les subnets 97, 98, 99 et 100, sept indicateurs enregistrés à chaque passage.
+- Le nombre de lignes `chain_events` est monté à 3 270 et `chain_activity` à 2 802. La reprise de l'historique est effective.
+- Le retard d'historique est encore d'environ 3 930 blocs; avec 60 blocs par cycle de 3 minutes et environ 15 nouveaux blocs produits par cycle, le retard devrait diminuer progressivement si les cycles restent réussis.
+- `dynamic_info` n'a pas encore été rafraîchi : son passage global est conditionné au créneau de début d'heure; prochain test attendu à 08:01 UTC.
+
+Ce contrôle confirme un premier cycle complet du lot de 60 blocs, après le cycle partiel de 12 blocs observé avant l'activation de v14. Il faut encore confirmer plusieurs cycles v14 consécutifs et le rafraîchissement global de `dynamic_info`.
