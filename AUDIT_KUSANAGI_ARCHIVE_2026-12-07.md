@@ -22,7 +22,7 @@ Ces tests établissent que le fournisseur sait répondre à des lectures de têt
 - Les libellés de quorum des deux fonctions ont été adaptés de 2-of-4 à 2-of-5.
 - Le fallback d'archive Chain Events autorise désormais explicitement Kusanagi, tout en conservant l'étiquette de confiance dégradée `single-archive-fallback` lorsqu'une seule archive peut fournir les données historiques.
 - La contrainte SQL `taozoom_chain_snapshots_provider_count_check` autorise désormais 0 à 5 fournisseurs.
-- Migration SQL enregistrée dans `supabase/migrations/20261207112000_allow_five_rpc_providers_chain_snapshots.sql`.
+- Migration SQL enregistrée dans `supabase/migrations/20261207111808_allow_five_rpc_providers_chain_snapshots.sql`.
 
 ## Déploiements Supabase
 
