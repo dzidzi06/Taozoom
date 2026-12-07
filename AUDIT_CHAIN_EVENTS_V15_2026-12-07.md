@@ -47,3 +47,28 @@ Le collecteur conserve 60 blocs par exécution, toutes les trois minutes. Le der
 4. Ne pas annoncer de disponibilité 24/7 garantie sur la seule base de ce test.
 
 Aucun déploiement Vercel n'est nécessaire : seul le backend Supabase a changé.
+
+
+## Vérification complémentaire — 10:09 UTC
+
+Deux exécutions v15 consécutives sont maintenant confirmées :
+
+| Heure UTC | Résultat | Blocs | Durée |
+|---|---|---:|---:|
+| 10:07 | HTTP 200 | 60/60 | 16,91 s |
+| 10:09 | HTTP 200 | 60/60 | 11,47 s |
+
+Le curseur est passé de 9 667 728 à 9 667 848. Les exécutions planifiées continuent donc à avancer par lots complets après le changement de quorum.
+
+## Santé des 134 subnets — 10:08 UTC
+
+- API : 134/134 données fraîches sur 8 h.
+- Burn : 134/134 données fraîches sur 8 h.
+- Indicateurs tournants (emission split, GitHub, lock, miners, owner economics, X) : 59/134 frais sur 8 h, 68/134 sur 14 h.
+- Owner : 3/133 frais sur 8 h; fréquence prévue quotidienne.
+
+La rotation continue, mais elle n'est pas encore complète. Les indicateurs tournants doivent atteindre 134/134 avant de déclarer la couverture fraîche.
+
+## Avis Supabase
+
+L'analyseur de performance signale sept index inutilisés (niveau information). Aucun index n'a été supprimé : une suppression pourrait dégrader des requêtes futures et n'est pas justifiée par cet avis seul. Aucun avis de santé Supabase n'a été remonté.
