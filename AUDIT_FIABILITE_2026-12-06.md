@@ -317,3 +317,11 @@ Ce changement cible directement les timeouts d'authentification observés. Il ne
 - Vérification par `EXPLAIN` : la requête de recherche des versions metadata utilise maintenant `Index Scan using taozoom_chain_events_metadata_idx`, au lieu de parcourir les snapshots `chain_events`.
 - Le premier cycle Decoder v7 après validation locale du jeton a répondu HTTP 200 : 12 blocs décodés, 305 événements pertinents, durée environ 5,0 secondes.
 - Le premier appel Chain Events après validation locale a échoué avant la création de cet index; son prochain cycle doit confirmer l'amélioration de la lecture metadata.
+
+
+### Premier cycle Santé réussi après v104 — 7 décembre 2026, 07:17 UTC
+- Le cron `taozoom-health-collector` a démarré sans erreur de worker.
+- Le collecteur v104 a répondu HTTP 200, subnet 94 (Cathedral), 7 indicateurs enregistrés, 7 lignes d'historique, statut `success`.
+- Cela confirme que la validation locale du jeton a supprimé le blocage d'authentification pour le collecteur sur ce cycle.
+- Le Decoder v7 a également répondu HTTP 200 au cycle précédent : 12 blocs traités et 305 événements pertinents.
+- Il faut encore confirmer plusieurs cycles Santé consécutifs, le prochain Chain Events après l'index metadata, puis les snapshots et le Chain Indexer.
