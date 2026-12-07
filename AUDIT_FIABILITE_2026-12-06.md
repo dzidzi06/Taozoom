@@ -219,3 +219,15 @@ Contrôle effectué après les déploiements précédents.
 - Aucune augmentation de capacité payante, aucun redémarrage du projet et aucun changement de paramètres réservés à l'administrateur n'ont été effectués.
 - Le dernier changement frontend est enregistré sur `health-candidate`, mais il doit encore être déployé sur Vercel et testé en production. Le déploiement précédent ne prouve pas l'intégration de ce nouveau commit.
 - TaoZoom ne doit pas être annoncé comme garanti 24 h/24 tant que plusieurs cycles consécutifs de collecte, de lecture et de reprise après erreur ne sont pas validés.
+
+
+### Mise en production et surveillance — 7 décembre 2026, 05:54 UTC
+- Commit frontend audité et déployé : `f3094ee06975ad94d87be5738144a34fd7e75b71`.
+- Déploiement Vercel production : `dpl_3rcze4BeoLLE1gce5JBXEz6fMshV`, état `READY`; alias `taozoom.vercel.app` réaffecté à ce déploiement.
+- Scan des journaux runtime Vercel sur les 10 minutes suivant la mise en ligne : aucune erreur `error/fatal` retournée.
+- Les trois index de la migration `taozoom_query_indexes_dec_2026` ont été confirmés présents.
+- Les anciens runs du collecteur restés bloqués en `running` plus de 20 minutes ont été clos en `failed` avec une trace explicite, sans modifier les données collectées.
+- Un watchdog SQL `taozoom-collector-run-watchdog` est désormais planifié toutes les 10 minutes : il clôt les exécutions abandonnées depuis plus de 20 minutes. Il ne relance pas les collectes et ne transforme pas un échec en succès.
+- Le runbook `supabase/operations/cron-schedules.sql` contient ce watchdog.
+
+**Blocage restant :** les derniers runs observés avant la mise en ligne étaient encore en échec (timeouts Burn/Buyback et owner concentration) et les logs Supabase montraient des HTTP 500/502 et des requêtes annulées pour dépassement de délai. L'absence d'erreurs runtime Vercel ne valide pas les collectes Supabase. Il faut encore observer plusieurs cycles automatiques post-correction avant de certifier la reprise et la disponibilité continue.
