@@ -370,11 +370,11 @@ function healthTitle(key,item){
  const labels={github:'GitHub',x:'X',api:'Disponibilité des interfaces publiques',owner:'Concentration de l’owner',lock:'Conviction owner',miners:'Mineurs rémunérés',burn:'Burns / buybacks',owner_economics:'Économie owner'};
  if(!item)return labels[key]+': non vérifié · aucune donnée exploitable';
  const when=new Date(item.at||Date.now()).toLocaleString('fr-FR');
- const states={green:'VERT · seuil atteint',good:'VERT · seuil atteint',yellow:'JAUNE · seuil intermédiaire',warn:'JAUNE · seuil intermédiaire',red:'ROUGE · seuil défavorable',bad:'ROUGE · seuil défavorable',unknown:'JAUNE · source vérifiée, donnée à compléter'};
+ const states={green:'VERT · signal confirmé / seuil atteint',good:'VERT · signal confirmé / seuil atteint',yellow:'JAUNE · signal intermédiaire',warn:'JAUNE · signal intermédiaire',red:'ROUGE · signal défavorable confirmé',bad:'ROUGE · signal défavorable confirmé',unknown:'BLEU · donnée non vérifiée'};
  const raw=String(item.status||'unknown');
  const freshness={fresh:'donnée fraîche',aging:'donnée à actualiser',stale:'donnée périmée',unverified:'fraîcheur non vérifiée'}[item.freshness||'unverified'];
  const age=Number.isFinite(Number(item.age_seconds))&&item.age_seconds!==null?' · âge '+(item.age_seconds<3600?Math.round(item.age_seconds/60)+' min':Math.round(item.age_seconds/3600)+' h'):'';
- const note=key==='owner'&&item.value&&item.value.threshold_defined===false?' · vert = identité owner et position confirmées, pas une note de qualité':'';
+ const notes={github:" · vert = dépôt officiel identifié avec au moins un commit sur 30 jours",x:" · vert = compte ou publication officielle attribuable",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · vert = identité owner et part de supply mesurées ; la concentration reste à interpréter",lock:" · vert = auto-lock actif ou au moins 50 % de l’Alpha du hotkey owner verrouillée",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · vert = couverture complète et burn ou achat owner mesuré"};const note=notes[key]||"";
  const source=item.source?' · source : '+item.source:'';
  const refreshError=item.value&&item.value.last_refresh_error?' · dernier échec de mise à jour : '+item.value.last_refresh_error:'';
  const coverageMissing=key==='owner_economics'?item.value?.coverage_complete_30d!==true:key==='emission_split'?!(Array.isArray(item.value?.complete_windows)?[1,7,30].every(day=>item.value.complete_windows.includes(day)):Array.isArray(item.value?.windows)&&[1,7,30].every(day=>item.value.windows.some(w=>w&&w.window_days===day&&w.validated_complete===true))):false;
