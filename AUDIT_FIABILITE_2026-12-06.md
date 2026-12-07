@@ -435,3 +435,11 @@ Ce contrôle confirme un premier cycle complet du lot de 60 blocs, après le cyc
 - Snapshot Collector v5 : HTTP 200.
 - Les deux pipelines bruts et décodés avancent de nouveau; la cadence du décodeur est maintenant de 40 blocs toutes les 2 minutes, soit 20 blocs/minute.
 - Le premier succès v9 est encourageant, mais il faut confirmer plusieurs exécutions consécutives sans HTTP 546.
+
+
+### Deuxième cycle Chain Decoder v9 — 7 décembre 2026, 07:46 UTC
+- Deuxième exécution v9 confirmée : HTTP 200, 40 blocs décodés (9 664 358 à 9 664 397), 1 335 événements pertinents, aucune erreur, durée 4,21 s.
+- Chain Events v14 a également réussi un troisième lot de 60 blocs (9 664 919 à 9 664 978), HTTP 200, consensus 2-of-4, durée 44,96 s.
+- Le retard historique diminue; les deux flux ont maintenant des cycles récents consécutifs sans 500/502/546.
+- Les données `owner` sont volontairement rafraîchies une fois par jour par subnet; leur ancienneté actuelle n'est pas assimilée à une panne de collecte en continu. Le cycle complet des indicateurs de santé (rotation de 134 subnets) doit encore se terminer.
+- Le snapshot global `dynamic_info` est prévu au passage de l'indexeur à 08:01 UTC; sa mise à jour n'est pas encore confirmée.
