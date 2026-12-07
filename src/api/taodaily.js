@@ -139,7 +139,7 @@ module.exports = async function handler(req, res) {
   };
   const classifyRelevance = (item) => {
     const text = (item.title + " " + item.excerpt).toLowerCase();
-    const hardEvidence = /on-chain|on chain|transaction hash|independent benchmark|benchmark indépendant|third-party benchmark|benchmark tiers|public dataset|jeu de données public|open[- ]source weights|poids ouverts|public api|api publique|verified revenue|revenu.*vérifi|audited|audité/i.test(text);
+    const hardEvidence = /on-chain|on chain|transaction hash|independent benchmark|benchmark indépendant|third-party benchmark|benchmark tiers|public dataset|jeu de données public|open[- ]source weights|poids ouverts|public api|api publique|verified revenue|revenu.*vérifi|audited|audité|benchmark public|benchmark publié|première place|classé premier|top 10|score de \\d|\\d+(?:[,.]\\d+)?%|millions? de tokens|milliards? de tokens|utilisateurs uniques|clients facturés|facturés sur \\d+ jours|vulnérabilités détectées|modèle publié|produit lancé|mainnet lancé|trafic.*par minute|flux .*observé sur la chaîne/i.test(text);
     const weak = /rumou?r|speculation|may launch|could launch|plans to|aims to|ambition|teaser|roadmap|coming soon|exploring|vision|en discussion|pourrait|envisage|à venir/i.test(text);
     const announcement = /announc|partnership|partner|launch|launched|release|released|pilot|deal|agreement|collaboration|annonce|partenariat|lancement|lancé|accord|pilote|collaboration/i.test(text);
     if (hardEvidence) return {level:"high",label:"Pertinente",reason:"Élément concret ou vérifiable mentionné dans la publication"};
