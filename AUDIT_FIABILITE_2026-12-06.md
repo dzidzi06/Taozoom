@@ -412,3 +412,9 @@ Chain Events v13 a répondu HTTP 200 et enregistré 12 blocs consécutifs à 07:
 - `dynamic_info` n'a pas encore été rafraîchi : son passage global est conditionné au créneau de début d'heure; prochain test attendu à 08:01 UTC.
 
 Ce contrôle confirme un premier cycle complet du lot de 60 blocs, après le cycle partiel de 12 blocs observé avant l'activation de v14. Il faut encore confirmer plusieurs cycles v14 consécutifs et le rafraîchissement global de `dynamic_info`.
+
+
+### Deuxième cycle Chain Events v14 — 7 décembre 2026, 07:39 UTC
+- Deuxième cycle v14 consécutif : HTTP 200, 60 blocs sauvegardés (9 664 799 à 9 664 858), consensus 2-of-4, durée 11,83 s, aucune erreur.
+- La collecte de santé continue : subnet 101 enregistré avec 7 indicateurs; le contrôle de surface a actualisé les 134 subnets sans erreur (HTTP 200, 4,41 s).
+- Un appel Chain Decoder v8 a toutefois retourné HTTP 546 `WORKER_RESOURCE_LIMIT` à 07:37. Le cycle précédent avait décodé 60 blocs avec succès. Ce nouvel échec est isolé à ce stade; il doit être surveillé sur le déclenchement suivant.
