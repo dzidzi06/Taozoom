@@ -195,3 +195,27 @@ Les corrections de cache, la réduction des lectures répétées, la mise en cac
 - La tentative de contrôle suivante a échoué avec `Connection terminated due to connection timeout` sur la connexion SQL Supabase.
 
 **Conséquence :** les correctifs sont déployés et enregistrés, mais la stabilité après leur activation n'a pas encore pu être démontrée. Le point bloquant reste la capacité/ disponibilité de la base et du planificateur Supabase. Il ne faut pas présenter l'incident comme résolu tant que plusieurs exécutions successives des versions courantes retournent HTTP 200 et que les collecteurs écrivent de nouvelles lignes.
+
+
+## Vérification complémentaire — 7 décembre 2026
+
+Contrôle effectué après les déploiements précédents.
+
+### Résultats confirmés
+- Les fonctions `taozoom-health` v9, `taozoom-collector` v102, `taozoom-chain-events` v8, `taozoom-chain-decoder` v6, `taozoom-owner-events` v22 et `taozoom-snapshot-collector` v4 sont toujours en statut ACTIVE.
+- Entre 05:15 et 05:49 UTC, les journaux montrent encore 10 réponses HTTP 502 pour Chain Events, 10 pour Chain Decoder, 4 réponses HTTP 500 pour le collecteur, 2 pour les snapshots et 1 pour Surface Health.
+- Les temps d'exécution des fonctions de chaîne montent jusqu'à 32 secondes.
+- Les requêtes PostgREST côté site ont également dépassé le délai : lecture `taozoom_health_current` et lecture des snapshots `dynamic_info` interrompues avec l'erreur PostgreSQL `57014` (statement timeout). D'autres lectures de snapshots ont toutefois répondu HTTP 200.
+- L'état PostgreSQL observé montrait une attente sur `LWLock / WALInsert`, indice de contention sur les écritures WAL, cohérent avec les ralentissements et timeouts.
+- Le collecteur présentait des runs en échec avec des timeouts sur Burn/Buyback et la concentration owner. Deux runs étaient encore indiqués `running` sans date de fin au moment de la lecture.
+
+### Optimisations appliquées
+- Migration Supabase `taozoom_query_indexes_dec_2026` appliquée : index partiels de dernière capture pour `dynamic_info` et `emission_weights`, index de tri sur `taozoom_collector_runs.started_at`.
+- Frontend `src/assets/js/01-app.js` : lecture de `dynamic_info` limitée à 200 lignes et ordonnée par `netuid`; lecture de `emission_weights` limitée à 500 lignes. Les volumes observés lors du contrôle étaient respectivement 135 et 441 lignes, donc ces limites conservent une marge au-dessus des données mesurées.
+
+### Statut et limites
+- Ces index et réductions de lecture diminuent le travail demandé à PostgreSQL, mais ne suppriment pas la contention WAL observée.
+- Les cycles automatiques ne sont pas encore fiables : plusieurs fonctions continuent de renvoyer 500/502 et des requêtes sont annulées pour dépassement de délai.
+- Aucune augmentation de capacité payante, aucun redémarrage du projet et aucun changement de paramètres réservés à l'administrateur n'ont été effectués.
+- Le dernier changement frontend est enregistré sur `health-candidate`, mais il doit encore être déployé sur Vercel et testé en production. Le déploiement précédent ne prouve pas l'intégration de ce nouveau commit.
+- TaoZoom ne doit pas être annoncé comme garanti 24 h/24 tant que plusieurs cycles consécutifs de collecte, de lecture et de reprise après erreur ne sont pas validés.
