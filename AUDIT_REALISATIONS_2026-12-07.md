@@ -25,4 +25,4 @@ Les fiches éditoriales statiques existantes couvrent notamment REAX, Score/Mana
 - Les titres des publications sont traduits ; les pages externes restent la référence pour les détails techniques et la méthodologie.
 - Une annonce de partenariat, un benchmark publié ou un produit présenté n’est pas assimilé à un revenu encaissé.
 - Les montants commerciaux ne sont pas inventés en l’absence de données publiques.
-- Les modifications ont été poussées sur la branche `health-candidate`. Le contrôle du déploiement Vercel n’a pas pu être effectué : l’API Vercel a répondu `404 project not found` pour le projet fourni. Le site public n’est donc pas déclaré mis à jour tant que le déploiement n’a pas été confirmé.
+- Les modifications ont été poussées sur la branche `health-candidate`. Le déploiement de production a été demandé sur le commit des réalisations, mais Vercel l’a refusé avec `402 payment_required` : la limite gratuite de plus de 100 déploiements par jour est atteinte. Les fichiers sont bien enregistrés sur GitHub ; le site public conserve l’ancienne version jusqu’à la réouverture du quota. Aucun changement de formule payante n’a été effectué.
