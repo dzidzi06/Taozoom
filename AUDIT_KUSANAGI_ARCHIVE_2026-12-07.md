@@ -1,0 +1,51 @@
+# TaoZoom — intégration du cinquième RPC d'archive (7 décembre 2026)
+
+## Résultat des tests préalables
+
+Le candidat `https://archive.kusanagi.ventures` a été testé depuis l'infrastructure Supabase, en HTTP JSON-RPC.
+
+Tests concluants :
+- `chain_getFinalizedHead` : réponse valide.
+- `chain_getBlockHash` : hash retourné pour le bloc 9 666 653 et pour le bloc 9 669 168.
+- `chain_getBlock` sur le bloc 9 666 653 : bloc retourné avec 26 extrinsics.
+- `state_getRuntimeVersion` sur le bloc historique : specVersion 498.
+- `state_getMetadata` sur ce bloc : métadonnées retournées (824 392 caractères hexadécimaux).
+- `state_getStorage(System.Events)` : 22 330 caractères hexadécimaux.
+- `state_getStorage(Timestamp.Now)` : valeur retournée.
+- Sur la tête récente testée : `swap_currentAlphaPriceAll` a retourné 135 prix Alpha ; `SubnetInfoRuntimeApi_get_all_dynamic_info` a retourné 115 970 caractères hexadécimaux ; `BetaBasketRuntimeApi_get_all_validator_baskets` a retourné 433 194 caractères hexadécimaux.
+
+Ces tests établissent que le fournisseur sait répondre à des lectures de tête, de bloc historique, d'événements et de runtime APIs utiles à l'indexeur. Ils ne constituent pas encore une preuve de disponibilité continue.
+
+## Modifications appliquées
+
+- Ajout de `kusanagi-archive` comme cinquième fournisseur dans Chain Events et Chain Indexer.
+- Les libellés de quorum des deux fonctions ont été adaptés de 2-of-4 à 2-of-5.
+- Le fallback d'archive Chain Events autorise désormais explicitement Kusanagi, tout en conservant l'étiquette de confiance dégradée `single-archive-fallback` lorsqu'une seule archive peut fournir les données historiques.
+- La contrainte SQL `taozoom_chain_snapshots_provider_count_check` autorise désormais 0 à 5 fournisseurs.
+- Migration SQL enregistrée dans `supabase/migrations/20261207112000_allow_five_rpc_providers_chain_snapshots.sql`.
+
+## Déploiements Supabase
+
+- `taozoom-chain-events` : version 16 ACTIVE.
+- `taozoom-chain-indexer` : version 18 ACTIVE.
+- `verify_jwt=false` conservé comme auparavant ; les fonctions valident leur propre jeton interne.
+- Aucun déploiement Vercel nécessaire : aucune modification frontend.
+
+## État juste avant le premier cycle planifié des nouvelles versions
+
+Contrôle DB à 11:19:08 UTC :
+- Curseur Chain Events : bloc 9 669 228.
+- Dernière capture d'événements : 11:18:14 UTC. Cette exécution était antérieure à la mise en service de la version 16 et utilisait encore l'ancien ensemble de quatre fournisseurs ; elle ne valide donc pas encore l'intégration Kusanagi.
+- Six indicateurs tournants : 82/134 subnets actualisés dans les 8 heures pour chacun.
+- API et burn : 134/134 subnets actualisés dans les 8 heures.
+- Root Basket history : dernière capture 08:01 UTC ; capture de 12:01 UTC encore à venir.
+
+## Vérifications restantes
+
+1. Vérifier la première exécution Chain Events v16 et confirmer que Kusanagi est joignable, que le curseur avance et que le quorum reste correct.
+2. Vérifier la première exécution Chain Indexer v18, attendue sur le prochain créneau planifié.
+3. Surveiller les durées, erreurs et ressources après ajout du cinquième RPC.
+4. Confirmer la capture Root Basket history attendue à 12:01 UTC.
+5. Achever le cycle de fraîcheur des six indicateurs tournants sur les 134 subnets.
+
+La disponibilité 24 h/24 n'est pas certifiée à ce stade. Le nouveau fournisseur a réussi les tests ponctuels historiques et runtime, mais les cycles planifiés des versions 16 et 18 doivent encore être observés.
