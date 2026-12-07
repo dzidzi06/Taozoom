@@ -418,6 +418,26 @@ async function isValidCollectorToken(candidate: string): Promise<boolean> {
   return difference === 0;
 }
 
+async function shouldCaptureRootBasketHistory(supabaseUrl: string, serviceKey: string): Promise<boolean> {
+  const query = new URLSearchParams({
+    select: "captured_at",
+    dataset: "eq.root_basket_history",
+    netuid: "eq.-1",
+    order: "captured_at.desc",
+    limit: "1",
+  });
+  const response = await fetch(supabaseUrl + "/rest/v1/taozoom_chain_snapshots?" + query, {
+    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, Accept: "application/json" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error("Root Basket history check HTTP " + response.status);
+  const rows = await response.json();
+  const last = Array.isArray(rows) && rows[0]?.captured_at ? Date.parse(rows[0].captured_at) : NaN;
+  // The indexer runs every 15 minutes. A 15-minute grace window makes a missed
+  // scheduled tick self-heal on the next run without waiting another 4-hour cycle.
+  return !Number.isFinite(last) || Date.now() - last >= (4 * 60 * 60 * 1000 - 15 * 60 * 1000);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
   const started = Date.now();
@@ -571,12 +591,17 @@ Deno.serve(async (req: Request) => {
           captured_at: now, providers: basketWinner.providers, provider_count: basketWinner.providers.length,
           payload: flowPayload,
         });
-        if (new Date().getUTCHours() % 4 === 0 && new Date().getUTCMinutes() < 15) {
-          await saveSnapshot(supabaseUrl, serviceKey, {
-            dataset: "root_basket_history", netuid: -1, block_number: blockNumber, block_hash: blockHash,
-            captured_at: now, providers: basketWinner.providers, provider_count: basketWinner.providers.length,
-            payload: flowPayload,
-          });
+        try {
+          if (await shouldCaptureRootBasketHistory(supabaseUrl, serviceKey)) {
+            await saveSnapshot(supabaseUrl, serviceKey, {
+              dataset: "root_basket_history", netuid: -1, block_number: blockNumber, block_hash: blockHash,
+              captured_at: now, providers: basketWinner.providers, provider_count: basketWinner.providers.length,
+              payload: flowPayload,
+            });
+            saved.push({ dataset: "root_basket_history", validators: baskets.validator_count, subnets: baskets.subnet_aggregates.length, providers: basketWinner.providers });
+          }
+        } catch (historyError) {
+          errors.push("root_basket_history schedule: " + String(historyError).slice(0, 180));
         }
         saved.push({ dataset: "root_baskets", validators: baskets.validator_count, subnets: baskets.subnet_aggregates.length, alpha_positions: alpha_positions.length, providers: basketWinner.providers });
       } catch (error) { errors.push("root_baskets decode: " + String(error).slice(0, 180)); }
