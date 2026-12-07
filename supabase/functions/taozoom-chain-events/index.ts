@@ -4,7 +4,7 @@ const PROVIDERS = [
   { name: "onfinality", url: "https://bittensor-finney.api.onfinality.io/public" },
   { name: "opentensor-archive", url: "https://archive.chain.opentensor.ai" },
 ];
-const MAX_BLOCKS_PER_RUN = 12; // Catch up safely while the archive providers backfill pruned state.
+const MAX_BLOCKS_PER_RUN = 60; // Archive RPC restores historical reads; drain backlog faster than new blocks arrive.
 const RETENTION_HOURS = 24;
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const EVENTS_KEY = "0x" + twox128("System") + twox128("Events");
