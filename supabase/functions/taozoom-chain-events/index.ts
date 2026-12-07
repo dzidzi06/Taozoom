@@ -186,9 +186,16 @@ Deno.serve(async (req: Request) => {
     const range = Array.from({ length: end - start + 1 }, (_, index) => start + index);
     const hashResponses = await Promise.all(PROVIDERS.map(async (provider) => {
       try {
-        const requests = range.map((height, index) => ({ jsonrpc: "2.0", id: index + 1, method: "chain_getBlockHash", params: [height] }));
-        const hashes = await rpcBatch(provider, requests);
-        return { provider, hashes: hashes.map((hash: string) => String(hash).toLowerCase()), ok: true };
+        const allHashes: string[] = [];
+        // Keep provider JSON-RPC batches small; some public nodes reject large
+        // batches even when they can serve the individual historical blocks.
+        for (let offset = 0; offset < range.length; offset += 12) {
+          const chunk = range.slice(offset, offset + 12);
+          const requests = chunk.map((height, index) => ({ jsonrpc: "2.0", id: index + 1, method: "chain_getBlockHash", params: [height] }));
+          const hashes = await rpcBatch(provider, requests);
+          allHashes.push(...hashes.map((hash: string) => String(hash).toLowerCase()));
+        }
+        return { provider, hashes: allHashes, ok: true };
       } catch (error) {
         return { provider, hashes: [], ok: false, error: String(error).slice(0, 160) };
       }
@@ -202,7 +209,7 @@ Deno.serve(async (req: Request) => {
         provider: r.provider.name, value: r.hashes[i], key: r.hashes[i],
       })).filter((r: any) => typeof r.key === "string" && /^0x[0-9a-f]{64}$/.test(r.key)));
       if (!hashConsensus || hashConsensus.providers.length < 2) {
-        failures.push("No 2-of-3 block-hash agreement at " + height);
+        failures.push("No 2-of-3 block-hash agreement at " + height + ": " + JSON.stringify(hashResponses.map((r: any) => ({ provider: r.provider.name, ok: r.ok, hash: r.hashes?.[i] ?? null, error: r.error || null }))));
         break;
       }
       const blockHash = hashConsensus.value;
