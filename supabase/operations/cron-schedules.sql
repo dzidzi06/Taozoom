@@ -58,3 +58,20 @@ select cron.alter_job(
 -- The collector processes one subnet per run. At three-minute cadence the
 -- full 134-subnet rotation is about 6h42m; health freshness is therefore
 -- set to 8h fresh / 14h aging to match the actual rotation with a safety margin.
+
+
+-- Watchdog: close collector runs that were left in "running" after a worker timeout.
+-- Scheduled every 10 minutes; it does not retry or overwrite successful runs.
+select cron.schedule(
+  'taozoom-collector-run-watchdog',
+  '*/10 * * * *',
+  $$
+  update public.taozoom_collector_runs
+     set status = 'failed',
+         finished_at = now(),
+         errors = coalesce(errors, '[]'::jsonb) ||
+           jsonb_build_array('Watchdog: run exceeded 20 minutes without completion.')
+   where status = 'running'
+     and started_at < now() - interval '20 minutes';
+  $$
+);
