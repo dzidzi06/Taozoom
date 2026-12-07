@@ -443,3 +443,10 @@ Ce contrôle confirme un premier cycle complet du lot de 60 blocs, après le cyc
 - Le retard historique diminue; les deux flux ont maintenant des cycles récents consécutifs sans 500/502/546.
 - Les données `owner` sont volontairement rafraîchies une fois par jour par subnet; leur ancienneté actuelle n'est pas assimilée à une panne de collecte en continu. Le cycle complet des indicateurs de santé (rotation de 134 subnets) doit encore se terminer.
 - Le snapshot global `dynamic_info` est prévu au passage de l'indexeur à 08:01 UTC; sa mise à jour n'est pas encore confirmée.
+
+
+### Vérification suivante — 7 décembre 2026, 07:47 UTC
+- Chain Decoder v9 : deuxième exécution réussie après réduction du lot, HTTP 200, 40 blocs décodés, 962 événements pertinents, aucune erreur, durée 3,26 s.
+- Chain Indexer v17 : HTTP 200; capture de 135 prix Alpha, prix TAO/USD frais, émission de bloc, Root Basket (191 validateurs, 133 subnets, 7 793 positions Alpha) et 9 nouveaux subnets pour les poids d'émission.
+- Collecteur Santé v105 : subnet 104 enregistré avec 7 indicateurs, HTTP 200.
+- Aucun nouveau HTTP 546 observé sur les deux premières exécutions v9.
