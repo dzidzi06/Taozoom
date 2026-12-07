@@ -291,3 +291,22 @@ La rotation Santé conserve donc sa cadence de trois minutes (environ 6h42 pour 
 
 ### Nettoyage du run abandonné — 7 décembre 2026
 Le run collecteur `7385`, resté `running` depuis 06:42 UTC sans mise à jour, a été clôturé manuellement à 07:11:39 UTC avec le statut `failed` et une note watchdog. Aucun indicateur de santé n'a été forcé en succès. Le watchdog automatique est désormais placé à un créneau distinct; il reste à vérifier qu'il s'exécute lui-même sur les prochains cycles.
+
+
+### Suppression du round-trip d'authentification PostgreSQL — 7 décembre 2026
+Les réponses `net._http_response` ont confirmé que plusieurs fonctions échouaient précisément pendant l'étape `authenticate` : Chain Indexer (8 s), Snapshot Collector (8 s), Collector (12 s), Chain Events et Decoder (12 s). Elles appelaient toutes le RPC PostgreSQL `taozoom_validate_collector_token`, qui subissait les timeouts de la base.
+
+Correctif appliqué :
+- Le jeton de 64 caractères reste conservé dans Supabase Vault et continue d'être transmis par les tâches planifiées.
+- Son empreinte SHA-256 est calculée côté serveur et comparée localement dans les Edge Functions. Le jeton en clair n'est ni ajouté au dépôt ni écrit dans les logs.
+- Suppression du round-trip REST vers PostgreSQL uniquement pour valider ce jeton; les accès DB nécessaires aux données et écritures restent inchangés.
+
+Versions déployées et actives :
+- `taozoom-collector` v104
+- `taozoom-chain-events` v9
+- `taozoom-chain-decoder` v7
+- `taozoom-chain-indexer` v16
+- `taozoom-snapshot-collector` v5
+- `taozoom-surface-health` v2
+
+Ce changement cible directement les timeouts d'authentification observés. Il ne garantit pas encore que les lectures/écritures de données suivantes aboutiront : les premiers cycles planifiés après ces versions doivent encore être contrôlés.
