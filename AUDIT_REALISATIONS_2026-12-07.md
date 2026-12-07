@@ -26,3 +26,33 @@ Les fiches éditoriales statiques existantes couvrent notamment REAX, Score/Mana
 - Une annonce de partenariat, un benchmark publié ou un produit présenté n’est pas assimilé à un revenu encaissé.
 - Les montants commerciaux ne sont pas inventés en l’absence de données publiques.
 - Les modifications ont été poussées sur la branche `health-candidate`. Le déploiement de production a été demandé sur le commit des réalisations, mais Vercel l’a refusé avec `402 payment_required` : la limite gratuite de plus de 100 déploiements par jour est atteinte. Les fichiers sont bien enregistrés sur GitHub ; le site public conserve l’ancienne version jusqu’à la réouverture du quota. Aucun changement de formule payante n’a été effectué.
+
+
+## Extension éditoriale — dossiers supplémentaires du 7 décembre
+Dossiers détaillés ajoutés au catalogue statique :
+- SN25 UR : tableau de bord public, trafic chiffré, utilisateurs et fournisseurs ; compétition ouverte sur le routage.
+- SN51 Lium : locations GPU facturées, crédits Gamma consommés et burns financés par les revenus du produit.
+- SN53 Engy : volume d'inférence de plus de 3 000 milliards de tokens sur 30 jours et mécanisme de burn lié à l'usage.
+- SN54 Yanez : ARR estimé communiqué par le fondateur, ventes et client social non nommé ; distinction explicite entre estimation et chiffre audité.
+- SN61 RedTeam : pipeline d'intégration de trois banques Fortune 500, sans les présenter comme des contrats signés.
+- SN64 Chutes : partenariat de lancement Tencent Cloud / Hy4 et clarifications publiques sur la politique de valeur.
+- SN65 TPN : utilisateurs, exécutions payantes et défi de compression Gemma.
+- SN99 Axonry : résultat rapporté sur Humanity's Last Exam avec comparaison circonscrite au benchmark.
+- SN116 Carbon : lancement mainnet et première compétition de physique IA.
+- SN127 Zils : top 10 JevBench avec un modèle d'environ 4 milliards de paramètres.
+Les statuts et précautions sont intégrés dans chaque fiche. Les métriques provenant des équipes ou de la presse sont identifiées comme rapportées ; les pipelines ne sont pas assimilés à des ventes, les benchmarks à une preuve universelle, et les revenus estimés à des comptes audités.
+
+### Sources supplémentaires
+- UR SN25 : https://taodaily.io/ur-sn25-opens-live-dashboard-as-encrypted-traffic-hits-7-gb-per-minute/
+- UR routage : https://taodaily.io/ur-sn25-opens-its-routing-algorithms-to-competition-on-apex-sn1/
+- Lium / Gamma : https://taodaily.io/what-the-chain-says-about-gamma-47-7k-spent-but-bittensors-new-economy-is-just-getting-started/
+- Lium burns : https://taodaily.io/manual-burns-are-becoming-a-real-economic-force-across-bittensor/
+- Engy : https://taodaily.io/engy-sn53-handles-more-ai-tokens-than-venice-despite-28x-valuation-gap/
+- Yanez : https://taodaily.io/how-yanez-sn54-moved-from-doubled-sales-to-an-estimated-500000-in-arr/
+- RedTeam : https://taodaily.io/three-fortune-500-banks-are-now-in-redteams-pipeline/
+- Chutes / Hy4 : https://taodaily.io/chutes-sn64-becomes-launch-partner-for-tencents-new-hy4-ai-model/
+- Chutes / valeur : https://taodaily.io/chutes-breaks-its-silence-on-burns-locks-and-leadership/
+- TPN, Axonry, Zils : https://taodaily.io/urnetwork-sn25-tpn-sn65-axonry-sn99-and-zils-sn127-deliver-major-milestones-on-bittensor/
+- Carbon : https://taodaily.io/carbon-sn116-goes-live-on-bittensor-mainnet-with-first-physics-ai-challenge/
+
+Le déploiement public reste bloqué par le quota gratuit Vercel ; ces ajouts sont sauvegardés dans la branche `health-candidate` mais ne sont pas encore présentés comme visibles sur le site.
