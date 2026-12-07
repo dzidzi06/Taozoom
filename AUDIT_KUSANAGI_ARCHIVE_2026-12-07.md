@@ -131,3 +131,9 @@ Conclusion intermédiaire : les versions Chain Events v16 et Chain Indexer v18 o
 
 ### État et limites
 Les exécutions observées sont encourageantes, mais elles ne certifient pas une disponibilité 24 h/24. La rotation santé doit atteindre 134/134 pour chaque indicateur, et la stabilité doit être confirmée sur plusieurs cycles planifiés supplémentaires, y compris avec au moins une récupération après panne fournisseur.
+
+
+### Vérification Vercel — limite d'accès aux journaux
+- La lecture des journaux runtime Vercel et des erreurs agrégées a répondu HTTP 403 (accès refusé / projet non accessible via cette connexion).
+- L'ouverture publique du site depuis l'outil de contrôle n'a pas abouti non plus ; cela ne prouve pas que le site est hors ligne, mais empêche de certifier son rendu public depuis cette vérification.
+- Aucun changement frontend n'a été effectué dans cette séquence : aucun nouveau déploiement Vercel n'a été lancé. Les changements effectués concernent uniquement l'Edge Function Supabase et l'audit GitHub.
