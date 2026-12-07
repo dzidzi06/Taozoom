@@ -1132,3 +1132,11 @@ body[data-theme="light"] #econarea .detail {
 body[data-theme="light"] .tz-relevance-badge.high{color:#087b57;background:#e5f7ee;border-color:#8acdaf}
 body[data-theme="light"] .tz-relevance-badge.medium{color:#8a6200;background:#fff5d9;border-color:#e4c36e}
 body[data-theme="light"] .tz-relevance-badge.low{color:#b4233d;background:#ffe9ec;border-color:#e8aab4}
+
+/* Réalisations : vert = jalon livré ; jaune = annonce à confirmer */
+.tz-realization-status.achieved{border-color:#45c895!important;background:rgba(39,180,117,.12)!important;color:#65e0b0!important}
+.tz-realization-status.reported{border-color:#c49a3a!important;background:rgba(230,184,78,.10)!important;color:#f2cb68!important}
+.tz-realization-status.low{border-color:#c75a70!important;background:rgba(239,113,128,.10)!important;color:#ff8798!important}
+body[data-theme="light"] .tz-realization-status.achieved{background:#e5f7ee!important;color:#087b57!important;border-color:#8acdaf!important}
+body[data-theme="light"] .tz-realization-status.reported{background:#fff5d9!important;color:#8a6200!important;border-color:#e4c36e!important}
+body[data-theme="light"] .tz-realization-status.low{background:#ffe9ec!important;color:#b4233d!important;border-color:#e8aab4!important}
