@@ -263,3 +263,27 @@ Le watchdog est bien actif dans `cron.job` avec une fréquence de 10 minutes. Il
 - Une vérification ultérieure a encore relevé des HTTP 502 de Chain Events autour de 07:02 UTC sur la version v8. Ces erreurs concernent le worker chain-events et doivent faire l'objet d'un correctif séparé; elles ne sont pas corrigées par le changement du collecteur v103.
 - Une requête de diagnostic SQL a de nouveau expiré, ce qui confirme que l'accès PostgreSQL demeure intermittent.
 - Ne pas déclarer l'incident résolu avant validation de plusieurs cycles post-v103 et reprise stable des tâches chain-events/decoder.
+
+
+### Réorganisation des planifications — 7 décembre 2026
+Les huit tâches automatiques ont été réorganisées pour éviter les démarrages simultanés :
+- Chain Events : minutes 0,3,6… (toutes les 3 minutes).
+- Chain Decoder : minutes 1,4,7… (toutes les 3 minutes).
+- Santé : minutes 2,5,8… (toutes les 3 minutes).
+- Surface Health : 9,24,39,54.
+- Snapshots marché : 10,25,40,55.
+- Chain Indexer : 11,26,41,56.
+- Cache marché : 12,27,42,57.
+- Watchdog : 13,28,43,58.
+
+La rotation Santé conserve donc sa cadence de trois minutes (environ 6h42 pour 134 subnets), mais ses lancements sont séparés de ceux des deux fonctions de chaîne. Les autres tâches ont chacune leur créneau distinct. Les huit jobs sont actifs et les nouvelles expressions ont été confirmées dans `cron.job`.
+
+### Résultat de contrôle après déploiement v103
+- Le collecteur v103 a été appelé par cron, mais a encore renvoyé HTTP 500 après environ 12,8 secondes.
+- Le snapshot collector a encore renvoyé HTTP 500 après environ 8,1 secondes.
+- Chain Events et Chain Decoder ont encore renvoyé HTTP 502 après environ 12 secondes, sur leurs versions v8 et v6.
+- Les corps de réponse confirment des `TimeoutError: Signal timed out`; les logs PostgreSQL confirment des requêtes annulées SQLSTATE `57014` et des difficultés de démarrage de workers cron.
+- La correction v103 réduit les retries réseau superflus, mais ne résout pas les délais des requêtes PostgreSQL. La nouvelle planification doit maintenant être observée sur plusieurs cycles.
+- L'indexation supplémentaire a échoué sur statement timeout et n'a pas été appliquée. Les index précédemment créés restent présents.
+
+**Statut :** amélioration du code et du calendrier effectuée; service toujours dégradé. La base PostgreSQL continue d'interrompre des requêtes. L'incident reste ouvert.
