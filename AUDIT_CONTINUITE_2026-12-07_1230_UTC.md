@@ -37,3 +37,12 @@ Le détail des entrées périmées montre 28 subnets, SN65 à SN92. Le curseur d
 
 ## Conclusion à 12:30 UTC
 L'infrastructure de collecte de chaîne fonctionne de manière régulière sur la fenêtre observée, avec cinq RPC disponibles et des réponses HTTP 200. La version v19 de l'indexeur est maintenant confirmée en production. En revanche, la rotation des six indicateurs de santé est encore incomplète (106/134 frais sur 8 heures) et doit terminer son rattrapage ; la capture Root Basket suivante doit également être observée. La disponibilité 24 h/24 n'est pas certifiée : il faut encore vérifier la fin de ces cycles et la continuité sur une période prolongée.
+
+
+## Contrôle supplémentaire — 12:32 UTC
+
+- L'indexeur v19 a de nouveau exécuté son cycle planifié à 12:31:28 UTC : HTTP 200, version 19 confirmée dans les journaux, durée 28,666 secondes.
+- Le cycle a sauvegardé 135 prix Alpha avec les cinq RPC, TAO/USD, émission de bloc, Root Basket (191 validateurs, 133 subnets, 7 781 positions Alpha) et les poids d'émission des neuf subnets sélectionnés. Aucun échec n'était signalé dans le corps de réponse observé.
+- Le collecteur de subnets a avancé de SN64 à SN65 à 12:32 UTC : HTTP 200, 7 enregistrements et 7 lignes d'historique sauvegardés.
+- Les six indicateurs tournants sont passés de 106/134 à 107/134 frais sur 8 heures. Le rattrapage progresse, mais reste incomplet.
+- Root Basket history n'a pas encore généré de nouvelle capture : la précédente date de 12:02:21 UTC et le délai de quatre heures moins quinze minutes n'est pas encore atteint. Ce n'est pas un échec à ce stade.
