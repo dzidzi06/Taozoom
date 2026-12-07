@@ -373,3 +373,15 @@ Les journaux confirment l'utilisation des nouvelles versions et trois réponses 
 Les tâches auxiliaires ont été davantage espacées dans `cron.job` pour éviter leur regroupement autour des mêmes minutes. Les fréquences de base (collecteur Santé, Chain Events et Chain Decoder) restent inchangées. Le fichier `supabase/operations/cron-schedules.sql` reflète les horaires appliqués.
 
 **Conclusion à 07:28 UTC :** les nouvelles versions ont réussi un premier cycle observé et Chain Events recommence à écrire des snapshots. C'est un progrès vérifié, pas encore une validation de disponibilité 24/7 : il faut encore vérifier la continuité sur plusieurs cycles et le rafraîchissement complet des 134 subnets, en particulier owner, dynamic_info et les indicateurs de santé.
+
+
+### Archive RPC public et consensus renforcé — 7 décembre 2026, 07:30 UTC
+- Ajout du point d'accès archive public officiel de Bittensor aux collecteurs Chain Events et Chain Indexer, en complément des trois RPC existants.
+- Chain Events v13 et Chain Indexer v17 déployés et ACTIVE.
+- Chain Events v13 a validé 12 blocs consécutifs (9 664 715 à 9 664 726) avec consensus 2-of-4; les snapshots indiquent deux sources concordantes, dont l'archive, et ont été enregistrés à 07:30 UTC.
+- Le mécanisme historique accepte également un résultat d'archive unique explicitement identifié lorsque les autres nœuds sont prunés ou limités; ce cas est conservé comme confiance dégradée, pas comme consensus normal.
+- Premier essai de Chain Indexer v17 : échec HTTP 502 causé par une contrainte SQL `provider_count <= 3`, devenue incompatible avec le quatrième RPC. Ce problème de schéma a été corrigé immédiatement par migration : `provider_count <= 4`.
+- Migration SQL sauvegardée dans `supabase/migrations/20261207073000_allow_four_rpc_providers_chain_snapshots.sql`.
+- Le prochain déclenchement du Chain Indexer a été avancé à 07:31 UTC pour tester le correctif, puis la fréquence de 15 minutes est conservée.
+
+Références techniques : la documentation Bittensor décrit un endpoint archive public pour les lectures historiques; le SDK communautaire consulté confirme l'accès HTTP `https://archive.chain.opentensor.ai`. Les sources de contexte sont la documentation officielle Bittensor et la référence publique du client RPC.
