@@ -4,7 +4,7 @@ const classify=card=>{
  const statusText=(status?.textContent||"").toLowerCase();
  const existing=card.querySelector(".tz-relevance-badge");
  const feedHigh=existing?.classList.contains("high");
- const achievedStatus=/benchmark publié|benchmark rapporté par l'équipe|modèle publié|produit lancé|produit disponible|produit accessible|résultat rapporté|usage mesuré|flux .*observé sur la chaîne|activité commerciale rapportée|revenus rapportés|déploiement présenté|mainnet lancé|classement public rapporté|traction commerciale rapportée|développement technique rapporté|produits présentés par l'équipe|vulnérabilités détectées/.test(statusText);
+ const achievedStatus=/benchmark publié|benchmark rapporté par l'équipe|modèle publié|produit lancé|produit disponible|produit accessible|résultat rapporté|résultat de benchmark rapporté|résultat technique rapporté|usage mesuré|usage produit rapporté|changement on-chain rapporté|flux .*observé sur la chaîne|activité commerciale rapportée|revenus rapportés|déploiement présenté|mainnet lancé|classement public rapporté|traction commerciale rapportée|développement technique rapporté|produits présentés par l'équipe|vulnérabilités détectées/.test(statusText);
  const announced=/annonc|pipeline|en développement|à venir|objectif|prévu|envisage|compétition ouverte|pilote annoncé|soutien en nature/.test(statusText);
  let level,label,reason;
  if(feedHigh||achievedStatus){level="high";label="Réalisation accomplie";reason="Jalon réalisé, résultat mesuré, modèle ou produit publié, usage constaté. Les limites restent précisées dans la fiche.";}
