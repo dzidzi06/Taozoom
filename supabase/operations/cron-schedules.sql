@@ -66,3 +66,15 @@ select cron.alter_job(
   job_id := (select jobid from cron.job where jobname = 'taozoom-collector-run-watchdog'),
   schedule := '13,28,43,58 * * * *'
 );
+
+
+-- Speed up metadata-version lookup for chain event decoding.
+-- Only a handful of raw chain-event rows carry metadata_hex; this partial
+-- index prevents scanning the full 3,000+ row chain_events dataset.
+BEGIN;
+SET LOCAL statement_timeout = '60s';
+CREATE INDEX IF NOT EXISTS taozoom_chain_events_metadata_idx
+  ON public.taozoom_chain_snapshots (block_number DESC)
+  WHERE dataset = 'chain_events'
+    AND (payload->>'metadata_hex') IS NOT NULL;
+COMMIT;
