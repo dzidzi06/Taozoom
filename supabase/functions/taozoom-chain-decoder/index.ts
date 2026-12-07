@@ -2,7 +2,7 @@
 import { Metadata, TypeRegistry } from "npm:@polkadot/types@16.5.6";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
-const MAX_BLOCKS_PER_RUN = 12;
+const MAX_BLOCKS_PER_RUN = 60; // Drain the accumulated raw-event backlog while staying within the cron budget.
 const RETENTION_DAYS = 7;
 let activityCursorCache: { value: number | null; expiresAt: number } | null = null;
 let chainDecoderTokenCache: { value: string; expiresAt: number } | null = null;
