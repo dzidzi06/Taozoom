@@ -325,3 +325,10 @@ Ce changement cible directement les timeouts d'authentification observés. Il ne
 - Cela confirme que la validation locale du jeton a supprimé le blocage d'authentification pour le collecteur sur ce cycle.
 - Le Decoder v7 a également répondu HTTP 200 au cycle précédent : 12 blocs traités et 305 événements pertinents.
 - Il faut encore confirmer plusieurs cycles Santé consécutifs, le prochain Chain Events après l'index metadata, puis les snapshots et le Chain Indexer.
+
+
+### Décodage accéléré — 7 décembre 2026, 07:22 UTC
+- Decoder v8 a traité 60 blocs en un seul cycle, de 9663909 à 9663968.
+- 1 367 événements pertinents ont été décodés, sans échec, en 5,8 secondes.
+- Cette mesure valide le lot de 60 pour le décodage et accélère le rattrapage de l'historique brut.
+- Chain Events v10 avait encore échoué car les nœuds publics refusaient le lot de 60 hashes. La version v11 découpe maintenant les requêtes de hashes en lots de 12, tout en gardant un lot de traitement de 60 blocs; son prochain cycle doit valider ce correctif.
