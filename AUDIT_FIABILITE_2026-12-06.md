@@ -287,3 +287,7 @@ La rotation Santé conserve donc sa cadence de trois minutes (environ 6h42 pour 
 - L'indexation supplémentaire a échoué sur statement timeout et n'a pas été appliquée. Les index précédemment créés restent présents.
 
 **Statut :** amélioration du code et du calendrier effectuée; service toujours dégradé. La base PostgreSQL continue d'interrompre des requêtes. L'incident reste ouvert.
+
+
+### Nettoyage du run abandonné — 7 décembre 2026
+Le run collecteur `7385`, resté `running` depuis 06:42 UTC sans mise à jour, a été clôturé manuellement à 07:11:39 UTC avec le statut `failed` et une note watchdog. Aucun indicateur de santé n'a été forcé en succès. Le watchdog automatique est désormais placé à un créneau distinct; il reste à vérifier qu'il s'exécute lui-même sur les prochains cycles.
