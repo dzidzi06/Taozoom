@@ -3,6 +3,7 @@ const PROVIDERS = [
   { name: "opentensor", url: "https://entrypoint-finney.opentensor.ai" },
   { name: "blockmachine", url: "https://rpc.blockmachine.io" },
   { name: "onfinality", url: "https://bittensor-finney.api.onfinality.io/public" },
+  { name: "opentensor-archive", url: "https://archive.chain.opentensor.ai" },
 ];
 const RPC_GAP_MS = 1100;
 const RPC_TIMEOUT_MS = 6500;
@@ -392,7 +393,7 @@ async function getConsensusPrices(blockHash: string) {
   }));
   const accepted = results.filter((r: any) => r.ok);
   const winner = majority(accepted.map((r: any) => ({ provider: r.provider, value: r.rows, key: r.key })));
-  if (!winner || winner.providers.length < 2) throw new Error("No 2-of-3 RPC agreement for Alpha prices");
+  if (!winner || winner.providers.length < 2) throw new Error("No 2-of-4 RPC agreement for Alpha prices");
   return { rows: winner.value, providers: winner.providers, health: results.map((r: any) => ({ provider: r.provider, ok: r.ok, error: r.error || null })) };
 }
 
@@ -454,7 +455,7 @@ Deno.serve(async (req: Request) => {
     let blockHash = "";
     let priceResult: any = null;
     const candidateErrors: string[] = [];
-    stage = "find 2-of-3 price consensus";
+    stage = "find 2-of-4 price consensus";
     for (const [candidate] of candidates) {
       try {
         const prices = await getConsensusPrices(candidate);
@@ -465,7 +466,7 @@ Deno.serve(async (req: Request) => {
         candidateErrors.push(String(error).slice(0, 160));
       }
     }
-    if (!blockHash || !priceResult) throw new Error("No finalized block with 2-of-3 price agreement: " + candidateErrors.join(" | "));
+    if (!blockHash || !priceResult) throw new Error("No finalized block with 2-of-4 price agreement: " + candidateErrors.join(" | "));
     stage = "read finalized block header";
     const headerProvider = PROVIDERS.find((p) => priceResult.providers.includes(p.name)) || PROVIDERS[0];
     const header = await rpc(headerProvider, "chain_getHeader", [blockHash]);
@@ -504,7 +505,7 @@ Deno.serve(async (req: Request) => {
           saved.push({ dataset: "tao_usd_price", providers: taoUsdWinner.providers, price_usd: payload.accepted_price_usd, fresh: payload.fresh });
         } else errors.push("tao_usd_price: oracle value is not set");
       } catch (error) { errors.push("tao_usd_price decode: " + String(error).slice(0, 160)); }
-    } else errors.push("tao_usd_price: no 2-of-3 RPC agreement");
+    } else errors.push("tao_usd_price: no 2-of-4 RPC agreement");
 
     stage = "read block emission";
     const blockEmissionResults = await Promise.all(PROVIDERS.map(async (provider) => {
@@ -524,7 +525,7 @@ Deno.serve(async (req: Request) => {
         payload: { emission_rao_per_block: emissionRao.toString(), emission_tao_per_block: Number(emissionRao) / 1e9, assumed_block_seconds: 12, estimated_emission_tao_per_day: Number(emissionRao) / 1e9 * 7200 },
       });
       saved.push({ dataset: "block_emission", providers: blockEmissionWinner.providers });
-    } else errors.push("block_emission: no 2-of-3 RPC agreement");
+    } else errors.push("block_emission: no 2-of-4 RPC agreement");
 
     stage = "read on-chain Root Basket";
     const basketResults = await Promise.all(PROVIDERS.map(async (provider) => {
@@ -578,7 +579,7 @@ Deno.serve(async (req: Request) => {
         }
         saved.push({ dataset: "root_baskets", validators: baskets.validator_count, subnets: baskets.subnet_aggregates.length, alpha_positions: alpha_positions.length, providers: basketWinner.providers });
       } catch (error) { errors.push("root_baskets decode: " + String(error).slice(0, 180)); }
-    } else errors.push("root_baskets: no 2-of-3 RPC agreement: " + JSON.stringify(basketResults.map((r: any) => ({ provider: r.provider, ok: r.ok, error: r.error || null, baskets_len: r.basketsHex?.length || 0, nav_len: r.totalNavHex?.length || 0, baskets_prefix: r.basketsHex?.slice(0, 40) || null, nav_prefix: r.totalNavHex?.slice(0, 40) || null }))));
+    } else errors.push("root_baskets: no 2-of-4 RPC agreement: " + JSON.stringify(basketResults.map((r: any) => ({ provider: r.provider, ok: r.ok, error: r.error || null, baskets_len: r.basketsHex?.length || 0, nav_len: r.totalNavHex?.length || 0, baskets_prefix: r.basketsHex?.slice(0, 40) || null, nav_prefix: r.totalNavHex?.slice(0, 40) || null }))));
 
     stage = "select subnet batch";
     const allNetuids = priceResult.rows.map((r: any) => r.netuid).filter((n: number) => n > 0);
@@ -614,7 +615,7 @@ Deno.serve(async (req: Request) => {
           await saveSnapshots(supabaseUrl, serviceKey, rows);
           saved.push({ dataset: "dynamic_info", rows: rows.length, providers: dynamicWinner.providers });
         } catch (error) { errors.push("dynamic_info all-subnets decode: " + String(error).slice(0, 180)); }
-      } else errors.push("dynamic_info all-subnets: no 2-of-3 RPC agreement");
+      } else errors.push("dynamic_info all-subnets: no 2-of-4 RPC agreement");
     }
 
     stage = "collect subnet emission weights";
@@ -645,7 +646,7 @@ Deno.serve(async (req: Request) => {
             saved.push({ dataset: "emission_weights", netuid, providers: weightsWinner.providers, shares_percent: payload.shares_percent });
           }
         } catch (error) { errors.push("emission_weights SN" + netuid + ": " + String(error).slice(0, 150)); }
-      } else errors.push("emission_weights SN" + netuid + ": no 2-of-3 RPC agreement");
+      } else errors.push("emission_weights SN" + netuid + ": no 2-of-4 RPC agreement");
     }
     await saveSnapshots(supabaseUrl, serviceKey, weightSnapshots);
 
