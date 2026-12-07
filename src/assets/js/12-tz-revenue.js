@@ -196,11 +196,11 @@ function render(){
  foot('tr-onchain','Moyenne quotidienne cumulée · '+coverage);
  foot('tr-buybacks','Moyenne quotidienne cumulée · '+dividends.count+'/'+dividends.total+' subnets');
  foot('tr-emission-ratio','Moyenne quotidienne cumulée · '+recycled.count+'/'+recycled.total+' subnets');
- $('tz-revenue-updated').textContent=rows.length+' subnets · '+label+' · '+directorySource+' · couverture owner cut '+coverage+(historyProviderUnavailable?' · historique source principale indisponible':'');
+ $('tz-revenue-updated').textContent=rows.length+' subnets · '+label+' · '+directorySource+' · couverture de la part du propriétaire '+coverage+(historyProviderUnavailable?' · historique source principale indisponible':'');
  const setPrev=(id,text)=>{const el=$(id)?.previousElementSibling;if(el)el.textContent=text;};
  setPrev('tr-nature-owner','Part du propriétaire · moyenne quotidienne sur '+label+' (alpha)');
- setPrev('tr-nature-validator','Dividendes validators · moyenne quotidienne sur '+label+' (alpha)');
- setPrev('tr-nature-miner','Miner incentive · dernier jour fourni (alpha)');
+ setPrev('tr-nature-validator','Dividendes des validateurs · moyenne quotidienne sur '+label+' (alpha)');
+ setPrev('tr-nature-miner','Prime des mineurs · dernier jour fourni (alpha)');
  setPrev('tr-nature-pool','Achats du propriétaire via le pool · 30 j uniquement');
  setPrev('tr-nature-burn','Rachats du propriétaire suivis d’une destruction · 30 j uniquement');
  setPrev('tr-nature-registration','TAO recyclé par inscriptions · moyenne quotidienne sur '+label);
@@ -208,7 +208,7 @@ function render(){
  setPrev('tr-flow-ownerbuy','Achats bruts du propriétaire · 30 j uniquement');
  setPrev('tr-flow-ownerburn','Rachats du propriétaire suivis d’une destruction · 30 j uniquement');
  setPrev('tr-flow-registration','TAO recyclé par inscriptions · '+label);
- $('tz-revenue-status').textContent='Lecture simple : dans « Ce que reçoit le subnet », Owner, validateurs et inscriptions sont affichés en moyenne quotidienne sur la période choisie ; les mineurs correspondent au dernier montant quotidien fourni. Dans le tableau, les trois premières colonnes sont aussi des moyennes quotidiennes. Les montants en TAO/Alpha décrivent des mouvements internes à Bittensor, pas le chiffre d’affaires des entreprises. Les ventes aux clients sont hors blockchain et restent « Non communiqué » tant qu’une source publique exploitable et datée n’est pas disponible. Couverture de l’historique owner : '+coverage+'. Les périodes incomplètes restent vides. Les données historiques sont mises en cache 4 h.'+(historyProviderUnavailable?' L’API source principale est limitée ou indisponible'+(historyQuotaBlocked?' (HTTP 429).':' ; les historiques concernés restent vides.')+' Les données Gamma restent disponibles via le fournisseur secondaire.':'');
+ $('tz-revenue-status').textContent='Lecture simple : dans « Ce que reçoit le subnet », le propriétaire, les validateurs et inscriptions sont affichés en moyenne quotidienne sur la période choisie ; les mineurs correspondent au dernier montant quotidien fourni. Dans le tableau, les trois premières colonnes sont aussi des moyennes quotidiennes. Les montants en TAO/Alpha décrivent des mouvements internes à Bittensor, pas le chiffre d’affaires des entreprises. Les ventes aux clients sont hors chaîne et restent « Non communiqué » tant qu’une source publique exploitable et datée n’est pas disponible. Couverture de l’historique du propriétaire : '+coverage+'. Les périodes incomplètes restent vides. Les données historiques sont mises en cache 4 h.'+(historyProviderUnavailable?' L’API source principale est limitée ou indisponible'+(historyQuotaBlocked?' (HTTP 429).':' ; les historiques concernés restent vides.')+' Les données Gamma restent disponibles via le fournisseur secondaire.':'');
 }
 async function load(){
  if(loading)return;loading=true;historyProviderUnavailable=false;historyQuotaBlocked=false;directorySource='source principale';
