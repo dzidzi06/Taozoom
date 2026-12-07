@@ -52,7 +52,7 @@ const render = async () => {
     section = document.createElement("section");
     section.className = "tz-realizations-source-search";
     section.dataset.tzRssSubnet = String(id);
-    section.innerHTML = '<div class="tz-realizations-intro"><strong>Actualités du subnet · SN' + id + '</strong><br>Recherche automatique par numéro et nom du projet. Les titres sont traduits en français. Chaque fiche présente le statut de l’information et son intérêt potentiel ; la publication d’origine reste accessible pour vérifier les détails.</div><div class="tz-realizations-list" data-tz-rss-items><div class="tz-realizations-empty">Recherche des publications…</div></div><div class="tz-realizations-foot"><a href="https://taodaily.io/?s=SN' + id + '" target="_blank" rel="noopener noreferrer">Élargir la recherche ↗</a></div>';
+    section.innerHTML = '<div class="tz-realizations-intro"><strong>Réalisations et avancées · SN' + id + '</strong><br>Recherche automatique par numéro et nom du projet. Les titres sont traduits en français. Chaque fiche présente le statut de l’information et son intérêt potentiel ; la publication d’origine reste accessible pour vérifier les détails.</div><div class="tz-realizations-list" data-tz-rss-items><div class="tz-realizations-empty">Recherche des publications…</div></div><div class="tz-realizations-foot"><a href="https://taodaily.io/?s=SN' + id + '" target="_blank" rel="noopener noreferrer">Élargir la recherche ↗</a></div>';
     host.appendChild(section);
   }
   const list = section.querySelector("[data-tz-rss-items]");
