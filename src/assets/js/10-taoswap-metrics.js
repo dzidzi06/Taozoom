@@ -9,7 +9,7 @@ const charts={};let loaded=false,requestNo=0,activeRows=[],activePeriod='1d';
 async function ensureChart(){if(window.Chart)return;await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js';script.onload=resolve;script.onerror=()=>reject(Error('Chart.js ne peut être chargé depuis les sources disponibles'));document.head.appendChild(script)});if(!window.Chart)throw Error('Chart.js indisponible');}
 const series={
  allocation:[['root_stake_tao','Root',colors.violet],['subnets_stake_tao','Pools subnet',colors.green],['outside_pools_tao','Hors pools',colors.gold],['available_tao','Disponible',colors.blue]],
- flows:[['pools_from_chain_tao','Émission chaîne',colors.gold],['pools_from_miners_tao','Mineurs',colors.green],['pools_from_owners_tao','Owners',colors.blue],['pools_from_stakers_tao','Stakers',colors.violet],['pools_from_root_claims_tao','Root claims',colors.red],['pools_from_protocol_tao','Protocole',colors.cyan]],
+ flows:[['pools_from_chain_tao','Émission chaîne',colors.gold],['pools_from_miners_tao','Mineurs',colors.green],['pools_from_owners_tao','Propriétaires',colors.blue],['pools_from_stakers_tao','Participants en staking',colors.violet],['pools_from_root_claims_tao','Réclamations Root',colors.red],['pools_from_protocol_tao','Protocole',colors.cyan]],
  issuance:[['total_issuance_tao','Émission totale',colors.gold],['issued_since_dtao_tao','Émis depuis dTAO',colors.blue],['injected_since_dtao_tao','Injecté dans les pools',colors.green]],
  alpha:[['median_alpha_price','Prix médian α',colors.violet],['mean_alpha_price','Prix moyen α',colors.green]],
  shares:[['subnets_share_pct','Subnets',colors.green],['root_share_pct','Root',colors.violet],['wallets_share_pct','Wallets',colors.gold]],
@@ -18,10 +18,10 @@ const series={
  reserveCompare:[['subnets_stake_tao','Réserves des pools',colors.green],['injected_since_dtao_tao','TAO injecté depuis dTAO',colors.blue]],
  reserveGap:[['reserves_vs_injected_pct','Réserves vs injection',colors.cyan],['reserves_vs_issued_pct','Réserves vs émission',colors.violet]],
  cumulative:[['cumulative_volume_tao','Volume cumulé',colors.gold]],
- activity:[['stake_trades','Transactions de stake',colors.blue]],
+ activity:[['stake_trades','Transactions de mise en jeu',colors.blue]],
  breadth:[['priced_subnets','Subnets avec prix actif',colors.green]],
  alphaSum:[['sum_alpha_price','Somme des prix Alpha',colors.violet]],
- basketFootprint:[['basket_root_pct','NAV des baskets / stake Root',colors.gold]],
+ basketFootprint:[['basket_root_pct','Valeur des paniers / position Root',colors.gold]],
  basketFunds:[['basket_funds','Fonds Beta suivis',colors.cyan]]
 };
 const additive=new Set(['pools_from_chain_tao','pools_from_miners_tao','pools_from_owners_tao','pools_from_stakers_tao','pools_from_root_claims_tao','pools_from_protocol_tao','volume_tao','net_flow_tao','stake_trades']);
@@ -77,10 +77,10 @@ function kpis(h,rows,period){
 function renderFallback(rows){
  let box=$('tz-metrics-data-fallback');
  if(!box){box=document.createElement('div');box.id='tz-metrics-data-fallback';box.className='tz-metrics-fallback';$('tz-metrics-error').after(box)}
- const cols=[['time','Snapshot'],['tao_price_usd','TAO / USD'],['volume_tao','Volume τ'],['net_flow_tao','Flux net τ'],['root_stake_tao','Root τ'],['subnets_stake_tao','Pools τ'],['median_alpha_price','Prix médian α'],['priced_subnets','Subnets actifs'],['basket_nav_tao','NAV baskets τ']];
+ const cols=[['time','Relevé'],['tao_price_usd','TAO / USD'],['volume_tao','Volume τ'],['net_flow_tao','Flux net τ'],['root_stake_tao','Root τ'],['subnets_stake_tao','Pools τ'],['median_alpha_price','Prix médian α'],['priced_subnets','Subnets actifs'],['basket_nav_tao','NAV baskets τ']];
  const head=cols.map(x=>'<th>'+x[1]+'</th>').join('');
  const body=rows.slice(-24).reverse().map(row=>{const cells=cols.map(([key])=>'<td>'+(key==='time'?dateLabel(row[key],true):fmt(row[key],key==='median_alpha_price'?7:2))+'</td>').join('');return '<tr>'+cells+'</tr>'}).join('');
- box.innerHTML='<div class="tz-metrics-card-head"><div><h3>Données réseau brutes</h3><p>Snapshots Taoswap reçus — affichage de secours si les graphiques ne peuvent pas être initialisés</p></div><span>'+rows.length+' points</span></div><div style="overflow-x:auto"><table class="tz-table"><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>';
+ box.innerHTML='<div class="tz-metrics-card-head"><div><h3>Données réseau brutes</h3><p>Relevés Taoswap reçus — affichage de secours si les graphiques ne peuvent pas être initialisés</p></div><span>'+rows.length+' points</span></div><div style="overflow-x:auto"><table class="tz-table"><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>';
  box.style.display='block';
 }
 async function load(force=false){
