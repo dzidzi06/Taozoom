@@ -385,3 +385,18 @@ Les tâches auxiliaires ont été davantage espacées dans `cron.job` pour évit
 - Le prochain déclenchement du Chain Indexer a été avancé à 07:31 UTC pour tester le correctif, puis la fréquence de 15 minutes est conservée.
 
 Références techniques : la documentation Bittensor décrit un endpoint archive public pour les lectures historiques; le SDK communautaire consulté confirme l'accès HTTP `https://archive.chain.opentensor.ai`. Les sources de contexte sont la documentation officielle Bittensor et la référence publique du client RPC.
+
+
+### Vérification après migration SQL — 7 décembre 2026, 07:32 UTC
+Le correctif de contrainte est confirmé : `provider_count <= 4`. Le nouveau déclenchement du Chain Indexer v17 a réussi :
+- HTTP 200, durée 54,1 s, aucune erreur déclarée.
+- Capture `alpha_prices` : 135 lignes.
+- Capture TAO/USD : valeur fraîche, quatre sources concordantes.
+- `block_emission` actualisé.
+- Root Basket : 191 validateurs, 133 subnets, 7 792 positions Alpha.
+- Émissions : 9 subnets traités (netuids 64 à 72), avec quatre sources concordantes sur la plupart des lignes.
+Le collecteur Santé v105 a également répondu HTTP 200 à 07:32:05 UTC pour le subnet 99, avec 7 indicateurs enregistrés.
+
+Chain Events v13 a répondu HTTP 200 et enregistré 12 blocs consécutifs à 07:30 UTC. Chain Decoder v8 a décodé 60 blocs à 07:31 UTC sans erreur.
+
+**Point restant :** ces réussites valident le redémarrage du pipeline après correction, mais pas encore la rotation complète des 134 subnets ni le rafraîchissement du dataset `dynamic_info` (prévu sur le passage horaire du début d'heure). La durée du Chain Indexer (54 s) reste à surveiller. L'incident reste ouvert jusqu'à plusieurs cycles stables.
