@@ -40,13 +40,13 @@ if(button)button.addEventListener('click',()=>{
  apply(next);
 });
 const brands=/TaoSwap|TaoMarketCap|TAO Public Data API|Bittensor\.ai|tao\.eco|Taopill|Bittensor Revenue Index|SubnetRank|SubnetAtlas|GitHub public|taoswap\.org|taomarketcap\.com|bittensor\.ai|tao\.eco|taopill\.ai|bittensorrevenueindex\.com/gi;
-const sourcePhrases=/\\b(?:sources?|données fournies par|données issues de|alimenté par)\\s*:?\\s*(?:(?:API|source)\\s*)?(?:publique\\s*)?(?:TaoSwap|TaoMarketCap|TAO Public Data API|Bittensor\\.ai|tao\\.eco|Taopill|Bittensor Revenue Index|SubnetRank|SubnetAtlas|GitHub public|TAO)[^.!?]*/gi;
+const sourcePhrases=/\b(?:sources?|données fournies par|données issues de|alimenté par)\s*:?\s*(?:(?:API|source)\s*)?(?:publique\s*)?(?:TaoSwap|TaoMarketCap|TAO Public Data API|Bittensor\.ai|tao\.eco|Taopill|Bittensor Revenue Index|SubnetRank|SubnetAtlas|GitHub public|TAO)[^.!?]*/gi;
 const hosts=['taoswap.org','taomarketcap.com','bittensor.ai','tao.eco','taopill.ai','bittensorrevenueindex.com'];
 function cleanText(node){
  if(!node||node.nodeType!==3)return;
  const p=node.parentElement;
  if(!p||p.closest('script,style,noscript,textarea,input,code,pre'))return;
- const value=(node.nodeValue||'').replace(sourcePhrases,'').replace(brands,'').replace(/\\s{2,}/g,' ').trim();
+ const value=(node.nodeValue||'').replace(sourcePhrases,'').replace(brands,'').replace(/\s{2,}/g,' ').trim();
  if(value!==node.nodeValue)node.nodeValue=value;
 }
 function cleanElement(root){
