@@ -136,3 +136,6 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 
 
 - Optimisation complémentaire : les valeurs Santé sont désormais projetées sur les seuls champs réellement consommés par les pastilles, leurs infobulles, le détail du verrouillage et le regroupement des coldkeys owner. Les champs historiques détaillés restent stockés dans PostgreSQL ; ils ne sont plus transférés à chaque ouverture de la page principale. Les indicateurs calculés à partir des tableaux complets sont résumés avant projection.
+
+
+- Mesure PostgreSQL après projection finale des champs : volume cumulé des objets `value` des indicateurs Santé pour 135 subnets, 3 866 071 caractères avant contre 349 831 après, soit **91,0 % de réduction** sur les objets de valeurs (avant compression HTTP). Les historiques complets restent en base et les champs consommés par l'interface sont conservés.
