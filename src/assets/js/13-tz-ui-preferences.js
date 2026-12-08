@@ -13,11 +13,8 @@ function apply(theme){
   button.setAttribute('aria-label',light?'Passer en mode sombre':'Passer en mode clair');
  }
  if(meta)meta.content=light?'#f2f5f9':'#090e18';
- // Repaint Chart.js text, axes and grid when switching themes.
  if(window.Chart){
-  const fg=light?'#40536a':'#c7d2e3';
-  const muted=light?'#64748b':'#91a2b9';
-  const grid=light?'#dce4ed':'#34465d';
+  const fg=light?'#40536a':'#c7d2e3',muted=light?'#64748b':'#91a2b9',grid=light?'#dce4ed':'#34465d';
   try{
    window.Chart.defaults.color=fg;
    Object.values(window.Chart.instances||{}).forEach(chart=>{
@@ -43,40 +40,33 @@ if(button)button.addEventListener('click',()=>{
  apply(next);
 });
 const brands=/TaoSwap|TaoMarketCap|TAO Public Data API|Bittensor\.ai|tao\.eco|Taopill|Bittensor Revenue Index|SubnetRank|SubnetAtlas|GitHub public|taoswap\.org|taomarketcap\.com|bittensor\.ai|tao\.eco|taopill\.ai|bittensorrevenueindex\.com/gi;
-const sourcePhrases=/\b(?:sources?|données fournies par|données issues de|alimenté par)\s*:?\s*(?:(?:API|source)\s*)?(?:publique\s*)?(?:TaoSwap|TaoMarketCap|TAO Public Data API|Bittensor\.ai|tao\.eco|Taopill|Bittensor Revenue Index|SubnetRank|SubnetAtlas|GitHub public|TAO)[^.!?]*/gi;
-const hosts=['taoswap.org','taomarketcap.com','bittensor.ai','tao.eco','taopill.ai','bittensorrevenueindex.com','subnetrank.com','subnetatlas.com'];
-function clean(root){
- if(!root)return;
- if(root.nodeType===1&&root.matches('script,style,noscript'))return;
- const scope=root.nodeType===1?root:root.parentElement;
- if(!scope)return;
- scope.querySelectorAll('a[href]').forEach(a=>{
+const sourcePhrases=/\\b(?:sources?|données fournies par|données issues de|alimenté par)\\s*:?\\s*(?:(?:API|source)\\s*)?(?:publique\\s*)?(?:TaoSwap|TaoMarketCap|TAO Public Data API|Bittensor\\.ai|tao\\.eco|Taopill|Bittensor Revenue Index|SubnetRank|SubnetAtlas|GitHub public|TAO)[^.!?]*/gi;
+const hosts=['taoswap.org','taomarketcap.com','bittensor.ai','tao.eco','taopill.ai','bittensorrevenueindex.com'];
+function cleanText(node){
+ if(!node||node.nodeType!==3)return;
+ const p=node.parentElement;
+ if(!p||p.closest('script,style,noscript,textarea,input,code,pre'))return;
+ const value=(node.nodeValue||'').replace(sourcePhrases,'').replace(brands,'').replace(/\\s{2,}/g,' ').trim();
+ if(value!==node.nodeValue)node.nodeValue=value;
+}
+function cleanElement(root){
+ if(!root||root.nodeType!==1||root.matches('script,style,noscript'))return;
+ root.querySelectorAll('a[href]').forEach(a=>{
   try{const host=new URL(a.href,location.href).hostname.toLowerCase();if(hosts.some(x=>host===x||host.endsWith('.'+x)))a.remove()}catch(_){}
  });
- const walker=document.createTreeWalker(scope,NodeFilter.SHOW_TEXT,{
-  acceptNode(node){
-   const p=node.parentElement;
-   if(!p||p.closest('script,style,noscript,textarea,input,code,pre'))return NodeFilter.FILTER_REJECT;
-   return NodeFilter.FILTER_ACCEPT;
-  }
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{
+  acceptNode(node){const p=node.parentElement;if(!p||p.closest('script,style,noscript,textarea,input,code,pre'))return NodeFilter.FILTER_REJECT;return NodeFilter.FILTER_ACCEPT}
  });
- const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
- for(const node of nodes){
-  let value=node.nodeValue||'';
-  value=value.replace(sourcePhrases,'').replace(brands,'').replace(/\s{2,}/g,' ').trim();
-  if(value!==node.nodeValue)node.nodeValue=value;
- }
- scope.querySelectorAll('[title],[aria-label]').forEach(el=>{
-  for(const attr of ['title','aria-label']){
-   const v=el.getAttribute(attr);if(v)el.setAttribute(attr,v.replace(sourcePhrases,'').replace(brands,'').trim());
-  }
- });
+ while(walker.nextNode())cleanText(walker.currentNode);
 }
-clean(document.body);
+cleanElement(document.body);
 const observer=new MutationObserver(records=>{
  for(const record of records){
-  if(record.type==='childList')record.addedNodes.forEach(n=>{if(n.nodeType===1&&!n.matches('script,style,noscript'))clean(n);else if(n.nodeType===3)clean(n)});
-  else if(record.type==='characterData')clean(record.target);
+  if(record.type==='characterData'){cleanText(record.target);continue}
+  record.addedNodes.forEach(node=>{
+   if(node.nodeType===1)cleanElement(node);
+   else if(node.nodeType===3)cleanText(node);
+  });
  }
 });
 observer.observe(document.body,{subtree:true,childList:true,characterData:true});
