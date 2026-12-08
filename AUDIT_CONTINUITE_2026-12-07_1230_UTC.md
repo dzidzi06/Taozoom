@@ -184,3 +184,14 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Les contrôles HTTP valident la disponibilité des fichiers et API, pas le fonctionnement visuel de chaque interaction dans un navigateur mobile.
 - L'API Vercel de gestion des déploiements a renvoyé 403 Forbidden lors de la vérification ; l'état READY du nouveau déploiement ne peut donc pas être confirmé par cette voie.
 - Vérification post-déploiement nécessaire : ouverture d'une fiche subnet, affichage du graphique, navigation entre les cinq onglets, fermeture/réouverture et test sur mobile.
+
+
+## Correctif navigation fiches subnet — 2026-12-08
+
+- Diagnostic : l'ouverture d'une fiche déclenchait deux chargements OHLC/événements en parallèle (appel depuis openDetail et MutationObserver du script d'onglets).
+- Le script de récupération des onglets observait auparavant toutes les mutations de tout le document, alors que la fiche est présente statiquement dans index.html.
+- Correction : chargement du graphique différé jusqu'au clic sur l'onglet « Graphique » ; un seul chargement par subnet sélectionné ; suppression de l'observateur global de récupération ; récupération exécutée une seule fois à l'initialisation.
+- L'onglet global « Revenus » et son panneau #tz-revenue restent dans le conteneur principal ; aucun déplacement de ce panneau n'est effectué par le correctif.
+- Scripts 01-app.js, 06-tz-subnet-tabs-js.js et 07-tz-tabs-recovery-js.js vérifiés par compilation syntaxique JavaScript après modification.
+- Commit du cache HTML : b5390d4c2f32d39293c303873f73e8863fe03d90.
+- Publication non confirmée : la page publique sert encore les anciennes versions des scripts. L'API Vercel renvoie 403 à la consultation et à la création de déploiement ; aucun accès CLI local autorisé n'est disponible ici. Ne pas considérer le correctif comme actif en production tant que les URL publiques ne servent pas les versions navfix1.
