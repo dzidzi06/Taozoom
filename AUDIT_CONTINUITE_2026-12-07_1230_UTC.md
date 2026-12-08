@@ -216,3 +216,14 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Vérification publique : la page `https://taozoom.vercel.app/` référence désormais les versions `navfix2` des deux scripts. Les fichiers JS publics correspondants sont accessibles via les URLs versionnées.
 - Limite : aucune session de navigateur mobile réelle n'est disponible ici ; le clic réel sur chaque onglet doit encore être confirmé sur l'appareil.
 - Commits : `c24c1144ef1ec892badf49982e47abda96d0a220`, `f9763a31217c2f3ca7255342ed5b2d31070ee45c`, `2b1c3c80fd85de6f73d7ca41f192a50f320c39a3`.
+
+
+## Diagnostic démarrage lent — 2026-12-08
+
+- Retour utilisateur : TaoZoom est difficile à charger alors que les autres sites fonctionnent normalement.
+- Analyse du démarrage dans `01-app.js` : la page attendait les quatre réponses distantes principales avant d'afficher les lignes du tableau. Chaque appel API peut faire deux tentatives avec un délai de 8 secondes, ce qui peut retarder l'affichage en cas de fournisseur lent.
+- Correctif : afficher immédiatement le dernier snapshot déjà enregistré dans le navigateur (API locale ou snapshot Subtensor), puis poursuivre l'actualisation distante. Le cache reste explicitement signalé comme cache et ne doit pas être présenté comme du direct.
+- Fichiers : `src/assets/js/01-app.js`, cache-busting dans `src/index.html` (`20261208-cacheboot1`).
+- Syntaxe JS vérifiée : OK.
+- Commits : `c54629ca2b7bb9e8c1cebf9bdc27055279ffe84a`, `a52f236610fce6b5d648fb959415e97a61b8db81`.
+- Limites de diagnostic : les API Vercel de journaux et d'historique de déploiement ont refusé l'accès (403). Aucun test réel de navigation mobile ni mesure réseau depuis le téléphone n'a été possible. La page publique doit encore être vérifiée pour confirmer le nouveau fichier chargé.
