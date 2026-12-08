@@ -331,7 +331,7 @@ function normalizeLegacyEmissionSplitRow(row){
  if(hasPositiveAmount)return row;
  return {...row,status:"unknown",verified_at:null,value:{...row.value,revalidation_required:true,detail:"Ancienne source Metagraphed : aucun montant d'émission positif confirmé sur la fenêtre · mesure en attente"}};
 }
-function loadSharedHealth(){
+async function loadSharedHealth(){
  if(sharedHealthLoading)return;sharedHealthLoading=true;
  try{
   const response=await fetch('/api/health',{headers:{accept:'application/json'},cache:'no-store'});
