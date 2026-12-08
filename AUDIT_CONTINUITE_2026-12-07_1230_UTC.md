@@ -148,3 +148,11 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Ouverture : la fiche s'affiche désormais sans attendre la requête de santé du subnet. Les données de santé se chargent en arrière-plan. Un identifiant absent du dernier relevé affiche un message explicite au lieu de provoquer une exception lors de la lecture de `name`.
 - Cache navigateur : versions des scripts mises à jour pour forcer le chargement des corrections.
 - Vérification : syntaxe JavaScript des trois scripts modifiés validée. La vérification visuelle de bout en bout doit encore être confirmée sur le site public après déploiement.
+
+
+## Retrait de l'onglet non demandé et sécurisation du secours — 8 décembre 2026
+
+- Retrait de « Panier Root » / « Validateur du panier Root » de la fiche individuelle d'un subnet. Le tableau global Panier Root reste dans son onglet principal dédié, inchangé.
+- Les cinq onglets de la fiche subnet sont désormais uniquement : Vue d’ensemble, Graphique, Informations, Transactions et Réalisations.
+- Le script de secours ne doit plus créer de sixième onglet. Il reconnaît maintenant une structure principale déjà complète dès que le panneau Réalisations existe et évite de la reconstruire.
+- Vérification syntaxique des deux scripts modifiés : OK. Cache navigateur renouvelé. Déploiement et test visuel public à confirmer.
