@@ -1,3 +1,15 @@
+const HEALTH_VALUE_FIELDS = {
+  github: ["detail", "repository", "commits_30d", "commits_7d", "last_refresh_error"],
+  x: ["detail", "absence_confirmed", "handle", "username", "account", "account_handle", "x_handle", "x_handles", "account_url", "account_verified", "account_source_url", "posts_30d", "last_post_at", "last_refresh_error"],
+  api: ["detail", "surfaces_total", "surfaces_ok", "surfaces_failed", "surfaces_verified", "last_refresh_error"],
+  owner: ["detail", "owner_coldkey", "owner_pct", "owner_rank", "holders_count", "top5_pct", "top10_pct", "top20_pct", "percentage_basis", "threshold_defined", "thresholds", "last_refresh_error"],
+  lock: ["detail", "owner_coldkey", "owner_cut_auto_lock_enabled", "owner_auto_lock_enabled", "owner_lock_decaying", "owner_locked_ratio_pct", "owner_locked_alpha", "owner_total_alpha", "last_verified_at", "last_refresh_error"],
+  miners: ["detail", "rewarded_miners", "miner_count", "coldkeys_with_positive_incentive", "total_neurons", "rewarded_neurons", "complete", "coldkey_coverage", "last_refresh_error"],
+  burn: ["detail", "coverage", "field_coverage", "missing_fields", "stale", "alpha_burn_30d", "buyback_tao_30d", "owner_pool_buys_tao_30d", "last_refresh_error"],
+  owner_economics: ["detail", "coverage_complete_30d", "health_has_measured_owner_amount", "owner_extra_emission_detected", "owner_extra_emission_alpha_30d", "owner_extra_emission_share_sum_30d", "last_refresh_error"],
+  emission_split: ["detail", "complete_windows", "windows", "health_has_positive_emission_amount", "last_refresh_error"]
+};
+
 function compactHealthRow(row) {
   if (!row || !row.value || typeof row.value !== "object") return row;
   const value = { ...row.value };
@@ -22,11 +34,8 @@ function compactHealthRow(row) {
     value.owner_extra_emission_detected = extraAlpha > 1e-12 || extraShare > 1e-12;
     value.owner_extra_emission_alpha_30d = extraAlpha;
     value.owner_extra_emission_share_sum_30d = extraShare;
-    delete value.points;
-    delete value.owner_uids;
   } else if (row.indicator === "emission_split") {
     const points = Array.isArray(value.points) ? value.points : [];
-    value.health_compact = true;
     value.health_has_positive_emission_amount = points.some(point =>
       ["total_tao", "uid_alpha", "gamma_alpha", "miner_alpha", "owner_alpha", "validator_alpha", "burned_alpha", "removed_alpha"]
         .some(key => {
@@ -34,13 +43,14 @@ function compactHealthRow(row) {
           return Number.isFinite(n) && n > 0;
         })
     );
-    delete value.points;
-  } else if (row.indicator === "miners") {
-    delete value.miners;
-  } else if (row.indicator === "lock") {
-    delete value.lock_entries;
   }
-  return { ...row, value };
+  const fields = HEALTH_VALUE_FIELDS[row.indicator];
+  if (!fields) return row;
+  const compact = {};
+  for (const key of fields) {
+    if (Object.prototype.hasOwnProperty.call(value, key)) compact[key] = value[key];
+  }
+  return { ...row, value: compact };
 }
 
 module.exports = async (req, res) => {
