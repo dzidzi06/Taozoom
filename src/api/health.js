@@ -18,7 +18,6 @@ function compactHealthRow(row) {
           return Number.isFinite(n) && n > 0;
         })
     );
-    value.health_compact = true;
     value.health_has_measured_owner_amount = measured;
     value.owner_extra_emission_detected = extraAlpha > 1e-12 || extraShare > 1e-12;
     value.owner_extra_emission_alpha_30d = extraAlpha;
