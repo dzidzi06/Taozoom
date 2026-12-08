@@ -123,3 +123,13 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Aucune donnée ni aucun onglet n'a été supprimé. Les caches locaux, les snapshots validés, les replis serveur et le rafraîchissement périodique sont conservés.
 - Limites de vérification : l'API de journaux Vercel refuse l'accès (HTTP 403) et les URL publiques ne sont pas accessibles depuis l'environnement de contrôle ; le test visuel réel dans un navigateur n'a donc pas pu être exécuté. Les journaux Supabase consultés ne remplacent pas un test complet du navigateur.
 - Les changements sont enregistrés ensemble dans un seul commit sur `health-candidate` afin d'éviter de multiplier les déploiements. La production ne sera déclarée corrigée qu'après un déploiement Vercel READY correspondant au commit et une vérification de l'alias public.
+
+
+## Allègement de la réponse Santé — 8 décembre 2026
+
+- Mesure PostgreSQL : les 135 lignes `emission_split` contenaient environ 1,77 Mo de tableaux `points` ; les 135 lignes `owner_economics` environ 674 Ko de tableaux `points`. Ces historiques ne sont pas nécessaires à l'affichage des pastilles de santé.
+- Le proxy `src/api/health.js` calcule maintenant les indicateurs booléens nécessaires à la validation (présence de montants d'émission positifs, émissions owner supplémentaires, montant owner mesuré), puis retire uniquement les tableaux volumineux `points`, `owner_uids`, `miners` et `lock_entries` de la réponse compacte. Les enregistrements PostgreSQL et les historiques stockés ne sont pas modifiés.
+- Les règles de validation frontend sont adaptées pour lire ces résumés compacts et conserver les mêmes décisions de statut. Les champs scalaires nécessaires aux tooltips, à l'owner network et au détail de conviction restent transmis.
+- La réponse expose des en-têtes de diagnostic avec la taille avant/après compactage pour mesurer le gain réel lors des prochains appels.
+- Version du script principal actualisée pour invalider le cache navigateur.
+- Vérifications prévues avant déclaration de mise en production : syntaxe JavaScript/API, intégrité des valeurs de synthèse comparée aux calculs historiques, déploiement READY et alias public à jour. Aucun test visuel navigateur n'est revendiqué sans accès à un navigateur de production.

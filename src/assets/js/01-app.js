@@ -314,10 +314,11 @@ function normalizeOwnerEconomicsRow(row){
  if(row?.indicator!=="owner_economics"||!row.value||typeof row.value!=="object")return row;
  const points=Array.isArray(row.value.points)?row.value.points:[];
  const source=String(row.source||"").toLowerCase();
- const extraAlpha=points.reduce((sum,p)=>{const n=Number(p?.owner_uid_alpha??0);return sum+(Number.isFinite(n)&&n>0?n:0)},0);
- const extraShare=points.reduce((sum,p)=>{const n=Number(p?.owner_attributed_share??0);return sum+(Number.isFinite(n)&&n>0?n:0)},0);
- if(extraAlpha>1e-12||extraShare>1e-12)return {...row,status:"red",value:{...row.value,owner_extra_emission_detected:true,owner_extra_emission_alpha_30d:extraAlpha,owner_extra_emission_share_sum_30d:extraShare,detail:"ALERTE : émission supplémentaire attribuée à des UID détenus par l'owner, en plus de son cut protocolaire"}};
- const hasMeasuredOwnerAmount=points.some(p=>["owner_uid_alpha","owner_attributed_share","owner_cut_alpha","owner_validator_dividends_alpha"].some(key=>{const n=Number(p?.[key]);return Number.isFinite(n)&&n>0}));
+ const compact=row.value.health_compact===true;
+ const extraAlpha=compact?Number(row.value.owner_extra_emission_alpha_30d||0):points.reduce((sum,p)=>{const n=Number(p?.owner_uid_alpha??0);return sum+(Number.isFinite(n)&&n>0?n:0)},0);
+ const extraShare=compact?Number(row.value.owner_extra_emission_share_sum_30d||0):points.reduce((sum,p)=>{const n=Number(p?.owner_attributed_share??0);return sum+(Number.isFinite(n)&&n>0?n:0)},0);
+ if(row.value.owner_extra_emission_detected===true||extraAlpha>1e-12||extraShare>1e-12)return {...row,status:"red",value:{...row.value,owner_extra_emission_detected:true,owner_extra_emission_alpha_30d:extraAlpha,owner_extra_emission_share_sum_30d:extraShare,detail:"ALERTE : émission supplémentaire attribuée à des UID détenus par l'owner, en plus de son cut protocolaire"}};
+ const hasMeasuredOwnerAmount=compact?row.value.health_has_measured_owner_amount===true:points.some(p=>["owner_uid_alpha","owner_attributed_share","owner_cut_alpha","owner_validator_dividends_alpha"].some(key=>{const n=Number(p?.[key]);return Number.isFinite(n)&&n>0}));
  if(source.includes("metagraphed")&&!hasMeasuredOwnerAmount)return {...row,status:"unknown",verified_at:null,value:{...row.value,revalidation_required:true,detail:"Ancienne source Metagraphed : aucun montant owner positif confirmé sur la fenêtre · mesure économique en attente"}};
  return row;
 }
@@ -326,11 +327,11 @@ function normalizeLegacyEmissionSplitRow(row){
  if(!String(row.source||"").toLowerCase().includes("metagraphed"))return row;
  const points=Array.isArray(row.value.points)?row.value.points:[];
  const measuredFields=["total_tao","uid_alpha","gamma_alpha","miner_alpha","owner_alpha","validator_alpha","burned_alpha","removed_alpha"];
- const hasPositiveAmount=points.some(p=>measuredFields.some(key=>{const n=Number(p?.[key]);return Number.isFinite(n)&&n>0}));
+ const hasPositiveAmount=row.value.health_compact===true?row.value.health_has_positive_emission_amount===true:points.some(p=>measuredFields.some(key=>{const n=Number(p?.[key]);return Number.isFinite(n)&&n>0}));
  if(hasPositiveAmount)return row;
  return {...row,status:"unknown",verified_at:null,value:{...row.value,revalidation_required:true,detail:"Ancienne source Metagraphed : aucun montant d'émission positif confirmé sur la fenêtre · mesure en attente"}};
 }
-async function loadSharedHealth(){
+function loadSharedHealth(){
  if(sharedHealthLoading)return;sharedHealthLoading=true;
  try{
   const response=await fetch('/api/health',{headers:{accept:'application/json'},cache:'no-store'});
