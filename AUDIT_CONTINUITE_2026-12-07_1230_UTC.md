@@ -195,3 +195,13 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Scripts 01-app.js, 06-tz-subnet-tabs-js.js et 07-tz-tabs-recovery-js.js vérifiés par compilation syntaxique JavaScript après modification.
 - Commit du cache HTML : b5390d4c2f32d39293c303873f73e8863fe03d90.
 - Publication non confirmée : la page publique sert encore les anciennes versions des scripts. L'API Vercel renvoie 403 à la consultation et à la création de déploiement ; aucun accès CLI local autorisé n'est disponible ici. Ne pas considérer le correctif comme actif en production tant que les URL publiques ne servent pas les versions navfix1.
+
+
+## Correctif navigation principale mobile — 2026-12-08
+
+- Retour utilisateur : aucun changement visible après le correctif des scripts de fiche subnet.
+- Nouveau diagnostic : la navigation globale `.tz-tabs` était définie en flex sans retour à la ligne ni grille mobile. Sur un écran étroit, les quatre boutons pouvaient se comprimer et se décaler, notamment « Revenus ».
+- Correction CSS : grille stable à quatre colonnes sur grand écran et deux colonnes sur mobile ; largeur minimale contrôlée, boutons centrés, libellés non coupés.
+- Cache CSS invalidé dans `src/index.html` : `taozoom.css?v=20261208-navgrid1`.
+- Commits : CSS `5945ae14d6037c40f40ab83fdbec3fc2ee4131dd` ; HTML `3cdd0986ee57c23b3019552cf942859ba373038e`.
+- À vérifier en production : la page publique doit référencer `navgrid1`, puis contrôler visuellement les quatre onglets sur mobile et la navigation après fermeture d'une fiche subnet. La validation visuelle réelle sur le téléphone n'est pas disponible depuis cet audit.
