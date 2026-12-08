@@ -139,3 +139,12 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 
 
 - Mesure PostgreSQL après projection finale des champs : volume cumulé des objets `value` des indicateurs Santé pour 135 subnets, 3 866 071 caractères avant contre 349 831 après, soit **91,0 % de réduction** sur les objets de valeurs (avant compression HTTP). Les historiques complets restent en base et les champs consommés par l'interface sont conservés.
+
+
+## Correction fiches subnet — 8 décembre 2026
+
+- Diagnostic : `06-tz-subnet-tabs-js.js` créait les onglets `overview/chart/infos/trades/realisations`, puis `07-tz-tabs-recovery-js.js` réinitialisait le même panneau avec une autre liste (`overview/chart/infos/trades/rootbasket`). Les deux gestionnaires pouvaient se concurrencer et l'onglet Réalisations pouvait être masqué ou les activations devenir incohérentes.
+- Correction : liste d'onglets unifiée dans le script principal avec `Réalisations` et `Panier Root`. Le script de récupération détecte maintenant une initialisation complète et n'ajoute pas un second gestionnaire.
+- Ouverture : la fiche s'affiche désormais sans attendre la requête de santé du subnet. Les données de santé se chargent en arrière-plan. Un identifiant absent du dernier relevé affiche un message explicite au lieu de provoquer une exception lors de la lecture de `name`.
+- Cache navigateur : versions des scripts mises à jour pour forcer le chargement des corrections.
+- Vérification : syntaxe JavaScript des trois scripts modifiés validée. La vérification visuelle de bout en bout doit encore être confirmée sur le site public après déploiement.
