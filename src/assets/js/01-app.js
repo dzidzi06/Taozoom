@@ -205,6 +205,34 @@ async function commitWindowStats(repo){
 async function commitStats(repo){if(analysisCache[repo])return analysisCache[repo];const p=repoParts(repo);if(!p)throw Error('URL GitHub invalide');analysisCache[repo]=(async()=>{const base='https://api.github.com/repos/'+encodeURIComponent(p.owner)+'/'+encodeURIComponent(p.name),h={accept:'application/vnd.github+json'};const r=await fetch(base+'/commits?per_page=5',{headers:h});if(!r.ok)throw Error('GitHub commits '+r.status);const cs=await r.json();if(!Array.isArray(cs)||!cs.length)throw Error('Aucun commit public');const ds=await Promise.all(cs.map(async c=>{const x=await fetch(base+'/commits/'+c.sha,{headers:h});if(!x.ok)throw Error('Détail commit '+x.status);const j=await x.json();return {date:j.commit?.author?.date||j.commit?.committer?.date,lines:Number(j.stats?.additions||0)+Number(j.stats?.deletions||0)}}));const a=ds.filter(x=>x.date).sort((x,y)=>new Date(y.date)-new Date(x.date)),sum=a.reduce((n,x)=>n+x.lines,0),days=a.length>1?Math.max(1,(new Date(a[0].date)-new Date(a[a.length-1].date))/86400000):1;return {big:Math.max(...a.map(x=>x.lines)),avg:sum/a.length,perDay:sum/days,count:a.length}})();return analysisCache[repo]}
 async function load(){
   if(apiLoading)return;apiLoading=true;apiStaleCount=0;apiStaleAgeMs=0;
+  // Afficher immédiatement le dernier snapshot local pendant que les sources distantes se mettent à jour.
+  if(!all.length&&!window.__tzHomeCacheBootRendered){
+    window.__tzHomeCacheBootRendered=true;
+    try{
+      const cachedChain=chainSnapshotCache||readPersistedChainSnapshot();
+      const savedSubnets=readSaved('/subnets/latest');
+      const savedPools=readSaved('/subnet-pools/latest');
+      const savedEmissions=readSaved('/subnet-emissions/latest');
+      if(savedSubnets?.data){
+        all=embedded(savedSubnets.data).map(normSub).filter(x=>Number.isInteger(x.netuid)&&x.netuid>=1);
+        if(savedPools?.data)pools=embedded(savedPools.data);
+        if(savedEmissions?.data)emissions=embedded(savedEmissions.data);
+      }
+      if(!all.length&&cachedChain?.dynamic?.size>=100){
+        all=chainSubnetRows(cachedChain).map(normSub).filter(x=>Number.isInteger(x.netuid)&&x.netuid>=1);
+        pools=chainPoolRows(cachedChain);
+        cachedChain.priceMap?.forEach((price,id)=>{const row=all.find(x=>x.netuid===id);if(row&&Number.isFinite(price))row.price=price});
+      }
+      if(all.length){
+        $('subcount').textContent=all.length;
+        loadVolumes();
+        render();
+        if($('count'))$('count').textContent='Affichage du dernier cache · actualisation en cours…';
+        const status=document.querySelector('header .status');
+        if(status){status.style.color='#e7b45b';status.firstChild.textContent='● CACHE LOCAL · ACTUALISATION ';}
+      }
+    }catch(error){console.warn('Cache local de démarrage indisponible',error)}
+  }
   if($('count'))$('count').textContent='Mise à jour…';
   const previousCount=all.length;
   try{
