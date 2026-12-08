@@ -18,7 +18,7 @@ async function readCentralSnapshot(path){
   const query=new URLSearchParams({select:'payload,captured_at',dataset:'eq.'+dataset,order:'snapshot_slot.desc',limit:'1'});
   const response=await fetch(CENTRAL_SNAPSHOT_URL+'?'+query.toString(),{
     headers:{apikey:CENTRAL_SNAPSHOT_KEY,Authorization:'Bearer '+CENTRAL_SNAPSHOT_KEY,Accept:'application/json'},
-    cache:'no-store'
+    cache:'no-store',signal:AbortSignal.timeout(6000)
   });
   if(!response.ok)throw Error('Central snapshot HTTP '+response.status);
   const rows=await response.json(),row=Array.isArray(rows)?rows[0]:null;
@@ -113,9 +113,9 @@ function readSaved(path){try{const raw=localStorage.getItem('taozoom:v1:'+path);
 function saveGood(path,data){apiMemory.set(path,{data,at:Date.now()});if(CACHEABLE.includes(path)){try{localStorage.setItem('taozoom:v1:'+path,JSON.stringify({data,at:Date.now()}))}catch(e){}}}
 async function get(path){
   const mem=apiMemory.get(path),saved=mem||readSaved(path);
-  const controllerTimeout=10000;
+  const controllerTimeout=8000;
   let lastError;
-  for(let attempt=0;attempt<3;attempt++){
+  for(let attempt=0;attempt<2;attempt++){
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),controllerTimeout);
     try{
       const response=await fetch(API+'?path='+encodeURIComponent(path),{headers:{accept:'application/hal+json, application/json'},signal:controller.signal,cache:'no-store'});
@@ -124,7 +124,7 @@ async function get(path){
         const err=new Error('API '+response.status);err.status=response.status;lastError=err;
         if(response.status===429||response.status===503||response.status>=500){
           const retry=Number(response.headers.get('Retry-After'));
-          if(attempt<2){await new Promise(resolve=>setTimeout(resolve,Math.min(8000,Number.isFinite(retry)&&retry>0?retry*1000:1000*(attempt+1))));continue}
+          if(attempt<2){await new Promise(resolve=>setTimeout(resolve,Math.min(2000,Number.isFinite(retry)&&retry>0?retry*1000:700*(attempt+1))));continue}
         }
         throw err;
       }
@@ -136,7 +136,8 @@ async function get(path){
   }
   if(path==='/subnets/latest'||path==='/subnet-pools/latest'){
     try{
-      const chain=await readChainSnapshotData();
+      const chain=chainSnapshotCache||readPersistedChainSnapshot();
+       if(!chain)throw new Error('Snapshot blockchain encore en cours de chargement');
       const dynamicRows=chainSubnetRows(chain),poolRows=chainPoolRows(chain);
       const sourceRows=path==='/subnets/latest'?dynamicRows:poolRows;
       if(sourceRows.length&&(path!=='/subnets/latest'||sourceRows.length>=100)){
@@ -207,7 +208,7 @@ async function load(){
   if($('count'))$('count').textContent='Mise à jour…';
   const previousCount=all.length;
   try{
-    let chain=null;try{chain=await readChainSnapshotData()}catch(error){console.warn('Direct Subtensor snapshots unavailable',error)}
+    let chain=chainSnapshotCache||readPersistedChainSnapshot();const chainRefresh=readChainSnapshotData().catch(error=>{console.warn('Direct Subtensor snapshots unavailable',error);return null});if(!chain)chain=await Promise.race([chainRefresh,new Promise(resolve=>setTimeout(()=>resolve(null),2500))]);
     const ageMs=value=>{const time=Date.parse(value||'');return Number.isFinite(time)?Math.max(0,Date.now()-time):Infinity};
     const markChainStale=age=>{apiStaleCount++;if(Number.isFinite(age))apiStaleAgeMs=Math.max(apiStaleAgeMs,age)};
     if(chain){
@@ -219,6 +220,7 @@ async function load(){
     const chainUsdPayload=chain?.taoUsd?.payload||null,chainUsd=Number(chainUsdPayload?.accepted_price_usd),chainUsdSnapshotAge=ageMs(chain?.taoUsd?.captured_at);
     const chainUsdFresh=!!chainUsdPayload?.fresh&&chainUsdSnapshotAge<30*60000&&Number.isFinite(chainUsd)&&chainUsd>0;
     const results=await Promise.allSettled([get('/subnets/latest'),get('/subnet-pools/latest'),chainUsdFresh?Promise.resolve(null):get('/tao/price/latest'),get('/subnet-emissions/latest')]);
+    if(!chain)chain=await Promise.race([chainRefresh,new Promise(resolve=>setTimeout(()=>resolve(null),250))]);
     const val=i=>results[i].status==='fulfilled'?results[i].value:null;
     const sr=val(0),pr=val(1),tr=val(2),er=val(3);
     if(sr){const next=embedded(sr).map(normSub).filter(x=>Number.isFinite(x.netuid));if(next.length)all=next.filter(x=>Number.isInteger(x.netuid)&&x.netuid>=1)}
