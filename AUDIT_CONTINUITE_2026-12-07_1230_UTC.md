@@ -156,3 +156,10 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Les cinq onglets de la fiche subnet sont désormais uniquement : Vue d’ensemble, Graphique, Informations, Transactions et Réalisations.
 - Le script de secours ne doit plus créer de sixième onglet. Il reconnaît maintenant une structure principale déjà complète dès que le panneau Réalisations existe et évite de la reconstruire.
 - Vérification syntaxique des deux scripts modifiés : OK. Cache navigateur renouvelé. Déploiement et test visuel public à confirmer.
+
+
+## Chargements asynchrones des fiches subnet — 8 décembre 2026
+
+- Diagnostic complémentaire : l'ouverture attendait séquentiellement les requêtes GitHub (statistiques de commits puis métadonnées du dépôt) avant de lancer les détails on-chain et le graphique. Une requête GitHub lente pouvait donc laisser la fiche partiellement chargée.
+- Correction : chargement GitHub déplacé en tâche indépendante ; chaîne et graphique démarrent immédiatement en parallèle. Les erreurs GitHub ne bloquent plus le reste de la fiche. Les réponses GitHub d'une ancienne fiche ne peuvent plus écraser les champs de la fiche actuellement sélectionnée.
+- Vérification syntaxique du script principal : OK. Cache navigateur renouvelé. Test visuel public toujours nécessaire pour certifier l'expérience sur mobile.
