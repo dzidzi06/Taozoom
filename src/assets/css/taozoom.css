@@ -1140,3 +1140,33 @@ body[data-theme="light"] .tz-relevance-badge.low{color:#b4233d;background:#ffe9e
 body[data-theme="light"] .tz-realization-status.achieved{background:#e5f7ee!important;color:#087b57!important;border-color:#8acdaf!important}
 body[data-theme="light"] .tz-realization-status.reported{background:#fff5d9!important;color:#8a6200!important;border-color:#e4c36e!important}
 body[data-theme="light"] .tz-realization-status.low{background:#ffe9ec!important;color:#b4233d!important;border-color:#e8aab4!important}
+
+
+/* Navigation principale : disposition stable sur les petits écrans */
+.tz-tabs{
+  display:grid!important;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  align-items:stretch;
+  gap:8px;
+  width:100%;
+  min-width:0;
+}
+.tz-tabs>.tz-tab{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+  width:100%;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  flex:none;
+}
+@media(max-width:700px){
+  .tz-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:7px}
+  .tz-tabs>.tz-tab{min-height:42px;padding:10px 6px;font-size:12px;line-height:1.2}
+}
+@media(max-width:360px){
+  .tz-tabs{gap:5px;padding:6px}
+  .tz-tabs>.tz-tab{font-size:11px;padding:9px 4px}
+}
