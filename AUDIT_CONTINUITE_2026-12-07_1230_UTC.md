@@ -163,3 +163,24 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Diagnostic complémentaire : l'ouverture attendait séquentiellement les requêtes GitHub (statistiques de commits puis métadonnées du dépôt) avant de lancer les détails on-chain et le graphique. Une requête GitHub lente pouvait donc laisser la fiche partiellement chargée.
 - Correction : chargement GitHub déplacé en tâche indépendante ; chaîne et graphique démarrent immédiatement en parallèle. Les erreurs GitHub ne bloquent plus le reste de la fiche. Les réponses GitHub d'une ancienne fiche ne peuvent plus écraser les champs de la fiche actuellement sélectionnée.
 - Vérification syntaxique du script principal : OK. Cache navigateur renouvelé. Test visuel public toujours nécessaire pour certifier l'expérience sur mobile.
+
+
+## Contrôle complémentaire — 2026-12-08 12:25 UTC
+
+### Contrôles publics effectués
+- Page publique `https://taozoom.vercel.app/` : HTTP 200.
+- Scripts JS référencés par la page (01, 03–08, 15–18 et 09–13) : tous répondent HTTP 200 au contrôle.
+- API `/api/data?path=/subnets/latest`, `/subnet-pools/latest`, `/subnet-emissions/latest` : HTTP 200 ; 136 entrées chacune, netuid 0 à 135 (le frontend exclut netuid 0).
+- API `/api/economics?netuid=92`, `/api/health?netuid=92`, `/api/taodaily?netuid=92` : HTTP 200.
+- Le chemin `/api/data` sans paramètre `path` répond 404 ; c'est le comportement attendu du routeur, qui exige `path`.
+
+### Défaut fonctionnel corrigé
+- La fonction `openDetail` ne relançait plus le rendu initial du graphique après l'ouverture d'une fiche subnet. Le graphique pouvait donc rester vide tant qu'une période n'était pas sélectionnée manuellement.
+- Le rendu initial `drawChart('24h')` est rétabli en parallèle du chargement on-chain.
+- Recherche du subnet rendue tolérante aux identifiants chaîne/nombre avec `Number(s.netuid)===id`.
+- Version du script d'onglets incrémentée pour invalider le cache navigateur.
+
+### Limites de vérification
+- Les contrôles HTTP valident la disponibilité des fichiers et API, pas le fonctionnement visuel de chaque interaction dans un navigateur mobile.
+- L'API Vercel de gestion des déploiements a renvoyé 403 Forbidden lors de la vérification ; l'état READY du nouveau déploiement ne peut donc pas être confirmé par cette voie.
+- Vérification post-déploiement nécessaire : ouverture d'une fiche subnet, affichage du graphique, navigation entre les cinq onglets, fermeture/réouverture et test sur mobile.
