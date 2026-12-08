@@ -227,3 +227,11 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Syntaxe JS vérifiée : OK.
 - Commits : `c54629ca2b7bb9e8c1cebf9bdc27055279ffe84a`, `a52f236610fce6b5d648fb959415e97a61b8db81`.
 - Limites de diagnostic : les API Vercel de journaux et d'historique de déploiement ont refusé l'accès (403). Aucun test réel de navigation mobile ni mesure réseau depuis le téléphone n'a été possible. La page publique doit encore être vérifiée pour confirmer le nouveau fichier chargé.
+
+
+## Correctif de démarrage — 2026-12-08
+- Constat : Chart.js était chargé comme script différé externe avant les scripts applicatifs. Le navigateur exécute les scripts `defer` dans l'ordre et peut donc retarder l'initialisation de TaoZoom si le CDN répond lentement.
+- Correction : suppression du chargement initial de Chart.js dans `index.html`; ajout d'un chargeur à la demande dans `01-app.js`, appelé lors du rendu du graphique; l'onglet Graphique attend explicitement la bibliothèque avant de construire les chandeliers.
+- Vérifications locales du contenu source : `new Function(...)` passe pour `01-app.js` et `06-tz-subnet-tabs-js.js`; cache-busting mis à jour vers `20261208-lazychart1`.
+- Commits : `1e0e0339a0e5e24589904a9538ee3f66057d11eb` (application), `06a0b7be740d03505f115ef2c649da52fff5836a` (graphique), `dee5b6f3f54bab928ccd703b64ab1d6314bb7c9a` (HTML).
+- Limite : les sources ont été sauvegardées sur la branche `health-candidate`; le chargement effectif des scripts et le comportement dans un navigateur public restent à confirmer après le déploiement Vercel. Ce correctif ne constitue pas une garantie de disponibilité 24 h/24.
