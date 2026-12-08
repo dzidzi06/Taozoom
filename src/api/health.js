@@ -63,8 +63,8 @@ module.exports = async (req, res) => {
     if (Array.isArray(payload.data)) payload.data = payload.data.map(compactHealthRow);
     const body = JSON.stringify(payload);
     res.setHeader("X-TaoZoom-Health-Compact", "1");
-    res.setHeader("X-TaoZoom-Health-Original-Bytes", String(Buffer.byteLength(raw)));
-    res.setHeader("X-TaoZoom-Health-Compact-Bytes", String(Buffer.byteLength(body)));
+    res.setHeader("X-TaoZoom-Health-Original-Bytes", String(new TextEncoder().encode(raw).length));
+    res.setHeader("X-TaoZoom-Health-Compact-Bytes", String(new TextEncoder().encode(body).length));
     return res.status(200).send(body);
   } catch (error) {
     res.setHeader("Cache-Control", "public, s-maxage=5, stale-while-revalidate=30, stale-if-error=86400");
