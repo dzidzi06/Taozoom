@@ -205,3 +205,14 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Cache CSS invalidé dans `src/index.html` : `taozoom.css?v=20261208-navgrid1`.
 - Commits : CSS `5945ae14d6037c40f40ab83fdbec3fc2ee4131dd` ; HTML `3cdd0986ee57c23b3019552cf942859ba373038e`.
 - À vérifier en production : la page publique doit référencer `navgrid1`, puis contrôler visuellement les quatre onglets sur mobile et la navigation après fermeture d'une fiche subnet. La validation visuelle réelle sur le téléphone n'est pas disponible depuis cet audit.
+
+
+## Correctif clics des onglets de fiche subnet — 2026-12-08
+
+- Retour utilisateur : le clic sur « Graphique » ou sur les autres sections de la fiche déclenche encore un blocage.
+- Reprise du chemin d'exécution des onglets : le gestionnaire de navigation ne doit pas laisser une erreur de chargement du graphique interrompre l'interaction. Le subnet actif est désormais exposé explicitement via `window.__tzSelectedSubnet`, mis à jour à chaque ouverture de fiche ; l'appel du graphique vérifie cet identifiant et capture les erreurs asynchrones pour les afficher dans le panneau.
+- Fichiers modifiés : `01-app.js`, `06-tz-subnet-tabs-js.js`, références de cache dans `index.html`.
+- Vérification syntaxique JavaScript : OK pour les deux scripts.
+- Vérification publique : la page `https://taozoom.vercel.app/` référence désormais les versions `navfix2` des deux scripts. Les fichiers JS publics correspondants sont accessibles via les URLs versionnées.
+- Limite : aucune session de navigateur mobile réelle n'est disponible ici ; le clic réel sur chaque onglet doit encore être confirmé sur l'appareil.
+- Commits : `c24c1144ef1ec892badf49982e47abda96d0a220`, `f9763a31217c2f3ca7255342ed5b2d31070ee45c`, `2b1c3c80fd85de6f73d7ca41f192a50f320c39a3`.
