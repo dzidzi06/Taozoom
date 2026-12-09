@@ -186,6 +186,172 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    // Rotate through subnet-specific Taoswap detail records so the browser can
+    // read a durable snapshot instead of calling the provider on every modal open.
+    const subnetDetailResults: any[] = [];
+    const subnetDetailErrors: string[] = [];
+    try {
+      const netuidResponse = await fetch(
+        supabaseUrl + "/rest/v1/taozoom_health_current?indicator=eq.lock&select=netuid&order=netuid.asc",
+        {
+          headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, Accept: "application/json" },
+          signal: AbortSignal.timeout(8000),
+        },
+      );
+      if (!netuidResponse.ok) throw new Error("Subnet list HTTP " + netuidResponse.status);
+      const netuidRows = await netuidResponse.json();
+      const netuids = [...new Set((Array.isArray(netuidRows) ? netuidRows : [])
+        .map((row: any) => Number(row.netuid))
+        .filter((id: number) => Number.isInteger(id) && id >= 0 && id <= 999))]
+        .sort((a: number, b: number) => a - b);
+      if (!netuids.length) throw new Error("No subnet IDs available for detail refresh");
+
+      let detailCursor = 0;
+      const cursorRead = await fetch(
+        supabaseUrl + "/rest/v1/taozoom_collector_state?key=eq.taoswap_detail_cursor&select=value&limit=1",
+        {
+          headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, Accept: "application/json" },
+          signal: AbortSignal.timeout(8000),
+        },
+      );
+      if (cursorRead.ok) {
+        const rows = await cursorRead.json();
+        const value = Array.isArray(rows) ? rows[0]?.value : null;
+        if (value && typeof value === "object") detailCursor = Number(value.cursor) || 0;
+      }
+
+      const fullRefresh = body?.mode === "full";
+      const batchSize = fullRefresh ? netuids.length : Math.min(34, netuids.length);
+      const batch = Array.from({ length: batchSize }, (_, index) => netuids[(detailCursor + index) % netuids.length]);
+      let cursorIndex = 0;
+
+      async function refreshOneSubnet(netuid: number) {
+        const directUrl = "https://api.taoswap.org/v2/subnets/" + netuid + "/?omit=conviction,hyperparameters";
+        const proxyUrl = "https://taozoom.vercel.app/api/data?path=" + encodeURIComponent(
+          "taoswap/v2/subnets/" + netuid + "/?omit=conviction,hyperparameters",
+        );
+        let lastError = "";
+        let selected: any = null;
+
+        for (const origin of [
+          { label: "api.taoswap.org-direct", url: directUrl, proxy: false },
+          { label: "taozoom-vercel-proxy", url: proxyUrl, proxy: true },
+        ]) {
+          for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+              const response = await fetch(origin.url, {
+                headers: { Accept: "application/json" },
+                signal: AbortSignal.timeout(7000),
+              });
+              if (!response.ok) {
+                lastError = origin.label + " HTTP " + response.status;
+                if (![429, 500, 502, 503, 504].includes(response.status) || attempt === 1) break;
+                const retryAfter = Number(response.headers.get("retry-after"));
+                await new Promise((resolve) => setTimeout(resolve,
+                  Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(1500, retryAfter * 1000) : 350 * (attempt + 1)));
+                continue;
+              }
+
+              const ageHeaderRaw = response.headers.get("age");
+              const ageHeader = ageHeaderRaw === null ? NaN : Number(ageHeaderRaw);
+              const dateHeader = Date.parse(response.headers.get("date") || "");
+              const ageMs = Number.isFinite(ageHeader) && ageHeader >= 0
+                ? ageHeader * 1000
+                : Number.isFinite(dateHeader) ? Math.max(0, Date.now() - dateHeader) : 0;
+              const cacheState = (response.headers.get("x-vercel-cache") || "").toUpperCase();
+              if (origin.proxy && (cacheState === "STALE" || ageMs > 90 * 60_000)) {
+                lastError = origin.label + " cache trop ancien";
+                break;
+              }
+
+              const text = await response.text();
+              if (!text || text.length > 500_000) throw new Error("Payload vide ou trop volumineux");
+              const envelope = JSON.parse(text);
+              const payload = envelope?.data && typeof envelope.data === "object" ? envelope.data : envelope;
+              if (!payload || typeof payload !== "object" || Object.keys(payload).length === 0 || payload.error) {
+                throw new Error("Payload Taoswap invalide");
+              }
+              selected = {
+                payload,
+                source: origin.label,
+                capturedAt: new Date(Math.max(0, Date.now() - ageMs)).toISOString(),
+              };
+              break;
+            } catch (error) {
+              lastError = origin.label + ": " + String(error).slice(0, 100);
+              if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 300));
+            }
+          }
+          if (selected) break;
+        }
+
+        if (selected) {
+          const saved = await fetch(supabaseUrl + "/rest/v1/taozoom_subnet_details?on_conflict=netuid", {
+            method: "POST",
+            headers: {
+              apikey: serviceKey,
+              Authorization: "Bearer " + serviceKey,
+              ...jsonHeaders,
+              Prefer: "resolution=merge-duplicates,return=minimal",
+            },
+            body: JSON.stringify({
+              netuid,
+              payload: selected.payload,
+              captured_at: selected.capturedAt,
+              last_attempt_at: now.toISOString(),
+              last_success_at: selected.capturedAt,
+              last_error: null,
+              source: selected.source,
+            }),
+            signal: AbortSignal.timeout(10000),
+          });
+          if (!saved.ok) throw new Error("Database HTTP " + saved.status + ": " + (await saved.text()).slice(0, 120));
+          subnetDetailResults.push({ netuid, source: selected.source, captured_at: selected.capturedAt });
+        } else {
+          await fetch(supabaseUrl + "/rest/v1/taozoom_subnet_details?netuid=eq." + netuid, {
+            method: "PATCH",
+            headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...jsonHeaders, Prefer: "return=minimal" },
+            body: JSON.stringify({ last_attempt_at: now.toISOString(), last_error: lastError || "Source unavailable" }),
+            signal: AbortSignal.timeout(8000),
+          }).catch(() => null);
+          subnetDetailErrors.push("SN " + netuid + ": " + (lastError || "source unavailable"));
+        }
+      }
+
+      async function detailWorker() {
+        while (cursorIndex < batch.length) {
+          const netuid = batch[cursorIndex++];
+          try {
+            await refreshOneSubnet(netuid);
+          } catch (error) {
+            subnetDetailErrors.push("SN " + netuid + ": " + String(error).slice(0, 140));
+          }
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(fullRefresh ? 8 : 6, batch.length) }, () => detailWorker()));
+
+      const nextCursor = (detailCursor + batchSize) % netuids.length;
+      const cursorWrite = await fetch(supabaseUrl + "/rest/v1/taozoom_collector_state?on_conflict=key", {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: "Bearer " + serviceKey,
+          ...jsonHeaders,
+          Prefer: "resolution=merge-duplicates,return=minimal",
+        },
+        body: JSON.stringify({
+          key: "taoswap_detail_cursor",
+          value: { cursor: nextCursor, total_subnets: netuids.length, batch_size: batchSize, last_run_at: now.toISOString() },
+          updated_at: now.toISOString(),
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!cursorWrite.ok) throw new Error("Cursor state write HTTP " + cursorWrite.status);
+    } catch (error) {
+      subnetDetailErrors.push("Taoswap detail batch: " + String(error).slice(0, 180));
+    }
+    errors.push(...subnetDetailErrors.slice(0, 20));
+
     // Keep 90 days of central market history; cleanup runs only on the four-hour pass.
     let pruned = 0;
     if (wideSnapshot) {
@@ -277,10 +443,11 @@ Deno.serve(async (req: Request) => {
 
     const finalStatus = errors.length ? (results.length ? "partial" : "failed") : collectorStatus;
     return Response.json({
-      ok: results.length > 0,
+      ok: results.length > 0 || subnetDetailResults.length > 0,
       status: finalStatus,
       captured_at: now.toISOString(),
       saved: results,
+      subnet_details: { attempted: subnetDetailResults.length + subnetDetailErrors.length, saved: subnetDetailResults.length, errors: subnetDetailErrors.slice(0, 20) },
       pruned,
       errors,
     }, { status: results.length ? 200 : 502 });
