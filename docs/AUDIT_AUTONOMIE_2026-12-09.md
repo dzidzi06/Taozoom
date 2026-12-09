@@ -88,3 +88,12 @@ Le site utilise encore directement ou via ses routes :
 - Chart.js depuis plusieurs CDN de secours.
 
 Ces sources ne sont pas interchangeables. Le plan de secours doit être défini dataset par dataset. À ce stade, le marché centralisé et la chaîne ont des replis persistants ; les métriques Taoswap, certains historiques de prix et les données de développement GitHub n'ont pas encore un fournisseur secondaire équivalent validé.
+
+
+### Extension de la collecte Taoswap — 9 décembre 2026
+- Migration `20261209130744_extend_market_snapshots_taoswap_metrics` : la table persistante accepte désormais deux jeux de données Taoswap.
+- Le collecteur version 9 enregistre les métriques réseau courantes toutes les 15 minutes et 734 points horaires couvrant 30 jours, avec une mise à jour quotidienne.
+- L'historique 30 jours conserve trois versions quotidiennes afin de limiter le volume stocké.
+- L'onglet Indicateurs lit les snapshots Supabase récents avant d'appeler l'API. Si l'API est indisponible, il utilise le dernier snapshot et affiche son âge ; l'âge d'origine est conservé dans le cache local.
+- Test réel : HTTP 200, 734 points sauvegardés, source directe Taoswap, aucune erreur. Lecture REST avec la clé publique également vérifiée (HTTP 200).
+- L'API santé surveille maintenant six datasets marché ; statut retourné au contrôle : `fresh` pour les six.
