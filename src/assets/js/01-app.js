@@ -691,6 +691,8 @@ function renderTaoswapEmissionSplit(data){
  const neurons=Array.isArray(d.neurons)?d.neurons:[];
  const tokenPrice=numericValue(d.token_price);
  const roleAmount=(role)=>{
+  const stored=numericValue(d.role_amounts_tao?.[role]);
+  if(stored!==null)return stored;
   let sum=0,count=0;
   for(const neuron of neurons){
    const kind=String(neuron.type||neuron.role||'').toLowerCase();
