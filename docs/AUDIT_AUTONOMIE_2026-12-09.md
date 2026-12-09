@@ -178,3 +178,16 @@ La couverture Taoswap détaillée reste partielle : 133 payloads valides sur 135
 - Les trades sont demandés séparément ; l'âge du cache ou l'utilisation d'une réponse de secours est signalé dans l'horodatage de la fiche.
 - Le cache mémoire de la fiche est limité à 5 minutes avant relecture des sources.
 - Ces changements sont enregistrés sur `health-candidate`. Ils ne sont pas encore visibles en production à cause de la limite Vercel quotidienne déjà rencontrée ; ils seront inclus au prochain déploiement autorisé.
+
+### Résultat après compactage des fiches Taoswap
+
+- Le contrôle a confirmé que les réponses SN24 et SN120 sont valides ; leur taille dépassait simplement l'ancienne limite locale de 500 kB.
+- Le collecteur version 12 accepte désormais jusqu'à 2 MB, calcule les montants quotidiens par rôle, puis retire les listes lourdes `neurons`, `metagraph`, `validators` et `holders` du snapshot persistant.
+- Rotation complète rejouée : 135/135 subnets enregistrés, 0 erreur, 0 payload manquant.
+- Taille moyenne d'un payload compact : environ 2,7 kB ; maximum observé : 3,2 kB. La table complète occupe environ 6,5 MB.
+- Les montants quotidiens Miners / Validators / Owner sont conservés dans `role_amounts_tao`, sans conserver la liste complète des neurones.
+- API santé version 17 : HTTP 200 ; marché `fresh`, blockchain `fresh`, fiches Taoswap `fresh`, état global `fresh`.
+
+### Cadences de surveillance corrigées
+
+Les seuils suivent maintenant les vrais calendriers du collecteur : `dynamic_info` est rafraîchi environ toutes les heures et `root_basket_history` toutes les quatre heures. Le seuil précédent les classait à tort en vieillissement après une heure. Le statut global ne passe à `fresh` que lorsque tous les jeux de données attendus sont dans leur fenêtre réelle.
