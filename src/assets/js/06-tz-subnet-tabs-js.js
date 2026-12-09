@@ -35,7 +35,7 @@ c.fillStyle="#9aaabc";c.textAlign="left";c.font="10px system-ui";c.fillText("VOL
  activeTF=tf;controls.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.tf===tf));
  tip.textContent="Chargement des chandeliers…";
  try{
-  await window.ensureChartJs();if(!current())return;
+  if(!current())return;
   const q=cfg[tf],raw=await get("/bittensor/subnets/"+netuid+"/prices?interval="+q.interval+"&currency=tao&limit="+q.limit);
   if(!current())return;
   const rows=embedded(raw).map(p=>{
@@ -68,6 +68,7 @@ c.fillStyle="#9aaabc";c.textAlign="left";c.font="10px system-ui";c.fillText("VOL
   });
  }catch(e){
   if(!current())return;
+  window.__tzDetailChartLoaded=null;
   tip.textContent="Graphique indisponible : "+e.message;lastRows=[];lastEvents=[];
   const box=document.getElementById("chartstats");if(box)box.querySelectorAll("strong").forEach(x=>x.textContent="Indisponible");
   draw();
