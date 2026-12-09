@@ -1170,3 +1170,10 @@ body[data-theme="light"] .tz-realization-status.low{background:#ffe9ec!important
   .tz-tabs{gap:5px;padding:6px}
   .tz-tabs>.tz-tab{font-size:11px;padding:9px 4px}
 }
+
+
+/* Mobile: keep all four primary sections visible without horizontal overflow. */
+@media(max-width:700px){
+ .tz-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+ .tz-tab{width:100%;min-width:0;padding:10px 8px;white-space:nowrap;}
+}
