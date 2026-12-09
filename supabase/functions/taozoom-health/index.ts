@@ -86,10 +86,9 @@ Deno.serve(async (req: Request) => {
       taoswap_network_metrics: 30 * 60,
       taoswap_network_history_30d: 26 * 60 * 60,
     };
-    const { data: latestSnapshotRows, error: latestSnapshotError } = await supabase.from("taozoom_market_snapshots")
+    const { data: latestSnapshotRows, error: latestSnapshotError } = await supabase.from("taozoom_market_latest")
       .select("dataset,captured_at,snapshot_slot")
-      .in("dataset", Object.keys(snapshotLimits))
-      .order("snapshot_slot", { ascending: false }).limit(12);
+      .in("dataset", Object.keys(snapshotLimits));
     if (latestSnapshotError) throw latestSnapshotError;
     const latestSnapshots = new Map<string, any>();
     for (const row of latestSnapshotRows || []) if (!latestSnapshots.has(row.dataset)) latestSnapshots.set(row.dataset, row);
