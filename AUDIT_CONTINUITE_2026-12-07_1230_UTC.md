@@ -262,3 +262,11 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Contrôles : syntaxe JavaScript vérifiée avec `new Function` ; vérification GitHub confirmant l'absence de « Données réseau brutes » et de `renderFallback` ; 17 identifiants de graphiques présents dans la page ; hauteurs CSS des graphiques présentes pour mobile et desktop.
 - Commits : `669c357d79d51a1d57a62b72f89704527695ca74` (script Indicateurs), `92408fa868dac59305bdc2348e5cff620efa4f02` (cache-busting HTML).
 - Limite : la connexion Vercel ne permet pas de confirmer ici l'état du dernier déploiement public (outil de lecture du déploiement inaccessible). Le code est sauvegardé sur GitHub, branche `health-candidate`. La vérification visuelle finale des graphiques reste à effectuer sur le site.
+
+## 2026-12-09 — Blocage lors du passage aux onglets d'une fiche subnet
+
+- Constat : l'activation de l'onglet Graphique attendait la fin de la collecte de l'historique owner avant de dessiner les chandeliers. Cette collecte pouvait parcourir jusqu'à 10 pages de 100 opérations, avec un délai de 20 secondes par page. En parallèle, une réponse owner tardive pouvait encore modifier le panneau d'un subnet différent.
+- Correction : affichage du graphique OHLC dès que les chandeliers sont reçus ; chargement de l'historique owner en arrière-plan ; redessin des marqueurs uniquement si la fiche et la requête sont toujours celles en cours ; pagination owner initiale limitée à 3 pages (300 opérations) pour éviter une collecte excessive ; protection des mises à jour DOM owner/history contre les réponses d'un ancien subnet.
+- Contrôles : syntaxe de `01-app.js` et `06-tz-subnet-tabs-js.js` vérifiée ; contrôle des références cache-busting dans `index.html` ; vérification que le rendu OHLC précède l'appel owner et qu'aucun `await loadOwnerChartEvents` ne bloque le graphique.
+- Commits : `483b99111dcd683930585a957892983fbe9801bb` (garde anti-réponse obsolète owner), `ef9cb69d2511c976cf3b9512975f93f1d14fdaf3` (graphique immédiat et owner asynchrone), `8ed44bd82ff9ec56a452f54f3ed0d0269bbfda71` (cache-busting).
+- Limite : la validation du code et des références GitHub est terminée ; l'accès de gestion Vercel ne permet pas de confirmer le déploiement public ni un test réel sur Android.
