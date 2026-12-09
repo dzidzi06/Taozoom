@@ -107,3 +107,20 @@ Ce checkpoint n'est **pas** un dump complet :
 - aucune sauvegarde automatique quotidienne indépendante n'est encore activée.
 
 Le checkpoint permet de récupérer l'état courant de plusieurs tables essentielles, mais il ne remplace pas une sauvegarde complète, récurrente et testée. La prochaine étape est d'automatiser un export quotidien vers GitHub Actions ou un stockage indépendant, avec un secret de service Supabase ajouté de façon sécurisée dans les paramètres du dépôt.
+
+
+## Automatisation du checkpoint — 9 décembre 2026
+
+- Une vue SQL privée `public.taozoom_backup_chain_latest` expose le dernier snapshot par couple dataset/netuid à l'export, sans autoriser la lecture par `anon` ou `authenticated`.
+- Contrôle SQL après migration : 280 lignes, 280 couples dataset/netuid distincts, aucun payload nul ; droits SELECT refusés à `anon` et `authenticated`, autorisés à `service_role`.
+- Le script `scripts/backup-checkpoint.mjs` exporte les tables courantes essentielles, les 1 000 dernières lignes d'historique santé, les 100 derniers runs, les derniers snapshots marché et chaîne, et un état collecteur filtré.
+- Le workflow `.github/workflows/taozoom-daily-recovery.yml` produit un artefact compressé conservé 30 jours. Il est présent sur `main` (branche par défaut, nécessaire au déclenchement planifié) et sur `health-candidate`. Le script est récupéré depuis `health-candidate`.
+- Planification prévue : chaque jour à 02:23 UTC ; déclenchement manuel également possible.
+
+### Activation nécessaire avant la première exécution
+
+Le secret GitHub Actions `SUPABASE_SERVICE_ROLE_KEY` doit être ajouté dans GitHub > Settings > Secrets and variables > Actions. Utiliser la clé service-role du projet Supabase ; ne jamais la placer dans un fichier du dépôt ni dans un message. L'accès au secret n'est pas disponible depuis cette intégration, donc sa présence n'a pas pu être vérifiée.
+
+Le workflow n'a pas encore été exécuté : il ne faut donc pas considérer les checkpoints quotidiens comme actifs à ce stade. Une fois le secret ajouté, lancer une première exécution manuelle depuis Actions, vérifier l'artefact, puis laisser le déclenchement quotidien prendre le relais.
+
+Cette sauvegarde est un checkpoint de récupération et non un dump complet. Les historiques volumineux complets, Auth, Storage et Vault restent exclus. Le projet fait environ 717 MB, dont environ 512 MB pour l'historique chaîne : il serait imprudent de pousser un dump complet quotidien dans l'historique Git. Pour une restauration intégrale après perte du projet, il faut conserver en plus les sauvegardes natives Supabase compatibles avec le forfait ou un stockage externe indépendant.
