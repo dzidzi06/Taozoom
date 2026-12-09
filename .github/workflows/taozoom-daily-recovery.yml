@@ -1,0 +1,48 @@
+name: TaoZoom daily recovery checkpoint
+
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: taozoom-recovery-checkpoint
+  cancel-in-progress: false
+
+jobs:
+  checkpoint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout the audited project branch
+        uses: actions/checkout@v4
+        with:
+          ref: health-candidate
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Export a sanitized recovery checkpoint
+        env:
+          SUPABASE_URL: https://pathzbfbsgztwgdhkvxp.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/backup-checkpoint.mjs
+
+      - name: Package checkpoint
+        run: |
+          tar -czf "taozoom-recovery-${GITHUB_RUN_ID}.tar.gz" -C .backup-output .
+          sha256sum "taozoom-recovery-${GITHUB_RUN_ID}.tar.gz"
+
+      - name: Store checkpoint in GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: taozoom-recovery-${{ github.run_id }}
+          path: taozoom-recovery-${{ github.run_id }}.tar.gz
+          if-no-files-found: error
+          retention-days: 30
