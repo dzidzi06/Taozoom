@@ -1,6 +1,6 @@
 {
   "project_ref": "pathzbfbsgztwgdhkvxp",
-  "exported_at": "2026-12-09T12:53:00Z",
+  "exported_at": "2026-12-09T13:15:19.825Z",
   "kind": "Recovery checkpoint, not a full database dump",
   "branch": "health-candidate",
   "files": {
@@ -45,13 +45,18 @@
       "verified": true
     },
     "market-snapshots-latest.json": {
-      "records": 4,
-      "bytes": 996023,
+      "records": 6,
+      "bytes": 2095905,
       "verified": true
     },
     "chain-snapshots-latest.json": {
       "records": 276,
       "bytes": 3572822,
+      "verified": true
+    },
+    "collector-state-sanitized.json": {
+      "records": 2,
+      "bytes": 46652,
       "verified": true
     }
   },
@@ -62,7 +67,7 @@
     "owner_capture_cache": 128,
     "owner_identity_history": 166,
     "social_account_map": 115,
-    "market_snapshots_latest": 4,
+    "market_snapshots_latest": 6,
     "chain_snapshots_latest": 276,
     "collector_state_sanitized": 2
   },
