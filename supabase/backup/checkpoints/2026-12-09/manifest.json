@@ -1,0 +1,84 @@
+{
+  "project_ref": "pathzbfbsgztwgdhkvxp",
+  "exported_at": "2026-12-09T12:53:00Z",
+  "kind": "Recovery checkpoint, not a full database dump",
+  "branch": "health-candidate",
+  "files": {
+    "health-current-000-049.json": {
+      "records": 441,
+      "bytes": 2067421,
+      "verified": true
+    },
+    "health-current-050-099.json": {
+      "records": 450,
+      "bytes": 2403572,
+      "verified": true
+    },
+    "health-current-100-199.json": {
+      "records": 323,
+      "bytes": 1416193,
+      "verified": true
+    },
+    "health-history-recent-1000.json": {
+      "records": 1000,
+      "bytes": 1757167,
+      "verified": true
+    },
+    "collector-runs-recent-100.json": {
+      "records": 100,
+      "bytes": 21588,
+      "verified": true
+    },
+    "owner-capture-cache.json": {
+      "records": 128,
+      "bytes": 34514,
+      "verified": true
+    },
+    "owner-identity-history.json": {
+      "records": 166,
+      "bytes": 49877,
+      "verified": true
+    },
+    "social-account-map.json": {
+      "records": 115,
+      "bytes": 30773,
+      "verified": true
+    },
+    "market-snapshots-latest.json": {
+      "records": 4,
+      "bytes": 996023,
+      "verified": true
+    },
+    "chain-snapshots-latest.json": {
+      "records": 276,
+      "bytes": 3572822,
+      "verified": true
+    }
+  },
+  "included": {
+    "health_current": 1214,
+    "health_history_recent": 1000,
+    "collector_runs_recent": 100,
+    "owner_capture_cache": 128,
+    "owner_identity_history": 166,
+    "social_account_map": 115,
+    "market_snapshots_latest": 4,
+    "chain_snapshots_latest": 276,
+    "collector_state_sanitized": 2
+  },
+  "excluded": [
+    "Full health history (188170 rows)",
+    "Full collector run history (8641 rows)",
+    "Full chain snapshot history (34170 rows)",
+    "Supabase Vault secrets, service-role credentials, Edge Function secrets, Vercel environment variable values",
+    "Supabase Auth users and Storage file contents"
+  ],
+  "restore_notes": [
+    "Recreate schema and apply migrations first.",
+    "Restore current health and owner tables before collector state.",
+    "Restore only the latest market/chain rows as a starting checkpoint; historical series are intentionally incomplete.",
+    "Preserve IDs and reset sequences after import.",
+    "Never restore over production without a separate verified target database.",
+    "This checkpoint does not replace automated daily database backups or a full restore test."
+  ]
+}
