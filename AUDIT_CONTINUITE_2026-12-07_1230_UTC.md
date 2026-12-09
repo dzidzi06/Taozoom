@@ -270,3 +270,12 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Contrôles : syntaxe de `01-app.js` et `06-tz-subnet-tabs-js.js` vérifiée ; contrôle des références cache-busting dans `index.html` ; vérification que le rendu OHLC précède l'appel owner et qu'aucun `await loadOwnerChartEvents` ne bloque le graphique.
 - Commits : `483b99111dcd683930585a957892983fbe9801bb` (garde anti-réponse obsolète owner), `ef9cb69d2511c976cf3b9512975f93f1d14fdaf3` (graphique immédiat et owner asynchrone), `8ed44bd82ff9ec56a452f54f3ed0d0269bbfda71` (cache-busting).
 - Limite : la validation du code et des références GitHub est terminée ; l'accès de gestion Vercel ne permet pas de confirmer le déploiement public ni un test réel sur Android.
+
+
+## 2026-12-09 — Suppression de la dépendance CDN du graphique subnet
+
+- Constat : le moteur OHLC de l'onglet Graphique dessine déjà les chandeliers directement sur un canvas, mais attendait malgré tout le chargement de Chart.js depuis jsDelivr. Cette bibliothèque externe n'est pas nécessaire à ce rendu et pouvait retarder ou empêcher l'ouverture du graphique si le CDN était lent ou bloqué.
+- Correction : suppression de l'attente Chart.js pour le graphique OHLC subnet ; le rendu du canvas démarre directement après réception des prix. En cas d'échec réel de chargement, l'identifiant de subnet est réinitialisé afin qu'un nouveau clic sur Graphique puisse relancer une tentative.
+- Contrôles : syntaxe de `06-tz-subnet-tabs-js.js` vérifiée ; attente externe supprimée ; code sauvegardé sur `health-candidate`.
+- Commit : `fb8fae9d064034a18b494b350347f7b6f3b88521`.
+- Limite : les journaux Vercel et l'état de déploiement ne sont pas accessibles via l'API de gestion (403). La réponse HTTP publique et les scripts servis seront contrôlés séparément ; aucune validation visuelle Android n'est revendiquée.
