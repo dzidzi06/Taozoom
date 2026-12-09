@@ -97,3 +97,20 @@ Ces sources ne sont pas interchangeables. Le plan de secours doit être défini 
 - L'onglet Indicateurs lit les snapshots Supabase récents avant d'appeler l'API. Si l'API est indisponible, il utilise le dernier snapshot et affiche son âge ; l'âge d'origine est conservé dans le cache local.
 - Test réel : HTTP 200, 734 points sauvegardés, source directe Taoswap, aucune erreur. Lecture REST avec la clé publique également vérifiée (HTTP 200).
 - L'API santé surveille maintenant six datasets marché ; statut retourné au contrôle : `fresh` pour les six.
+
+
+### Sauvegarde indépendante — avancement du 9 décembre 2026
+
+- Ajout d'une vue privée pour exporter le dernier snapshot chaîne de chaque dataset/netuid. Vérification SQL : 280/280 lignes uniques, aucun payload nul, accès refusé aux rôles publics et accordé à service_role.
+- Ajout d'un exporteur Node sans dépendance et d'un workflow GitHub Actions quotidien avec artefact compressé conservé 30 jours.
+- Le workflow est installé sur la branche par défaut `main` pour permettre la planification GitHub, ainsi que sur `health-candidate`. Le script d'export est sur `health-candidate`.
+- **Activation encore en attente :** le secret GitHub Actions `SUPABASE_SERVICE_ROLE_KEY` doit être ajouté manuellement. Aucun secret n'a été récupéré ni exposé. Le premier run manuel doit être vérifié avant de considérer la sauvegarde automatique active.
+- Ce checkpoint ne remplace pas un dump complet : l'historique chaîne complet représente environ 512 MB et l'ensemble de la base environ 717 MB. Les historiques complets, Auth, Storage et Vault sont exclus du checkpoint quotidien. Aucun test de restauration intégrale dans un autre projet n'a été réalisé.
+
+### État opérationnel observé pendant la reprise
+
+- Six datasets marché présents et suivis par l'API santé ; les trois datasets de métriques/pools/émissions ont une collecte réussie depuis la correction précédente.
+- Dernière lecture de l'état collecteur : source directe TAO/TAOSWAP, aucune erreur persistée.
+- Dernière vérification des crons : collecteur santé, indexeur chaîne, collecteur d'événements, décodeur et snapshots marché étaient actifs et leurs derniers appels Cron réussis. Les retours Cron seuls ne prouvent pas la réussite fonctionnelle ; l'état persistant par dataset reste la référence.
+- Le projet Supabase est `ACTIVE_HEALTHY`. Les contrôles Supabase sécurité/performance/santé ont retourné aucun problème de sévérité warning ou supérieure lors de cette lecture.
+- Le dernier déploiement Vercel de production encore listé est associé au commit `e548438...`; les changements de collecte et de documentation Supabase ne sont pas inclus dans ce déploiement frontend. Le dernier déploiement Vercel est `READY`, mais il faut distinguer cela de l'activation du workflow de sauvegarde.
