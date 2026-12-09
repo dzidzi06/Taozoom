@@ -1,0 +1,1496 @@
+[
+  {
+    "id": 1,
+    "netuid": 79,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:00.095+00:00",
+    "owner_coldkey": "5Fxp7QBG81X7PLdMkAe1RLCvqqfQSw9rJC5ppEQs9FP8qez9",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 2,
+    "netuid": 117,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:04.516+00:00",
+    "owner_coldkey": "5FFDV7LGKVsVvyVbzSduzxQDPfBuJYHBM2QJPia5ikDivsXd",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 3,
+    "netuid": 36,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:55.444+00:00",
+    "owner_coldkey": "5Gn72TbvTvqFpcpiquaSKZL6TjtAN6uBzWW5W3uV7WZXjM6P",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 4,
+    "netuid": 49,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:57.288+00:00",
+    "owner_coldkey": "5FL781vfkLNnYBUi58JnhZ3r2waHDMiehxRhzcMaMWvKDfXf",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 5,
+    "netuid": 80,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:00.101+00:00",
+    "owner_coldkey": "5CG1eFiaZkWTCUEjD23i7Uiu6AjTkLkgkCu3EyXKFFAkkT2T",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 6,
+    "netuid": 109,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:04.009+00:00",
+    "owner_coldkey": "5G8oYdq892Zwei6838k1y8a1snAH74MX74tb2ssecEDE4pe7",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 7,
+    "netuid": 17,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:53.744+00:00",
+    "owner_coldkey": "5E7a4a7QETrNjoZ2SbVSJMaavrQeyTEaHgjBPDUDxBKjUaMZ",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 8,
+    "netuid": 59,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:57.881+00:00",
+    "owner_coldkey": "5GzrQ2febBKynmJ4BrNFiEgnsMvVpz5bZtGcucGCKgfaRXep",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 9,
+    "netuid": 78,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:59.495+00:00",
+    "owner_coldkey": "5GQWJ35LDDZ1rEgdMhSUiWZ48emaVDvuAPjEXyVNo5uMEJuE",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 10,
+    "netuid": 10,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:53.152+00:00",
+    "owner_coldkey": "5HK5714cfComgoVg9UfQswQHad6wJV4RnGvp6PQvTkLUUFt5",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 11,
+    "netuid": 1,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:52.491+00:00",
+    "owner_coldkey": "5HCFWvRqzSHWRPecN7q8J6c7aKQnrCZTMHstPv39xL1wgDHh",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 12,
+    "netuid": 52,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:57.287+00:00",
+    "owner_coldkey": "5Fv1ZvNPsEvUN6jfia6Mv3ZoefZ6KdoowGMjkPMX61QwRLXx",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 13,
+    "netuid": 64,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:58.474+00:00",
+    "owner_coldkey": "5FRYKhbmfXPDoHdUUDMx27E3HuMvAzwjzFMMq3rNurUhAyS9",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 14,
+    "netuid": 118,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:04.42+00:00",
+    "owner_coldkey": "5HGXqHbQjEmwnQsnnMa8pm13VUv9PP2jB4Vuv9nw7NwUYiAN",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 15,
+    "netuid": 127,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:05.415+00:00",
+    "owner_coldkey": "5FU4uxAdrZsaWaezWwXEK93MwPX5gw2566BQK2WwrGUudfSH",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 16,
+    "netuid": 41,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:55.999+00:00",
+    "owner_coldkey": "5FCSevLkofmKZRixMawp6jyyjBty1AeSCLa7N5Fv892DYkXX",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 17,
+    "netuid": 81,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:00.1+00:00",
+    "owner_coldkey": "5GnpQR4Nt3f5AQqBXuhf7GkkaEHhAVQrVk4EsK4daZDmkAQT",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 18,
+    "netuid": 73,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:59.522+00:00",
+    "owner_coldkey": "5GHtVze5TpNih1iRriz4rK1gDJiUdHkMTSR9X9Wc6Nk6LyiT",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 19,
+    "netuid": 29,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:54.757+00:00",
+    "owner_coldkey": "5HHHHHzgLnYRvnKkHd45cRUDMHXTSwx7MjUzxBrKbY4JfZWn",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 20,
+    "netuid": 45,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:56.678+00:00",
+    "owner_coldkey": "5FbcZiAHA75i2bPVrF7wa9mFaxV1eM27HR63kJtbpb8spvmf",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 21,
+    "netuid": 126,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:04.92+00:00",
+    "owner_coldkey": "5DqrUa2z6E9taJdY8FGiPCrtCswsEjHjPbVo5xcTw2GqvKZm",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 22,
+    "netuid": 20,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:54.192+00:00",
+    "owner_coldkey": "5CFVA7aPkGRYhYThumb9UQkPPZv7kzm2ieREHVjxecaYqi3u",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 23,
+    "netuid": 116,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:04.516+00:00",
+    "owner_coldkey": "5D5RwyMPFaKLwChEcfb5yPA6VENHxJBagcHkP5aztfg8Ynj9",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 24,
+    "netuid": 54,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:57.288+00:00",
+    "owner_coldkey": "5FUfruyVDoDsCty1Sh7tCmHVdpoC3XV1nUZYjhcpfe31Defk",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 25,
+    "netuid": 57,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:57.849+00:00",
+    "owner_coldkey": "5CoHveNyMTuFbKHns3ZLvVG2EpyEEP1cv4Xhw9bp63R57do9",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 26,
+    "netuid": 88,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:01.489+00:00",
+    "owner_coldkey": "5FhMsGJS7WYdwBzcgsTWxEtY7UCYLZdmBVLcNPmCxr3ppiKS",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 27,
+    "netuid": 65,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:58.432+00:00",
+    "owner_coldkey": "5GxEEHxLWpvcAGghL8LG7xNjrxZk4SEPW1VT43hGPZ2TP9mZ",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 28,
+    "netuid": 68,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:59.045+00:00",
+    "owner_coldkey": "5EcdJLAeYoxM3Tsf5VZ3NQPenPku218gqnjSoo3iJNy4V12V",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 29,
+    "netuid": 27,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:36.152+00:00",
+    "owner_coldkey": "5GLT9wjWzyFqwsfgvNiy9xdAkaVsHPUwAHJ34hVgbW8hy7hT",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 30,
+    "netuid": 9,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:53.178+00:00",
+    "owner_coldkey": "5FsbubeciqtB5Nik3umL2iD4fG8FcC9GbT9nHJfXMj4mJJZ9",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 31,
+    "netuid": 128,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:05.444+00:00",
+    "owner_coldkey": "5GgMeLFN4YssT6f9i9pZpRmczt8GYDsCZ1nYPiGRcTPWn3AA",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 32,
+    "netuid": 56,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:57.88+00:00",
+    "owner_coldkey": "5EJ1zbdwhumTRYFx3VCGnR6SW7CJWP28tEJCo2gw1dFbVL5g",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 33,
+    "netuid": 5,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:52.493+00:00",
+    "owner_coldkey": "5GurNtB3yQFCh6CSmfH7LrYJDsvzup4diHZiaYtKe274nrMX",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 34,
+    "netuid": 33,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:55.476+00:00",
+    "owner_coldkey": "5HinUfk5SqBUAbkMtgdNoum3VJvwrLgdvwW5sbXA1UPYZ8uB",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 35,
+    "netuid": 66,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:58.478+00:00",
+    "owner_coldkey": "5CJCRGep3iyMUoaRb1FVNqXSuU8bcijfDBwVvZiQHSmGPTjT",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 36,
+    "netuid": 121,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:04.933+00:00",
+    "owner_coldkey": "5CXGaDJsffVeBK4CDhBNMVK6MH7fHbL7AbnjzZ8XP6QzFLWm",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 37,
+    "netuid": 53,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:57.291+00:00",
+    "owner_coldkey": "5H8SFVCxk52ag1YSC5bQw7B84NRNhAtYWAP81jEPfuJ3VL8Q",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 38,
+    "netuid": 61,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:58.479+00:00",
+    "owner_coldkey": "5ECEsYL82fbXx9KfTZy7G2KXSurnScciJyAVMHZjekc8jUbn",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 39,
+    "netuid": 37,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:55.998+00:00",
+    "owner_coldkey": "5GRBbS3aDep7cvR1NRm9Awp5HAF1o4HC7t59Y8HoheLZ6ZaP",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 40,
+    "netuid": 112,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:03.921+00:00",
+    "owner_coldkey": "5FLYvgSLABgFkgK3m1KQJNm1wEHUimp1xRxePsedRG6N2yQC",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 41,
+    "netuid": 11,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:53.171+00:00",
+    "owner_coldkey": "5D2Jhtbnm7iAdKfjRk6DisXBnr1MEsYat8kXqaPNrVqJP3uE",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 42,
+    "netuid": 84,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:00.096+00:00",
+    "owner_coldkey": "5EqGqgm6NjaEqEBLpeodSBAeuu3mnBkLHCYntZsahcTEbTtX",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 43,
+    "netuid": 13,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:53.782+00:00",
+    "owner_coldkey": "5HBswBt1A9Ahx6U76abXXGd7VmabmCNBGhSK2vrP71GSxtgZ",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 44,
+    "netuid": 90,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:01.488+00:00",
+    "owner_coldkey": "5C9y6fnLPSzBeh1Np7f4DnGen42xV29nL9qZTDuwpVC4iTEE",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 45,
+    "netuid": 98,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:03.005+00:00",
+    "owner_coldkey": "5EWzZCNsJe72k44Jd9oPUXRRkxVgFAtjyohgSwmTu6F8MBHM",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 46,
+    "netuid": 123,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:04.922+00:00",
+    "owner_coldkey": "5HVuEdEGMYisecwjkWC7dKDPEzgs9cECdsdCQagfPRVf6FxZ",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 47,
+    "netuid": 67,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:59.045+00:00",
+    "owner_coldkey": "5HEAv3TU1yNei4GwiTsxfmDCDW9pMCKLeDVky9iaVJfYiVeY",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 48,
+    "netuid": 28,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:55.009+00:00",
+    "owner_coldkey": "5CA6rwAytZvvyZhLYEzo79627QEV422Q8kD51DEnTaRQxm45",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 49,
+    "netuid": 8,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:53.155+00:00",
+    "owner_coldkey": "5F6tnxzAAxbhaWRmeUmB63JEM3VXBNSmqb3AwYJVDStQjw8y",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 50,
+    "netuid": 113,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:04.048+00:00",
+    "owner_coldkey": "5He5cn1QdhfYke6xM8z7XtD4AJ4aK9An2SAqfgGe9YkJrB6r",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 51,
+    "netuid": 87,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:01.58+00:00",
+    "owner_coldkey": "5HartH15eyQoKJk98jTMwhY9nW4JRfWEznqLRD1oQJuwdBHV",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 52,
+    "netuid": 23,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:54.205+00:00",
+    "owner_coldkey": "5CqTRwoFmme25YAbbwovR9rEic1UY7hYBLHxSk1PSfZ2jpmN",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 53,
+    "netuid": 55,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:57.879+00:00",
+    "owner_coldkey": "5GeWUxaFP6duJyNg8EUv6Jfcv6ZNkoERywAcbSw4FAuEMpDq",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 54,
+    "netuid": 91,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:02.462+00:00",
+    "owner_coldkey": "5HEe7NjS4exuP9SptWZdwWqWrMrGTTEHf5ieQH8yZXA3zXtW",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 55,
+    "netuid": 100,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:03.003+00:00",
+    "owner_coldkey": "5FX6kmhYwTYRFaZjxEo7k9DaG8qRmqrJtLTMGRgnfjRcXiWU",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 56,
+    "netuid": 19,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:54.187+00:00",
+    "owner_coldkey": "5FWh37LfVV5LE9dZA91STzbtebh6vxYa3MH71c621sYafo1L",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 57,
+    "netuid": 26,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:54.758+00:00",
+    "owner_coldkey": "5E1xkHbFxRSo2HDx4obok4mmffNwRZAGZnmuhE4UjNUmNx22",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 58,
+    "netuid": 14,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:53.719+00:00",
+    "owner_coldkey": "5CKhH8nKAhXLmqxwaXzFtVFgxqwwnyckXG8qLpmGtzVJH9Ri",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 59,
+    "netuid": 93,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:02.484+00:00",
+    "owner_coldkey": "5EbY1SebUuz189w1G96JN4mmHnShAECA6JefCRYhSLqyYg2c",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 60,
+    "netuid": 83,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:00.101+00:00",
+    "owner_coldkey": "5DqEjRLyNN8k3WbEXhA36tyGG4YpWyPEcVSTa47XxspNHhc3",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 61,
+    "netuid": 99,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:03.005+00:00",
+    "owner_coldkey": "5HDnT2yz6pJE2dWvKDvmCoXFJvzHCtecupTHSnMcqSxHLkpG",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 62,
+    "netuid": 44,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:56.646+00:00",
+    "owner_coldkey": "5CaCekuxb9pKQyLoxh3jbkEXig8fxjkeS4AQ6UmZa12xfQ9H",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 63,
+    "netuid": 82,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:00.1+00:00",
+    "owner_coldkey": "5GGrRdUatgDLiJxnytdWfYCwsAb1Cyo4U5Dw1HmLiAcbWj88",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 64,
+    "netuid": 103,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:03.508+00:00",
+    "owner_coldkey": "5HZJ7QuYrNWhbWccjAcVTuTGMGmkcLs5ctWSe8AuYWuPweAN",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 65,
+    "netuid": 58,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:57.829+00:00",
+    "owner_coldkey": "5DCsuLtioCCfgiNQvfe3kiUBDXMs6X4y9PrEiAX7rMZ2e5E3",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 66,
+    "netuid": 95,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:02.483+00:00",
+    "owner_coldkey": "5D5UhUuc6cC47CXUBHyBkpDBrdeyeL6bpWGAreZgNm5WTyrg",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 67,
+    "netuid": 16,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:53.715+00:00",
+    "owner_coldkey": "5FsQNTj3fKULW29shnqwCiK72PPnJsZvbmPPJfTpnixxqi6r",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 68,
+    "netuid": 46,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:56.679+00:00",
+    "owner_coldkey": "5Ft9E2ovN52AVMczVA3713uXmmBPczvUboB4YQpupu3aEYg7",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 69,
+    "netuid": 74,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:59.516+00:00",
+    "owner_coldkey": "5D1VXeeSdrfyrBdMe4SNwKnRsmzrjXES9dhx6kQkCHhJUPvS",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 70,
+    "netuid": 40,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:55.996+00:00",
+    "owner_coldkey": "5HeKCDfdTyk5gttniUXWVGvf6xSpbJJG86thJcZnqNZjThoU",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 71,
+    "netuid": 63,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:58.476+00:00",
+    "owner_coldkey": "5CqTmNfgDchxULD1bfoz8jvj9rDYSoq76kiq98oBUUEDpWqX",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 72,
+    "netuid": 24,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:54.284+00:00",
+    "owner_coldkey": "5DkBU7R4AHZPapnQgUZ5DTZk8KwsRTctF9eE6RKNgDa4XZXe",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 73,
+    "netuid": 43,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:56.68+00:00",
+    "owner_coldkey": "5HjMs5JDrLH3Hknmfm1gDq7nFYAv6M7t9v3EWMctSRXJS9HC",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 74,
+    "netuid": 122,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:04.918+00:00",
+    "owner_coldkey": "5F3uH1G4QNyT8UR6D2Zf2zmXa6WAxYC3MfaiSGgg5pScWfY9",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 75,
+    "netuid": 30,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:54.758+00:00",
+    "owner_coldkey": "5HTogQKFuDaLq5ifWNhL2owMpLPHM3TAmujUUaTVj7FWzf6p",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 76,
+    "netuid": 48,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:56.681+00:00",
+    "owner_coldkey": "5GNH5YMkcX8jEF1PukvxKafifcqz13jp18BT73jRL3AZc4Rc",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 77,
+    "netuid": 51,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:57.291+00:00",
+    "owner_coldkey": "5FqACMtcegZxxopgu1g7TgyrnyD8skurr9QDPLPhxNQzsThe",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 78,
+    "netuid": 85,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:01.491+00:00",
+    "owner_coldkey": "5GTPBjA4uXhuQ51SJB7Jd55JwY6dKEnbnjCrsSSEXy3MN63z",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 79,
+    "netuid": 32,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:55.444+00:00",
+    "owner_coldkey": "5DWgkCSvq4brWSNLDU9FBgTk1ZpAQ2y6t3ky97CvEVuS9Qad",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 80,
+    "netuid": 7,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:53.166+00:00",
+    "owner_coldkey": "5CzMcP1mkTSbQezt3XzWcqseWcyNCkXZNnchrTE2d72KviEX",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 81,
+    "netuid": 39,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:55.993+00:00",
+    "owner_coldkey": "5DkwfxC9mZTTCsRUt6nrnwQEWVrhsmY13SBRparj6cpAVxVY",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 82,
+    "netuid": 96,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:02.46+00:00",
+    "owner_coldkey": "5CGq1JQhmZmR8w3pXFqycUgX9mcLt8bPwMZ8YDJbEmELpw7X",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 83,
+    "netuid": 71,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:59.015+00:00",
+    "owner_coldkey": "5DwHzMhBXPGPSSxnPzp3J8Y12UyYmU17nppQ8oHum6yrRjSk",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 84,
+    "netuid": 62,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:58.48+00:00",
+    "owner_coldkey": "5DhsVYewpCdQQUenHU52k5Cys1WsTWTt5V5m84D3n4L8FWDS",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 85,
+    "netuid": 70,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:59.014+00:00",
+    "owner_coldkey": "5GbydRVj98hQZvR2cf4t8WtcoUVjAuJykxxuqauiJpJqwB7m",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 86,
+    "netuid": 35,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:55.446+00:00",
+    "owner_coldkey": "5D4dyQnpXntGHBQwvRtsZdor3wXBvGdtET4TmWSNsvtA1KfY",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 87,
+    "netuid": 115,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:04.514+00:00",
+    "owner_coldkey": "5EkNnrTjnMYaj4x1gNxAnJne9UvKgfU6NZNjhm6XFWMstbdG",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 88,
+    "netuid": 21,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:35.376+00:00",
+    "owner_coldkey": "5HjCYVfrWSkzTfJM5rkWBW3qTTJqXEFUzZrKty5hodpgfjyW",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 89,
+    "netuid": 104,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:03.51+00:00",
+    "owner_coldkey": "5HBb3F1bmDzdwQ5WTweXUvnKETTzu6aWNAH811vrLkvSdQAn",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 90,
+    "netuid": 101,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:03.006+00:00",
+    "owner_coldkey": "5H8dNvi1jZRe1dcYN2FdknWKxfGx6u1o9pYm5zRMCZyy2Ex3",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 91,
+    "netuid": 97,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:03.004+00:00",
+    "owner_coldkey": "5GnW8owmMGn83WqL9JNYytmw458UYrTT6Ra5fH8TTUkzEbTb",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 92,
+    "netuid": 18,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:53.717+00:00",
+    "owner_coldkey": "5GgvCi6h7dNsC489T8UnUMv912SoEXpEUDVt71VJU1Td7WKh",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 93,
+    "netuid": 4,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:52.494+00:00",
+    "owner_coldkey": "5Fsaw8RJ1ptAf4kikHk6d8PVHS7vEd4whjccrFKKrCZ8XFRT",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 94,
+    "netuid": 60,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:57.848+00:00",
+    "owner_coldkey": "5CXLwkK1Scd1uiMUrXYjJUTTPxqqyH2FTJQNLp9uXQhA9rhR",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 95,
+    "netuid": 31,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:55.479+00:00",
+    "owner_coldkey": "5H3mfhC8DS853nezGzh73rRnrFqPaPXtaCR8jDtgkSCHrfvb",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 96,
+    "netuid": 76,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:59.52+00:00",
+    "owner_coldkey": "5CLWmDjLwkDtLQ86y9aiwfzrUCrtnnSWS9oEXianj2jMDCAo",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 97,
+    "netuid": 15,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:53.779+00:00",
+    "owner_coldkey": "5EHdase3QHY1FSU2KoxzpbnkzGhxBZEVcWU85zyjrxG62KTK",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 98,
+    "netuid": 107,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:03.507+00:00",
+    "owner_coldkey": "5DA2vLrSXZxnT9G4Yrywx1Fpi4RXwMH1Ah7r8DTTWS7UZZBM",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 99,
+    "netuid": 108,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:03.508+00:00",
+    "owner_coldkey": "5FBwsAvvKjhe7bGSdtVSAaxm7huJAcWFZRb9WRpJJmrVUvoB",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 100,
+    "netuid": 72,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:59.016+00:00",
+    "owner_coldkey": "5FjP8fFbMb6pEHfRZyRegsmwRUMDuLFNcaBu1TerWMPEKgNh",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 101,
+    "netuid": 22,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:54.188+00:00",
+    "owner_coldkey": "5DFuaMasyQtPhXcsuoYEyJmCVSRtzKxsTKFTA4SrpcGXBxJn",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 102,
+    "netuid": 69,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:59.014+00:00",
+    "owner_coldkey": "5HBPFVcJxuhT6PFg93s5B5qa9GZjMQWRBWWEssZMDAMmRAvc",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 103,
+    "netuid": 120,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:04.517+00:00",
+    "owner_coldkey": "5EfNFhH2s9hJoVuK8qkQRx8bkpNncRifhbCHBFKs6qKqknak",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 104,
+    "netuid": 106,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:03.51+00:00",
+    "owner_coldkey": "5CTdHCps1vJ9LrZ3SPM8ZweXWtgg6vgEqEb5W8xzuZHQHXpA",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 105,
+    "netuid": 3,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:52.492+00:00",
+    "owner_coldkey": "5DFXLt141UTvEipx7EmpqpEY2Kp7nvpE4QsMfiT16anxYkNU",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 106,
+    "netuid": 34,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:55.445+00:00",
+    "owner_coldkey": "5GEXaBzChMekERttkQ6B5dT7kaiFYpEfpEQcVhuwCnUL9dMs",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 107,
+    "netuid": 6,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:52.49+00:00",
+    "owner_coldkey": "5CfSg4e23Z3aTXvc2XZie8ZE1xkqRPoyVRFdWUuyyjGxJrMA",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 108,
+    "netuid": 119,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:04.515+00:00",
+    "owner_coldkey": "5GbLENPLG8Takn1puaz5HorPmrFtDT7i2PojiJsqutbaGwWu",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 109,
+    "netuid": 124,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:04.921+00:00",
+    "owner_coldkey": "5HKYqfJrUFKYPMRFZZ7kfhUNEyHUbY2ZyEjQqKJf2RKVpeXM",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 110,
+    "netuid": 25,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:54.755+00:00",
+    "owner_coldkey": "5HTeZ5168DjjGWZgbvzGfysEAj9fnexF24gYFKJHENU5cc8a",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 111,
+    "netuid": 110,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:37.033+00:00",
+    "owner_coldkey": "5D53sX6AwAzXUB24G85Ch35hYr5rCpXjYFWpFTe4uzBb75sL",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 112,
+    "netuid": 114,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:04.007+00:00",
+    "owner_coldkey": "5FHrQMjzzAhmL5zS9ys87ZrGCwG3vsVT9hXAUWZQ8SNdRqig",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 113,
+    "netuid": 38,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:55.997+00:00",
+    "owner_coldkey": "5DHBH14hxY3a7X3kHNWWt7FcjXj8XHZrZy7Lcm4mKkzLNGSd",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 114,
+    "netuid": 86,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:01.588+00:00",
+    "owner_coldkey": "5DyodYTECAMEm31NkqhbbjNw93QeCMQMptxSpqsxW1YmzAmD",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 115,
+    "netuid": 125,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:05.062+00:00",
+    "owner_coldkey": "5DTzv2rL6YGQjCDNiWQJz2nE23fK1mDccH9eQimgiieyL3C4",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 116,
+    "netuid": 77,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:59.517+00:00",
+    "owner_coldkey": "5GxxsUeYRyJSJKCuPeG1jZZiCummHJttmTNsfgDRSfxVnhGi",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 117,
+    "netuid": 47,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:56.68+00:00",
+    "owner_coldkey": "5FCQ9NvU6AyQMJHnhrqKKth8DsCUsf1tih4chowkC3TSZTYA",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 118,
+    "netuid": 75,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:59.521+00:00",
+    "owner_coldkey": "5DAQpczEK4vzBn1waHkC4BZGqGPZ1dwPxKVsj36JDofHAw3a",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 119,
+    "netuid": 12,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:53.156+00:00",
+    "owner_coldkey": "5ELzhHvgUqmnAYs74vFWjMMehXNeHkRtkreAa3g8QQS96PCp",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 120,
+    "netuid": 50,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:57.288+00:00",
+    "owner_coldkey": "5DxyiWpGqN5xXiczXcEGph51BcgTqcYKD5GKZqoACuc2sJkD",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 121,
+    "netuid": 94,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:02.461+00:00",
+    "owner_coldkey": "5CnwnkkCxrrNDuhy8Vvptd6j6ebrv9Z6mrTzD479f7uAiYat",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 122,
+    "netuid": 111,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:04.008+00:00",
+    "owner_coldkey": "5CGTryXjAmwmb3mAFD6B5ba2iBXZBcS5dN9pHLBxRoeonigv",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 123,
+    "netuid": 105,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:03.571+00:00",
+    "owner_coldkey": "5G3ic2pAzVu1gZmeUQfKGox3P8TetJw87asvyAdkb2o8aCCX",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 124,
+    "netuid": 42,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:55.998+00:00",
+    "owner_coldkey": "5EC5HHfLqgmr8cdt2MAW5nJMG9n3jKF1QhZb1gYTgiJGNMo5",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 125,
+    "netuid": 89,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:01.686+00:00",
+    "owner_coldkey": "5Dc5NmEUptDeMLrxDSvg8kfCToxJkiF47apAYSVTycAVvDN4",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 126,
+    "netuid": 102,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:03+00:00",
+    "owner_coldkey": "5Hf5DCoutc7oKxjpvVr6YvhNmBimiw7YsMwaBH4htSNFJZYA",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 127,
+    "netuid": 92,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:04:02.462+00:00",
+    "owner_coldkey": "5Cha4jkWBTwwDdQVGcjc55HmayRBMRBZD8D8TQDrS1mJvsTx",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 128,
+    "netuid": 2,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "baseline",
+    "observed_at": "2026-11-28T13:03:52.491+00:00",
+    "owner_coldkey": "5EcYQ3W77ndrmMWdvVQusoFqY8doxfP3U2zrh7xZQiaz7avY",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 129,
+    "netuid": 1,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-01T15:41:23.944+00:00",
+    "owner_coldkey": "5HCFWvRqzSHWRPecN7q8J6c7aKQnrCZTMHstPv39xL1wgDHh",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 130,
+    "netuid": 4,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "owner_changed",
+    "observed_at": "2026-12-04T13:44:48.94+00:00",
+    "owner_coldkey": "5CXGPMnq9RCCLUEvp9G2iUuabw69TSFM155UVS1S4Zmusaxv",
+    "previous_owner_coldkey": "5Fsaw8RJ1ptAf4kikHk6d8PVHS7vEd4whjccrFKKrCZ8XFRT"
+  },
+  {
+    "id": 131,
+    "netuid": 10,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "event_type": "owner_changed",
+    "observed_at": "2026-12-05T20:29:03.306+00:00",
+    "owner_coldkey": "5CXTqo5T5H84w2obb9fLckmAmk7cSEc44HfuSpnBKbsFUVy3",
+    "previous_owner_coldkey": "5HK5714cfComgoVg9UfQswQHad6wJV4RnGvp6PQvTkLUUFt5"
+  },
+  {
+    "id": 132,
+    "netuid": 51,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T07:26:13.011291+00:00",
+    "owner_coldkey": "5FqACMtcegZxxopgu1g7TgyrnyD8skurr9QDPLPhxNQzsThe",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 133,
+    "netuid": 1,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T07:38:20.428+00:00",
+    "owner_coldkey": "5HCFWvRqzSHWRPecN7q8J6c7aKQnrCZTMHstPv39xL1wgDHh",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 134,
+    "netuid": 65,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T07:38:42.333+00:00",
+    "owner_coldkey": "5GxEEHxLWpvcAGghL8LG7xNjrxZk4SEPW1VT43hGPZ2TP9mZ",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 135,
+    "netuid": 2,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T10:45:48.337+00:00",
+    "owner_coldkey": "5EcYQ3W77ndrmMWdvVQusoFqY8doxfP3U2zrh7xZQiaz7avY",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 136,
+    "netuid": 85,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T10:46:10.667+00:00",
+    "owner_coldkey": "5GTPBjA4uXhuQ51SJB7Jd55JwY6dKEnbnjCrsSSEXy3MN63z",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 137,
+    "netuid": 91,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T10:46:23.503+00:00",
+    "owner_coldkey": "5HEe7NjS4exuP9SptWZdwWqWrMrGTTEHf5ieQH8yZXA3zXtW",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 138,
+    "netuid": 93,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T10:46:45.299+00:00",
+    "owner_coldkey": "5EbY1SebUuz189w1G96JN4mmHnShAECA6JefCRYhSLqyYg2c",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 139,
+    "netuid": 75,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T10:47:12.662+00:00",
+    "owner_coldkey": "5DAQpczEK4vzBn1waHkC4BZGqGPZ1dwPxKVsj36JDofHAw3a",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 140,
+    "netuid": 81,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T10:47:28.965+00:00",
+    "owner_coldkey": "5GnpQR4Nt3f5AQqBXuhf7GkkaEHhAVQrVk4EsK4daZDmkAQT",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 141,
+    "netuid": 80,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T10:47:33.898+00:00",
+    "owner_coldkey": "5CG1eFiaZkWTCUEjD23i7Uiu6AjTkLkgkCu3EyXKFFAkkT2T",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 142,
+    "netuid": 80,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T10:47:34.078+00:00",
+    "owner_coldkey": "5CG1eFiaZkWTCUEjD23i7Uiu6AjTkLkgkCu3EyXKFFAkkT2T",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 143,
+    "netuid": 10,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T11:01:26.946+00:00",
+    "owner_coldkey": "5CXTqo5T5H84w2obb9fLckmAmk7cSEc44HfuSpnBKbsFUVy3",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 144,
+    "netuid": 14,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T11:02:09.006+00:00",
+    "owner_coldkey": "5CKhH8nKAhXLmqxwaXzFtVFgxqwwnyckXG8qLpmGtzVJH9Ri",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 145,
+    "netuid": 9,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T11:02:50.775+00:00",
+    "owner_coldkey": "5FsbubeciqtB5Nik3umL2iD4fG8FcC9GbT9nHJfXMj4mJJZ9",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 146,
+    "netuid": 8,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T12:35:30.462+00:00",
+    "owner_coldkey": "5F6tnxzAAxbhaWRmeUmB63JEM3VXBNSmqb3AwYJVDStQjw8y",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 147,
+    "netuid": 17,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T13:06:02.381+00:00",
+    "owner_coldkey": "5E7a4a7QETrNjoZ2SbVSJMaavrQeyTEaHgjBPDUDxBKjUaMZ",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 148,
+    "netuid": 4,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T16:39:34.541+00:00",
+    "owner_coldkey": "5CXGPMnq9RCCLUEvp9G2iUuabw69TSFM155UVS1S4Zmusaxv",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 149,
+    "netuid": 11,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T17:13:44.559+00:00",
+    "owner_coldkey": "5D2Jhtbnm7iAdKfjRk6DisXBnr1MEsYat8kXqaPNrVqJP3uE",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 150,
+    "netuid": 100,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T17:35:45.666+00:00",
+    "owner_coldkey": "5FX6kmhYwTYRFaZjxEo7k9DaG8qRmqrJtLTMGRgnfjRcXiWU",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 151,
+    "netuid": 92,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T17:42:13.803+00:00",
+    "owner_coldkey": "5FPxhawEs8JHggk5SPKSakw3dK7innveYTe3vgreVsKSLvuM",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 184,
+    "netuid": 7,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-06T17:54:27.896+00:00",
+    "owner_coldkey": "5CzMcP1mkTSbQezt3XzWcqseWcyNCkXZNnchrTE2d72KviEX",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 185,
+    "netuid": 61,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-07T08:53:42.286+00:00",
+    "owner_coldkey": "5ECEsYL82fbXx9KfTZy7G2KXSurnScciJyAVMHZjekc8jUbn",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 186,
+    "netuid": 61,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-07T08:53:42.682+00:00",
+    "owner_coldkey": "5ECEsYL82fbXx9KfTZy7G2KXSurnScciJyAVMHZjekc8jUbn",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 187,
+    "netuid": 3,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-07T12:30:48.012+00:00",
+    "owner_coldkey": "5DFXLt141UTvEipx7EmpqpEY2Kp7nvpE4QsMfiT16anxYkNU",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 188,
+    "netuid": 56,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-07T12:31:12.229+00:00",
+    "owner_coldkey": "5EJ1zbdwhumTRYFx3VCGnR6SW7CJWP28tEJCo2gw1dFbVL5g",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 189,
+    "netuid": 5,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-07T15:12:07.769+00:00",
+    "owner_coldkey": "5GurNtB3yQFCh6CSmfH7LrYJDsvzup4diHZiaYtKe274nrMX",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 190,
+    "netuid": 35,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-07T15:12:41.736+00:00",
+    "owner_coldkey": "5CVJ8UbEMEh4uApX8kD2hx2A7Wqk6YDLaFyGj6K4moaxgMY8",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 191,
+    "netuid": 71,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-07T16:00:27.412+00:00",
+    "owner_coldkey": "5DwHzMhBXPGPSSxnPzp3J8Y12UyYmU17nppQ8oHum6yrRjSk",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 192,
+    "netuid": 127,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-07T16:38:38.791+00:00",
+    "owner_coldkey": "5FU4uxAdrZsaWaezWwXEK93MwPX5gw2566BQK2WwrGUudfSH",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 193,
+    "netuid": 69,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-07T17:19:36.659+00:00",
+    "owner_coldkey": "5HBPFVcJxuhT6PFg93s5B5qa9GZjMQWRBWWEssZMDAMmRAvc",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 194,
+    "netuid": 24,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-07T19:07:06.766+00:00",
+    "owner_coldkey": "5DkBU7R4AHZPapnQgUZ5DTZk8KwsRTctF9eE6RKNgDa4XZXe",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 195,
+    "netuid": 13,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-08T11:41:12.191+00:00",
+    "owner_coldkey": "5HBswBt1A9Ahx6U76abXXGd7VmabmCNBGhSK2vrP71GSxtgZ",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 196,
+    "netuid": 6,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-08T12:16:33.789+00:00",
+    "owner_coldkey": "5CfSg4e23Z3aTXvc2XZie8ZE1xkqRPoyVRFdWUuyyjGxJrMA",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 197,
+    "netuid": 59,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-09T12:19:59.578+00:00",
+    "owner_coldkey": "5GzrQ2febBKynmJ4BrNFiEgnsMvVpz5bZtGcucGCKgfaRXep",
+    "previous_owner_coldkey": null
+  },
+  {
+    "id": 198,
+    "netuid": 58,
+    "source": "Subtensor chain dynamic_info",
+    "event_type": "first_seen",
+    "observed_at": "2026-12-09T12:22:35.008+00:00",
+    "owner_coldkey": "5DCsuLtioCCfgiNQvfe3kiUBDXMs6X4y9PrEiAX7rMZ2e5E3",
+    "previous_owner_coldkey": null
+  }
+]
