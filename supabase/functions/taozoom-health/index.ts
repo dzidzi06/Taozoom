@@ -165,8 +165,56 @@ Deno.serve(async (req: Request) => {
     const chainOverall = chainDatasets.every((item) => item.freshness === "fresh") ? "fresh" :
       chainDatasets.some((item) => item.freshness === "unavailable") ? "unavailable" :
       chainDatasets.some((item) => item.freshness === "stale") ? "degraded" : "aging";
-    const pipelineOverall = snapshotOverall === "fresh" && chainOverall === "fresh" ? "fresh" :
-      snapshotOverall === "unavailable" || chainOverall === "unavailable" ? "unavailable" : "degraded";
+
+    const { data: subnetDetailRows, error: subnetDetailError } = await supabase
+      .from("taozoom_subnet_details")
+      .select("netuid,captured_at,last_success_at,last_attempt_at,last_error")
+      .order("netuid", { ascending: true });
+    if (subnetDetailError) throw subnetDetailError;
+    const expectedSubnetIds = [...new Set(data
+      .filter((row: any) => row.indicator === "lock")
+      .map((row: any) => Number(row.netuid))
+      .filter((id: number) => Number.isInteger(id) && id >= 0))];
+    const detailByNetuid = new Map((subnetDetailRows || []).map((row: any) => [Number(row.netuid), row]));
+    let detailFresh = 0, detailAging = 0, detailStale = 0, detailMissing = 0, detailErrorCount = 0;
+    let oldestDetailAge: number | null = null;
+    let oldestDetailSuccess: number | null = null;
+    for (const netuid of expectedSubnetIds) {
+      const row: any = detailByNetuid.get(netuid);
+      const successAt = row ? Date.parse(row.last_success_at || row.captured_at || "") : NaN;
+      if (!Number.isFinite(successAt)) {
+        detailMissing++;
+        continue;
+      }
+      const age = Math.max(0, Math.floor((snapshotNow - successAt) / 1000));
+      oldestDetailAge = oldestDetailAge === null ? age : Math.max(oldestDetailAge, age);
+      oldestDetailSuccess = oldestDetailSuccess === null ? successAt : Math.min(oldestDetailSuccess, successAt);
+      if (row.last_error) detailErrorCount++;
+      if (age <= 90 * 60) detailFresh++;
+      else if (age <= 180 * 60) detailAging++;
+      else detailStale++;
+    }
+    const subnetDetailStatus = detailMissing > 0 ? "unavailable" :
+      detailStale > 0 ? "degraded" : detailAging > 0 ? "aging" :
+      expectedSubnetIds.length > 0 && detailFresh === expectedSubnetIds.length ? "fresh" : "unavailable";
+    const subnetDetails = {
+      dataset: "taoswap_subnet_details",
+      status: subnetDetailStatus,
+      freshness: subnetDetailStatus,
+      age_seconds: oldestDetailAge,
+      last_success_at: oldestDetailSuccess === null ? null : new Date(oldestDetailSuccess).toISOString(),
+      rows: detailByNetuid.size,
+      expected_rows: expectedSubnetIds.length,
+      fresh_rows: detailFresh,
+      aging_rows: detailAging,
+      stale_rows: detailStale,
+      missing_rows: detailMissing,
+      last_error_count: detailErrorCount,
+    };
+    const pipelineStatuses = [snapshotOverall, chainOverall, subnetDetailStatus];
+    const pipelineOverall = pipelineStatuses.every((status) => status === "fresh") ? "fresh" :
+      pipelineStatuses.some((status) => status === "unavailable") ? "unavailable" :
+      pipelineStatuses.some((status) => status === "degraded") ? "degraded" : "aging";
     let savedLogos = Array.isArray(stateValue.subnet_logos) ? stateValue.subnet_logos : [];
     const logoSnapshotAge = stateValue.subnet_logos_refreshed_at ? Date.now() - Date.parse(stateValue.subnet_logos_refreshed_at) : Infinity;
     if (!savedLogos.length || !Number.isFinite(logoSnapshotAge) || logoSnapshotAge > 30 * 60 * 1000) {
@@ -223,6 +271,7 @@ Deno.serve(async (req: Request) => {
         status: chainOverall,
         datasets: chainDatasets,
       },
+      subnet_details: subnetDetails,
       data_pipeline: { status: pipelineOverall },
       data: enriched,
     };
