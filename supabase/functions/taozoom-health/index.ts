@@ -83,6 +83,8 @@ Deno.serve(async (req: Request) => {
       subnet_metrics: 5 * 60 * 60,
       subnet_pools: 5 * 60 * 60,
       subnet_emissions: 5 * 60 * 60,
+      taoswap_network_metrics: 30 * 60,
+      taoswap_network_history_30d: 26 * 60 * 60,
     };
     const { data: latestSnapshotRows, error: latestSnapshotError } = await supabase.from("taozoom_market_snapshots")
       .select("dataset,captured_at,snapshot_slot")
