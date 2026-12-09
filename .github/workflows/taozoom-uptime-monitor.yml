@@ -1,0 +1,60 @@
+name: TaoZoom production uptime monitor
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: taozoom-production-uptime
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe public website and critical data routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://taozoom.vercel.app"
+          mkdir -p /tmp/taozoom-probe
+
+          curl -fsS --retry 2 --retry-all-errors --max-time 25 "$base/" -o /tmp/taozoom-probe/home.html
+          grep -q "TAOZOOM" /tmp/taozoom-probe/home.html
+
+          curl -fsS --retry 2 --retry-all-errors --max-time 25 "$base/api/data?path=tao%2Fprice%2Flatest" -o /tmp/taozoom-probe/price.json
+          curl -fsS --retry 2 --retry-all-errors --max-time 25 "$base/api/data?path=subnets%2Flatest" -o /tmp/taozoom-probe/subnets.json
+          curl -fsS --retry 2 --retry-all-errors --max-time 25 "$base/api/data?path=taoswap%2Fnetwork-metrics%2F" -o /tmp/taozoom-probe/taoswap.json
+
+          node <<'NODE'
+          const fs = require("node:fs");
+          const read = (name) => JSON.parse(fs.readFileSync("/tmp/taozoom-probe/" + name, "utf8"));
+          const price = read("price.json");
+          if (!(Number(price.price_usd) > 0)) throw new Error("TAO price payload is missing or invalid");
+          const stamp = Date.parse(price.updated_at || price.tao_price_as_of_time || "");
+          if (!Number.isFinite(stamp)) throw new Error("TAO price timestamp is missing");
+          const ageMinutes = (Date.now() - stamp) / 60000;
+          if (ageMinutes > 90 || ageMinutes < -10) throw new Error("TAO price is stale or has a future timestamp: " + Math.round(ageMinutes) + " min");
+          for (const name of ["subnets.json", "taoswap.json"]) {
+            const value = read(name);
+            if (!value || typeof value !== "object" || Object.keys(value).length === 0 || value.error) {
+              throw new Error(name + " returned an empty or invalid payload");
+            }
+          }
+          console.log("TaoZoom uptime check OK; TAO price age: " + Math.round(ageMinutes) + " min.");
+          NODE
+
+      - name: Report monitoring result
+        if: always()
+        run: |
+          {
+            echo "## TaoZoom production probe"
+            echo "- Site: https://taozoom.vercel.app/"
+            echo "- Checks: homepage, TAO price freshness, subnet list, Taoswap network metrics"
+            echo "- Result: ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"
