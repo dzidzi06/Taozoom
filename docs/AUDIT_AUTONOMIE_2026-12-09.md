@@ -114,3 +114,19 @@ Ces sources ne sont pas interchangeables. Le plan de secours doit être défini 
 - Dernière vérification des crons : collecteur santé, indexeur chaîne, collecteur d'événements, décodeur et snapshots marché étaient actifs et leurs derniers appels Cron réussis. Les retours Cron seuls ne prouvent pas la réussite fonctionnelle ; l'état persistant par dataset reste la référence.
 - Le projet Supabase est `ACTIVE_HEALTHY`. Les contrôles Supabase sécurité/performance/santé ont retourné aucun problème de sévérité warning ou supérieure lors de cette lecture.
 - Le dernier déploiement Vercel de production encore listé est associé au commit `e548438...`; les changements de collecte et de documentation Supabase ne sont pas inclus dans ce déploiement frontend. Le dernier déploiement Vercel est `READY`, mais il faut distinguer cela de l'activation du workflow de sauvegarde.
+
+
+### Surveillance blockchain et affichage — 9 décembre 2026
+
+- L'API santé surveille maintenant les onze jeux de données blockchain persistés, en plus des six datasets marché.
+- Les seuils de fraîcheur sont différenciés selon la cadence réelle : événements/activité blockchain plus rapides ; métadonnées et historique Root Basket avec une fenêtre plus large.
+- L'en-tête du site combine désormais l'état des snapshots marché et blockchain. Son infobulle détaille l'âge et le statut de chaque dataset.
+- Edge Function `taozoom-health` version 12 : active.
+- Test réel de l'API santé après déploiement : HTTP 200, 1 214 indicateurs santé, six datasets marché à jour, onze datasets blockchain à jour, état global `fresh`.
+- Le workflow CI du commit `33038a2267a42e8803b4fd4cac9ff6e644849aa7` a terminé avec succès : syntaxe JavaScript, syntaxe de l'exporteur de sauvegarde, vérifications Deno des collecteurs et tests de classification.
+- Déploiement Vercel du commit `cebdbede307dfb7133e522b7dd05df0ed533768e` : `READY`, alias `taozoom.vercel.app` affecté et domaine vérifié.
+
+### Limites de validation
+
+- La réponse de l'API santé et les statuts de collecte ont été testés directement. La navigation visuelle complète et le test tactile sur Samsung Android n'ont pas été réalisés depuis cet environnement.
+- Le workflow de sauvegarde quotidien est enregistré, mais ne produira pas d'artefact tant que le secret GitHub Actions `SUPABASE_SERVICE_ROLE_KEY` n'aura pas été configuré et qu'un premier lancement manuel n'aura pas été vérifié.
