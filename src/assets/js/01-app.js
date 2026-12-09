@@ -392,13 +392,16 @@ async function loadSharedHealth(){
   const payload=await response.json();const next=new Map();
   const snapshotMonitor=$('tz-snapshot-status');
   if(snapshotMonitor&&payload.market_snapshots){
-   const datasets=Array.isArray(payload.market_snapshots.datasets)?payload.market_snapshots.datasets:[];
-   const names={tao_price:'Prix TAO',subnet_metrics:'Métriques des subnets',subnet_pools:'Pools des subnets',subnet_emissions:'Émissions des subnets',taoswap_network_metrics:'Métriques réseau Taoswap',taoswap_network_history_30d:'Historique réseau 30 jours'};
-   const detail=datasets.map(item=>{
+   const marketDatasets=Array.isArray(payload.market_snapshots.datasets)?payload.market_snapshots.datasets:[];
+   const chainDatasets=Array.isArray(payload.chain_snapshots?.datasets)?payload.chain_snapshots.datasets:[];
+   const names={tao_price:'Prix TAO',subnet_metrics:'Métriques des subnets',subnet_pools:'Pools des subnets',subnet_emissions:'Émissions des subnets',taoswap_network_metrics:'Métriques réseau Taoswap',taoswap_network_history_30d:'Historique réseau 30 jours',alpha_prices:'Prix Alpha on-chain',block_emission:'Émissions bloc',dynamic_info:'Métadonnées des subnets',emission_weights:'Poids d’émission',root_baskets:'Root Basket',root_basket_flows:'Flux Root Basket',root_basket_history:'Historique Root Basket',rpc_health:'Santé RPC',tao_usd_price:'Prix TAO on-chain',chain_events:'Événements blockchain',chain_activity:'Activité blockchain'};
+   const describe=item=>{
     const age=item.age_seconds===null?'jamais':item.age_seconds<3600?Math.max(1,Math.round(item.age_seconds/60))+' min':Math.round(item.age_seconds/3600)+' h';
     return (names[item.dataset]||item.dataset)+': '+item.freshness+' · '+age+(item.last_error?' · dernière tentative en erreur':'');
-   });
-   snapshotMonitor.textContent=payload.market_snapshots.status==='fresh'?' · Historique central à jour':payload.market_snapshots.status==='degraded'?' · Historique central dégradé':' · Historique central indisponible';
+   };
+   const detail=[...marketDatasets,...chainDatasets].map(describe);
+   const status=payload.data_pipeline?.status||payload.market_snapshots.status;
+   snapshotMonitor.textContent=status==='fresh'?' · Collectes centrales à jour':status==='degraded'?' · Collectes centrales dégradées':status==='aging'?' · Certaines données à actualiser':' · Collectes centrales indisponibles';
    snapshotMonitor.title=detail.join(' | ')||'Aucun état de collecte disponible';
   }
   const statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};
