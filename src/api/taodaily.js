@@ -28,22 +28,23 @@ module.exports = async function handler(req, res) {
     return "";
   };
   const aliases = {
-    3:["Teutonic"],4:["Targon"],6:["Numinous"],7:["Allways"],8:["Vanta"],9:["IOTA"],
+    3:["Teutonic"],4:["Targon"],6:["Numinous"],7:["Allways"],8:["Vanta"],
     11:["TrajectoryRL"],12:["Horde"],13:["Data Universe"],14:["Cacheon"],17:["404GEN"],
-    18:["Zeus"],19:["BlockMachine"],20:["Bounty Hunter"],22:["Desearch"],23:["Trishool"],
+    19:["BlockMachine"],20:["Bounty Hunter"],22:["Desearch"],23:["Trishool"],
     24:["MS Computer"],25:["URnetwork","UR Network"],26:["Perturb"],27:["Komms"],
-    28:["SayGM"],33:["ReadyAI"],34:["BitMind"],40:["Ralph"],41:["Almanac"],42:["CADmind"],
-    44:["Manako"],48:["Quantum Compute"],49:["Nepher Robotics"],50:["Synth"],
+    28:["SayGM"],33:["ReadyAI"],34:["BitMind"],41:["Almanac"],42:["CADmind"],
+    44:["Manako"],48:["Quantum Compute"],49:["Nepher Robotics"],
     51:["Lium"],53:["Engy"],55:["NIOME"],58:["Attune","Robotensor"],60:["Bitsec"],
     61:["RedTeam"],62:["Ridges"],63:["Enigma"],64:["Chutes"],65:["TPN"],66:["Conjectures","TorchLean"],
-    67:["Harnyx","Tenexium"],68:["NOVA","MetaNova"],70:["Fugal"],74:["Gittensor"],
-    75:["Hippius"],77:["Liquidity"],79:["MVTRX"],80:["OpenRoboto"],81:["Reliquary"],
-    82:["Noah"],85:["Vidaio"],87:["Provenonce"],88:["Investing"],90:["KubeTEE"],
-    91:["Cascade"],92:["REAX"],93:["Bitcast"],94:["Cathedral"],95:["Actual"],
-    97:["Ingot"],99:["Axonry"],103:["Terza Inference"],105:["Beam"],106:["Nodexo"],
-    110:["Green Compute"],111:["Claims"],112:["THOR"],117:["Everyframe"],120:["Affine"],
+    67:["Harnyx","Tenexium"],68:["MetaNova"],70:["Fugal"],74:["Gittensor"],
+    75:["Hippius"],79:["MVTRX"],80:["OpenRoboto"],81:["Reliquary"],
+    85:["Vidaio"],87:["Provenonce"],90:["KubeTEE"],
+    91:["Cascade"],92:["REAX"],93:["Bitcast"],94:["Cathedral"],
+    97:["Ingot"],99:["Axonry"],103:["Terza Inference"],106:["Nodexo"],
+    110:["Green Compute"],117:["Everyframe"],
     121:["Sundae","Sundae Bar"],127:["Zils"],132:["Kitani"]
   };
+  const ambiguousAliases = new Set(["iota","zeus","ralph","synth","liquidity","noah","investing","actual","beam","claims","thor","affine","nova"]);
   const extractSubnetIds = (text) => {
     const ids = new Set();
     for (const regex of [/\b(?:SN|subnet|netuid)\s*#?\s*(\d{1,3})\b/gi, /\bSN[-_ ]?(\d{1,3})\b/gi]) {
@@ -204,10 +205,11 @@ module.exports = async function handler(req, res) {
         } else {
           const normalizedText = focusedText.replace(/[^a-z0-9]+/g, " ").trim();
           const normalizedTerm = term.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-          matches = normalizedTerm.length >= 3 && normalizedText.includes(normalizedTerm);
+          matches = normalizedTerm.length >= 3 && normalizedText.includes(normalizedTerm) &&
+            (!ambiguousAliases.has(normalizedTerm) || new RegExp("\\b(?:SN|subnet|netuid)\\s*#?\\s*" + netuid + "\\b|\\bSN[-_ ]" + netuid + "\\b", "i").test(focusedText));
         }
         if (!matches) continue;
-        if (netuid && titleSubnetIds.some(id => id !== netuid)) continue;
+        if (netuid && titleSubnetIds.length && !titleSubnetIds.includes(netuid)) continue;
         const item = normalizeItem(post);
         if (!item) continue;
         if (netuid) item.subnets = [...new Set([...(item.subnets || []), netuid])];
