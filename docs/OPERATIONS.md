@@ -20,15 +20,15 @@ Inventaire contrôlé directement dans `cron.job` le 9 décembre 2026. La source
 - `taozoom_collector_state` : curseurs et états techniques.
 - `taozoom_collector_runs` : exécutions du collecteur santé.
 - `taozoom_health_current` et `taozoom_health_history` : derniers indicateurs et historique.
-- `taozoom_market_snapshots` : prix TAO, métriques subnet, pools et émissions.
+- `taozoom_market_snapshots` : prix TAO, métriques subnet, pools, émissions, métriques réseau Taoswap et historique horaire Taoswap sur 30 jours.
 - `taozoom_chain_snapshots` : prix Alpha, informations dynamiques, émissions, Root Basket, événements et activité.
 - `taozoom-chain-indexer` : cinq RPC Subtensor, consensus 2 sur 5 pour les snapshots concernés.
 - `taozoom-chain-events` : plusieurs RPC et repli archive explicitement contrôlé.
 
 ## Règles de fraîcheur et de secours
 
-- Les instantanés de marché larges sont relancés en fonction de l'âge réel des dernières lignes enregistrées, pas d'une fenêtre horaire théorique.
-- Le collecteur de marché tente d'abord l'API directe, puis les relais Vercel. Un cache Vercel marqué périmé ou trop ancien est refusé.
+- Les instantanés de marché sont relancés en fonction de l'âge réel des dernières lignes enregistrées : prix TAO et métriques Taoswap toutes les 15 min, métriques/pools/émissions subnet toutes les 4 h, historique réseau Taoswap 30 jours une fois par jour.
+- Le collecteur de marché tente d'abord l'API directe appropriée (Tao.com ou Taoswap), puis les relais Vercel. Un cache Vercel marqué périmé ou trop ancien est refusé. L'historique Taoswap 30 jours conserve trois versions quotidiennes.
 - Le navigateur privilégie les instantanés Supabase récents pour les quatre jeux de données de marché ; les routes API restent un chemin de rafraîchissement et de secours.
 - Les snapshots chaîne et les caches locaux constituent un secours distinct, avec leur âge contrôlé.
 - Une donnée absente ne doit jamais être convertie en zéro.
