@@ -1170,12 +1170,12 @@ document.querySelectorAll('[data-chain-tab]').forEach(b=>b.addEventListener('cli
 
 function chartDate(v){if(v===null||v===undefined||v==='')return null;const s=String(v).trim();if(typeof v==='number'||/^[0-9]+$/.test(s)){let n=Number(s);if(!Number.isFinite(n))return null;if(n<1e12)n*=1000;const d=new Date(n);return Number.isNaN(d.getTime())?null:d}const d=new Date(s);return Number.isNaN(d.getTime())?null:d}
 async function loadOwnerChartEvents(period,pts){
- const netuid=Number(selected),dates=pts.map(p=>chartDate(p.x??p.time)).filter(Boolean).sort((a,b)=>a-b);if(!dates.length)throw new Error('Dates des chandeliers invalides');const start=dates[0].toISOString(),end=dates[dates.length-1].toISOString();
+ const netuid=Number(selected),requestId=Number(window.__tzDetailRequestId)||0,isCurrent=()=>Number(window.__tzSelectedSubnet)===netuid&&Number(window.__tzDetailRequestId)===requestId&&!!document.getElementById('modal')?.classList.contains('open'),dates=pts.map(p=>chartDate(p.x??p.time)).filter(Boolean).sort((a,b)=>a-b);if(!dates.length)throw new Error('Dates des chandeliers invalides');const start=dates[0].toISOString(),end=dates[dates.length-1].toISOString();
  const cachePrefix=netuid+'|'+period+'|';
  for(const [key,value] of ownerEventsCache.entries()){
   if(key.startsWith(cachePrefix)&&Date.now()-value.time<45000){
    selectedOwnerKey=value.owner||key.slice(cachePrefix.length);
-   renderOwnerEventCards(value.rows,value.truncated);
+   if(isCurrent())renderOwnerEventCards(value.rows,value.truncated);
    return value.rows;
   }
  }
@@ -1186,7 +1186,7 @@ async function loadOwnerChartEvents(period,pts){
    const rows=saved.rows.map(e=>({...e,time:chartDate(e.time)})).filter(e=>e.time);
    selectedOwnerKey=saved.owner;
    ownerEventsCache.set(netuid+'|'+period+'|'+String(saved.owner).toLowerCase(),{time:Number(saved.time),rows,truncated:!!saved.truncated,owner:saved.owner});
-   renderOwnerEventCards(rows,!!saved.truncated);
+   if(isCurrent())renderOwnerEventCards(rows,!!saved.truncated);
    return rows;
   }
  }catch(e){}
@@ -1196,14 +1196,16 @@ async function loadOwnerChartEvents(period,pts){
  try{
   let cursor=null,page=0,all=[],canonicalOwner=null,hasMore=false;
   do{
+   if(!isCurrent())return[];
    const u=new URL(endpoint);u.searchParams.set('netuid',String(netuid));u.searchParams.set('limit','100');u.searchParams.set('start',start);u.searchParams.set('end',end);if(cursor)u.searchParams.set('cursor',cursor);
    const response=await fetch(u.toString(),{headers:{apikey:publicKey,Accept:'application/json'},signal:AbortSignal.timeout(20000)});
    let payload={};try{payload=await response.json()}catch(e){}
+   if(!isCurrent())return[];
    if(!response.ok){const msg=payload.message||(payload.status==='owner_source_unavailable'?'Source de l’owner protocolaire indisponible.':'Source des opérations indisponible.');throw new Error(msg)}
-   if(payload.status==='owner_not_captured'||!payload.owner){selectedOwnerKey=null;$('ownerbubbles').innerHTML='<div class="bubble-empty">Owner protocolaire non identifié pour SN '+netuid+'. Aucun détenteur Alpha ne sera utilisé à sa place.</div>';return[]}
+   if(payload.status==='owner_not_captured'||!payload.owner){selectedOwnerKey=null;if(isCurrent())$('ownerbubbles').innerHTML='<div class="bubble-empty">Owner protocolaire non identifié pour SN '+netuid+'. Aucun détenteur Alpha ne sera utilisé à sa place.</div>';return[]}
    if(canonicalOwner&&canonicalOwner!==payload.owner)throw new Error('L’identité de l’owner a changé pendant la pagination. Rechargez le graphique.');
    canonicalOwner=payload.owner;selectedOwnerKey=canonicalOwner;
-   if(page===0){
+   if(page===0&&isCurrent()){
     const history=Array.isArray(payload.ownerHistory)?payload.ownerHistory:[];
     const quality=payload.ownerDataQuality==='verified_with_history'?'Identité vérifiée · historique disponible':'Identité vérifiée · historique incomplet';
     const confirmed=payload.ownerConfirmedAt?new Date(payload.ownerConfirmedAt).toLocaleString('fr-FR'):'date non disponible';
@@ -1225,7 +1227,7 @@ async function loadOwnerChartEvents(period,pts){
     if(!payload.events.length){$('ownerbubbles').innerHTML='<div class="bubble-empty">Historique on-chain en cours de constitution. Aucune conclusion de zéro activité ne peut encore être tirée.</div>';return[]}
    }
    all.push(...payload.events);cursor=payload.nextCursor||null;hasMore=!!payload.hasMore;page++;
-  }while(cursor&&page<10);
+  }while(cursor&&page<3&&isCurrent());
   const truncated=!!cursor||hasMore,byId=new Map();
   for(const e of all){
    const action=String(e.action||e.category||'').toLowerCase();let direction='';
@@ -1242,8 +1244,8 @@ async function loadOwnerChartEvents(period,pts){
   const savedAt=Date.now(),cacheKey=netuid+'|'+period+'|'+canonicalOwner.toLowerCase();
   ownerEventsCache.set(cacheKey,{time:savedAt,rows:events,truncated,owner:canonicalOwner});
   try{localStorage.setItem('taozoom:owner-events:v1:'+netuid+':'+period,JSON.stringify({time:savedAt,owner:canonicalOwner,rows:events,truncated}))}catch(e){}
-  renderOwnerEventCards(events,truncated);return events;
- }catch(error){$('ownerbubbles').innerHTML='<div class="bubble-empty">Flux owner indisponible : '+esc(error&&error.message?error.message:'erreur source')+'. Les autres données du subnet restent consultables.</div>';return[]}
+  if(isCurrent())renderOwnerEventCards(events,truncated);return events;
+ }catch(error){if(isCurrent())$('ownerbubbles').innerHTML='<div class="bubble-empty">Flux owner indisponible : '+esc(error&&error.message?error.message:'erreur source')+'. Les autres données du subnet restent consultables.</div>';return[]}
 }
 function renderOwnerEventCards(events,truncated=false){
  if(!events.length){$('ownerbubbles').innerHTML='<div class="bubble-empty">Aucune opération owner trouvée dans la période et la couverture indexée. Cela ne prouve pas une absence d’activité hors période ou hors couverture.</div>';return}
