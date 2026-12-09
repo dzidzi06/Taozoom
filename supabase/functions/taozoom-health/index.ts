@@ -180,6 +180,7 @@ Deno.serve(async (req: Request) => {
     let oldestDetailSuccess: number | null = null;
     for (const netuid of expectedSubnetIds) {
       const row: any = detailByNetuid.get(netuid);
+      if (row?.last_error) detailErrorCount++;
       const successAt = row ? Date.parse(row.last_success_at || row.captured_at || "") : NaN;
       if (!Number.isFinite(successAt)) {
         detailMissing++;
@@ -188,7 +189,6 @@ Deno.serve(async (req: Request) => {
       const age = Math.max(0, Math.floor((snapshotNow - successAt) / 1000));
       oldestDetailAge = oldestDetailAge === null ? age : Math.max(oldestDetailAge, age);
       oldestDetailSuccess = oldestDetailSuccess === null ? successAt : Math.min(oldestDetailSuccess, successAt);
-      if (row.last_error) detailErrorCount++;
       if (age <= 90 * 60) detailFresh++;
       else if (age <= 180 * 60) detailAging++;
       else detailStale++;
