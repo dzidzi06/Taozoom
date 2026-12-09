@@ -1,25 +1,88 @@
 {
   "project_ref": "pathzbfbsgztwgdhkvxp",
+  "verified_at": "2026-12-09T12:45:00Z",
+  "source_of_truth": "Supabase pg_cron live inventory",
   "jobs": [
     {
       "name": "taozoom-health-collector",
-      "schedule": "*/2 * * * *",
+      "schedule": "2-59/3 * * * *",
       "active": true,
       "endpoint": "https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-collector",
       "method": "POST",
       "headers": {"Content-Type": "application/json", "apikey": "<SUPABASE_PUBLISHABLE_KEY_FROM_ENV>"},
       "body_secrets": ["taozoom_collector_token", "tao_app_api_key"],
-      "notes": "Secrets are read from Supabase Vault at runtime; never store their values in Git."
+      "notes": "Rotation des indicateurs de santé des subnets. Jetons lus dans Supabase Vault."
     },
     {
       "name": "taozoom-surface-health",
-      "schedule": "*/15 * * * *",
+      "schedule": "9,24,39,54 * * * *",
       "active": true,
       "endpoint": "https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-surface-health",
       "method": "POST",
       "headers": {"Content-Type": "application/json", "apikey": "<SUPABASE_PUBLISHABLE_KEY_FROM_ENV>"},
       "body_secrets": ["taozoom_collector_token"],
-      "notes": "Secrets are read from Supabase Vault at runtime; never store their values in Git."
+      "notes": "Contrôle périodique des surfaces et routes publiques."
+    },
+    {
+      "name": "taozoom-chain-events",
+      "schedule": "0-57/3 * * * *",
+      "active": true,
+      "endpoint": "https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-chain-events",
+      "method": "POST",
+      "headers": {"Content-Type": "application/json", "apikey": "<SUPABASE_PUBLISHABLE_KEY_FROM_ENV>"},
+      "body_secrets": ["taozoom_collector_token"],
+      "notes": "Collecte continue des événements Subtensor avec consensus multi-RPC."
+    },
+    {
+      "name": "taozoom-market-cache-warmup",
+      "schedule": "18,33,48,3 * * * *",
+      "active": true,
+      "endpoints": [
+        "https://taozoom.vercel.app/api/data?path=%2Fsubnets%2Flatest",
+        "https://taozoom.vercel.app/api/data?path=%2Fsubnet-pools%2Flatest",
+        "https://taozoom.vercel.app/api/data?path=%2Ftao%2Fprice%2Flatest",
+        "https://taozoom.vercel.app/api/data?path=%2Fsubnet-emissions%2Flatest"
+      ],
+      "method": "GET",
+      "notes": "Préchauffe le cache du proxy de marché ; ce job ne prouve pas à lui seul que les instantanés persistants sont enregistrés."
+    },
+    {
+      "name": "taozoom-collector-run-watchdog",
+      "schedule": "21,36,51,6 * * * *",
+      "active": true,
+      "method": "SQL",
+      "notes": "Marque comme échouées les exécutions santé restées en cours plus de 20 minutes."
+    },
+    {
+      "name": "taozoom-chain-indexer",
+      "schedule": "31,46,1,16 * * * *",
+      "active": true,
+      "endpoint": "https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-chain-indexer",
+      "method": "POST",
+      "headers": {"Content-Type": "application/json", "apikey": "<SUPABASE_PUBLISHABLE_KEY_FROM_ENV>"},
+      "body_secrets": ["taozoom_collector_token"],
+      "notes": "Indexation des snapshots on-chain avec consensus multi-RPC."
+    },
+    {
+      "name": "taozoom-chain-decoder",
+      "schedule": "1-59/2 * * * *",
+      "active": true,
+      "endpoint": "https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-chain-decoder",
+      "method": "POST",
+      "headers": {"Content-Type": "application/json", "apikey": "<SUPABASE_PUBLISHABLE_KEY_FROM_ENV>"},
+      "body_secrets": ["taozoom_collector_token"],
+      "notes": "Décode les événements de chaîne persistés."
+    },
+    {
+      "name": "taozoom-market-snapshots",
+      "schedule": "12,27,42,57 * * * *",
+      "active": true,
+      "endpoint": "https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-snapshot-collector",
+      "method": "POST",
+      "headers": {"Content-Type": "application/json", "apikey": "<SUPABASE_PUBLISHABLE_KEY_FROM_ENV>"},
+      "body_secrets": ["taozoom_collector_token"],
+      "notes": "Instantanés de marché persistants. Les jeux de données larges sont déclenchés selon leur âge réel en base."
     }
-  ]
+  ],
+  "security": "Aucune valeur de clé, de jeton ou de secret n'est stockée dans ce fichier."
 }
