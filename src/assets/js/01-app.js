@@ -1072,25 +1072,21 @@ async function loadChainDetail(id){
   const cached=chainCache[id];
   if(cached){chainState[id]=cached;$('chainstamp').textContent=cached.stamp||'Snapshot API';$('chainstats').innerHTML=cached.stats;renderConviction(cached.conviction||{},cached.economics||{});const cachedOwner=chainVal(cached.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);ownerTradeCards(cached.trades||[],cachedOwner);showChainTab(id,'miners');return}
   const q=encodeURIComponent(id);
+  // Chargement initial limité pour éviter les appels redondants et lourds sur mobile.
   const tmcRequests=await Promise.allSettled([
     tmcGet('/subnets/neurons/'+q+'/',300000),
-    tmcGet('/accounts/subnet-holders/'+q+'/?limit=30&order_by=rank&sort=desc'),
-    tmcGet('/subnets/table/',900000)
+    tmcGet('/accounts/subnet-holders/'+q+'/?limit=30&order_by=rank&sort=desc')
   ]);
   const extraRequests=await Promise.allSettled([
     get('/bittensor/subnets/'+q+'/conviction'),
     get('/bittensor/subnets/'+q+'/economics?start='+encodeURIComponent(new Date(Date.now()-30*86400000).toISOString())+'&end='+encodeURIComponent(new Date().toISOString())),
-    get('/subnets/'+q+'/metagraph'),
-    get('/subnets/'+q+'/validators/latest'),
-    get('/subnets/'+q+'/holders/top?limit=30')
+    get('/subnets/'+q+'/metagraph')
   ]);
   if(selected!==id)return;
   const tv=i=>tmcRequests[i].status==='fulfilled'?tmcRequests[i].value:null;
-  const neuronRaw=tv(0),holderRaw=tv(1),subnetTable=tv(2);
+  const neuronRaw=tv(0),holderRaw=tv(1);
   let neurons=chainRows(neuronRaw,['neurons','items']);
   let holders=chainRows(holderRaw,['holders','accounts','items']);
-  const tableRows=Array.isArray(subnetTable)?subnetTable:chainRows(subnetTable,['subnets','items']);
-  const tmcSubnet=tableRows.find(x=>Number(x.subnet??x.netuid??x.id)===Number(id))||{};
   // TaoMarketCap owner is not a protocol-owner proof; never substitute a holder.
   const metagraphData=extraRequests[2].status==='fulfilled'?extraRequests[2].value:null;
   const metagraphRows=chainRows(metagraphData,['neurons','metagraph','items']);
@@ -1101,8 +1097,7 @@ async function loadChainDetail(id){
   });
   let miners=mergedMetagraph.length?mergedMetagraph.filter(n=>n.role==='miner'||(!n.role&&n.is_miner===true)):neurons.filter(n=>n.is_miner===true||n.is_miner===1);
   let validatorRows=mergedMetagraph.length?mergedMetagraph.filter(n=>n.validator_permit===true||n.validator_permit===1||n.role==='validator'):neurons.filter(n=>n.is_validator===true||n.is_validator===1);
-  const officialValidators=extraRequests[3].status==='fulfilled'?chainRows(extraRequests[3].value,['validators','items']):[];
-  const officialHolders=extraRequests[4].status==='fulfilled'?chainRows(extraRequests[4].value,['holders','items']):[];
+  const officialValidators=[],officialHolders=[];
   if(officialValidators.length)validatorRows=officialValidators;
   if(officialHolders.length)holders=officialHolders;
   if(mergedMetagraph.length)neurons=mergedMetagraph;
@@ -1110,7 +1105,7 @@ async function loadChainDetail(id){
   const ownerMeta=mergedMetagraph.find(n=>String(n.role||'').toLowerCase()==='owner')||null;
   let owner=ownerMeta?{owner_coldkey:chainVal(ownerMeta,['coldkey','owner_coldkey']),owner_hotkey:chainVal(ownerMeta,['hotkey','owner_hotkey']),name:chainVal(ownerMeta,['name','identity_name']),emission_alpha:chainVal(ownerMeta,['emission_alpha']),daily_alpha:chainVal(ownerMeta,['daily_alpha']),alpha_stake:chainVal(ownerMeta,['alpha_stake']),root_stake:chainVal(ownerMeta,['root_stake']),uid:chainVal(ownerMeta,['uid'])}:null,summary={};
   let fallbackMeta=null,fallbackVal=null,fallbackHolder=null,fallbackTrades=null;
-  if(!neuronRaw||!holderRaw){
+  if(!neuronRaw&&!holderRaw){
     const fallback=await Promise.allSettled([
       get('/subnets/'+id+'/metagraph'),
       get('/subnets/'+id+'/validators/latest'),
@@ -1141,12 +1136,20 @@ async function loadChainDetail(id){
   const econObj=economicsData?.data||economicsData||{};
   const ownerKey=chainVal(owner,['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);
   selectedOwnerKey=ownerKey?String(ownerKey):null;
+  // L'historique owner est chargé en arrière-plan : il ne doit jamais retarder la fiche.
   let chainTrades=[];
-  if(ownerKey){
-    try{const ownerFeed=await get('/bittensor/subnets/'+q+'/trades?wallet='+encodeURIComponent(ownerKey)+'&limit=100');chainTrades=chainRows(ownerFeed,['trades','events','items'])}
-    catch(e){chainTrades=[]}
-  }
   ownerTradeCards(chainTrades,ownerKey);
+  if(ownerKey){
+    get('/bittensor/subnets/'+q+'/trades?wallet='+encodeURIComponent(ownerKey)+'&limit=100')
+      .then(ownerFeed=>{
+        if(selected!==id)return;
+        chainTrades=chainRows(ownerFeed,['trades','events','items']);
+        const current=chainCache[id];
+        if(current){current.trades=chainTrades;chainState[id]=current;}
+        ownerTradeCards(chainTrades,ownerKey);
+      })
+      .catch(()=>{});
+  }
   renderConviction(convObj,econObj);
   const rankedValidators=validatorRows.map(n=>chainStakeAlpha(n)??chainStakeTao(n)).filter(v=>v!==null).sort((a,b)=>b-a);
   const validatorStakeTotal=rankedValidators.reduce((a,b)=>a+b,0);
