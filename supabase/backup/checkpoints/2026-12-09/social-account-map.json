@@ -1,0 +1,922 @@
+[
+  {
+    "x_url": "https://x.com/macrocosmosai",
+    "netuid": 1,
+    "x_handle": "https://x.com/macrocosmosai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=1&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/danilabsai",
+    "netuid": 2,
+    "x_handle": "https://x.com/danilabsai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=2&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/tplr_ai",
+    "netuid": 3,
+    "x_handle": "tplr_ai",
+    "updated_at": "2026-11-30T16:40:05.049218+00:00",
+    "x_verified": true,
+    "x_source_url": "https://www.coinw.com/fr_FR/help-center/announcement-center/coinw-institute/project-insights/2026-04-09/gradients-decentralized-ai-training-infrastructure-of-the-bittensor-ecosystem/7624"
+  },
+  {
+    "x_url": "https://x.com/TargonCompute",
+    "netuid": 4,
+    "x_handle": "TargonCompute",
+    "updated_at": "2026-11-28T20:49:52.474608+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=4&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/traininghone",
+    "netuid": 5,
+    "x_handle": "traininghone",
+    "updated_at": "2026-11-30T16:40:05.049218+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/hone/"
+  },
+  {
+    "x_url": "https://x.com/numinous_ai",
+    "netuid": 6,
+    "x_handle": "https://x.com/numinous_ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=6&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/VantaNetworkSN8",
+    "netuid": 8,
+    "x_handle": "https://x.com/VantaNetworkSN8",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=8&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/MacrocosmosAI",
+    "netuid": 9,
+    "x_handle": "MacrocosmosAI",
+    "updated_at": "2026-11-28T20:49:52.474608+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=9&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/pareton_ai",
+    "netuid": 10,
+    "x_handle": "https://x.com/pareton_ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=10&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/trajrl",
+    "netuid": 11,
+    "x_handle": "trajrl",
+    "updated_at": "2026-11-30T17:47:32.463913+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/trajectoryrl/"
+  },
+  {
+    "x_url": "https://x.com/computehorde",
+    "netuid": 12,
+    "x_handle": "https://x.com/computehorde",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=12&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/Data_SN13",
+    "netuid": 13,
+    "x_handle": "Data_SN13",
+    "updated_at": "2026-11-30T17:47:32.463913+00:00",
+    "x_verified": true,
+    "x_source_url": "https://www.sotwe.com/Data_SN13"
+  },
+  {
+    "x_url": "https://x.com/cacheon_ai",
+    "netuid": 14,
+    "x_handle": "cacheon_ai",
+    "updated_at": "2026-11-30T17:47:32.463913+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetrank.com/sn/14/"
+  },
+  {
+    "x_url": "https://x.com/oroagents",
+    "netuid": 15,
+    "x_handle": "https://x.com/oroagents",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=15&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/404gen_",
+    "netuid": 17,
+    "x_handle": "https://x.com/404gen_",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=17&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/zeussubnet",
+    "netuid": 18,
+    "x_handle": "https://x.com/zeussubnet",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=18&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/blockmachine_io",
+    "netuid": 19,
+    "x_handle": "https://x.com/blockmachine_io",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=19&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/groundlayerhq",
+    "netuid": 20,
+    "x_handle": "groundlayerhq",
+    "updated_at": "2026-11-30T17:55:06.68286+00:00",
+    "x_verified": false,
+    "x_source_url": "https://github.com/JSONbored/metagraphed/blob/main/registry/subnets/witness.json"
+  },
+  {
+    "x_url": "https://x.com/adtao_ppcrebel",
+    "netuid": 21,
+    "x_handle": "https://x.com/adtao_ppcrebel",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=21&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/desearch_ai",
+    "netuid": 22,
+    "x_handle": "https://x.com/desearch_ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=22&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/trishoolai/",
+    "netuid": 23,
+    "x_handle": "https://x.com/trishoolai/",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=23&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/ms_computer",
+    "netuid": 24,
+    "x_handle": "https://x.com/ms_computer",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=24&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/urnetwork",
+    "netuid": 25,
+    "x_handle": "https://x.com/urnetwork",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=25&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/kommsapp",
+    "netuid": 27,
+    "x_handle": "https://x.com/kommsapp",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=27&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/say_gm_",
+    "netuid": 28,
+    "x_handle": "say_gm_",
+    "updated_at": "2026-11-28T20:49:52.474608+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=28&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/endurenet",
+    "netuid": 30,
+    "x_handle": "https://x.com/endurenet",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=30&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/ai_detection",
+    "netuid": 32,
+    "x_handle": "https://x.com/ai_detection",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=32&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/ReadyAI_",
+    "netuid": 33,
+    "x_handle": "ReadyAI_",
+    "updated_at": "2026-11-30T17:47:32.463913+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetrank.com/sn/33/"
+  },
+  {
+    "x_url": "https://x.com/yugosai",
+    "netuid": 34,
+    "x_handle": "yugosai",
+    "updated_at": "2026-11-30T17:48:44.417779+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/yugos/"
+  },
+  {
+    "x_url": "https://x.com/ttedusubnet",
+    "netuid": 35,
+    "x_handle": "https://x.com/ttedusubnet",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=35&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/weircompute",
+    "netuid": 36,
+    "x_handle": "https://x.com/weircompute",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=36&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/aureliusaligned",
+    "netuid": 37,
+    "x_handle": "https://x.com/aureliusaligned",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=37&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/chronollm",
+    "netuid": 38,
+    "x_handle": "https://x.com/chronollm",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=38&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/kokoahdotcom",
+    "netuid": 39,
+    "x_handle": "https://x.com/kokoahdotcom",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=39&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/RalphLabsAI",
+    "netuid": 40,
+    "x_handle": "RalphLabsAI",
+    "updated_at": "2026-11-30T17:48:44.417779+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/ralph/"
+  },
+  {
+    "x_url": "https://x.com/almnc_ai",
+    "netuid": 41,
+    "x_handle": "almnc_ai",
+    "updated_at": "2026-11-30T17:47:32.463913+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetrank.com/sn/41/"
+  },
+  {
+    "x_url": "https://x.com/cad_mind_subnet",
+    "netuid": 42,
+    "x_handle": "https://x.com/cad_mind_subnet",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=42&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://twitter.com/yourtwitterhand",
+    "netuid": 43,
+    "x_handle": "https://twitter.com/yourtwitterhand",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=43&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/webuildscore",
+    "netuid": 44,
+    "x_handle": "https://x.com/webuildscore",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=44&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/alpharidge_ai",
+    "netuid": 45,
+    "x_handle": "alpharidge_ai",
+    "updated_at": "2026-11-30T17:48:44.417779+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/alpharidge/"
+  },
+  {
+    "x_url": "https://x.com/thinkinstant",
+    "netuid": 46,
+    "x_handle": "https://x.com/thinkinstant",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=46&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/Optia_ai",
+    "netuid": 47,
+    "x_handle": "Optia_ai",
+    "updated_at": "2026-11-30T17:47:32.463913+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/optia/"
+  },
+  {
+    "x_url": "https://x.com/QuantumSN48",
+    "netuid": 48,
+    "x_handle": "QuantumSN48",
+    "updated_at": "2026-11-30T17:48:44.417779+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/quantumcompute/"
+  },
+  {
+    "x_url": "https://x.com/nepher_robotics",
+    "netuid": 49,
+    "x_handle": "https://x.com/nepher_robotics",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=49&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/SynthdataCo",
+    "netuid": 50,
+    "x_handle": "SynthdataCo",
+    "updated_at": "2026-11-30T17:47:32.463913+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetrank.com/sn/50/"
+  },
+  {
+    "x_url": "https://x.com/lium_io",
+    "netuid": 51,
+    "x_handle": "lium_io",
+    "updated_at": "2026-11-28T20:47:24.356696+00:00",
+    "x_verified": true,
+    "x_source_url": "https://lium.io/about"
+  },
+  {
+    "x_url": "https://x.com/TensorplexLabs",
+    "netuid": 52,
+    "x_handle": "TensorplexLabs",
+    "updated_at": "2026-11-30T17:50:01.552569+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/dojo/"
+  },
+  {
+    "x_url": "https://x.com/engyai",
+    "netuid": 53,
+    "x_handle": "engyai",
+    "updated_at": "2026-11-30T17:47:32.463913+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetrank.com/sn/53/"
+  },
+  {
+    "x_url": "https://x.com/yanez__ai",
+    "netuid": 54,
+    "x_handle": "yanez__ai",
+    "updated_at": "2026-11-30T17:54:37.698955+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/yanez/"
+  },
+  {
+    "x_url": "https://x.com/NiomeAI",
+    "netuid": 55,
+    "x_handle": "NiomeAI",
+    "updated_at": "2026-11-30T17:48:44.417779+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/niome/"
+  },
+  {
+    "x_url": "https://x.com/gradients_ai",
+    "netuid": 56,
+    "x_handle": "gradients_ai",
+    "updated_at": "2026-11-30T17:47:32.463913+00:00",
+    "x_verified": true,
+    "x_source_url": "https://threadreaderapp.com/thread/2044113330604822978"
+  },
+  {
+    "x_url": "https://x.com/republicofagent",
+    "netuid": 57,
+    "x_handle": "https://x.com/republicofagent",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=57&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/robotensor_ai",
+    "netuid": 58,
+    "x_handle": "https://x.com/robotensor_ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=58&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/babelbit",
+    "netuid": 59,
+    "x_handle": "babelbit",
+    "updated_at": "2026-11-30T17:53:57.266714+00:00",
+    "x_verified": true,
+    "x_source_url": "https://github.com/JSONbored/metagraphed/blob/main/registry/subnets/agent-arena.json"
+  },
+  {
+    "x_url": "https://x.com/bitsecai",
+    "netuid": 60,
+    "x_handle": "https://x.com/bitsecai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=60&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/_redteam_",
+    "netuid": 61,
+    "x_handle": "_redteam_",
+    "updated_at": "2026-11-30T17:48:44.417779+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/redteam/"
+  },
+  {
+    "x_url": "https://x.com/ridges_ai",
+    "netuid": 62,
+    "x_handle": "ridges_ai",
+    "updated_at": "2026-11-28T20:49:52.474608+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=62&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/qbittensorlabs",
+    "netuid": 63,
+    "x_handle": "https://x.com/qbittensorlabs",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=63&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/chutes_ai",
+    "netuid": 64,
+    "x_handle": "chutes_ai",
+    "updated_at": "2026-11-28T20:49:30.043868+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/chutes/"
+  },
+  {
+    "x_url": "https://x.com/tpn_labs",
+    "netuid": 65,
+    "x_handle": "https://x.com/tpn_labs",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=65&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/conjectures_io",
+    "netuid": 66,
+    "x_handle": "conjectures_io",
+    "updated_at": "2026-11-30T17:48:44.417779+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/conjectures/"
+  },
+  {
+    "x_url": "https://x.com/harnyx_ai",
+    "netuid": 67,
+    "x_handle": "https://x.com/harnyx_ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=67&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/metanova_labs",
+    "netuid": 68,
+    "x_handle": "https://x.com/metanova_labs",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=68&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/heraldmedia69",
+    "netuid": 69,
+    "x_handle": "https://x.com/heraldmedia69",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=69&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/fugal_ai",
+    "netuid": 70,
+    "x_handle": "https://x.com/fugal_ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=70&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/leadpoetai",
+    "netuid": 71,
+    "x_handle": "https://x.com/leadpoetai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=71&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/natixnetwork",
+    "netuid": 72,
+    "x_handle": "https://x.com/natixnetwork",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=72&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/gittensor_io",
+    "netuid": 74,
+    "x_handle": "https://x.com/gittensor_io",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=74&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/hippius_subnet",
+    "netuid": 75,
+    "x_handle": "hippius_subnet",
+    "updated_at": "2026-11-30T17:47:32.463913+00:00",
+    "x_verified": true,
+    "x_source_url": "https://threadreaderapp.com/thread/2044113330604822978"
+  },
+  {
+    "x_url": "https://x.com/OrmasAI",
+    "netuid": 76,
+    "x_handle": "OrmasAI",
+    "updated_at": "2026-11-30T17:48:44.417779+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/ormas/"
+  },
+  {
+    "x_url": "https://x.com/CreativeBuilds",
+    "netuid": 77,
+    "x_handle": "CreativeBuilds",
+    "updated_at": "2026-11-30T17:55:06.68286+00:00",
+    "x_verified": false,
+    "x_source_url": "https://subnetalpha.ai/subnet/liquidity/"
+  },
+  {
+    "x_url": "https://x.com/vocence_bt",
+    "netuid": 78,
+    "x_handle": "vocence_bt",
+    "updated_at": "2026-11-30T17:54:37.698955+00:00",
+    "x_verified": true,
+    "x_source_url": "https://www.sotwe.com/vocence_bt"
+  },
+  {
+    "x_url": "https://x.com/mvtrx_79",
+    "netuid": 79,
+    "x_handle": "https://x.com/mvtrx_79",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=79&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/openroboto",
+    "netuid": 80,
+    "x_handle": "https://x.com/openroboto",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=80&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/reliquary_ai",
+    "netuid": 81,
+    "x_handle": "https://x.com/reliquary_ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=81&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/subnet82",
+    "netuid": 82,
+    "x_handle": "https://x.com/subnet82",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=82&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/vidaio_",
+    "netuid": 85,
+    "x_handle": "https://x.com/vidaio_",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=85&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/provenonce_ai",
+    "netuid": 87,
+    "x_handle": "provenonce_ai",
+    "updated_at": "2026-11-30T17:48:44.417779+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/provenonce/"
+  },
+  {
+    "x_url": "https://x.com/investing88ai",
+    "netuid": 88,
+    "x_handle": "https://x.com/investing88ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=88&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/KubeTEEAI",
+    "netuid": 90,
+    "x_handle": "https://x.com/KubeTEEAI",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=90&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/cascade_sn91",
+    "netuid": 91,
+    "x_handle": "cascade_sn91",
+    "updated_at": "2026-11-30T17:48:25.032929+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/cascade/"
+  },
+  {
+    "x_url": "https://x.com/reaxlabs",
+    "netuid": 92,
+    "x_handle": "https://x.com/reaxlabs",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=92&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/Bitcast_network",
+    "netuid": 93,
+    "x_handle": "Bitcast_network",
+    "updated_at": "2026-11-30T17:47:32.463913+00:00",
+    "x_verified": true,
+    "x_source_url": "https://threadreaderapp.com/thread/2044113330604822978"
+  },
+  {
+    "x_url": "https://x.com/cathedralhq",
+    "netuid": 94,
+    "x_handle": "https://x.com/cathedralhq",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=94&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/actualinc",
+    "netuid": 95,
+    "x_handle": "actualinc",
+    "updated_at": "2026-11-30T17:48:44.417779+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/actual/"
+  },
+  {
+    "x_url": "https://x.com/verathos_ai",
+    "netuid": 96,
+    "x_handle": "verathos_ai",
+    "updated_at": "2026-11-30T17:48:25.032929+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/verathos/"
+  },
+  {
+    "x_url": "https://x.com/ingot_wthrboss",
+    "netuid": 97,
+    "x_handle": "ingot_wthrboss",
+    "updated_at": "2026-11-30T17:49:11.401019+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/ingot/"
+  },
+  {
+    "x_url": "https://x.com/npa_agents",
+    "netuid": 98,
+    "x_handle": "https://x.com/npa_agents",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=98&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/axonry_ai",
+    "netuid": 99,
+    "x_handle": "https://x.com/axonry_ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=99&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/CortexLM",
+    "netuid": 100,
+    "x_handle": "CortexLM",
+    "updated_at": "2026-11-28T20:49:30.043868+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/cortex/"
+  },
+  {
+    "x_url": "https://x.com/connitoai",
+    "netuid": 102,
+    "x_handle": "https://x.com/connitoai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=102&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/terzainference",
+    "netuid": 103,
+    "x_handle": "https://x.com/terzainference",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=103&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/taostatus_ai",
+    "netuid": 104,
+    "x_handle": "https://x.com/taostatus_ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=104&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/b1m_ai",
+    "netuid": 105,
+    "x_handle": "https://x.com/b1m_ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=105&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/nodexo",
+    "netuid": 106,
+    "x_handle": "https://x.com/nodexo",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=106&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/theminos_ai",
+    "netuid": 107,
+    "x_handle": "https://x.com/theminos_ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=107&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/tatsuecosystem",
+    "netuid": 108,
+    "x_handle": "https://x.com/tatsuecosystem",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=108&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/green_compute_",
+    "netuid": 110,
+    "x_handle": "https://x.com/green_compute_",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=110&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/desciclaims",
+    "netuid": 111,
+    "x_handle": "https://x.com/desciclaims",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=111&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/minotaursubnet",
+    "netuid": 112,
+    "x_handle": "https://x.com/minotaursubnet",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=112&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/elobrowser",
+    "netuid": 113,
+    "x_handle": "elobrowser",
+    "updated_at": "2026-11-30T17:48:25.032929+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/elo/"
+  },
+  {
+    "x_url": "https://x.com/bitts_io",
+    "netuid": 114,
+    "x_handle": "https://x.com/bitts_io",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=114&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/MoirAI_SN115",
+    "netuid": 115,
+    "x_handle": "MoirAI_SN115",
+    "updated_at": "2026-11-30T17:54:16.011818+00:00",
+    "x_verified": true,
+    "x_source_url": "https://www.sotwe.com/MoirAI_SN115"
+  },
+  {
+    "x_url": "https://x.com/carbonphysicsai",
+    "netuid": 116,
+    "x_handle": "https://x.com/carbonphysicsai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=116&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/xeveryframe",
+    "netuid": 117,
+    "x_handle": "https://x.com/xeveryframe",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=117&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/heydittoai",
+    "netuid": 118,
+    "x_handle": "https://x.com/heydittoai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=118&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/CFNextAI",
+    "netuid": 119,
+    "x_handle": "CFNextAI",
+    "updated_at": "2026-11-30T17:54:16.011818+00:00",
+    "x_verified": true,
+    "x_source_url": "https://www.sotwe.com/CFNextAI"
+  },
+  {
+    "x_url": "https://x.com/affine_io",
+    "netuid": 120,
+    "x_handle": "affine_io",
+    "updated_at": "2026-11-30T17:47:32.463913+00:00",
+    "x_verified": true,
+    "x_source_url": "https://threadreaderapp.com/thread/2044113330604822978"
+  },
+  {
+    "x_url": "https://x.com/sundaebar_ai",
+    "netuid": 121,
+    "x_handle": "https://x.com/sundaebar_ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=121&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/cookingtao_",
+    "netuid": 122,
+    "x_handle": "https://x.com/cookingtao_",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=122&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/MANTISBittensor",
+    "netuid": 123,
+    "x_handle": "MANTISBittensor",
+    "updated_at": "2026-11-30T17:48:25.032929+00:00",
+    "x_verified": true,
+    "x_source_url": "https://subnetalpha.ai/subnet/mantis/"
+  },
+  {
+    "x_url": "https://x.com/SwarmSubnet",
+    "netuid": 124,
+    "x_handle": "https://x.com/SwarmSubnet",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=124&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/attelier_ai",
+    "netuid": 126,
+    "x_handle": "https://x.com/attelier_ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=126&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/zils_ai",
+    "netuid": 127,
+    "x_handle": "https://x.com/zils_ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=127&types=twitter&limit=100"
+  },
+  {
+    "x_url": "https://x.com/byteleap_ai",
+    "netuid": 128,
+    "x_handle": "https://x.com/byteleap_ai",
+    "updated_at": "2026-11-30T17:46:53.092185+00:00",
+    "x_verified": true,
+    "x_source_url": "https://taosis.com/news/feed.xml?netuid=128&types=twitter&limit=100"
+  }
+]
