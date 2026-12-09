@@ -1,0 +1,79 @@
+# TaoZoom — audit autonomie et continuité
+Date : 9 décembre 2026
+Branche de travail : `health-candidate`
+Projet Supabase : `pathzbfbsgztwgdhkvxp`
+
+## Périmètre réalisé (étapes 1 à 5)
+La PWA / application installable est volontairement hors périmètre.
+
+### 1. État de l'architecture existante
+- Frontend statique servi par Vercel (racine du projet : `src`).
+- Base Supabase utilisée pour les états de collecte, l'historique santé, les snapshots de marché, les snapshots de chaîne, les détails subnet et les caches Root.
+- Dix Edge Functions Supabase sont actives au moment de l'audit : collecteur principal, collecteur de snapshots, indexeur chaîne, événements chaîne, décodeur, santé, santé des interfaces, mouvements owner, cache Root et proxy Taoswap.
+- Les tâches planifiées Supabase actives comprennent le collecteur santé (toutes les 3 min), les snapshots marché (15 min), l'indexeur chaîne (15 min), les événements chaîne (3 min), le décodeur (2 min), le contrôle des interfaces (15 min), le réchauffement du cache marché et le watchdog des collectes.
+
+### 2. Contrôles de fonctionnement observés
+- Le collecteur santé a enregistré 135 subnets lors de son dernier passage consulté, sans erreur.
+- Les 135 lignes de détails subnet avaient une dernière réussite et aucun champ `last_error` au moment du contrôle.
+- Les snapshots marché contenaient les six jeux de données attendus : prix TAO, métriques réseau Taoswap, historique réseau 30 jours, métriques subnet, pools et émissions.
+- Les snapshots chaîne contenaient onze jeux de données, dont prix Alpha, émissions, activité et événements de chaîne, informations dynamiques, pondérations d'émission, Root Basket et santé RPC.
+- L'indexeur chaîne utilisait cinq fournisseurs RPC et un quorum de deux réponses. Les dernières exécutions consultées avaient répondu HTTP 200.
+- Le watchdog est actif et clôture les collectes restées en état `running` plus de vingt minutes.
+- Sur les 24 dernières heures consultées : 544 exécutions `success` et 32 `partial`. Les cas partiels inspectés correspondent notamment à des profils publics HTTP 502, des liens GitHub 404 ou des mesures owner non applicables/absentes. Ils ne signifient pas que les sept autres indicateurs du subnet n'ont pas été enregistrés.
+
+### 3. Lecture des données : base TaoZoom prioritaire
+Le point d'entrée `src/api/data.js` a été modifié pour les six flux de marché couverts par les snapshots :
+1. lire d'abord le dernier snapshot public stocké dans Supabase ;
+2. le servir directement s'il est dans sa fenêtre de fraîcheur ;
+3. sinon interroger le fournisseur en direct ;
+4. si le fournisseur échoue, servir le dernier snapshot stocké jusqu'à sept jours, en exposant les en-têtes `X-TaoZoom-Data-Source`, `X-TaoZoom-Snapshot-At` et `X-TaoZoom-Snapshot-Age-Seconds`.
+
+Fenêtres de fraîcheur : prix TAO et métriques réseau 30 minutes ; métriques, pools et émissions subnet 5 heures ; historique réseau Taoswap 26 heures.
+
+Cette lecture utilise uniquement la clé publique Supabase et une table ayant un droit SELECT public avec RLS. Si les variables publiques Supabase ne sont pas présentes sur Vercel, le code revient sans blocage au fournisseur habituel. La présence effective de ces variables dans Vercel reste à confirmer : l'accès Vercel renvoie actuellement 403.
+
+Les autres routes (données détaillées par subnet, revenus, détenteurs, transactions, etc.) n'ont pas toutes été migrées vers une lecture DB-first. Elles conservent leurs mécanismes actuels de cache et de secours. Ne pas considérer l'autonomie de toutes les routes comme terminée.
+
+### 4. Sources de secours
+- Collecteur marché : fournisseur direct, puis proxy de production, puis proxy preview ; vérification de fraîcheur avant d'accepter un proxy.
+- Important : les deux proxys Vercel ne sont pas des fournisseurs de données indépendants ; ils dépendent du même fournisseur amont. Le snapshot Supabase est le secours durable pour les six flux ci-dessus.
+- Chaîne : cinq endpoints RPC distincts, contrôle de cohérence par quorum, snapshots conservés en base.
+- Root Basket : cache central Supabase, rotation des clés Bittensor.ai, verrou anti-concurrence et retour de la dernière valeur persistée si le rafraîchissement échoue.
+- Pour les données sans snapshot local, le fallback peut encore dépendre de l'API externe et/ou du cache CDN.
+
+### 5. Sauvegardes et récupération
+Le script `scripts/backup-checkpoint.mjs` exporte désormais :
+- les données santé courantes et un historique santé récent ;
+- les dernières exécutions de collecte ;
+- les caches et historiques d'identité owner ;
+- les détails subnet ;
+- le dernier snapshot de chaque couple dataset/netuid de chaîne ;
+- tous les snapshots marché des 30 derniers jours ;
+- tous les snapshots chaîne des 7 derniers jours ;
+- l'état de collecte après suppression des champs sensibles.
+
+Le workflow GitHub Actions archive le checkpoint et le conserve 30 jours. Il est planifié quotidiennement à 02:23 UTC. Le workflow présent sur la branche par défaut `main` a été corrigé pour extraire le code de `health-candidate`, branche qui contient le projet actif.
+
+Limites : ce checkpoint n'est pas un dump intégral de Supabase. Il ne contient pas les utilisateurs Auth, les fichiers Storage, les secrets Vault, les secrets Edge Functions, ni tout l'historique plus ancien que les fenêtres annoncées. Il ne remplace pas une sauvegarde native/PITR Supabase.
+
+### 6. Surveillance et limites connues
+- Les collecteurs, le watchdog et l'endpoint de santé existent déjà ; leurs tâches planifiées ont été observées actives et leurs appels récents ont réussi.
+- Les journaux d'exécution Supabase récents montrent des réponses HTTP 200 pour les collecteurs consultés.
+- L'accès à l'API de gestion Vercel renvoie 403 ; les variables d'environnement, les logs de runtime et le statut du déploiement ne peuvent donc pas être confirmés depuis cette session.
+- Aucun engagement de disponibilité 100 % ne peut être déduit de ces contrôles.
+- Les alertes proactives hors GitHub Actions ne sont pas encore prouvées. Le contrôle automatique existe, mais il faut encore vérifier la notification en cas de panne prolongée.
+- La collecte de certains indicateurs owner et profils sociaux peut rester partielle selon la disponibilité des sources et la nature du subnet.
+
+## Commits de cette séquence
+- `b95c27f` — export marché 30 jours et chaîne 7 jours dans le checkpoint.
+- `c876665` — workflow de sauvegarde sur la branche active.
+- `bbdcba2` — lecture prioritaire des snapshots Supabase pour les six flux marché.
+- `4cab9fa` — correction de normalisation URL du client Supabase.
+- `c6f7862` — correction du workflow quotidien sur la branche par défaut `main`.
+
+## Vérifications à terminer
+- Confirmer que `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEYS` sont définies dans l'environnement Production Vercel.
+- Attendre le résultat de la validation GitHub Actions après le correctif de syntaxe.
+- Exécuter un checkpoint manuel depuis GitHub Actions et vérifier l'archive produite avant de considérer la sauvegarde étendue validée.
+- Tester la panne simulée d'un fournisseur pour les six routes DB-first et vérifier le retour du snapshot périmé.
+- Étendre progressivement la lecture DB-first aux routes critiques restantes, sans changer leurs formats JSON avant tests.
