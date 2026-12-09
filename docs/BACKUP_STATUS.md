@@ -78,3 +78,32 @@ Le frontend reconstruit doit utiliser `src/vercel.json` pour relayer `/api/*` ve
 - Le dépôt compte 100 fichiers et aucun chemin Discord.
 - Root Directory de reconstruction : `src`.
 - Aucun déploiement de production ni changement de domaine effectué.
+
+
+## Point de contrôle du 9 décembre 2026
+
+La sauvegarde historique précédente date toujours du 1er décembre. Un **checkpoint de récupération** a été créé dans `supabase/backup/checkpoints/2026-12-09/` et enregistré dans GitHub.
+
+Contenu du checkpoint :
+- `taozoom_health_current` : 1 214 lignes, réparties en trois fichiers ;
+- historique santé récent : 1 000 lignes ;
+- exécutions du collecteur récentes : 100 lignes ;
+- cache owner : 128 lignes ;
+- historique d'identité owner : 166 lignes ;
+- correspondances sociales : 115 lignes ;
+- dernier instantané de chacun des quatre datasets marché : 4 lignes ;
+- dernier instantané par dataset/netuid pour sept jeux de données chaîne : 276 lignes ;
+- état du collecteur assaini, sans secret.
+
+Tous les fichiers JSON du checkpoint ont été relus depuis GitHub et leur nombre d'enregistrements a été vérifié. Un essai d'import non destructif a également été exécuté dans une table temporaire à partir du fichier owner cache : 128 lignes restaurées puis transaction annulée.
+
+### Limites à ne pas masquer
+
+Ce checkpoint n'est **pas** un dump complet :
+- l'historique santé complet (188 170 lignes au contrôle) n'est pas réexporté ; seuls les 1 000 derniers enregistrements sont inclus ;
+- l'historique complet des collectes (8 641 lignes) n'est pas réexporté ; seuls les 100 derniers runs sont inclus ;
+- l'historique chaîne complet (34 170 lignes) n'est pas réexporté ; seuls les derniers snapshots par dataset/netuid sont inclus ;
+- aucun test de restauration intégrale dans un projet Supabase séparé n'a encore été réalisé ;
+- aucune sauvegarde automatique quotidienne indépendante n'est encore activée.
+
+Le checkpoint permet de récupérer l'état courant de plusieurs tables essentielles, mais il ne remplace pas une sauvegarde complète, récurrente et testée. La prochaine étape est d'automatiser un export quotidien vers GitHub Actions ou un stockage indépendant, avec un secret de service Supabase ajouté de façon sécurisée dans les paramètres du dépôt.
