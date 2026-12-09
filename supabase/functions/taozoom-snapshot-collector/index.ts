@@ -308,12 +308,23 @@ Deno.serve(async (req: Request) => {
           if (!saved.ok) throw new Error("Database HTTP " + saved.status + ": " + (await saved.text()).slice(0, 120));
           subnetDetailResults.push({ netuid, source: selected.source, captured_at: selected.capturedAt });
         } else {
-          await fetch(supabaseUrl + "/rest/v1/taozoom_subnet_details?netuid=eq." + netuid, {
-            method: "PATCH",
-            headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...jsonHeaders, Prefer: "return=minimal" },
-            body: JSON.stringify({ last_attempt_at: now.toISOString(), last_error: lastError || "Source unavailable" }),
+          const failureWrite = await fetch(supabaseUrl + "/rest/v1/taozoom_subnet_details?on_conflict=netuid", {
+            method: "POST",
+            headers: {
+              apikey: serviceKey,
+              Authorization: "Bearer " + serviceKey,
+              ...jsonHeaders,
+              Prefer: "resolution=merge-duplicates,return=minimal",
+            },
+            body: JSON.stringify({
+              netuid,
+              last_attempt_at: now.toISOString(),
+              last_error: lastError || "Source unavailable",
+              source: "api.taoswap.org",
+            }),
             signal: AbortSignal.timeout(8000),
-          }).catch(() => null);
+          });
+          if (!failureWrite.ok) throw new Error("Failure-state write HTTP " + failureWrite.status);
           subnetDetailErrors.push("SN " + netuid + ": " + (lastError || "source unavailable"));
         }
       }
