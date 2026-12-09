@@ -90,12 +90,13 @@ module.exports = async function handler(req,res){
  let durableSnapshot=null;
  async function readDurableSnapshot(){
   if(!snapshotRoute) return false;
-  const supabaseUrlRaw=process.env.SUPABASE_URL||'';
+  const supabaseUrlRaw=process.env.SUPABASE_URL||'https://pathzbfbsgztwgdhkvxp.supabase.co';
   const supabaseUrl=supabaseUrlRaw.endsWith('/')?supabaseUrlRaw.slice(0,-1):supabaseUrlRaw;
-  let publicKey='';
+  // This is a public Supabase publishable key; RLS still controls all table access.
+  let publicKey='sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen';
   try{
    const parsed=JSON.parse(process.env.SUPABASE_PUBLISHABLE_KEYS||'{}');
-   publicKey=parsed.default||'';
+   publicKey=parsed.default||publicKey;
   }catch(_){}
   if(!supabaseUrl||!publicKey) return false;
   const query=new URLSearchParams({
