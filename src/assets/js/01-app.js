@@ -390,6 +390,17 @@ async function loadSharedHealth(){
   const response=await fetch('/api/health',{headers:{accept:'application/json'},cache:'no-store'});
   if(!response.ok)throw new Error('shared health unavailable');
   const payload=await response.json();const next=new Map();
+  const snapshotMonitor=$('tz-snapshot-status');
+  if(snapshotMonitor&&payload.market_snapshots){
+   const datasets=Array.isArray(payload.market_snapshots.datasets)?payload.market_snapshots.datasets:[];
+   const names={tao_price:'Prix TAO',subnet_metrics:'Métriques des subnets',subnet_pools:'Pools des subnets',subnet_emissions:'Émissions des subnets'};
+   const detail=datasets.map(item=>{
+    const age=item.age_seconds===null?'jamais':item.age_seconds<3600?Math.max(1,Math.round(item.age_seconds/60))+' min':Math.round(item.age_seconds/3600)+' h';
+    return (names[item.dataset]||item.dataset)+': '+item.freshness+' · '+age+(item.last_error?' · dernière tentative en erreur':'');
+   });
+   snapshotMonitor.textContent=payload.market_snapshots.status==='fresh'?' · Historique central à jour':payload.market_snapshots.status==='degraded'?' · Historique central dégradé':' · Historique central indisponible';
+   snapshotMonitor.title=detail.join(' | ')||'Aucun état de collecte disponible';
+  }
   const statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};
   for(const rawRow of (payload.data||[])){
    const row=normalizeLegacyEmissionSplitRow(normalizeOwnerLockRow(normalizeOwnerEconomicsRow(normalizeConfirmedMissingLinksRow(rawRow))));
