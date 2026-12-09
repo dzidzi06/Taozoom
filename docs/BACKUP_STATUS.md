@@ -91,7 +91,7 @@ Contenu du checkpoint :
 - cache owner : 128 lignes ;
 - historique d'identité owner : 166 lignes ;
 - correspondances sociales : 115 lignes ;
-- dernier instantané de chacun des quatre datasets marché : 4 lignes ;
+- dernier instantané de chacun des six datasets marché : 6 lignes (dont les métriques Taoswap et l'historique 30 jours) ;
 - dernier instantané par dataset/netuid pour sept jeux de données chaîne : 276 lignes ;
 - état du collecteur assaini, sans secret.
 
