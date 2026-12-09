@@ -235,3 +235,11 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Vérifications locales du contenu source : `new Function(...)` passe pour `01-app.js` et `06-tz-subnet-tabs-js.js`; cache-busting mis à jour vers `20261208-lazychart1`.
 - Commits : `1e0e0339a0e5e24589904a9538ee3f66057d11eb` (application), `06a0b7be740d03505f115ef2c649da52fff5836a` (graphique), `dee5b6f3f54bab928ccd703b64ab1d6314bb7c9a` (HTML).
 - Limite : les sources ont été sauvegardées sur la branche `health-candidate`; le chargement effectif des scripts et le comportement dans un navigateur public restent à confirmer après le déploiement Vercel. Ce correctif ne constitue pas une garantie de disponibilité 24 h/24.
+
+
+## 2026-12-09 — Réduction du coût du script Santé
+
+- Constat : le script Santé observait auparavant tout le document (body, sous-arbre complet et attributs title) et relançait mount() à chaque mutation. Or mount() reparcourait tous les indicateurs de santé sur toute la page. Les rendus fréquents du tableau pouvaient donc multiplier les parcours DOM et contribuer aux ralentissements.
+- Correction : initialisation unique du panneau d’aide ; observation limitée au corps du tableau #rows ; traitement uniquement des nouveaux nœuds ajoutés pour retirer les infobulles des indicateurs.
+- Contrôle : syntaxe JavaScript vérifiée avec new Function. Référence HTML cache-bustée vers 20261209-observer-scope1.
+- Limite : correction enregistrée sur health-candidate. Le contrôle du déploiement public reste bloqué par les réponses Vercel 403 ; aucune confirmation de mise en production n’est revendiquée.
