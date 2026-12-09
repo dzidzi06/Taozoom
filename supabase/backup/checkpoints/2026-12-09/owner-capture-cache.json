@@ -1,0 +1,898 @@
+[
+  {
+    "netuid": 1,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T17:33:40.819+00:00",
+    "confirmed_at": "2026-12-06T17:33:40.819+00:00",
+    "owner_coldkey": "5HCFWvRqzSHWRPecN7q8J6c7aKQnrCZTMHstPv39xL1wgDHh"
+  },
+  {
+    "netuid": 2,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T10:45:55.977+00:00",
+    "confirmed_at": "2026-12-06T10:45:55.977+00:00",
+    "owner_coldkey": "5EcYQ3W77ndrmMWdvVQusoFqY8doxfP3U2zrh7xZQiaz7avY"
+  },
+  {
+    "netuid": 3,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-07T12:30:48.088+00:00",
+    "confirmed_at": "2026-12-07T12:30:48.088+00:00",
+    "owner_coldkey": "5DFXLt141UTvEipx7EmpqpEY2Kp7nvpE4QsMfiT16anxYkNU"
+  },
+  {
+    "netuid": 4,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T16:39:36.326+00:00",
+    "confirmed_at": "2026-12-06T16:39:36.326+00:00",
+    "owner_coldkey": "5CXGPMnq9RCCLUEvp9G2iUuabw69TSFM155UVS1S4Zmusaxv"
+  },
+  {
+    "netuid": 5,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-07T15:12:07.827+00:00",
+    "confirmed_at": "2026-12-07T15:12:07.827+00:00",
+    "owner_coldkey": "5GurNtB3yQFCh6CSmfH7LrYJDsvzup4diHZiaYtKe274nrMX"
+  },
+  {
+    "netuid": 6,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-08T12:16:33.835+00:00",
+    "confirmed_at": "2026-12-08T12:16:33.835+00:00",
+    "owner_coldkey": "5CfSg4e23Z3aTXvc2XZie8ZE1xkqRPoyVRFdWUuyyjGxJrMA"
+  },
+  {
+    "netuid": 7,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T17:54:30.592+00:00",
+    "confirmed_at": "2026-12-06T17:54:30.592+00:00",
+    "owner_coldkey": "5CzMcP1mkTSbQezt3XzWcqseWcyNCkXZNnchrTE2d72KviEX"
+  },
+  {
+    "netuid": 8,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T12:35:33.418+00:00",
+    "confirmed_at": "2026-12-06T12:35:33.418+00:00",
+    "owner_coldkey": "5F6tnxzAAxbhaWRmeUmB63JEM3VXBNSmqb3AwYJVDStQjw8y"
+  },
+  {
+    "netuid": 9,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T17:14:16.714+00:00",
+    "confirmed_at": "2026-12-06T17:14:16.714+00:00",
+    "owner_coldkey": "5FsbubeciqtB5Nik3umL2iD4fG8FcC9GbT9nHJfXMj4mJJZ9"
+  },
+  {
+    "netuid": 10,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T11:01:28.938+00:00",
+    "confirmed_at": "2026-12-06T11:01:28.938+00:00",
+    "owner_coldkey": "5CXTqo5T5H84w2obb9fLckmAmk7cSEc44HfuSpnBKbsFUVy3"
+  },
+  {
+    "netuid": 11,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T17:13:46.119+00:00",
+    "confirmed_at": "2026-12-06T17:13:46.119+00:00",
+    "owner_coldkey": "5D2Jhtbnm7iAdKfjRk6DisXBnr1MEsYat8kXqaPNrVqJP3uE"
+  },
+  {
+    "netuid": 12,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:53.156+00:00",
+    "confirmed_at": "2026-11-28T13:03:53.156+00:00",
+    "owner_coldkey": "5ELzhHvgUqmnAYs74vFWjMMehXNeHkRtkreAa3g8QQS96PCp"
+  },
+  {
+    "netuid": 13,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-08T11:41:12.279+00:00",
+    "confirmed_at": "2026-12-08T11:41:12.279+00:00",
+    "owner_coldkey": "5HBswBt1A9Ahx6U76abXXGd7VmabmCNBGhSK2vrP71GSxtgZ"
+  },
+  {
+    "netuid": 14,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T12:38:49.762+00:00",
+    "confirmed_at": "2026-12-06T12:38:49.762+00:00",
+    "owner_coldkey": "5CKhH8nKAhXLmqxwaXzFtVFgxqwwnyckXG8qLpmGtzVJH9Ri"
+  },
+  {
+    "netuid": 15,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-12-04T14:32:31.623+00:00",
+    "confirmed_at": "2026-12-04T14:32:31.623+00:00",
+    "owner_coldkey": "5EHdase3QHY1FSU2KoxzpbnkzGhxBZEVcWU85zyjrxG62KTK"
+  },
+  {
+    "netuid": 16,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-12-05T20:28:57.555+00:00",
+    "confirmed_at": "2026-12-05T20:28:57.555+00:00",
+    "owner_coldkey": "5FsQNTj3fKULW29shnqwCiK72PPnJsZvbmPPJfTpnixxqi6r"
+  },
+  {
+    "netuid": 17,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T13:06:09.38+00:00",
+    "confirmed_at": "2026-12-06T13:06:09.379+00:00",
+    "owner_coldkey": "5E7a4a7QETrNjoZ2SbVSJMaavrQeyTEaHgjBPDUDxBKjUaMZ"
+  },
+  {
+    "netuid": 18,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:53.717+00:00",
+    "confirmed_at": "2026-11-28T13:03:53.717+00:00",
+    "owner_coldkey": "5GgvCi6h7dNsC489T8UnUMv912SoEXpEUDVt71VJU1Td7WKh"
+  },
+  {
+    "netuid": 19,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:54.187+00:00",
+    "confirmed_at": "2026-11-28T13:03:54.187+00:00",
+    "owner_coldkey": "5FWh37LfVV5LE9dZA91STzbtebh6vxYa3MH71c621sYafo1L"
+  },
+  {
+    "netuid": 20,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-12-06T05:22:27.743+00:00",
+    "confirmed_at": "2026-12-06T05:22:27.743+00:00",
+    "owner_coldkey": "5CFVA7aPkGRYhYThumb9UQkPPZv7kzm2ieREHVjxecaYqi3u"
+  },
+  {
+    "netuid": 21,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:35.376+00:00",
+    "confirmed_at": "2026-11-28T13:04:35.376+00:00",
+    "owner_coldkey": "5HjCYVfrWSkzTfJM5rkWBW3qTTJqXEFUzZrKty5hodpgfjyW"
+  },
+  {
+    "netuid": 22,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:54.188+00:00",
+    "confirmed_at": "2026-11-28T13:03:54.188+00:00",
+    "owner_coldkey": "5DFuaMasyQtPhXcsuoYEyJmCVSRtzKxsTKFTA4SrpcGXBxJn"
+  },
+  {
+    "netuid": 23,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:54.205+00:00",
+    "confirmed_at": "2026-11-28T13:03:54.205+00:00",
+    "owner_coldkey": "5CqTRwoFmme25YAbbwovR9rEic1UY7hYBLHxSk1PSfZ2jpmN"
+  },
+  {
+    "netuid": 24,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-07T19:07:06.826+00:00",
+    "confirmed_at": "2026-12-07T19:07:06.826+00:00",
+    "owner_coldkey": "5DkBU7R4AHZPapnQgUZ5DTZk8KwsRTctF9eE6RKNgDa4XZXe"
+  },
+  {
+    "netuid": 25,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-12-05T18:14:15.507+00:00",
+    "confirmed_at": "2026-12-05T18:14:15.507+00:00",
+    "owner_coldkey": "5HTeZ5168DjjGWZgbvzGfysEAj9fnexF24gYFKJHENU5cc8a"
+  },
+  {
+    "netuid": 26,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:54.758+00:00",
+    "confirmed_at": "2026-11-28T13:03:54.758+00:00",
+    "owner_coldkey": "5E1xkHbFxRSo2HDx4obok4mmffNwRZAGZnmuhE4UjNUmNx22"
+  },
+  {
+    "netuid": 27,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:36.152+00:00",
+    "confirmed_at": "2026-11-28T13:04:36.152+00:00",
+    "owner_coldkey": "5GLT9wjWzyFqwsfgvNiy9xdAkaVsHPUwAHJ34hVgbW8hy7hT"
+  },
+  {
+    "netuid": 28,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:55.009+00:00",
+    "confirmed_at": "2026-11-28T13:03:55.009+00:00",
+    "owner_coldkey": "5CA6rwAytZvvyZhLYEzo79627QEV422Q8kD51DEnTaRQxm45"
+  },
+  {
+    "netuid": 29,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:54.757+00:00",
+    "confirmed_at": "2026-11-28T13:03:54.757+00:00",
+    "owner_coldkey": "5HHHHHzgLnYRvnKkHd45cRUDMHXTSwx7MjUzxBrKbY4JfZWn"
+  },
+  {
+    "netuid": 30,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:54.758+00:00",
+    "confirmed_at": "2026-11-28T13:03:54.758+00:00",
+    "owner_coldkey": "5HTogQKFuDaLq5ifWNhL2owMpLPHM3TAmujUUaTVj7FWzf6p"
+  },
+  {
+    "netuid": 31,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:55.479+00:00",
+    "confirmed_at": "2026-11-28T13:03:55.479+00:00",
+    "owner_coldkey": "5H3mfhC8DS853nezGzh73rRnrFqPaPXtaCR8jDtgkSCHrfvb"
+  },
+  {
+    "netuid": 32,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:55.444+00:00",
+    "confirmed_at": "2026-11-28T13:03:55.444+00:00",
+    "owner_coldkey": "5DWgkCSvq4brWSNLDU9FBgTk1ZpAQ2y6t3ky97CvEVuS9Qad"
+  },
+  {
+    "netuid": 33,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:55.476+00:00",
+    "confirmed_at": "2026-11-28T13:03:55.476+00:00",
+    "owner_coldkey": "5HinUfk5SqBUAbkMtgdNoum3VJvwrLgdvwW5sbXA1UPYZ8uB"
+  },
+  {
+    "netuid": 34,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:55.445+00:00",
+    "confirmed_at": "2026-11-28T13:03:55.445+00:00",
+    "owner_coldkey": "5GEXaBzChMekERttkQ6B5dT7kaiFYpEfpEQcVhuwCnUL9dMs"
+  },
+  {
+    "netuid": 35,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-07T15:12:41.778+00:00",
+    "confirmed_at": "2026-12-07T15:12:41.778+00:00",
+    "owner_coldkey": "5CVJ8UbEMEh4uApX8kD2hx2A7Wqk6YDLaFyGj6K4moaxgMY8"
+  },
+  {
+    "netuid": 36,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:55.444+00:00",
+    "confirmed_at": "2026-11-28T13:03:55.444+00:00",
+    "owner_coldkey": "5Gn72TbvTvqFpcpiquaSKZL6TjtAN6uBzWW5W3uV7WZXjM6P"
+  },
+  {
+    "netuid": 37,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:55.998+00:00",
+    "confirmed_at": "2026-11-28T13:03:55.998+00:00",
+    "owner_coldkey": "5GRBbS3aDep7cvR1NRm9Awp5HAF1o4HC7t59Y8HoheLZ6ZaP"
+  },
+  {
+    "netuid": 38,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:55.997+00:00",
+    "confirmed_at": "2026-11-28T13:03:55.997+00:00",
+    "owner_coldkey": "5DHBH14hxY3a7X3kHNWWt7FcjXj8XHZrZy7Lcm4mKkzLNGSd"
+  },
+  {
+    "netuid": 39,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:55.993+00:00",
+    "confirmed_at": "2026-11-28T13:03:55.993+00:00",
+    "owner_coldkey": "5DkwfxC9mZTTCsRUt6nrnwQEWVrhsmY13SBRparj6cpAVxVY"
+  },
+  {
+    "netuid": 40,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:55.996+00:00",
+    "confirmed_at": "2026-11-28T13:03:55.996+00:00",
+    "owner_coldkey": "5HeKCDfdTyk5gttniUXWVGvf6xSpbJJG86thJcZnqNZjThoU"
+  },
+  {
+    "netuid": 41,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-12-06T06:03:45.751+00:00",
+    "confirmed_at": "2026-12-06T06:03:45.75+00:00",
+    "owner_coldkey": "5FCSevLkofmKZRixMawp6jyyjBty1AeSCLa7N5Fv892DYkXX"
+  },
+  {
+    "netuid": 42,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:55.998+00:00",
+    "confirmed_at": "2026-11-28T13:03:55.998+00:00",
+    "owner_coldkey": "5EC5HHfLqgmr8cdt2MAW5nJMG9n3jKF1QhZb1gYTgiJGNMo5"
+  },
+  {
+    "netuid": 43,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:56.68+00:00",
+    "confirmed_at": "2026-11-28T13:03:56.68+00:00",
+    "owner_coldkey": "5HjMs5JDrLH3Hknmfm1gDq7nFYAv6M7t9v3EWMctSRXJS9HC"
+  },
+  {
+    "netuid": 44,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-30T10:28:01.518+00:00",
+    "confirmed_at": "2026-11-30T10:28:01.518+00:00",
+    "owner_coldkey": "5CaCekuxb9pKQyLoxh3jbkEXig8fxjkeS4AQ6UmZa12xfQ9H"
+  },
+  {
+    "netuid": 45,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:56.678+00:00",
+    "confirmed_at": "2026-11-28T13:03:56.678+00:00",
+    "owner_coldkey": "5FbcZiAHA75i2bPVrF7wa9mFaxV1eM27HR63kJtbpb8spvmf"
+  },
+  {
+    "netuid": 46,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:56.679+00:00",
+    "confirmed_at": "2026-11-28T13:03:56.679+00:00",
+    "owner_coldkey": "5Ft9E2ovN52AVMczVA3713uXmmBPczvUboB4YQpupu3aEYg7"
+  },
+  {
+    "netuid": 47,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:56.68+00:00",
+    "confirmed_at": "2026-11-28T13:03:56.68+00:00",
+    "owner_coldkey": "5FCQ9NvU6AyQMJHnhrqKKth8DsCUsf1tih4chowkC3TSZTYA"
+  },
+  {
+    "netuid": 48,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:56.681+00:00",
+    "confirmed_at": "2026-11-28T13:03:56.681+00:00",
+    "owner_coldkey": "5GNH5YMkcX8jEF1PukvxKafifcqz13jp18BT73jRL3AZc4Rc"
+  },
+  {
+    "netuid": 49,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:57.288+00:00",
+    "confirmed_at": "2026-11-28T13:03:57.288+00:00",
+    "owner_coldkey": "5FL781vfkLNnYBUi58JnhZ3r2waHDMiehxRhzcMaMWvKDfXf"
+  },
+  {
+    "netuid": 50,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:57.288+00:00",
+    "confirmed_at": "2026-11-28T13:03:57.288+00:00",
+    "owner_coldkey": "5DxyiWpGqN5xXiczXcEGph51BcgTqcYKD5GKZqoACuc2sJkD"
+  },
+  {
+    "netuid": 51,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T17:51:39.677+00:00",
+    "confirmed_at": "2026-12-06T17:51:39.677+00:00",
+    "owner_coldkey": "5FqACMtcegZxxopgu1g7TgyrnyD8skurr9QDPLPhxNQzsThe"
+  },
+  {
+    "netuid": 52,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:57.287+00:00",
+    "confirmed_at": "2026-11-28T13:03:57.287+00:00",
+    "owner_coldkey": "5Fv1ZvNPsEvUN6jfia6Mv3ZoefZ6KdoowGMjkPMX61QwRLXx"
+  },
+  {
+    "netuid": 53,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-12-06T05:38:03.837+00:00",
+    "confirmed_at": "2026-12-06T05:38:03.837+00:00",
+    "owner_coldkey": "5H8SFVCxk52ag1YSC5bQw7B84NRNhAtYWAP81jEPfuJ3VL8Q"
+  },
+  {
+    "netuid": 54,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-12-06T05:40:20.965+00:00",
+    "confirmed_at": "2026-12-06T05:40:20.965+00:00",
+    "owner_coldkey": "5FUfruyVDoDsCty1Sh7tCmHVdpoC3XV1nUZYjhcpfe31Defk"
+  },
+  {
+    "netuid": 55,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-12-05T20:03:55.387+00:00",
+    "confirmed_at": "2026-12-05T20:03:55.387+00:00",
+    "owner_coldkey": "5GeWUxaFP6duJyNg8EUv6Jfcv6ZNkoERywAcbSw4FAuEMpDq"
+  },
+  {
+    "netuid": 56,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-07T12:31:12.271+00:00",
+    "confirmed_at": "2026-12-07T12:31:12.271+00:00",
+    "owner_coldkey": "5EJ1zbdwhumTRYFx3VCGnR6SW7CJWP28tEJCo2gw1dFbVL5g"
+  },
+  {
+    "netuid": 57,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:57.849+00:00",
+    "confirmed_at": "2026-11-28T13:03:57.849+00:00",
+    "owner_coldkey": "5CoHveNyMTuFbKHns3ZLvVG2EpyEEP1cv4Xhw9bp63R57do9"
+  },
+  {
+    "netuid": 58,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-09T12:22:35.087+00:00",
+    "confirmed_at": "2026-12-09T12:22:35.087+00:00",
+    "owner_coldkey": "5DCsuLtioCCfgiNQvfe3kiUBDXMs6X4y9PrEiAX7rMZ2e5E3"
+  },
+  {
+    "netuid": 59,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-09T12:19:59.723+00:00",
+    "confirmed_at": "2026-12-09T12:19:59.723+00:00",
+    "owner_coldkey": "5GzrQ2febBKynmJ4BrNFiEgnsMvVpz5bZtGcucGCKgfaRXep"
+  },
+  {
+    "netuid": 60,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:57.848+00:00",
+    "confirmed_at": "2026-11-28T13:03:57.848+00:00",
+    "owner_coldkey": "5CXLwkK1Scd1uiMUrXYjJUTTPxqqyH2FTJQNLp9uXQhA9rhR"
+  },
+  {
+    "netuid": 61,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-07T08:53:43.654+00:00",
+    "confirmed_at": "2026-12-07T08:53:43.654+00:00",
+    "owner_coldkey": "5ECEsYL82fbXx9KfTZy7G2KXSurnScciJyAVMHZjekc8jUbn"
+  },
+  {
+    "netuid": 62,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:58.48+00:00",
+    "confirmed_at": "2026-11-28T13:03:58.48+00:00",
+    "owner_coldkey": "5DhsVYewpCdQQUenHU52k5Cys1WsTWTt5V5m84D3n4L8FWDS"
+  },
+  {
+    "netuid": 63,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:58.476+00:00",
+    "confirmed_at": "2026-11-28T13:03:58.476+00:00",
+    "owner_coldkey": "5CqTmNfgDchxULD1bfoz8jvj9rDYSoq76kiq98oBUUEDpWqX"
+  },
+  {
+    "netuid": 64,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-12-06T05:39:16.467+00:00",
+    "confirmed_at": "2026-12-06T05:39:16.467+00:00",
+    "owner_coldkey": "5FRYKhbmfXPDoHdUUDMx27E3HuMvAzwjzFMMq3rNurUhAyS9"
+  },
+  {
+    "netuid": 65,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T07:38:46.101+00:00",
+    "confirmed_at": "2026-12-06T07:38:46.101+00:00",
+    "owner_coldkey": "5GxEEHxLWpvcAGghL8LG7xNjrxZk4SEPW1VT43hGPZ2TP9mZ"
+  },
+  {
+    "netuid": 66,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:58.478+00:00",
+    "confirmed_at": "2026-11-28T13:03:58.478+00:00",
+    "owner_coldkey": "5CJCRGep3iyMUoaRb1FVNqXSuU8bcijfDBwVvZiQHSmGPTjT"
+  },
+  {
+    "netuid": 67,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:59.045+00:00",
+    "confirmed_at": "2026-11-28T13:03:59.045+00:00",
+    "owner_coldkey": "5HEAv3TU1yNei4GwiTsxfmDCDW9pMCKLeDVky9iaVJfYiVeY"
+  },
+  {
+    "netuid": 68,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-29T19:15:07.91+00:00",
+    "confirmed_at": "2026-11-29T19:15:07.91+00:00",
+    "owner_coldkey": "5EcdJLAeYoxM3Tsf5VZ3NQPenPku218gqnjSoo3iJNy4V12V"
+  },
+  {
+    "netuid": 69,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-07T17:19:36.709+00:00",
+    "confirmed_at": "2026-12-07T17:19:36.709+00:00",
+    "owner_coldkey": "5HBPFVcJxuhT6PFg93s5B5qa9GZjMQWRBWWEssZMDAMmRAvc"
+  },
+  {
+    "netuid": 70,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:59.014+00:00",
+    "confirmed_at": "2026-11-28T13:03:59.014+00:00",
+    "owner_coldkey": "5GbydRVj98hQZvR2cf4t8WtcoUVjAuJykxxuqauiJpJqwB7m"
+  },
+  {
+    "netuid": 71,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-07T16:00:27.461+00:00",
+    "confirmed_at": "2026-12-07T16:00:27.461+00:00",
+    "owner_coldkey": "5DwHzMhBXPGPSSxnPzp3J8Y12UyYmU17nppQ8oHum6yrRjSk"
+  },
+  {
+    "netuid": 72,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:59.016+00:00",
+    "confirmed_at": "2026-11-28T13:03:59.016+00:00",
+    "owner_coldkey": "5FjP8fFbMb6pEHfRZyRegsmwRUMDuLFNcaBu1TerWMPEKgNh"
+  },
+  {
+    "netuid": 73,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:59.522+00:00",
+    "confirmed_at": "2026-11-28T13:03:59.522+00:00",
+    "owner_coldkey": "5GHtVze5TpNih1iRriz4rK1gDJiUdHkMTSR9X9Wc6Nk6LyiT"
+  },
+  {
+    "netuid": 74,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:59.516+00:00",
+    "confirmed_at": "2026-11-28T13:03:59.516+00:00",
+    "owner_coldkey": "5D1VXeeSdrfyrBdMe4SNwKnRsmzrjXES9dhx6kQkCHhJUPvS"
+  },
+  {
+    "netuid": 75,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T17:33:52.749+00:00",
+    "confirmed_at": "2026-12-06T17:33:52.749+00:00",
+    "owner_coldkey": "5DAQpczEK4vzBn1waHkC4BZGqGPZ1dwPxKVsj36JDofHAw3a"
+  },
+  {
+    "netuid": 76,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:59.52+00:00",
+    "confirmed_at": "2026-11-28T13:03:59.52+00:00",
+    "owner_coldkey": "5CLWmDjLwkDtLQ86y9aiwfzrUCrtnnSWS9oEXianj2jMDCAo"
+  },
+  {
+    "netuid": 77,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-12-06T05:55:29.348+00:00",
+    "confirmed_at": "2026-12-06T05:55:29.348+00:00",
+    "owner_coldkey": "5GxxsUeYRyJSJKCuPeG1jZZiCummHJttmTNsfgDRSfxVnhGi"
+  },
+  {
+    "netuid": 78,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:03:59.495+00:00",
+    "confirmed_at": "2026-11-28T13:03:59.495+00:00",
+    "owner_coldkey": "5GQWJ35LDDZ1rEgdMhSUiWZ48emaVDvuAPjEXyVNo5uMEJuE"
+  },
+  {
+    "netuid": 79,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-12-06T05:55:34.105+00:00",
+    "confirmed_at": "2026-12-06T05:55:34.105+00:00",
+    "owner_coldkey": "5Fxp7QBG81X7PLdMkAe1RLCvqqfQSw9rJC5ppEQs9FP8qez9"
+  },
+  {
+    "netuid": 80,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T10:47:49.19+00:00",
+    "confirmed_at": "2026-12-06T10:47:49.19+00:00",
+    "owner_coldkey": "5CG1eFiaZkWTCUEjD23i7Uiu6AjTkLkgkCu3EyXKFFAkkT2T"
+  },
+  {
+    "netuid": 81,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T17:35:03.229+00:00",
+    "confirmed_at": "2026-12-06T17:35:03.229+00:00",
+    "owner_coldkey": "5GnpQR4Nt3f5AQqBXuhf7GkkaEHhAVQrVk4EsK4daZDmkAQT"
+  },
+  {
+    "netuid": 82,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:00.1+00:00",
+    "confirmed_at": "2026-11-28T13:04:00.1+00:00",
+    "owner_coldkey": "5GGrRdUatgDLiJxnytdWfYCwsAb1Cyo4U5Dw1HmLiAcbWj88"
+  },
+  {
+    "netuid": 83,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:00.101+00:00",
+    "confirmed_at": "2026-11-28T13:04:00.101+00:00",
+    "owner_coldkey": "5DqEjRLyNN8k3WbEXhA36tyGG4YpWyPEcVSTa47XxspNHhc3"
+  },
+  {
+    "netuid": 84,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:00.096+00:00",
+    "confirmed_at": "2026-11-28T13:04:00.096+00:00",
+    "owner_coldkey": "5EqGqgm6NjaEqEBLpeodSBAeuu3mnBkLHCYntZsahcTEbTtX"
+  },
+  {
+    "netuid": 85,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T10:46:19.518+00:00",
+    "confirmed_at": "2026-12-06T10:46:19.518+00:00",
+    "owner_coldkey": "5GTPBjA4uXhuQ51SJB7Jd55JwY6dKEnbnjCrsSSEXy3MN63z"
+  },
+  {
+    "netuid": 86,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:01.588+00:00",
+    "confirmed_at": "2026-11-28T13:04:01.588+00:00",
+    "owner_coldkey": "5DyodYTECAMEm31NkqhbbjNw93QeCMQMptxSpqsxW1YmzAmD"
+  },
+  {
+    "netuid": 87,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:01.58+00:00",
+    "confirmed_at": "2026-11-28T13:04:01.58+00:00",
+    "owner_coldkey": "5HartH15eyQoKJk98jTMwhY9nW4JRfWEznqLRD1oQJuwdBHV"
+  },
+  {
+    "netuid": 88,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:01.489+00:00",
+    "confirmed_at": "2026-11-28T13:04:01.489+00:00",
+    "owner_coldkey": "5FhMsGJS7WYdwBzcgsTWxEtY7UCYLZdmBVLcNPmCxr3ppiKS"
+  },
+  {
+    "netuid": 89,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:01.686+00:00",
+    "confirmed_at": "2026-11-28T13:04:01.686+00:00",
+    "owner_coldkey": "5Dc5NmEUptDeMLrxDSvg8kfCToxJkiF47apAYSVTycAVvDN4"
+  },
+  {
+    "netuid": 90,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:01.488+00:00",
+    "confirmed_at": "2026-11-28T13:04:01.488+00:00",
+    "owner_coldkey": "5C9y6fnLPSzBeh1Np7f4DnGen42xV29nL9qZTDuwpVC4iTEE"
+  },
+  {
+    "netuid": 91,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T17:51:17.022+00:00",
+    "confirmed_at": "2026-12-06T17:51:17.022+00:00",
+    "owner_coldkey": "5HEe7NjS4exuP9SptWZdwWqWrMrGTTEHf5ieQH8yZXA3zXtW"
+  },
+  {
+    "netuid": 92,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T17:42:15.467+00:00",
+    "confirmed_at": "2026-12-06T17:42:15.467+00:00",
+    "owner_coldkey": "5FPxhawEs8JHggk5SPKSakw3dK7innveYTe3vgreVsKSLvuM"
+  },
+  {
+    "netuid": 93,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T10:46:49.197+00:00",
+    "confirmed_at": "2026-12-06T10:46:49.197+00:00",
+    "owner_coldkey": "5EbY1SebUuz189w1G96JN4mmHnShAECA6JefCRYhSLqyYg2c"
+  },
+  {
+    "netuid": 94,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:02.461+00:00",
+    "confirmed_at": "2026-11-28T13:04:02.461+00:00",
+    "owner_coldkey": "5CnwnkkCxrrNDuhy8Vvptd6j6ebrv9Z6mrTzD479f7uAiYat"
+  },
+  {
+    "netuid": 95,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:02.483+00:00",
+    "confirmed_at": "2026-11-28T13:04:02.483+00:00",
+    "owner_coldkey": "5D5UhUuc6cC47CXUBHyBkpDBrdeyeL6bpWGAreZgNm5WTyrg"
+  },
+  {
+    "netuid": 96,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:02.46+00:00",
+    "confirmed_at": "2026-11-28T13:04:02.46+00:00",
+    "owner_coldkey": "5CGq1JQhmZmR8w3pXFqycUgX9mcLt8bPwMZ8YDJbEmELpw7X"
+  },
+  {
+    "netuid": 97,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:03.004+00:00",
+    "confirmed_at": "2026-11-28T13:04:03.004+00:00",
+    "owner_coldkey": "5GnW8owmMGn83WqL9JNYytmw458UYrTT6Ra5fH8TTUkzEbTb"
+  },
+  {
+    "netuid": 98,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:03.005+00:00",
+    "confirmed_at": "2026-11-28T13:04:03.005+00:00",
+    "owner_coldkey": "5EWzZCNsJe72k44Jd9oPUXRRkxVgFAtjyohgSwmTu6F8MBHM"
+  },
+  {
+    "netuid": 99,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:03.005+00:00",
+    "confirmed_at": "2026-11-28T13:04:03.005+00:00",
+    "owner_coldkey": "5HDnT2yz6pJE2dWvKDvmCoXFJvzHCtecupTHSnMcqSxHLkpG"
+  },
+  {
+    "netuid": 100,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-06T17:35:47.876+00:00",
+    "confirmed_at": "2026-12-06T17:35:47.875+00:00",
+    "owner_coldkey": "5FX6kmhYwTYRFaZjxEo7k9DaG8qRmqrJtLTMGRgnfjRcXiWU"
+  },
+  {
+    "netuid": 101,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:03.006+00:00",
+    "confirmed_at": "2026-11-28T13:04:03.006+00:00",
+    "owner_coldkey": "5H8dNvi1jZRe1dcYN2FdknWKxfGx6u1o9pYm5zRMCZyy2Ex3"
+  },
+  {
+    "netuid": 102,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:03+00:00",
+    "confirmed_at": "2026-11-28T13:04:03+00:00",
+    "owner_coldkey": "5Hf5DCoutc7oKxjpvVr6YvhNmBimiw7YsMwaBH4htSNFJZYA"
+  },
+  {
+    "netuid": 103,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:03.508+00:00",
+    "confirmed_at": "2026-11-28T13:04:03.508+00:00",
+    "owner_coldkey": "5HZJ7QuYrNWhbWccjAcVTuTGMGmkcLs5ctWSe8AuYWuPweAN"
+  },
+  {
+    "netuid": 104,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:03.51+00:00",
+    "confirmed_at": "2026-11-28T13:04:03.51+00:00",
+    "owner_coldkey": "5HBb3F1bmDzdwQ5WTweXUvnKETTzu6aWNAH811vrLkvSdQAn"
+  },
+  {
+    "netuid": 105,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:03.571+00:00",
+    "confirmed_at": "2026-11-28T13:04:03.571+00:00",
+    "owner_coldkey": "5G3ic2pAzVu1gZmeUQfKGox3P8TetJw87asvyAdkb2o8aCCX"
+  },
+  {
+    "netuid": 106,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:03.51+00:00",
+    "confirmed_at": "2026-11-28T13:04:03.51+00:00",
+    "owner_coldkey": "5CTdHCps1vJ9LrZ3SPM8ZweXWtgg6vgEqEb5W8xzuZHQHXpA"
+  },
+  {
+    "netuid": 107,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:03.507+00:00",
+    "confirmed_at": "2026-11-28T13:04:03.507+00:00",
+    "owner_coldkey": "5DA2vLrSXZxnT9G4Yrywx1Fpi4RXwMH1Ah7r8DTTWS7UZZBM"
+  },
+  {
+    "netuid": 108,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:03.508+00:00",
+    "confirmed_at": "2026-11-28T13:04:03.508+00:00",
+    "owner_coldkey": "5FBwsAvvKjhe7bGSdtVSAaxm7huJAcWFZRb9WRpJJmrVUvoB"
+  },
+  {
+    "netuid": 109,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-12-03T08:37:01.19+00:00",
+    "confirmed_at": "2026-12-03T08:37:01.19+00:00",
+    "owner_coldkey": "5G8oYdq892Zwei6838k1y8a1snAH74MX74tb2ssecEDE4pe7"
+  },
+  {
+    "netuid": 110,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:37.033+00:00",
+    "confirmed_at": "2026-11-28T13:04:37.033+00:00",
+    "owner_coldkey": "5D53sX6AwAzXUB24G85Ch35hYr5rCpXjYFWpFTe4uzBb75sL"
+  },
+  {
+    "netuid": 111,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:04.008+00:00",
+    "confirmed_at": "2026-11-28T13:04:04.008+00:00",
+    "owner_coldkey": "5CGTryXjAmwmb3mAFD6B5ba2iBXZBcS5dN9pHLBxRoeonigv"
+  },
+  {
+    "netuid": 112,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:03.921+00:00",
+    "confirmed_at": "2026-11-28T13:04:03.921+00:00",
+    "owner_coldkey": "5FLYvgSLABgFkgK3m1KQJNm1wEHUimp1xRxePsedRG6N2yQC"
+  },
+  {
+    "netuid": 113,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:04.048+00:00",
+    "confirmed_at": "2026-11-28T13:04:04.048+00:00",
+    "owner_coldkey": "5He5cn1QdhfYke6xM8z7XtD4AJ4aK9An2SAqfgGe9YkJrB6r"
+  },
+  {
+    "netuid": 114,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:04.007+00:00",
+    "confirmed_at": "2026-11-28T13:04:04.007+00:00",
+    "owner_coldkey": "5FHrQMjzzAhmL5zS9ys87ZrGCwG3vsVT9hXAUWZQ8SNdRqig"
+  },
+  {
+    "netuid": 115,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:04.514+00:00",
+    "confirmed_at": "2026-11-28T13:04:04.514+00:00",
+    "owner_coldkey": "5EkNnrTjnMYaj4x1gNxAnJne9UvKgfU6NZNjhm6XFWMstbdG"
+  },
+  {
+    "netuid": 116,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:04.516+00:00",
+    "confirmed_at": "2026-11-28T13:04:04.516+00:00",
+    "owner_coldkey": "5D5RwyMPFaKLwChEcfb5yPA6VENHxJBagcHkP5aztfg8Ynj9"
+  },
+  {
+    "netuid": 117,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:04.516+00:00",
+    "confirmed_at": "2026-11-28T13:04:04.516+00:00",
+    "owner_coldkey": "5FFDV7LGKVsVvyVbzSduzxQDPfBuJYHBM2QJPia5ikDivsXd"
+  },
+  {
+    "netuid": 118,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:04.42+00:00",
+    "confirmed_at": "2026-11-28T13:04:04.42+00:00",
+    "owner_coldkey": "5HGXqHbQjEmwnQsnnMa8pm13VUv9PP2jB4Vuv9nw7NwUYiAN"
+  },
+  {
+    "netuid": 119,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:04.515+00:00",
+    "confirmed_at": "2026-11-28T13:04:04.515+00:00",
+    "owner_coldkey": "5GbLENPLG8Takn1puaz5HorPmrFtDT7i2PojiJsqutbaGwWu"
+  },
+  {
+    "netuid": 120,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:04.517+00:00",
+    "confirmed_at": "2026-11-28T13:04:04.517+00:00",
+    "owner_coldkey": "5EfNFhH2s9hJoVuK8qkQRx8bkpNncRifhbCHBFKs6qKqknak"
+  },
+  {
+    "netuid": 121,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:04.933+00:00",
+    "confirmed_at": "2026-11-28T13:04:04.933+00:00",
+    "owner_coldkey": "5CXGaDJsffVeBK4CDhBNMVK6MH7fHbL7AbnjzZ8XP6QzFLWm"
+  },
+  {
+    "netuid": 122,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:04.918+00:00",
+    "confirmed_at": "2026-11-28T13:04:04.918+00:00",
+    "owner_coldkey": "5F3uH1G4QNyT8UR6D2Zf2zmXa6WAxYC3MfaiSGgg5pScWfY9"
+  },
+  {
+    "netuid": 123,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:04.922+00:00",
+    "confirmed_at": "2026-11-28T13:04:04.922+00:00",
+    "owner_coldkey": "5HVuEdEGMYisecwjkWC7dKDPEzgs9cECdsdCQagfPRVf6FxZ"
+  },
+  {
+    "netuid": 124,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:04.921+00:00",
+    "confirmed_at": "2026-11-28T13:04:04.921+00:00",
+    "owner_coldkey": "5HKYqfJrUFKYPMRFZZ7kfhUNEyHUbY2ZyEjQqKJf2RKVpeXM"
+  },
+  {
+    "netuid": 125,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:05.062+00:00",
+    "confirmed_at": "2026-11-28T13:04:05.062+00:00",
+    "owner_coldkey": "5DTzv2rL6YGQjCDNiWQJz2nE23fK1mDccH9eQimgiieyL3C4"
+  },
+  {
+    "netuid": 126,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:04.92+00:00",
+    "confirmed_at": "2026-11-28T13:04:04.92+00:00",
+    "owner_coldkey": "5DqrUa2z6E9taJdY8FGiPCrtCswsEjHjPbVo5xcTw2GqvKZm"
+  },
+  {
+    "netuid": 127,
+    "source": "Subtensor chain dynamic_info",
+    "updated_at": "2026-12-07T16:38:38.843+00:00",
+    "confirmed_at": "2026-12-07T16:38:38.843+00:00",
+    "owner_coldkey": "5FU4uxAdrZsaWaezWwXEK93MwPX5gw2566BQK2WwrGUudfSH"
+  },
+  {
+    "netuid": 128,
+    "source": "metagraph.sh owner-capture · SubtensorModule.SubnetOwner",
+    "updated_at": "2026-11-28T13:04:05.444+00:00",
+    "confirmed_at": "2026-11-28T13:04:05.444+00:00",
+    "owner_coldkey": "5GgMeLFN4YssT6f9i9pZpRmczt8GYDsCZ1nYPiGRcTPWn3AA"
+  }
+]
