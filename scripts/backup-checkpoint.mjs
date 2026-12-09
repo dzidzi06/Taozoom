@@ -82,6 +82,7 @@ const manifest = {
   generated_at: new Date().toISOString(),
   kind: "Automated recovery checkpoint; not a full database dump",
   retention_days: 30,
+  recovery_windows: { market_snapshots_days: 30, chain_snapshots_days: 7 },
   files: {},
   included: {},
   excluded: [
@@ -110,23 +111,31 @@ const stateStats = await save("collector-state-sanitized.json", safeState);
 manifest.files["collector-state-sanitized.json"] = { ...stateStats, verified: true };
 manifest.included.collector_state_sanitized = stateStats.records;
 
-const marketRows = await request(
-  "taozoom_market_snapshots?select=*&order=snapshot_slot.desc&limit=1000",
+const marketCutoff = new Date(Date.now() - 30 * 86400_000).toISOString();
+const marketRows = await readAll(
+  "taozoom_market_snapshots?select=*&captured_at=gte." + encodeURIComponent(marketCutoff) +
+  "&order=captured_at.asc",
 );
-const latestMarket = [];
-const seenDatasets = new Set();
-for (const row of Array.isArray(marketRows) ? marketRows : []) {
-  if (!seenDatasets.has(row.dataset)) {
-    seenDatasets.add(row.dataset);
-    latestMarket.push(row);
-  }
+const marketDatasets = [...new Set(marketRows.map((row) => row.dataset))];
+if (marketDatasets.length < 6) {
+  throw new Error("Expected six market datasets in the 30-day window; only found " + marketDatasets.length);
 }
-if (latestMarket.length < 6) {
-  throw new Error("Expected six market datasets; only found " + latestMarket.length);
+const marketStats = await save("market-snapshots-30d.json", marketRows);
+manifest.files["market-snapshots-30d.json"] = { ...marketStats, verified: true, datasets: marketDatasets };
+manifest.included.market_snapshots_30d = marketStats.records;
+
+const chainCutoff = new Date(Date.now() - 7 * 86400_000).toISOString();
+const chainRows = await readAll(
+  "taozoom_chain_snapshots?select=dataset,netuid,block_number,block_hash,captured_at,providers,provider_count,payload&captured_at=gte." +
+  encodeURIComponent(chainCutoff) + "&order=captured_at.asc",
+);
+const chainDatasets = [...new Set(chainRows.map((row) => row.dataset))];
+if (!chainRows.length || !chainDatasets.includes("chain_activity") || !chainDatasets.includes("chain_events")) {
+  throw new Error("Recent chain recovery export is incomplete: " + chainDatasets.join(", "));
 }
-const marketStats = await save("market-snapshots-latest.json", latestMarket);
-manifest.files["market-snapshots-latest.json"] = { ...marketStats, verified: true };
-manifest.included.market_snapshots_latest = marketStats.records;
+const chainStats = await save("chain-snapshots-7d.json", chainRows);
+manifest.files["chain-snapshots-7d.json"] = { ...chainStats, verified: true, datasets: chainDatasets };
+manifest.included.chain_snapshots_7d = chainStats.records;
 
 manifest.generated_at = new Date().toISOString();
 await save("manifest.json", manifest);
