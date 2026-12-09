@@ -38,6 +38,8 @@ jobs:
         run: |
           find src/assets/js src/api api -type f -name '*.js' -print0 | xargs -0 -n1 node --check
           node --check src/sw.js
+      - name: Validate recovery checkpoint exporter
+        run: node --check scripts/backup-checkpoint.mjs
       - name: Set up Deno for collector type-check
         uses: denoland/setup-deno@v2
         with:
