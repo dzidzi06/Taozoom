@@ -194,9 +194,9 @@ Deno.serve(async (req: Request) => {
       else if (age <= 180 * 60) detailAging++;
       else detailStale++;
     }
-    const subnetDetailStatus = detailMissing > 0 ? "unavailable" :
-      detailStale > 0 ? "degraded" : detailAging > 0 ? "aging" :
-      expectedSubnetIds.length > 0 && detailFresh === expectedSubnetIds.length ? "fresh" : "unavailable";
+    const subnetDetailStatus = expectedSubnetIds.length === 0 || detailMissing >= expectedSubnetIds.length ? "unavailable" :
+      detailMissing > 0 || detailStale > 0 ? "degraded" : detailAging > 0 ? "aging" :
+      detailFresh === expectedSubnetIds.length ? "fresh" : "unavailable";
     const subnetDetails = {
       dataset: "taoswap_subnet_details",
       status: subnetDetailStatus,
