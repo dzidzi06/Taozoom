@@ -168,3 +168,13 @@ La couverture Taoswap détaillée reste partielle : 133 payloads valides sur 135
 - Fiches Taoswap : `degraded`, 135 lignes suivies pour 135 subnets attendus, 133 payloads valides et 2 erreurs persistantes (SN24, SN120).
 - Le statut global reste `degraded` tant que ces deux fiches ne sont pas récupérées. Le système ne les présente pas comme des données fraîches.
 - Lecture publique du snapshot SN51 testée par l'API REST Supabase : HTTP 200 avec payload et horodatage.
+
+
+### Centralisation TaoMarketCap — code enregistré, déploiement en attente
+
+- Les appels navigateur à TaoMarketCap pour le tableau des subnets, les neurones et les détenteurs passent maintenant par le proxy TaoZoom avec routes strictement autorisées.
+- Cache CDN : 15 minutes pour le tableau global, 5 minutes pour les données par subnet, avec stale-if-error limité à 7 jours.
+- La fiche subnet utilise désormais le fallback TAO API champ par champ : metagraph, validators ou holders peuvent être récupérés indépendamment si une réponse TaoMarketCap manque.
+- Les trades sont demandés séparément ; l'âge du cache ou l'utilisation d'une réponse de secours est signalé dans l'horodatage de la fiche.
+- Le cache mémoire de la fiche est limité à 5 minutes avant relecture des sources.
+- Ces changements sont enregistrés sur `health-candidate`. Ils ne sont pas encore visibles en production à cause de la limite Vercel quotidienne déjà rencontrée ; ils seront inclus au prochain déploiement autorisé.
