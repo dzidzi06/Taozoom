@@ -43,37 +43,93 @@ Deno.serve(async (req: Request) => {
     }
 
     const now = new Date();
-    const wideSnapshot = body?.mode === "full" || (now.getUTCMinutes() < 3 && now.getUTCHours() % 4 === 0);
-    const datasets = [
-      { dataset: "tao_price", path: "/tao/price/latest", minutes: 15 },
-      ...(wideSnapshot ? [
-        { dataset: "subnet_metrics", path: "/subnets/latest", minutes: 240 },
-        { dataset: "subnet_pools", path: "/subnet-pools/latest", minutes: 240 },
-        { dataset: "subnet_emissions", path: "/subnet-emissions/latest", minutes: 240 },
-      ] : []),
+    const wideDatasets = [
+      { dataset: "subnet_metrics", path: "/subnets/latest", minutes: 240 },
+      { dataset: "subnet_pools", path: "/subnet-pools/latest", minutes: 240 },
+      { dataset: "subnet_emissions", path: "/subnet-emissions/latest", minutes: 240 },
     ];
-
     const results: any[] = [];
     const errors: string[] = [];
+    let wideSnapshot = body?.mode === "full";
+
+    // Use the real persisted freshness, not a wall-clock window that can miss
+    // the configured cron minute. If the read fails, force a refresh attempt.
+    if (!wideSnapshot) {
+      try {
+        const latestResponse = await fetch(
+          supabaseUrl + "/rest/v1/taozoom_market_snapshots?dataset=in.(subnet_metrics,subnet_pools,subnet_emissions)&select=dataset,snapshot_slot&order=snapshot_slot.desc&limit=12",
+          {
+            headers: {
+              apikey: serviceKey,
+              Authorization: "Bearer " + serviceKey,
+              Accept: "application/json",
+            },
+            signal: AbortSignal.timeout(8000),
+          },
+        );
+        if (!latestResponse.ok) throw new Error("Database freshness read HTTP " + latestResponse.status);
+        const latestRows = await latestResponse.json();
+        const latestByDataset = new Map<string, number>();
+        for (const row of Array.isArray(latestRows) ? latestRows : []) {
+          if (!latestByDataset.has(row.dataset)) {
+            latestByDataset.set(row.dataset, Date.parse(row.snapshot_slot));
+          }
+        }
+        wideSnapshot = wideDatasets.some((item) => {
+          const lastSlot = latestByDataset.get(item.dataset);
+          return !Number.isFinite(lastSlot) || now.getTime() - Number(lastSlot) >= item.minutes * 60_000;
+        });
+      } catch (error) {
+        wideSnapshot = true;
+        errors.push("Vérification de fraîcheur des instantanés impossible : " + String(error).slice(0, 140));
+      }
+    }
+
+    const datasets = [
+      { dataset: "tao_price", path: "/tao/price/latest", minutes: 15 },
+      ...(wideSnapshot ? wideDatasets : []),
+    ];
     for (const item of datasets) {
       try {
         const origins = [
-          "https://taozoom.vercel.app",
-          "https://taozoom-git-health-candidate-belgasmiramzi-1400.vercel.app",
+          { label: "api.tao.com-direct", url: "https://api.tao.com/data/v1" + item.path, proxy: false },
+          { label: "taozoom-production-proxy", url: "https://taozoom.vercel.app/api/data?path=" + encodeURIComponent(item.path), proxy: true },
+          { label: "taozoom-preview-proxy", url: "https://taozoom-git-health-candidate-belgasmiramzi-1400.vercel.app/api/data?path=" + encodeURIComponent(item.path), proxy: true },
         ];
         let response: Response | null = null;
+        let selectedSource = "";
+        let responseAgeMs = 0;
         let originError = "";
         for (const origin of origins) {
           try {
-            const candidate = await fetch(origin + "/api/data?path=" + encodeURIComponent(item.path), {
+            const candidate = await fetch(origin.url, {
               headers: { Accept: "application/json" },
               signal: AbortSignal.timeout(12000),
             });
-            if (candidate.ok) { response = candidate; break; }
-            originError = "HTTP " + candidate.status;
-          } catch (error) { originError = String(error).slice(0, 120); }
+            if (!candidate.ok) {
+              originError = origin.label + " HTTP " + candidate.status;
+              continue;
+            }
+            const ageHeader = Number(candidate.headers.get("age"));
+            const dateHeader = Date.parse(candidate.headers.get("date") || "");
+            const ageMs = Number.isFinite(ageHeader) && ageHeader >= 0
+              ? ageHeader * 1000
+              : Number.isFinite(dateHeader) ? Math.max(0, Date.now() - dateHeader) : 0;
+            const cacheState = (candidate.headers.get("x-vercel-cache") || "").toUpperCase();
+            if (origin.proxy && (cacheState === "STALE" || ageMs > item.minutes * 60_000)) {
+              originError = origin.label + " cache trop ancien (" + Math.round(ageMs / 1000) + "s)";
+              continue;
+            }
+            response = candidate;
+            selectedSource = origin.label;
+            responseAgeMs = ageMs;
+            break;
+          } catch (error) {
+            originError = origin.label + ": " + String(error).slice(0, 100);
+          }
         }
-        if (!response) throw new Error("Cached API unavailable on primary and fallback origins: " + originError);
+        if (!response) throw new Error("Source primaire et replis indisponibles ou périmés : " + originError);
+        const observedAt = new Date(Math.max(0, now.getTime() - responseAgeMs));
         const text = await response.text();
         if (!text || text.length > 2_000_000) throw new Error("Empty or oversized payload");
         const payload = JSON.parse(text);
@@ -81,7 +137,7 @@ Deno.serve(async (req: Request) => {
           throw new Error("Payload is empty or reports an error");
         }
         const slotMs = item.minutes * 60_000;
-        const slot = new Date(Math.floor(now.getTime() / slotMs) * slotMs).toISOString();
+        const slot = new Date(Math.floor(observedAt.getTime() / slotMs) * slotMs).toISOString();
         const insert = await fetch(supabaseUrl + "/rest/v1/taozoom_market_snapshots?on_conflict=dataset,snapshot_slot", {
           method: "POST",
           headers: {
@@ -92,14 +148,14 @@ Deno.serve(async (req: Request) => {
           body: JSON.stringify({
             dataset: item.dataset,
             snapshot_slot: slot,
-            captured_at: now.toISOString(),
+            captured_at: observedAt.toISOString(),
             row_count: countRows(payload),
             payload,
           }),
           signal: AbortSignal.timeout(12000),
         });
         if (!insert.ok) throw new Error("Database HTTP " + insert.status + ": " + (await insert.text()).slice(0, 180));
-        results.push({ dataset: item.dataset, slot, rows: countRows(payload), bytes: text.length });
+        results.push({ dataset: item.dataset, slot, rows: countRows(payload), bytes: text.length, source: selectedSource, source_age_seconds: Math.round(responseAgeMs / 1000) });
       } catch (error) {
         errors.push(item.dataset + ": " + String(error).slice(0, 180));
       }
