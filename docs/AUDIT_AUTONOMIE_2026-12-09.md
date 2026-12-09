@@ -159,3 +159,12 @@ En conséquence, la version de production reste sur le dernier déploiement `ceb
 Un défaut de la première requête de surveillance a été trouvé : elle ne lisait que les 12 snapshots les plus récents, ce qui pouvait masquer un dataset moins fréquent derrière les nombreux snapshots du prix TAO. Une vue SQL privée `taozoom_market_latest` renvoie maintenant exactement le dernier snapshot de chacun des six datasets. Contrôle : 6 datasets distincts, lecture réservée à `service_role`. L'API santé version 15 a été déployée et renvoie le marché `fresh`.
 
 La couverture Taoswap détaillée reste partielle : 133 payloads valides sur 135 attendus ; SN24 et SN120 n'ont pas encore fourni de fiche exploitable après tentative primaire et repli. Le statut global est donc volontairement `degraded`, pas `fresh`. Le collecteur conservera les données existantes et retentera lors des prochains passages.
+
+
+### Vérification finale du statut des fiches
+
+- API santé version 16 : HTTP 200.
+- Marché : `fresh`. Blockchain : `fresh`.
+- Fiches Taoswap : `degraded`, 135 lignes suivies pour 135 subnets attendus, 133 payloads valides et 2 erreurs persistantes (SN24, SN120).
+- Le statut global reste `degraded` tant que ces deux fiches ne sont pas récupérées. Le système ne les présente pas comme des données fraîches.
+- Lecture publique du snapshot SN51 testée par l'API REST Supabase : HTTP 200 avec payload et horodatage.
