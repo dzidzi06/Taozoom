@@ -867,19 +867,25 @@ async function openDetail(id){id=Number(id);if(!Number.isInteger(id)||id<0)retur
  else{if(window.__tzDetailRequestId!==detailRequestId)return;$('repoarea').innerHTML='<div class="repo"><strong>Dépôt GitHub non vérifié</strong><div class="small">'+esc(g?.error||'Métadonnées indisponibles')+'</div></div>'}
 }else{if(window.__tzDetailRequestId!==detailRequestId)return;$('repoarea').innerHTML='<div class="repo"><strong>Aucun dépôt GitHub associé dans la source.</strong></div>';if(window.__tzDetailRequestId!==detailRequestId)return;$('gitgrid').innerHTML='<div class="detail"><span class="klabel">Analyse GitHub</span><strong>Non disponible</strong></div>'}})().catch(error=>console.warn('Chargement GitHub du subnet interrompu',error));setTimeout(()=>{if(window.__tzDetailRequestId===detailRequestId)void Promise.allSettled([loadChainDetail(id)])},650);}
 
-let chainCache={},chainState={};
+let chainCache={},chainState={},chainCacheAt={};
 const shortAddr=v=>v?String(v).slice(0,8)+'…'+String(v).slice(-6):'—';
-const tmcMemory=new Map();
+const tmcMemory=new Map(),tmcMeta=new Map();
 async function tmcGet(path,ttl=300000){
   const key=path,now=Date.now(),cached=tmcMemory.get(key);
-  if(cached&&now-cached.at<ttl)return cached.data;
+  if(cached&&now-cached.at<ttl){tmcMeta.set(key,{...(cached.meta||{}),servedFromMemory:true});return cached.data}
   try{
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
     const response=await fetch('/api/data?path='+encodeURIComponent('taomarketcap'+path),{headers:{accept:'application/json'},signal:controller.signal,cache:'no-store'});
     clearTimeout(timer);
-    if(!response.ok)throw new Error('TaoMarketCap API '+response.status);
-    const data=await response.json();tmcMemory.set(key,{data,at:now});return data;
-  }catch(error){if(cached)return cached.data;throw error}
+    if(!response.ok)throw new Error('TaoMarketCap proxy '+response.status);
+    const ageHeaderRaw=response.headers.get('age'),ageHeader=ageHeaderRaw===null?NaN:Number(ageHeaderRaw),dateHeader=Date.parse(response.headers.get('date')||'');
+    const ageMs=Number.isFinite(ageHeader)&&ageHeader>=0?ageHeader*1000:Number.isFinite(dateHeader)?Math.max(0,Date.now()-dateHeader):0;
+    const meta={ageMs,cacheStatus:(response.headers.get('x-vercel-cache')||'').toUpperCase(),fetchedAt:Date.now(),fallback:false};
+    const data=await response.json();tmcMemory.set(key,{data,at:now,meta});tmcMeta.set(key,meta);return data;
+  }catch(error){
+    if(cached){const meta={...(cached.meta||{}),fallback:true,error:String(error.message||error),fetchedAt:cached.meta?.fetchedAt||cached.at};tmcMeta.set(key,meta);return cached.data}
+    throw error
+  }
 }
 function chainRows(obj,keys){
   if(!obj)return [];
@@ -1139,7 +1145,7 @@ async function loadChainDetail(id){
   $('chainstamp').textContent='Connexion TaoMarketCap…';
   $('chainpanel').innerHTML='<div class="notice">Chargement des données publiques TaoMarketCap…</div>';
   const cached=chainCache[id];
-  if(cached){chainState[id]=cached;$('chainstamp').textContent=cached.stamp||'Snapshot API';$('chainstats').innerHTML=cached.stats;renderConviction(cached.conviction||{},cached.economics||{});const cachedOwner=chainVal(cached.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);ownerTradeCards(cached.trades||[],cachedOwner);showChainTab(id,'miners');return}
+  if(cached&&Date.now()-(chainCacheAt[id]||0)<300000){chainState[id]=cached;$('chainstamp').textContent=cached.stamp||'Snapshot API';$('chainstats').innerHTML=cached.stats;renderConviction(cached.conviction||{},cached.economics||{});const cachedOwner=chainVal(cached.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);ownerTradeCards(cached.trades||[],cachedOwner);showChainTab(id,'miners');return}
   const q=encodeURIComponent(id);
   // Chargement initial limité pour éviter les appels redondants et lourds sur mobile.
   const tmcRequests=await Promise.allSettled([
@@ -1174,7 +1180,7 @@ async function loadChainDetail(id){
   let trades=extraRequests[3].status==='fulfilled'?chainRows(extraRequests[3].value,['trades','items','events','data']):[];
   const ownerMeta=mergedMetagraph.find(n=>String(n.role||'').toLowerCase()==='owner')||null;
   let owner=ownerMeta?{owner_coldkey:chainVal(ownerMeta,['coldkey','owner_coldkey']),owner_hotkey:chainVal(ownerMeta,['hotkey','owner_hotkey']),name:chainVal(ownerMeta,['name','identity_name']),emission_alpha:chainVal(ownerMeta,['emission_alpha']),daily_alpha:chainVal(ownerMeta,['daily_alpha']),alpha_stake:chainVal(ownerMeta,['alpha_stake']),root_stake:chainVal(ownerMeta,['root_stake']),uid:chainVal(ownerMeta,['uid'])}:null,summary={};
-  let fallbackMeta=null,fallbackVal=null,fallbackHolder=null,fallbackTrades=null;
+  let fallbackMeta=null,fallbackVal=null,fallbackHolder=null;
   if(!metagraphRows.length||!validatorRows.length||!holders.length){
     const fallback=await Promise.allSettled([
       !metagraphRows.length?get('/subnets/'+id+'/metagraph'):Promise.resolve(null),
@@ -1223,9 +1229,14 @@ async function loadChainDetail(id){
   const validatorStakeTotal=rankedValidators.reduce((a,b)=>a+b,0);
   const concentration=count=>validatorStakeTotal>0?rankedValidators.slice(0,count).reduce((a,b)=>a+b,0)/validatorStakeTotal*100:null;
   const stats='<div class="detail"><span class="klabel">UID récupérés</span><strong>'+fmt(neurons.length)+'</strong></div><div class="detail"><span class="klabel">Miners enregistrés</span><strong>'+fmt(miners.length)+'</strong></div><div class="detail"><span class="klabel">Miners rémunérés</span><strong>'+fmt(rewardedMiners)+'</strong><div class="small">Émission Alpha positive au dernier epoch · uniquement les lignes avec émission publiée</div></div><div class="detail"><span class="klabel">Validators</span><strong>'+fmt(validatorRows.length)+'</strong></div><div class="detail"><span class="klabel">Détenteurs listés</span><strong>'+fmt(holders.length)+'</strong></div><div class="detail"><span class="klabel">Stake Alpha observé</span><strong>'+(alphaTotal?fmt(alphaTotal,2)+' α'+alphaTaoLabel(alphaTotal):'—')+'</strong></div><div class="detail"><span class="klabel">Stake validators Top 5</span><strong>'+(concentration(5)===null?'—':fmt(concentration(5),2)+'%')+'</strong></div><div class="detail"><span class="klabel">Stake validators Top 10</span><strong>'+(concentration(10)===null?'—':fmt(concentration(10),2)+'%')+'</strong></div>';
-  const stamp='TaoMarketCap · '+new Date().toLocaleString('fr-FR');
+  const tmcPaths=['/subnets/neurons/'+q+'/','/accounts/subnet-holders/'+q+'/?limit=30&order_by=rank&sort=desc'];
+  const tmcStates=tmcPaths.map(path=>tmcMeta.get(path)).filter(Boolean);
+  const tmcAgeSeconds=tmcStates.length?Math.max(...tmcStates.map(meta=>Math.max(0,(Number(meta.ageMs)||0)+(Date.now()-(meta.fetchedAt||Date.now())))/1000)):null;
+  const tmcStale=tmcStates.some(meta=>meta.fallback||meta.cacheStatus==='STALE')||(tmcAgeSeconds!==null&&tmcAgeSeconds>300);
+  const stamp='TaoMarketCap via TaoZoom · '+new Date().toLocaleString('fr-FR')+(tmcStale?' · cache ancien / repli':' · données récentes');
+
   const state={miners,validators:validatorRows,holders,trades:chainTrades,owner,stamp,stats,source:'TAO Public API + TaoMarketCap',conviction:convObj,economics:econObj};
-  chainState[id]=state;chainCache[id]=state;renderOwnerQuick(id,state);
+  chainState[id]=state;chainCache[id]=state;chainCacheAt[id]=Date.now();renderOwnerQuick(id,state);
   $('chainstats').innerHTML=stats;$('chainstamp').textContent=stamp;
   renderEmissionMix(neurons,metagraphData||fallbackMeta);
   if(!neuronRaw&&!fallbackMeta&&!holderRaw&&!fallbackHolder){
