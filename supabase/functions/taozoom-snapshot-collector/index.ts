@@ -43,10 +43,21 @@ Deno.serve(async (req: Request) => {
     }
 
     const now = new Date();
-    const wideDatasets = [
-      { dataset: "subnet_metrics", path: "/subnets/latest", minutes: 240 },
-      { dataset: "subnet_pools", path: "/subnet-pools/latest", minutes: 240 },
-      { dataset: "subnet_emissions", path: "/subnet-emissions/latest", minutes: 240 },
+    const historyFrom = new Date(now.getTime() - 30 * 86400_000).toISOString();
+    const historyTo = now.toISOString();
+    const scheduledDatasets = [
+      { dataset: "tao_price", path: "/tao/price/latest", minutes: 15, provider: "tao" },
+      { dataset: "taoswap_network_metrics", path: "/network-metrics/", minutes: 15, provider: "taoswap" },
+      { dataset: "subnet_metrics", path: "/subnets/latest", minutes: 240, provider: "tao" },
+      { dataset: "subnet_pools", path: "/subnet-pools/latest", minutes: 240, provider: "tao" },
+      { dataset: "subnet_emissions", path: "/subnet-emissions/latest", minutes: 240, provider: "tao" },
+      {
+        dataset: "taoswap_network_history_30d",
+        path: "/network-metrics/history/?date_from=" + encodeURIComponent(historyFrom) +
+          "&date_to=" + encodeURIComponent(historyTo) + "&resolution=hour",
+        minutes: 1440,
+        provider: "taoswap",
+      },
     ];
     const results: any[] = [];
     const errors: string[] = [];
@@ -67,51 +78,47 @@ Deno.serve(async (req: Request) => {
     } catch (error) {
       errors.push("monitor state read: " + String(error).slice(0, 120));
     }
-    let wideSnapshot = body?.mode === "full";
 
-    // Use the real persisted freshness, not a wall-clock window that can miss
-    // the configured cron minute. If the read fails, force a refresh attempt.
-    if (!wideSnapshot) {
-      try {
-        const latestResponse = await fetch(
-          supabaseUrl + "/rest/v1/taozoom_market_snapshots?dataset=in.(subnet_metrics,subnet_pools,subnet_emissions)&select=dataset,snapshot_slot&order=snapshot_slot.desc&limit=12",
-          {
-            headers: {
-              apikey: serviceKey,
-              Authorization: "Bearer " + serviceKey,
-              Accept: "application/json",
-            },
-            signal: AbortSignal.timeout(8000),
+    // Decide each dataset from its last persisted slot. This avoids missed
+    // wall-clock windows and lets 15m, 4h and daily jobs share one collector.
+    let datasets = scheduledDatasets;
+    try {
+      const latestResponse = await fetch(
+        supabaseUrl + "/rest/v1/taozoom_market_snapshots?dataset=in.(tao_price,taoswap_network_metrics,subnet_metrics,subnet_pools,subnet_emissions,taoswap_network_history_30d)&select=dataset,snapshot_slot&order=snapshot_slot.desc&limit=30",
+        {
+          headers: {
+            apikey: serviceKey,
+            Authorization: "Bearer " + serviceKey,
+            Accept: "application/json",
           },
-        );
-        if (!latestResponse.ok) throw new Error("Database freshness read HTTP " + latestResponse.status);
-        const latestRows = await latestResponse.json();
-        const latestByDataset = new Map<string, number>();
-        for (const row of Array.isArray(latestRows) ? latestRows : []) {
-          if (!latestByDataset.has(row.dataset)) {
-            latestByDataset.set(row.dataset, Date.parse(row.snapshot_slot));
-          }
-        }
-        wideSnapshot = wideDatasets.some((item) => {
-          const lastSlot = latestByDataset.get(item.dataset);
-          return !Number.isFinite(lastSlot) || now.getTime() - Number(lastSlot) >= item.minutes * 60_000;
-        });
-      } catch (error) {
-        wideSnapshot = true;
-        errors.push("Vérification de fraîcheur des instantanés impossible : " + String(error).slice(0, 140));
+          signal: AbortSignal.timeout(8000),
+        },
+      );
+      if (!latestResponse.ok) throw new Error("Database freshness read HTTP " + latestResponse.status);
+      const latestRows = await latestResponse.json();
+      const latestByDataset = new Map<string, number>();
+      for (const row of Array.isArray(latestRows) ? latestRows : []) {
+        if (!latestByDataset.has(row.dataset)) latestByDataset.set(row.dataset, Date.parse(row.snapshot_slot));
       }
+      datasets = scheduledDatasets.filter((item) => {
+        const lastSlot = latestByDataset.get(item.dataset);
+        return body?.mode === "full" || !Number.isFinite(lastSlot) ||
+          now.getTime() - Number(lastSlot) >= item.minutes * 60_000;
+      });
+    } catch (error) {
+      datasets = scheduledDatasets;
+      errors.push("Vérification de fraîcheur des instantanés impossible : " + String(error).slice(0, 140));
     }
-
-    const datasets = [
-      { dataset: "tao_price", path: "/tao/price/latest", minutes: 15 },
-      ...(wideSnapshot ? wideDatasets : []),
-    ];
+    const wideSnapshot = datasets.some((item) => item.minutes >= 240);
     for (const item of datasets) {
       try {
+        const directBase = item.provider === "taoswap" ? "https://api.taoswap.org" : "https://api.tao.com/data/v1";
+        const proxyPath = item.provider === "taoswap" ? "taoswap" + item.path : item.path;
+        const directLabel = item.provider === "taoswap" ? "api.taoswap.org-direct" : "api.tao.com-direct";
         const origins = [
-          { label: "api.tao.com-direct", url: "https://api.tao.com/data/v1" + item.path, proxy: false },
-          { label: "taozoom-production-proxy", url: "https://taozoom.vercel.app/api/data?path=" + encodeURIComponent(item.path), proxy: true },
-          { label: "taozoom-preview-proxy", url: "https://taozoom-git-health-candidate-belgasmiramzi-1400.vercel.app/api/data?path=" + encodeURIComponent(item.path), proxy: true },
+          { label: directLabel, url: directBase + item.path, proxy: false },
+          { label: "taozoom-production-proxy", url: "https://taozoom.vercel.app/api/data?path=" + encodeURIComponent(proxyPath), proxy: true },
+          { label: "taozoom-preview-proxy", url: "https://taozoom-git-health-candidate-belgasmiramzi-1400.vercel.app/api/data?path=" + encodeURIComponent(proxyPath), proxy: true },
         ];
         let response: Response | null = null;
         let selectedSource = "";
@@ -194,6 +201,27 @@ Deno.serve(async (req: Request) => {
       } else {
         errors.push("retention cleanup: HTTP " + cleanup.status);
       }
+    }
+
+    // Keep only three daily copies of the large 30-day Taoswap history snapshot.
+    const historyCutoff = new Date(now.getTime() - 3 * 86400_000).toISOString();
+    const historyCleanup = await fetch(
+      supabaseUrl + "/rest/v1/taozoom_market_snapshots?dataset=eq.taoswap_network_history_30d&captured_at=lt." + encodeURIComponent(historyCutoff),
+      {
+        method: "DELETE",
+        headers: {
+          apikey: serviceKey,
+          Authorization: "Bearer " + serviceKey,
+          Prefer: "return=representation",
+        },
+        signal: AbortSignal.timeout(12000),
+      },
+    );
+    if (historyCleanup.ok) {
+      const removed = await historyCleanup.json().catch(() => []);
+      pruned += Array.isArray(removed) ? removed.length : 0;
+    } else {
+      errors.push("Taoswap history retention cleanup: HTTP " + historyCleanup.status);
     }
 
     // Persist per-dataset attempts and successes so a green Cron enqueue cannot
