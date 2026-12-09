@@ -1242,7 +1242,7 @@ async function loadChainDetail(id){
   chainState[id]=state;chainCache[id]=state;chainCacheAt[id]=Date.now();renderOwnerQuick(id,state);
   $('chainstats').innerHTML=stats;$('chainstamp').textContent=stamp;
   renderEmissionMix(neurons,metagraphData||fallbackMeta);
-  if(!neuronRaw&&!fallbackMeta&&!holderRaw&&!fallbackHolder){
+  if(!neurons.length&&!miners.length&&!holders.length&&!validatorRows.length){
     const errors=tmcRequests.map((r,i)=>r.status==='rejected'?['Neurons','Holders','Subnet owner'][i]+': '+r.reason.message:null).filter(Boolean);
     $('chainpanel').innerHTML='<div class="chain-empty">TaoMarketCap et la source secondaire sont indisponibles. '+esc(errors.join(' · '))+'</div>';return;
   }
