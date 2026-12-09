@@ -653,7 +653,7 @@ function progressBar(value,label){
  return '<div class="percentage-progress"><div><span>'+esc(label)+'</span><strong>'+fmt(pct,2)+'%</strong></div><div class="percentage-progress-track"><span style="width:'+pct+'%"></span></div></div>';
 }
 
-const taoswapSubnetCache=new Map();
+const taoswapSubnetCache=new Map(),taoswapSubnetCacheAt=new Map();
 function numericValue(value){if(value===null||value===undefined||value===''||typeof value==='boolean')return null;const n=Number(value);return Number.isFinite(n)?n:null}
 function firstValue(objects,keys){for(const obj of objects){const v=pick(obj,keys);if(v!==null&&v!==undefined&&v!=='')return v}return null}
 function externalHttpUrl(value){
@@ -761,6 +761,19 @@ function renderTaoswapEmissionSplit(data){
  if(gammaEntries.length)notes.push('Gamma est présenté séparément : ses parts sont des allocations sur l’émission Alpha et ne sont pas ajoutées une seconde fois à la barre principale.');
  box.innerHTML='<div class="emission-split-top"><div><span class="klabel">Émission quotidienne · répartition principale</span><strong>'+(mainTao===null?'—':fmt(mainTao,6)+' τ / jour')+'</strong></div><span class="tag">Bloc '+esc(d.as_of_block??'—')+'</span></div>'+(barValid?'<div class="emission-split-bar emission-split-bar-large" role="img" aria-label="Répartition des émissions : '+main.map(e=>e.label+' '+fmtPct(e.pct)).join(', ')+(chainWeights&&chainUnallocated>0?', non attribué '+fmtPct(chainUnallocated):'')+'">'+main.map(segment).join('')+(chainWeights&&chainUnallocated>0?segment({cls:'unallocated',label:'Non attribué',pct:chainUnallocated}):'')+'</div>':'<div class="bubble-empty">Graphique principal indisponible : parts incomplètes ou incohérentes.</div>')+'<div class="emission-split-columns"><span>Acteur</span><span>Part des émissions</span><span>Montant quotidien</span></div><div class="emission-split-legend emission-split-legend-large">'+mainRows+'</div>'+(gammaEntries.length?'<div class="emission-gamma-block"><div class="emission-gamma-heading"><strong>Allocations Gamma</strong><span>'+(gammaTao===null?'—':fmt(gammaTao,6)+' τ / jour')+'</span></div>'+(gammaEntries.every(e=>e.pct!==null)&&gammaSum<=100.5?'<div class="emission-split-bar emission-split-bar-large emission-gamma-bar">'+gammaEntries.filter(e=>e.pct>0).map(segment).join('')+'</div>':'<div class="small">Barre Gamma indisponible : parts non publiées ou incohérentes.</div>')+'<div class="emission-split-columns"><span>Allocation</span><span>Part</span><span>Montant quotidien</span></div><div class="emission-split-legend emission-split-legend-large">'+gammaRows+'</div></div>':'<div class="small emission-no-gamma">Aucune allocation Gamma publiée pour ce subnet.</div>')+'<div class="small emission-split-note">'+notes.map(esc).join(' ')+'</div>';
 }
+async function readCentralTaoswapSubnetDetail(id){
+ const endpoint='https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_subnet_details';
+ const query=new URLSearchParams({select:'payload,captured_at,last_attempt_at,last_success_at,last_error,source',netuid:'eq.'+id,limit:'1'});
+ const response=await fetch(endpoint+'?'+query.toString(),{
+  headers:{apikey:CENTRAL_SNAPSHOT_KEY,Authorization:'Bearer '+CENTRAL_SNAPSHOT_KEY,Accept:'application/json'},
+  cache:'no-store',signal:AbortSignal.timeout(6000)
+ });
+ if(!response.ok)throw Error('Snapshot Taoswap HTTP '+response.status);
+ const rows=await response.json(),row=Array.isArray(rows)?rows[0]:null;
+ if(!row||!row.payload||typeof row.payload!=='object')return null;
+ const capturedAt=Date.parse(row.captured_at||row.last_success_at||'');
+ return {...row,capturedAt:Number.isFinite(capturedAt)?capturedAt:null};
+}
 async function loadTaoswapSubnet(id){
  const social=$('socialarea'),split=$('emissionsplit');
  if(social)social.innerHTML='<div class="bubble-empty">Lecture des liens GitHub, X et site officiel…</div>';
@@ -792,20 +805,37 @@ async function loadTaoswapSubnet(id){
   return data;
  };
  const render=(data)=>{
-  taoswapSubnetCache.set(id,data);
+  taoswapSubnetCache.set(id,data);taoswapSubnetCacheAt.set(id,Date.now());
   if(selected!==id)return;
   subnetSocialLinks(id,data);renderTaoswapEmissionSplit(data);
+  if(social&&data._snapshotCapturedAt){
+   const age=Math.max(0,Date.now()-Number(data._snapshotCapturedAt));
+   const ageLabel=age<3600000?Math.max(1,Math.round(age/60000))+' min':Math.round(age/3600000)+' h';
+   const note='Snapshot central Taoswap · '+ageLabel+(data._snapshotLastError?' · dernière actualisation en échec':'');
+   social.insertAdjacentHTML('beforeend','<div class="small" style="margin-top:8px">'+esc(note)+'</div>');
+  }else if(social&&data._snapshotFallback){
+   social.insertAdjacentHTML('beforeend','<div class="small" style="margin-top:8px">Repli temporaire du fournisseur · date du dernier relevé non confirmée.</div>');
+  }
  };
- if(taoswapSubnetCache.has(id)){
+ if(taoswapSubnetCache.has(id)&&Date.now()-(taoswapSubnetCacheAt.get(id)||0)<300000){
   const cached=enrich(taoswapSubnetCache.get(id));render(cached);return cached;
  }
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  try{
-  const response=await fetch('https://api.taoswap.org/v2/subnets/'+encodeURIComponent(id)+'/?omit=conviction,hyperparameters',{headers:{Accept:'application/json'},cache:'no-store',signal:controller.signal});
+  let central=null;
+  try{central=await readCentralTaoswapSubnetDetail(id)}catch(error){console.warn('Snapshot central Taoswap indisponible',error)}
+  if(central?.payload){
+   const data=enrich({...central.payload,_snapshotCapturedAt:central.capturedAt,_snapshotLastError:central.last_error,_snapshotSource:central.source});
+   render(data);return data;
+  }
+  const route='taoswap/v2/subnets/'+encodeURIComponent(id)+'/?omit=conviction,hyperparameters';
+  const response=await fetch('/api/data?path='+encodeURIComponent(route),{headers:{Accept:'application/json'},cache:'no-store',signal:controller.signal});
   if(!response.ok)throw new Error('TaoSwap HTTP '+response.status);
   const payload=await response.json(),raw=payload.data&&typeof payload.data==='object'?payload.data:payload;
   if(!raw||typeof raw!=='object')throw new Error('Réponse TaoSwap invalide');
-  const data=enrich(raw);render(data);
+  const ageHeaderRaw=response.headers.get('age'),ageHeader=ageHeaderRaw===null?NaN:Number(ageHeaderRaw),dateHeader=Date.parse(response.headers.get('date')||'');
+  const responseAgeMs=Number.isFinite(ageHeader)&&ageHeader>=0?ageHeader*1000:Number.isFinite(dateHeader)?Math.max(0,Date.now()-dateHeader):NaN;
+  const data=enrich({...raw,_snapshotFallback:true,_snapshotCapturedAt:Number.isFinite(responseAgeMs)?Date.now()-responseAgeMs:null});render(data);
   const x=all.find(s=>s.netuid===id),p=pools.find(p=>normPool(p)===id)||{},r=reserve(p),lp=Number(pick(p,['price_tao','alpha_price_tao','price'])),hc=Number.isFinite(lp)&&x?.price>0?(lp/x.price-1)*100:null,em=emissionFields(emissionData(id));
   $('flowgrid').innerHTML='<div class="detail"><span class="klabel">Émission TAO</span><strong>'+fmt(em.tao,5)+'</strong></div><div class="detail"><span class="klabel">Part émission réseau</span><strong>'+(em.share===null?'—':fmt(em.share*100,3)+'%')+'</strong></div>'+(em.share===null?'':progressBar(em.share,'Part émission réseau'))+progressBar(firstValue([data],['miner_burn','miner_burn_percent','miner_burn_percentage']),'Miner burn')+progressBar(firstValue([data],['root_proportion','root_emission_proportion','root_percentage']),'Root proportion');
   return data;
