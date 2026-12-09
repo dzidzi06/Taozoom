@@ -265,14 +265,57 @@ Deno.serve(async (req: Request) => {
               }
 
               const text = await response.text();
-              if (!text || text.length > 500_000) throw new Error("Payload vide ou trop volumineux");
+              if (!text || text.length > 2_000_000) throw new Error("Payload vide ou supérieur à 2 MB");
               const envelope = JSON.parse(text);
               const payload = envelope?.data && typeof envelope.data === "object" ? envelope.data : envelope;
               if (!payload || typeof payload !== "object" || Object.keys(payload).length === 0 || payload.error) {
                 throw new Error("Payload Taoswap invalide");
               }
+
+              // Preserve the emission amounts calculated from the large neuron
+              // list, then omit that list from the persisted detail snapshot.
+              const numeric = (value: any): number | null => {
+                if (value === null || value === undefined || value === "") return null;
+                const number = Number(value);
+                return Number.isFinite(number) ? number : null;
+              };
+              const roleTotals: Record<string, { sum: number; count: number }> = {
+                owner: { sum: 0, count: 0 },
+                validator: { sum: 0, count: 0 },
+                miner: { sum: 0, count: 0 },
+              };
+              const neurons = Array.isArray(payload.neurons) ? payload.neurons : [];
+              const subnetTokenPrice = numeric(payload.token_price);
+              for (const neuron of neurons) {
+                const kind = String(neuron.type || neuron.role || "").toLowerCase();
+                const isOwner = neuron.is_owner === true || neuron.owner === true || kind === "owner";
+                const isValidator = kind === "validator" || neuron.is_validator === true || neuron.validator_permit === true;
+                const isMiner = kind === "miner" || (neuron.validator_permit === false && neuron.is_validator !== true);
+                const direct = numeric(neuron.daily_rewards);
+                const dailyAlpha = numeric(neuron.daily_rewards_alpha);
+                const neuronPrice = numeric(neuron.token_price) ?? subnetTokenPrice;
+                const amount = direct !== null ? direct :
+                  dailyAlpha !== null && neuronPrice !== null ? dailyAlpha * neuronPrice : null;
+                if (amount === null) continue;
+                const role = isOwner ? "owner" : isValidator ? "validator" : isMiner ? "miner" : null;
+                if (role) {
+                  roleTotals[role].sum += amount;
+                  roleTotals[role].count++;
+                }
+              }
+              const compactPayload: any = {
+                ...payload,
+                role_amounts_tao: Object.fromEntries(Object.entries(roleTotals).map(([role, total]) => [
+                  role,
+                  total.count ? total.sum : null,
+                ])),
+                role_amounts_count: Object.fromEntries(Object.entries(roleTotals).map(([role, total]) => [role, total.count])),
+              };
+              for (const field of ["neurons", "metagraph", "validators", "holders", "conviction", "hyperparameters"]) {
+                delete compactPayload[field];
+              }
               selected = {
-                payload,
+                payload: compactPayload,
                 source: origin.label,
                 capturedAt: new Date(Math.max(0, Date.now() - ageMs)).toISOString(),
               };
