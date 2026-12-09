@@ -23,7 +23,22 @@ module.exports = async function handler(req,res){
    const includes=parsed.searchParams.get('include')?.split(',')||[];
    const hasBuyback=includes.includes('buyback'),hasEmission=includes.includes('emission');
    cacheHeader=(isFunds||isRevenue||hasBuyback||hasEmission)?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':'s-maxage=1800, stale-while-revalidate=300, stale-if-error=604800';
-  }else if(raw.startsWith('taoswap/')){
+  }else if(raw.startsWith('taomarketcap/')){
+   const route=raw.slice('taomarketcap/'.length);
+   const parsed=new URL('https://api.taomarketcap.com/public/v1/'+route);
+   const parts=parsed.pathname.split('/').filter(Boolean);
+   const isNeurons=parts.length===3&&parts[0]==='subnets'&&parts[1]==='neurons'&&/^\\d+$/.test(parts[2]);
+   const isHolders=parts.length===3&&parts[0]==='accounts'&&parts[1]==='subnet-holders'&&/^\\d+$/.test(parts[2]);
+   if(!isNeurons&&!isHolders){res.status(404).json({error:'Not found'});return;}
+   if(isNeurons&&parsed.searchParams.size){res.status(400).json({error:'Invalid neurons query'});return;}
+   if(isHolders){
+    const limit=parsed.searchParams.get('limit'),orderBy=parsed.searchParams.get('order_by'),sort=parsed.searchParams.get('sort');
+    if(limit&&(!/^\\d+$/.test(limit)||Number(limit)<1||Number(limit)>100)||orderBy&&orderBy!=='rank'||sort&&sort!=='desc'){res.status(400).json({error:'Invalid holders query'});return;}
+    for(const key of parsed.searchParams.keys())if(!['limit','order_by','sort'].includes(key)){res.status(400).json({error:'Invalid holders query parameter'});return;}
+   }
+   upstream=parsed;
+   cacheHeader='s-maxage=300, stale-while-revalidate=1800, stale-if-error=604800';
+}else if(raw.startsWith('taoswap/')){
    const route=raw.slice('taoswap/'.length);
    const parsed=new URL('https://api.taoswap.org/'+route);
    const parts=parsed.pathname.split('/').filter(Boolean);
