@@ -103,7 +103,7 @@ Ces sources ne sont pas interchangeables. Le plan de secours doit être défini 
 
 - Ajout d'une vue privée pour exporter le dernier snapshot chaîne de chaque dataset/netuid. Vérification SQL : 280/280 lignes uniques, aucun payload nul, accès refusé aux rôles publics et accordé à service_role.
 - Ajout d'un exporteur Node sans dépendance et d'un workflow GitHub Actions quotidien avec artefact compressé conservé 30 jours.
-- Le workflow est installé sur la branche par défaut `main` pour permettre la planification GitHub, ainsi que sur `health-candidate`. Le script d'export est sur `health-candidate`.
+- Le workflow est installé sur la branche par défaut `main` pour permettre la planification GitHub, ainsi que sur `health-candidate`. Le script d'export et la migration de la vue sont également présents sur `main` ; le workflow utilise cette branche par défaut.
 - **Activation encore en attente :** le secret GitHub Actions `SUPABASE_SERVICE_ROLE_KEY` doit être ajouté manuellement. Aucun secret n'a été récupéré ni exposé. Le premier run manuel doit être vérifié avant de considérer la sauvegarde automatique active.
 - Ce checkpoint ne remplace pas un dump complet : l'historique chaîne complet représente environ 512 MB et l'ensemble de la base environ 717 MB. Les historiques complets, Auth, Storage et Vault sont exclus du checkpoint quotidien. Aucun test de restauration intégrale dans un autre projet n'a été réalisé.
 
