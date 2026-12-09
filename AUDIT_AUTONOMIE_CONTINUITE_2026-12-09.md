@@ -58,7 +58,7 @@ Limites : ce checkpoint n'est pas un dump intégral de Supabase. Il ne contient 
 
 ### 6. Surveillance et limites connues
 - Les collecteurs, le watchdog et l'endpoint de santé existent déjà ; leurs tâches planifiées ont été observées actives et leurs appels récents ont réussi.
-- Un workflow GitHub Actions de surveillance de production est maintenant planifié toutes les 15 minutes sur la branche par défaut. Il vérifie la page d'accueil, la fraîcheur du prix TAO, la liste des subnets et les métriques réseau Taoswap. Son premier test réel sur le site de production a réussi. Une exécution en échec apparaît dans GitHub Actions et peut déclencher les notifications GitHub selon les préférences du compte.
+- Un workflow GitHub Actions de surveillance de production est maintenant planifié toutes les 15 minutes sur la branche par défaut. Il vérifie la page d'accueil, la fraîcheur du prix TAO, la liste des subnets et les métriques réseau Taoswap. Son premier test réel sur le site de production a réussi. En cas d'échec, il ouvre un incident GitHub ou ajoute un commentaire à l'incident déjà ouvert, afin de fournir une alerte persistante.
 - Les journaux d'exécution Supabase récents montrent des réponses HTTP 200 pour les collecteurs consultés.
 - L'accès à l'API de gestion Vercel renvoie 403 ; les variables d'environnement, les logs de runtime et le statut du déploiement ne peuvent donc pas être confirmés depuis cette session.
 - Aucun engagement de disponibilité 100 % ne peut être déduit de ces contrôles.
@@ -72,6 +72,8 @@ Limites : ce checkpoint n'est pas un dump intégral de Supabase. Il ne contient 
 - `4cab9fa` — correction de normalisation URL du client Supabase.
 - `c6f7862` — correction du workflow quotidien sur la branche par défaut `main`.
 - `155a777` — surveillance de production toutes les 15 minutes, workflow actif sur `main`.
+- `d8581db` — incident GitHub automatique en cas d'échec du contrôle de production.
+- `361de27` — même alerte intégrée à la branche de travail pour validation.
 - `3864702` — déclenchement de validation du moniteur sur `health-candidate`.
 - `af2e1de` — clé publique Supabase de repli pour les lectures DB-first ; elle est publishable et reste soumise à RLS.
 - `cc93df9` — essai du checkpoint : arrêt explicite faute de secret privé GitHub.
