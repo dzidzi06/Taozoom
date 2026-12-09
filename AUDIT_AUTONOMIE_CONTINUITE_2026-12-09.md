@@ -52,7 +52,7 @@ Le script `scripts/backup-checkpoint.mjs` exporte désormais :
 - tous les snapshots chaîne des 7 derniers jours ;
 - l'état de collecte après suppression des champs sensibles.
 
-Le workflow GitHub Actions archive le checkpoint et le conserve 30 jours. Il est planifié quotidiennement à 02:23 UTC. Le workflow présent sur la branche par défaut `main` a été corrigé pour extraire le code de `health-candidate`, branche qui contient le projet actif.
+Le workflow GitHub Actions archive le checkpoint et le conserve 30 jours. Il est planifié quotidiennement à 02:23 UTC. Le workflow présent sur la branche par défaut `main` a été corrigé pour extraire le code de `health-candidate`, branche qui contient le projet actif. Le test d'exécution du 9 décembre a échoué avant l'export, car le secret GitHub `SUPABASE_SERVICE_ROLE_KEY` est absent. Aucun fichier de sauvegarde n'a donc été produit par ce test.
 
 Limites : ce checkpoint n'est pas un dump intégral de Supabase. Il ne contient pas les utilisateurs Auth, les fichiers Storage, les secrets Vault, les secrets Edge Functions, ni tout l'historique plus ancien que les fenêtres annoncées. Il ne remplace pas une sauvegarde native/PITR Supabase.
 
@@ -73,6 +73,8 @@ Limites : ce checkpoint n'est pas un dump intégral de Supabase. Il ne contient 
 - `c6f7862` — correction du workflow quotidien sur la branche par défaut `main`.
 - `155a777` — surveillance de production toutes les 15 minutes, workflow actif sur `main`.
 - `3864702` — déclenchement de validation du moniteur sur `health-candidate`.
+- `af2e1de` — clé publique Supabase de repli pour les lectures DB-first ; elle est publishable et reste soumise à RLS.
+- `cc93df9` — essai du checkpoint : arrêt explicite faute de secret privé GitHub.
 
 ## Vérifications à terminer
 - Confirmer que `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEYS` sont définies dans l'environnement Production Vercel.
