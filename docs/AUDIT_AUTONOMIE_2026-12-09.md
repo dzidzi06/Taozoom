@@ -137,3 +137,18 @@ Ces sources ne sont pas interchangeables. Le plan de secours doit être défini 
 - `https://taozoom.vercel.app/api/health` : HTTP 200, `data_pipeline=fresh`, `market_snapshots=fresh`, `chain_snapshots=fresh`.
 - `/assets/js/01-app.js?v=20261209-centralmonitor3` : HTTP 200 ; le fichier servi contient le nouveau statut global et le suivi blockchain.
 - Cela confirme que le déploiement publié sert bien l'API et le script attendus. Cela ne remplace pas un test tactile/visuel complet sur téléphone.
+
+
+### Collecte des fiches subnet — nouvelle étape
+
+- Nouvelle table `public.taozoom_subnet_details` : une ligne par netuid, dernier payload valide conservé, dernière tentative et erreur séparées.
+- Collecteur Supabase version 11 : 34 fiches par passage de 15 minutes, soit une rotation cible d'environ une heure sur 135 subnets.
+- L'API santé version 14 surveille le taux de couverture de ces fiches et distingue une couverture partielle (`degraded`) d'une indisponibilité totale.
+- Premier remplissage contrôlé : 133 payloads valides sur 135 subnets attendus ; SN24 renvoie encore une erreur fournisseur et SN120 reste à traiter. Ces données ne sont pas déclarées complètes.
+- Le script de sauvegarde exporte aussi la table des fiches et le curseur de rotation.
+
+### Blocage de déploiement Vercel
+
+Le code du proxy Taoswap et la lecture des snapshots persistants sont enregistrés dans GitHub et passent les contrôles de syntaxe/type-check. Toutefois, Vercel a refusé le nouveau déploiement avec HTTP 402 : limite gratuite quotidienne de plus de 100 déploiements atteinte, délai annoncé de 24 heures. Aucun changement de plan ni achat n'a été effectué.
+
+En conséquence, la version de production reste sur le dernier déploiement `cebdbede...` ; le nouveau code frontend/proxy n'est pas encore actif sur le site public. Les fonctions Supabase, elles, sont déjà déployées. Il faudra relancer le déploiement après la remise à zéro de la limite, puis vérifier les routes et l'affichage en direct.
