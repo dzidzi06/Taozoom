@@ -90,7 +90,8 @@ module.exports = async function handler(req,res){
  let durableSnapshot=null;
  async function readDurableSnapshot(){
   if(!snapshotRoute) return false;
-  const supabaseUrl=(process.env.SUPABASE_URL||'').replace(/\\/$/,'');
+  const supabaseUrlRaw=process.env.SUPABASE_URL||'';
+  const supabaseUrl=supabaseUrlRaw.endsWith('/')?supabaseUrlRaw.slice(0,-1):supabaseUrlRaw;
   let publicKey='';
   try{
    const parsed=JSON.parse(process.env.SUPABASE_PUBLISHABLE_KEYS||'{}');
