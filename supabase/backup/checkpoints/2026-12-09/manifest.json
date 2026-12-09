@@ -1,6 +1,6 @@
 {
   "project_ref": "pathzbfbsgztwgdhkvxp",
-  "exported_at": "2026-12-09T13:15:19.825Z",
+  "exported_at": "2026-12-09T13:55:04.115Z",
   "kind": "Recovery checkpoint, not a full database dump",
   "branch": "health-candidate",
   "files": {
@@ -58,6 +58,11 @@
       "records": 2,
       "bytes": 46652,
       "verified": true
+    },
+    "taoswap-subnet-details.json": {
+      "records": 135,
+      "bytes": 784211,
+      "verified": true
     }
   },
   "included": {
@@ -69,7 +74,8 @@
     "social_account_map": 115,
     "market_snapshots_latest": 6,
     "chain_snapshots_latest": 276,
-    "collector_state_sanitized": 2
+    "collector_state_sanitized": 2,
+    "taozoom_subnet_details": 135
   },
   "excluded": [
     "Full health history (188170 rows)",
@@ -84,6 +90,7 @@
     "Restore only the latest market/chain rows as a starting checkpoint; historical series are intentionally incomplete.",
     "Preserve IDs and reset sequences after import.",
     "Never restore over production without a separate verified target database.",
-    "This checkpoint does not replace automated daily database backups or a full restore test."
+    "This checkpoint does not replace automated daily database backups or a full restore test.",
+    "Restore taozoom_subnet_details after its migration; it contains the latest compact Taoswap payload per netuid and last-attempt metadata."
   ]
 }
