@@ -33,7 +33,7 @@ module.exports = async function handler(req, res) {
     18:["Zeus"],19:["BlockMachine"],20:["Bounty Hunter"],22:["Desearch"],23:["Trishool"],
     24:["MS Computer"],25:["URnetwork","UR Network"],26:["Perturb"],27:["Komms"],
     28:["SayGM"],33:["ReadyAI"],34:["BitMind"],40:["Ralph"],41:["Almanac"],42:["CADmind"],
-    44:["Score","Manako"],48:["Quantum Compute"],49:["Nepher Robotics"],50:["Synth"],
+    44:["Manako"],48:["Quantum Compute"],49:["Nepher Robotics"],50:["Synth"],
     51:["Lium"],53:["Engy"],55:["NIOME"],58:["Attune","Robotensor"],60:["Bitsec"],
     61:["RedTeam"],62:["Ridges"],63:["Enigma"],64:["Chutes"],65:["TPN"],66:["Conjectures","TorchLean"],
     67:["Harnyx","Tenexium"],68:["NOVA","MetaNova"],70:["Fugal"],74:["Gittensor"],
@@ -72,7 +72,7 @@ module.exports = async function handler(req, res) {
     const excerpt = clean(description).slice(0, 900);
     const date = raw.pubDate || raw.isoDate || raw.date || raw.published || raw.updated || "";
     const id = String(raw.guid || raw.id || link || title);
-    return { id, title, link, date, excerpt, subnets: extractSubnetIds(title + " " + excerpt + " " + link), source: "TAO Daily" };
+    return { id, title, link, date, excerpt, subnets: extractSubnetIds(title + " " + link + " " + (excerpt.match(/\b(?:SN|subnet|netuid)\s*#?\s*\d{1,3}\b/i)?.[0] || "")), source: "TAO Daily" };
   };
   const parseXml = (xml) => {
     const blocks = [...xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi)];
@@ -193,22 +193,22 @@ module.exports = async function handler(req, res) {
         const title = clean(post.title?.rendered || post.title || "");
         const excerpt = clean(post.excerpt?.rendered || post.excerpt || "");
         const content = clean(post.content?.rendered || post.content || "");
-        const searchable = (title + " " + excerpt + " " + content).toLowerCase();
+        const focusedText = (title + " " + excerpt).toLowerCase();
         const numericTerm = term.match(/^(?:SN|subnet\s+)(\d{1,3})$/i);
         let matches = false;
         if (numericTerm) {
           const id = Number(numericTerm[1]);
           const numericPattern = new RegExp("\\b(?:SN|subnet|netuid)\\s*#?\\s*" + id + "\\b|\\bSN[-_ ]" + id + "\\b", "i");
-          matches = numericPattern.test(searchable);
+          matches = numericPattern.test(focusedText);
         } else {
-          const normalizedText = searchable.replace(/[^a-z0-9]+/g, " ").trim();
+          const normalizedText = focusedText.replace(/[^a-z0-9]+/g, " ").trim();
           const normalizedTerm = term.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
           matches = normalizedTerm.length >= 3 && normalizedText.includes(normalizedTerm);
         }
         if (!matches) continue;
         const item = normalizeItem(post);
         if (!item) continue;
-        if (netuid) item.subnets = [...new Set([...(item.subnets || []), netuid])];
+        if (netuid && !(item.subnets || []).includes(netuid)) continue;
         items.push(item);
       }
     }
@@ -231,7 +231,7 @@ module.exports = async function handler(req, res) {
     await enrichFrenchTitles(result);
     for (const item of result) item.relevance = classifyRelevance(item);
     res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=3600, stale-if-error=604800");
+    res.setHeader("Cache-Control", "s-maxage=600, stale-while-revalidate=600, stale-if-error=3600");
     return res.status(200).json({ items: result, fetchedAt: new Date().toISOString(), count: result.length, source, netuid });
   } catch (_) {
     res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
