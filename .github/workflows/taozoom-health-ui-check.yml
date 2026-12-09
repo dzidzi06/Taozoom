@@ -19,6 +19,7 @@ on:
       - "src/index.html"
       - "supabase/functions/taozoom-collector/index.ts"
       - "supabase/functions/taozoom-chain-indexer/index.ts"
+      - "supabase/functions/taozoom-snapshot-collector/index.ts"
       - "supabase/functions/taozoom-collector/owner-lock-health.ts"
       - "supabase/functions/taozoom-collector/owner-lock-health.test.ts"
       - ".github/workflows/taozoom-health-ui-check.yml"
@@ -44,5 +45,7 @@ jobs:
         run: deno check --no-lock supabase/functions/taozoom-collector/index.ts
       - name: Type-check independent Subtensor RPC indexer
         run: deno check --no-lock supabase/functions/taozoom-chain-indexer/index.ts
+      - name: Type-check market snapshot collector
+        run: deno check --no-lock supabase/functions/taozoom-snapshot-collector/index.ts
       - name: Run owner lock classification tests
         run: deno test --no-check --no-lock supabase/functions/taozoom-collector/owner-lock-health.test.ts
