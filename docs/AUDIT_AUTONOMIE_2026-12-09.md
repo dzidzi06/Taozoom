@@ -55,3 +55,36 @@ Le collecteur d'instantanés récupère les données via deux domaines Vercel, p
 ## Périmètre de vérification
 
 Les contrôles ont porté sur la branche GitHub, les fonctions Edge actives, les migrations, les tables Supabase, les planifications Cron et les derniers enregistrements. Les pages du site n'ont pas été testées visuellement sur Android pendant cet audit. Aucun engagement de disponibilité 100 % n'est possible.
+
+
+## Avancement après corrections — 9 décembre 2026
+
+### Collecte marché
+- Correction du déclenchement des snapshots larges : la décision se base maintenant sur le dernier `snapshot_slot` réellement enregistré.
+- L'API directe `api.tao.com` est tentée en premier. Les relais Vercel ne sont utilisés qu'en secours si leur cache n'est pas marqué `STALE` et si son âge reste dans la limite du dataset.
+- L'horodatage enregistré tient compte de l'âge de la réponse ; une réponse cache ancienne n'est pas re-étiquetée comme fraîche.
+- Test réel de l'Edge Function version 8 : HTTP 200, collecte réussie, source directe, aucune erreur. Les trois jeux de données larges ont été régénérés lors du premier passage de correction (136 lignes chacun) ; les passages suivants ne rafraîchissent que le prix tant que leur fenêtre de 4 heures n'est pas échue.
+
+### Frontend et surveillance
+- Les quatre datasets marché lisent désormais d'abord les instantanés persistants récents ; les API externes restent le chemin de rafraîchissement si l'instantané est absent ou trop ancien.
+- L'API santé expose l'âge et l'état de fraîcheur de chaque dataset marché.
+- Le collecteur persiste ses tentatives, derniers succès, source utilisée et erreurs dans `taozoom_collector_state`.
+- L'en-tête du site affiche un statut synthétique de l'historique central.
+- Test réel de l'API santé : HTTP 200, 1 214 indicateurs santé retournés et statut marché `fresh` pour les quatre datasets au moment du test.
+
+### CI et déploiement
+- Le workflow GitHub valide maintenant le JavaScript frontend/API et le typage Deno du collecteur santé, de l'indexeur chaîne, du collecteur marché et de l'API santé.
+- Dernier contrôle CI disponible : succès pour toutes les étapes.
+- Les Edge Functions `taozoom-snapshot-collector` v8 et `taozoom-health` v10 sont actives.
+- Le déploiement Vercel du commit runtime `d1a1816c37f88a1012c5544a6207072689b10f42` est `READY` et porte l'alias `taozoom.vercel.app`.
+
+### Dépendances frontend restantes
+Le site utilise encore directement ou via ses routes :
+- GitHub REST API pour l'activité des dépôts ;
+- Taoswap pour les métriques réseau et certains détails de marché ;
+- TaoMarketCap pour certaines données de subnet et recherches de propriétaires ;
+- Bittensor.ai via le proxy pour certaines données ;
+- Supabase REST / Edge Functions pour les snapshots et événements chaîne ;
+- Chart.js depuis plusieurs CDN de secours.
+
+Ces sources ne sont pas interchangeables. Le plan de secours doit être défini dataset par dataset. À ce stade, le marché centralisé et la chaîne ont des replis persistants ; les métriques Taoswap, certains historiques de prix et les données de développement GitHub n'ont pas encore un fournisseur secondaire équivalent validé.
