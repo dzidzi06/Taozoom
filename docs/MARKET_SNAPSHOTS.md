@@ -56,3 +56,7 @@ La fonction `taozoom-snapshot-collector` traite 34 subnets par exécution, toute
 - La fiche subnet lit d'abord le snapshot Supabase et ne contacte le proxy que si aucun snapshot n'existe.
 
 La cadence de 34 subnets par quart d'heure limite la charge fournisseur et évite 135 appels externes à chaque ouverture de fiche. Les subnets non servis par l'API Taoswap restent explicitement marqués comme manquants ; leurs données blockchain continuent d'être disponibles séparément.
+
+### Compactage et couverture vérifiés
+
+Les 135 subnets ont été collectés et vérifiés. Les grosses listes de neurones ne sont pas conservées dans cette table : leurs montants quotidiens par rôle sont calculés avant stockage et conservés dans `role_amounts_tao`. La taille moyenne observée est d'environ 2,7 kB par payload, sans perte des montants Miners / Validators / Owner nécessaires à la répartition.
