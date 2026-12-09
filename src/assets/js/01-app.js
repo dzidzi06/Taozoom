@@ -1149,7 +1149,8 @@ async function loadChainDetail(id){
   const extraRequests=await Promise.allSettled([
     get('/bittensor/subnets/'+q+'/conviction'),
     get('/bittensor/subnets/'+q+'/economics?start='+encodeURIComponent(new Date(Date.now()-30*86400000).toISOString())+'&end='+encodeURIComponent(new Date().toISOString())),
-    get('/subnets/'+q+'/metagraph')
+    get('/subnets/'+q+'/metagraph'),
+    get('/bittensor/subnets/'+q+'/trades?limit=20')
   ]);
   if(selected!==id)return;
   const tv=i=>tmcRequests[i].status==='fulfilled'?tmcRequests[i].value:null;
@@ -1170,26 +1171,24 @@ async function loadChainDetail(id){
   if(officialValidators.length)validatorRows=officialValidators;
   if(officialHolders.length)holders=officialHolders;
   if(mergedMetagraph.length)neurons=mergedMetagraph;
-  let trades=[];
+  let trades=extraRequests[3].status==='fulfilled'?chainRows(extraRequests[3].value,['trades','items','events','data']):[];
   const ownerMeta=mergedMetagraph.find(n=>String(n.role||'').toLowerCase()==='owner')||null;
   let owner=ownerMeta?{owner_coldkey:chainVal(ownerMeta,['coldkey','owner_coldkey']),owner_hotkey:chainVal(ownerMeta,['hotkey','owner_hotkey']),name:chainVal(ownerMeta,['name','identity_name']),emission_alpha:chainVal(ownerMeta,['emission_alpha']),daily_alpha:chainVal(ownerMeta,['daily_alpha']),alpha_stake:chainVal(ownerMeta,['alpha_stake']),root_stake:chainVal(ownerMeta,['root_stake']),uid:chainVal(ownerMeta,['uid'])}:null,summary={};
   let fallbackMeta=null,fallbackVal=null,fallbackHolder=null,fallbackTrades=null;
-  if(!neuronRaw&&!holderRaw){
+  if(!metagraphRows.length||!validatorRows.length||!holders.length){
     const fallback=await Promise.allSettled([
-      get('/subnets/'+id+'/metagraph'),
-      get('/subnets/'+id+'/validators/latest'),
-      get('/subnets/'+id+'/holders/top'),
-      get('/bittensor/subnets/'+id+'/trades?limit=20')
+      !metagraphRows.length?get('/subnets/'+id+'/metagraph'):Promise.resolve(null),
+      !validatorRows.length?get('/subnets/'+id+'/validators/latest'):Promise.resolve(null),
+      !holders.length?get('/subnets/'+id+'/holders/top'):Promise.resolve(null)
     ]);
     const fv=i=>fallback[i].status==='fulfilled'?fallback[i].value:null;
-    fallbackMeta=fv(0);fallbackVal=fv(1);fallbackHolder=fv(2);fallbackTrades=fv(3);
+    fallbackMeta=fv(0);fallbackVal=fv(1);fallbackHolder=fv(2);
     const md=fallbackMeta?.data||fallbackMeta||{};summary=md.summary||fallbackMeta?.summary||{};
     const oldNeurons=chainRows(md,['neurons','metagraph','items']).length?chainRows(md,['neurons','metagraph','items']):chainRows(fallbackMeta,['neurons','metagraph','items']);
     if(!neurons.length)neurons=oldNeurons;
     if(!miners.length)miners=neurons.filter(n=>n.role==='miner'||n.is_miner===true||n.is_miner===1||(!n.role&&!(n.validator_permit===true||n.validator_permit===1||n.is_validator===true)));
     if(!validatorRows.length)validatorRows=chainRows(fallbackVal,['validators','items','data']).length?chainRows(fallbackVal,['validators','items','data']):neurons.filter(n=>n.role==='validator'||n.validator_permit===true||n.validator_permit===1||n.is_validator===true);
     if(!holders.length)holders=chainRows(fallbackHolder,['holders','items','accounts','data']);
-    trades=chainRows(fallbackTrades,['trades','items','events','data']);
     const oldOwner=md.owner||md.subnet_owner||summary.owner;
     if(!owner&&oldOwner)owner=oldOwner;
   }
