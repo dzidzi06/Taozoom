@@ -11,6 +11,12 @@ const CENTRAL_SNAPSHOT_DATASETS={
   '/tao/price/latest':'tao_price',
   '/subnet-emissions/latest':'subnet_emissions'
 };
+const CENTRAL_SNAPSHOT_TTL_MS={
+  '/tao/price/latest':30*60*1000,
+  '/subnets/latest':5*60*60*1000,
+  '/subnet-pools/latest':5*60*60*1000,
+  '/subnet-emissions/latest':5*60*60*1000
+};
 const CENTRAL_SNAPSHOT_URL='https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_market_snapshots';
 const CENTRAL_SNAPSHOT_KEY='sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen';
 async function readCentralSnapshot(path){
@@ -25,6 +31,11 @@ async function readCentralSnapshot(path){
   if(!row||!row.payload)throw Error('Aucun snapshot central disponible');
   const at=Date.parse(row.captured_at);
   return {data:row.payload,at:Number.isFinite(at)?at:Date.now()};
+}
+function saveCentralSnapshot(path,snapshot){
+  if(!snapshot?.data)return;
+  apiMemory.set(path,{data:snapshot.data,at:snapshot.at});
+  try{localStorage.setItem('taozoom:v1:'+path,JSON.stringify({data:snapshot.data,at:snapshot.at}))}catch(e){}
 }
 const CHAIN_SNAPSHOT_URL='https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_chain_snapshots';
 let chainSnapshotCache=null,chainSnapshotReadAt=0,chainSnapshotPromise=null;
@@ -115,6 +126,20 @@ async function get(path){
   const mem=apiMemory.get(path),saved=mem||readSaved(path);
   const controllerTimeout=8000;
   let lastError;
+  let centralSnapshot=null;
+  if(CENTRAL_SNAPSHOT_DATASETS[path]){
+    try{
+      centralSnapshot=await readCentralSnapshot(path);
+      const age=centralSnapshot?Math.max(0,Date.now()-centralSnapshot.at):Infinity;
+      const ttl=CENTRAL_SNAPSHOT_TTL_MS[path]||0;
+      if(centralSnapshot?.data&&age<=ttl&&(!saved?.data||centralSnapshot.at>=(saved.at||0))){
+        saveCentralSnapshot(path,centralSnapshot);
+        apiStaleCount++;
+        apiStaleAgeMs=Math.max(apiStaleAgeMs,age);
+        return centralSnapshot.data;
+      }
+    }catch(error){lastError=error}
+  }
   for(let attempt=0;attempt<2;attempt++){
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),controllerTimeout);
     try{
@@ -150,11 +175,11 @@ async function get(path){
   }
   if(CACHEABLE.includes(path)){
     try{
-      const central=await readCentralSnapshot(path);
+      const central=centralSnapshot||await readCentralSnapshot(path);
       if(central&&central.data&&(!saved?.data||central.at>=(saved.at||0))){
-        apiStaleCount++;apiStaleAgeMs=Math.max(apiStaleAgeMs,Date.now()-central.at);
-        apiMemory.set(path,{data:central.data,at:central.at});
-        try{localStorage.setItem('taozoom:v1:'+path,JSON.stringify({data:central.data,at:central.at}))}catch(e){}
+        const age=Math.max(0,Date.now()-central.at);
+        apiStaleCount++;apiStaleAgeMs=Math.max(apiStaleAgeMs,age);
+        saveCentralSnapshot(path,central);
         return central.data;
       }
     }catch(error){lastError=lastError||error}
