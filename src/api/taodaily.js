@@ -194,6 +194,7 @@ module.exports = async function handler(req, res) {
         const excerpt = clean(post.excerpt?.rendered || post.excerpt || "");
         const content = clean(post.content?.rendered || post.content || "");
         const focusedText = (title + " " + excerpt).toLowerCase();
+        const titleSubnetIds = extractSubnetIds(title);
         const numericTerm = term.match(/^(?:SN|subnet\s+)(\d{1,3})$/i);
         let matches = false;
         if (numericTerm) {
@@ -206,9 +207,10 @@ module.exports = async function handler(req, res) {
           matches = normalizedTerm.length >= 3 && normalizedText.includes(normalizedTerm);
         }
         if (!matches) continue;
+        if (netuid && titleSubnetIds.some(id => id !== netuid)) continue;
         const item = normalizeItem(post);
         if (!item) continue;
-        if (netuid && !(item.subnets || []).includes(netuid)) continue;
+        if (netuid) item.subnets = [...new Set([...(item.subnets || []), netuid])];
         items.push(item);
       }
     }
