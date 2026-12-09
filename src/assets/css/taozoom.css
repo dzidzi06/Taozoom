@@ -1184,3 +1184,5 @@ body[data-theme="light"] .tz-realization-status.low{background:#ffe9ec!important
 #modal .dialogtop .close{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:9px 13px;border:1px solid #49627c;border-radius:9px;background:#17283b;color:#f1f5fb;font-size:13px;font-weight:800;white-space:nowrap;}
 #modal .dialogtop .close:focus-visible{outline:3px solid #55d6a0;outline-offset:2px;}
 @media(max-width:700px){#modal .dialogtop{position:sticky;top:0;padding:12px 10px 10px;gap:8px;}#modal .dialogtop>div{min-width:0;flex:1;}#modal .dialogtop h2{font-size:17px;}#modal .dialogtop .close{min-width:118px;min-height:44px;padding:8px 9px;font-size:12px;}}
+
+#modal .dialogtop .close::after{content:"Retour au site";}
