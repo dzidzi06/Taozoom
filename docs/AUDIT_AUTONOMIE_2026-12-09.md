@@ -152,3 +152,10 @@ Ces sources ne sont pas interchangeables. Le plan de secours doit être défini 
 Le code du proxy Taoswap et la lecture des snapshots persistants sont enregistrés dans GitHub et passent les contrôles de syntaxe/type-check. Toutefois, Vercel a refusé le nouveau déploiement avec HTTP 402 : limite gratuite quotidienne de plus de 100 déploiements atteinte, délai annoncé de 24 heures. Aucun changement de plan ni achat n'a été effectué.
 
 En conséquence, la version de production reste sur le dernier déploiement `cebdbede...` ; le nouveau code frontend/proxy n'est pas encore actif sur le site public. Les fonctions Supabase, elles, sont déjà déployées. Il faudra relancer le déploiement après la remise à zéro de la limite, puis vérifier les routes et l'affichage en direct.
+
+
+### Ajustement de la surveillance marché
+
+Un défaut de la première requête de surveillance a été trouvé : elle ne lisait que les 12 snapshots les plus récents, ce qui pouvait masquer un dataset moins fréquent derrière les nombreux snapshots du prix TAO. Une vue SQL privée `taozoom_market_latest` renvoie maintenant exactement le dernier snapshot de chacun des six datasets. Contrôle : 6 datasets distincts, lecture réservée à `service_role`. L'API santé version 15 a été déployée et renvoie le marché `fresh`.
+
+La couverture Taoswap détaillée reste partielle : 133 payloads valides sur 135 attendus ; SN24 et SN120 n'ont pas encore fourni de fiche exploitable après tentative primaire et repli. Le statut global est donc volontairement `degraded`, pas `fresh`. Le collecteur conservera les données existantes et retentera lors des prochains passages.
