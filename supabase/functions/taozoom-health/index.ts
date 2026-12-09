@@ -73,6 +73,34 @@ Deno.serve(async (req: Request) => {
       .select("value").eq("key", "subnet_cursor").maybeSingle();
     if (stateError) throw stateError;
     const stateValue = stateRow?.value && typeof stateRow.value === "object" ? stateRow.value : {};
+    const { data: snapshotStateRow, error: snapshotStateError } = await supabase.from("taozoom_collector_state")
+      .select("value,updated_at").eq("key", "market_snapshot_collector").maybeSingle();
+    if (snapshotStateError) throw snapshotStateError;
+    const snapshotState = snapshotStateRow?.value && typeof snapshotStateRow.value === "object" ? snapshotStateRow.value : {};
+    const snapshotNow = Date.now();
+    const snapshotLimits: Record<string, number> = {
+      tao_price: 30 * 60,
+      subnet_metrics: 5 * 60 * 60,
+      subnet_pools: 5 * 60 * 60,
+      subnet_emissions: 5 * 60 * 60,
+    };
+    const snapshotDatasets = Object.entries(snapshotLimits).map(([dataset, limitSeconds]) => {
+      const item: any = snapshotState.datasets?.[dataset] || {};
+      const lastSuccess = item.last_success_at ? Date.parse(item.last_success_at) : NaN;
+      const ageSeconds = Number.isFinite(lastSuccess) ? Math.max(0, Math.floor((snapshotNow - lastSuccess) / 1000)) : null;
+      const freshness = ageSeconds === null ? "unavailable" : ageSeconds <= limitSeconds ? "fresh" : "stale";
+      return {
+        dataset,
+        freshness,
+        age_seconds: ageSeconds,
+        last_success_at: Number.isFinite(lastSuccess) ? new Date(lastSuccess).toISOString() : null,
+        last_attempt_at: item.last_attempt_at || null,
+        source: item.source || null,
+        last_error: !!item.last_error,
+      };
+    });
+    const snapshotOverall = snapshotDatasets.every((item) => item.freshness === "fresh") ? "fresh" :
+      snapshotDatasets.some((item) => item.freshness === "unavailable") ? "unavailable" : "degraded";
     let savedLogos = Array.isArray(stateValue.subnet_logos) ? stateValue.subnet_logos : [];
     const logoSnapshotAge = stateValue.subnet_logos_refreshed_at ? Date.now() - Date.parse(stateValue.subnet_logos_refreshed_at) : Infinity;
     if (!savedLogos.length || !Number.isFinite(logoSnapshotAge) || logoSnapshotAge > 30 * 60 * 1000) {
@@ -119,6 +147,12 @@ Deno.serve(async (req: Request) => {
         owner_concentration: { refresh_target_hours: 24, fresh_max_hours: 30, aging_max_hours: 48, stale_after_hours: 48 }
       },
       freshness_summary: freshnessSummary,
+      market_snapshots: {
+        status: snapshotOverall,
+        last_run_at: snapshotState.last_run_at || null,
+        last_status: snapshotState.last_status || "unknown",
+        datasets: snapshotDatasets,
+      },
       data: enriched,
     };
     healthResponseCache.set(cacheKey, { expiresAt: Date.now() + 60_000, body: responseBody });
