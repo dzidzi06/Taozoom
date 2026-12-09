@@ -84,9 +84,18 @@ Deno.serve(async (req: Request) => {
       subnet_pools: 5 * 60 * 60,
       subnet_emissions: 5 * 60 * 60,
     };
+    const { data: latestSnapshotRows, error: latestSnapshotError } = await supabase.from("taozoom_market_snapshots")
+      .select("dataset,captured_at,snapshot_slot")
+      .in("dataset", Object.keys(snapshotLimits))
+      .order("snapshot_slot", { ascending: false }).limit(12);
+    if (latestSnapshotError) throw latestSnapshotError;
+    const latestSnapshots = new Map<string, any>();
+    for (const row of latestSnapshotRows || []) if (!latestSnapshots.has(row.dataset)) latestSnapshots.set(row.dataset, row);
     const snapshotDatasets = Object.entries(snapshotLimits).map(([dataset, limitSeconds]) => {
       const item: any = snapshotState.datasets?.[dataset] || {};
-      const lastSuccess = item.last_success_at ? Date.parse(item.last_success_at) : NaN;
+      const storedSnapshot = latestSnapshots.get(dataset);
+      const lastSuccess = item.last_success_at ? Date.parse(item.last_success_at) :
+        storedSnapshot?.captured_at ? Date.parse(storedSnapshot.captured_at) : NaN;
       const ageSeconds = Number.isFinite(lastSuccess) ? Math.max(0, Math.floor((snapshotNow - lastSuccess) / 1000)) : null;
       const freshness = ageSeconds === null ? "unavailable" : ageSeconds <= limitSeconds ? "fresh" : "stale";
       return {
