@@ -130,3 +130,10 @@ Ces sources ne sont pas interchangeables. Le plan de secours doit être défini 
 
 - La réponse de l'API santé et les statuts de collecte ont été testés directement. La navigation visuelle complète et le test tactile sur Samsung Android n'ont pas été réalisés depuis cet environnement.
 - Le workflow de sauvegarde quotidien est enregistré, mais ne produira pas d'artefact tant que le secret GitHub Actions `SUPABASE_SERVICE_ROLE_KEY` n'aura pas été configuré et qu'un premier lancement manuel n'aura pas été vérifié.
+
+
+### Vérification HTTP de la version publiée — 9 décembre 2026
+
+- `https://taozoom.vercel.app/api/health` : HTTP 200, `data_pipeline=fresh`, `market_snapshots=fresh`, `chain_snapshots=fresh`.
+- `/assets/js/01-app.js?v=20261209-centralmonitor3` : HTTP 200 ; le fichier servi contient le nouveau statut global et le suivi blockchain.
+- Cela confirme que le déploiement publié sert bien l'API et le script attendus. Cela ne remplace pas un test tactile/visuel complet sur téléphone.
