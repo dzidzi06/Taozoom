@@ -81,7 +81,7 @@
       "method": "POST",
       "headers": {"Content-Type": "application/json", "apikey": "<SUPABASE_PUBLISHABLE_KEY_FROM_ENV>"},
       "body_secrets": ["taozoom_collector_token"],
-      "notes": "Instantanés de marché persistants. Les jeux de données larges sont déclenchés selon leur âge réel en base."
+      "notes": "Instantanés persistants : prix TAO et métriques Taoswap toutes les 15 min, subnet metrics/pools/émissions toutes les 4 h, historique Taoswap 30 jours quotidien. Déclenchement selon l'âge réel en base."
     }
   ],
   "security": "Aucune valeur de clé, de jeton ou de secret n'est stockée dans ce fichier."
