@@ -42,3 +42,17 @@ L'API santé contrôle les six datasets marché et les onze datasets blockchain.
 Les routes Vercel de secours et la source directe TAO peuvent dépendre du même fournisseur de données : elles ne constituent donc pas deux fournisseurs indépendants. Les données Taoswap ont une source primaire directe, mais pas encore de fournisseur secondaire équivalent validé. Si la source primaire et le repli échouent, TaoZoom conserve le dernier snapshot valide et indique son âge.
 
 Les snapshots commencent à la mise en service et ne reconstituent pas rétroactivement les données antérieures. Les historiques complets restent soumis à la politique de rétention ci-dessus.
+
+
+## Détails Taoswap par subnet
+
+La fonction `taozoom-snapshot-collector` traite 34 subnets par exécution, toutes les 15 minutes. Un cycle complet couvre donc environ 135 subnets en une heure.
+
+- Source primaire : endpoint public Taoswap `/v2/subnets/{netuid}`.
+- Repli réseau : proxy TaoZoom avec cache limité en âge ; il ne constitue pas un fournisseur indépendant, car il interroge le même service Taoswap.
+- Stockage : une ligne par netuid dans `public.taozoom_subnet_details`. Le payload valide précédent n'est jamais remplacé par une réponse vide ou une erreur.
+- En cas d'échec, la dernière tentative et son erreur sont enregistrées séparément.
+- La table autorise la lecture publique, mais seules les fonctions Edge avec la clé serveur peuvent écrire.
+- La fiche subnet lit d'abord le snapshot Supabase et ne contacte le proxy que si aucun snapshot n'existe.
+
+La cadence de 34 subnets par quart d'heure limite la charge fournisseur et évite 135 appels externes à chaque ouverture de fiche. Les subnets non servis par l'API Taoswap restent explicitement marqués comme manquants ; leurs données blockchain continuent d'être disponibles séparément.
