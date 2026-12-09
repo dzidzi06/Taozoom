@@ -124,3 +124,5 @@ Le secret GitHub Actions `SUPABASE_SERVICE_ROLE_KEY` doit être ajouté dans Git
 Le workflow n'a pas encore été exécuté : il ne faut donc pas considérer les checkpoints quotidiens comme actifs à ce stade. Une fois le secret ajouté, lancer une première exécution manuelle depuis Actions, vérifier l'artefact, puis laisser le déclenchement quotidien prendre le relais.
 
 Cette sauvegarde est un checkpoint de récupération et non un dump complet. Les historiques volumineux complets, Auth, Storage et Vault restent exclus. Le projet fait environ 717 MB, dont environ 512 MB pour l'historique chaîne : il serait imprudent de pousser un dump complet quotidien dans l'historique Git. Pour une restauration intégrale après perte du projet, il faut conserver en plus les sauvegardes natives Supabase compatibles avec le forfait ou un stockage externe indépendant.
+
+- Le checkpoint quotidien inclut désormais `taozoom_subnet_details` (dernier payload par netuid) et le curseur `taoswap_detail_cursor`.
