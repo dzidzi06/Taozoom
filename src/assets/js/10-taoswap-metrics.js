@@ -5,8 +5,34 @@ const $=id=>document.getElementById(id);
 const fmt=(v,d=2)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('fr-FR',{maximumFractionDigits:d});
 const signed=(v,d=2)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':(Number(v)>0?'+':'')+fmt(v,d);
 const colors={blue:'#79b8ff',green:'#55d6a0',violet:'#b69cff',gold:'#e7b45b',red:'#ff7185',cyan:'#54d5df'};
-const charts={};let loaded=false,requestNo=0,activeRows=[],activePeriod='1d';
-async function ensureChart(){if(window.Chart)return;await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js';script.onload=resolve;script.onerror=()=>reject(Error('Chart.js ne peut être chargé depuis les sources disponibles'));document.head.appendChild(script)});if(!window.Chart)throw Error('Chart.js indisponible');}
+const charts={};let loaded=false,requestNo=0,activeRows=[],activePeriod='1d',chartLoadPromise=null;
+async function ensureChart(){
+ if(window.Chart)return window.Chart;
+ if(chartLoadPromise)return chartLoadPromise;
+ chartLoadPromise=(async()=>{
+  const sources=[
+   'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js',
+   'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js',
+   'https://unpkg.com/chart.js@4.4.4/dist/chart.umd.min.js'
+  ];
+  let lastError=null;
+  for(const src of sources){
+   try{
+    await new Promise((resolve,reject)=>{
+     const script=document.createElement('script');
+     const timer=setTimeout(()=>{script.remove();reject(Error('Délai dépassé'))},12000);
+     script.src=src;script.async=true;
+     script.onload=()=>{clearTimeout(timer);resolve()};
+     script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('Source indisponible'))};
+     document.head.appendChild(script);
+    });
+    if(window.Chart)return window.Chart;
+   }catch(error){lastError=error}
+  }
+  throw Error('Bibliothèque graphique indisponible depuis les trois sources ('+(lastError?.message||'erreur inconnue')+')');
+ })();
+ try{return await chartLoadPromise}catch(error){chartLoadPromise=null;throw error}
+}
 const series={
  allocation:[['root_stake_tao','Root',colors.violet],['subnets_stake_tao','Pools subnet',colors.green],['outside_pools_tao','Hors pools',colors.gold],['available_tao','Disponible',colors.blue]],
  flows:[['pools_from_chain_tao','Émission chaîne',colors.gold],['pools_from_miners_tao','Mineurs',colors.green],['pools_from_owners_tao','Propriétaires',colors.blue],['pools_from_stakers_tao','Participants en staking',colors.violet],['pools_from_root_claims_tao','Réclamations Root',colors.red],['pools_from_protocol_tao','Protocole',colors.cyan]],
@@ -41,23 +67,28 @@ charts[id]=new Chart(cv.getContext('2d'),{type:opts.type||'line',data:{labels,da
 
 function drawAll(raw,period){
  const r=chartRows(raw);activeRows=r;activePeriod=period;
- makeChart('tm-allocation-chart',r,series.allocation,{decimals:0,unit:'τ'});
- makeChart('tm-flows-chart',r,series.flows,{type:'bar',zero:true,decimals:1,unit:'τ'});
- makeChart('tm-volume-chart',r,[['volume_tao','Volume échangé',colors.blue],['net_flow_tao','Flux net',colors.green]],{type:'line',zero:true,decimals:1,unit:'τ',dual:true});
- makeChart('tm-issuance-chart',r,series.issuance,{decimals:0,unit:'τ'});
- makeChart('tm-alpha-chart',r,series.alpha,{decimals:6,unit:'τ / α'});
- makeChart('tm-tao-price-chart',r,[['tao_price_usd','TAO / USD',colors.cyan]],{decimals:2,unit:'$'});
- makeChart('tm-shares-chart',r,series.shares,{percent:true,decimals:1});
- makeChart('tm-baskets-chart',r,series.baskets,{decimals:0,unit:'τ'});
- makeChart('tm-basket-flows-chart',r,series.basketFlows,{decimals:0,unit:'τ'});
- makeChart('tm-reserve-compare-chart',r,series.reserveCompare,{decimals:0,unit:'τ'});
- makeChart('tm-reserve-gap-chart',r,series.reserveGap,{percent:true,decimals:1,zero:true});
- makeChart('tm-cumulative-chart',r,series.cumulative,{decimals:0,unit:'τ'});
- makeChart('tm-activity-chart',r,series.activity,{decimals:0,zero:true});
- makeChart('tm-breadth-chart',r,series.breadth,{decimals:0,zero:true});
- makeChart('tm-alpha-sum-chart',r,series.alphaSum,{decimals:2,unit:'τ / α'});
- makeChart('tm-basket-footprint-chart',r,series.basketFootprint,{percent:true,decimals:2});
- makeChart('tm-basket-funds-chart',r,series.basketFunds,{decimals:0,zero:true});
+ const tasks=[
+  ['tm-allocation-chart',()=>makeChart('tm-allocation-chart',r,series.allocation,{decimals:0,unit:'τ'})],
+  ['tm-flows-chart',()=>makeChart('tm-flows-chart',r,series.flows,{type:'bar',zero:true,decimals:1,unit:'τ'})],
+  ['tm-volume-chart',()=>makeChart('tm-volume-chart',r,[['volume_tao','Volume échangé',colors.blue],['net_flow_tao','Flux net',colors.green]],{type:'line',zero:true,decimals:1,unit:'τ',dual:true})],
+  ['tm-issuance-chart',()=>makeChart('tm-issuance-chart',r,series.issuance,{decimals:0,unit:'τ'})],
+  ['tm-alpha-chart',()=>makeChart('tm-alpha-chart',r,series.alpha,{decimals:6,unit:'τ / α'})],
+  ['tm-tao-price-chart',()=>makeChart('tm-tao-price-chart',r,[['tao_price_usd','TAO / USD',colors.cyan]],{decimals:2,unit:'$'})],
+  ['tm-shares-chart',()=>makeChart('tm-shares-chart',r,series.shares,{percent:true,decimals:1})],
+  ['tm-baskets-chart',()=>makeChart('tm-baskets-chart',r,series.baskets,{decimals:0,unit:'τ'})],
+  ['tm-basket-flows-chart',()=>makeChart('tm-basket-flows-chart',r,series.basketFlows,{decimals:0,unit:'τ'})],
+  ['tm-reserve-compare-chart',()=>makeChart('tm-reserve-compare-chart',r,series.reserveCompare,{decimals:0,unit:'τ'})],
+  ['tm-reserve-gap-chart',()=>makeChart('tm-reserve-gap-chart',r,series.reserveGap,{percent:true,decimals:1,zero:true})],
+  ['tm-cumulative-chart',()=>makeChart('tm-cumulative-chart',r,series.cumulative,{decimals:0,unit:'τ'})],
+  ['tm-activity-chart',()=>makeChart('tm-activity-chart',r,series.activity,{decimals:0,zero:true})],
+  ['tm-breadth-chart',()=>makeChart('tm-breadth-chart',r,series.breadth,{decimals:0,zero:true})],
+  ['tm-alpha-sum-chart',()=>makeChart('tm-alpha-sum-chart',r,series.alphaSum,{decimals:2,unit:'τ / α'})],
+  ['tm-basket-footprint-chart',()=>makeChart('tm-basket-footprint-chart',r,series.basketFootprint,{percent:true,decimals:2})],
+  ['tm-basket-funds-chart',()=>makeChart('tm-basket-funds-chart',r,series.basketFunds,{decimals:0,zero:true})]
+ ];
+ const errors=[];
+ for(const [id,render] of tasks){try{render()}catch(error){errors.push(id+': '+error.message)}}
+ if(errors.length)throw Error(errors.join(' · '));
 }
 function sumPeriod(rows,key){
  const vals=rows.map(x=>x[key]);
@@ -74,15 +105,11 @@ function kpis(h,rows,period){
  $('tm-volume').textContent=fmt(sumPeriod(rows,'volume_tao'),0)+' τ';
  $('tm-netflow').textContent=signed(sumPeriod(rows,'net_flow_tao'),0)+' τ';
 }
-function renderFallback(rows){
- let box=$('tz-metrics-data-fallback');
- if(!box){box=document.createElement('div');box.id='tz-metrics-data-fallback';box.className='tz-metrics-fallback';$('tz-metrics-error').after(box)}
- const cols=[['time','Relevé'],['tao_price_usd','TAO / USD'],['volume_tao','Volume τ'],['net_flow_tao','Flux net τ'],['root_stake_tao','Root τ'],['subnets_stake_tao','Pools τ'],['median_alpha_price','Prix médian α'],['priced_subnets','Subnets actifs'],['basket_nav_tao','NAV baskets τ']];
- const head=cols.map(x=>'<th>'+x[1]+'</th>').join('');
- const body=rows.slice(-24).reverse().map(row=>{const cells=cols.map(([key])=>'<td>'+(key==='time'?dateLabel(row[key],true):fmt(row[key],key==='median_alpha_price'?7:2))+'</td>').join('');return '<tr>'+cells+'</tr>'}).join('');
- box.innerHTML='<div class="tz-metrics-card-head"><div><h3>Données réseau brutes</h3><p>Relevés Taoswap reçus — affichage de secours si les graphiques ne peuvent pas être initialisés</p></div><span>'+rows.length+' points</span></div><div style="overflow-x:auto"><table class="tz-table"><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>';
- box.style.display='block';
+function removeMetricsFallback(){
+ const box=$('tz-metrics-data-fallback');
+ if(box)box.remove();
 }
+
 async function load(force=false){
  const seq=++requestNo,period=activePeriod,oldText=$('tz-metrics-updated').textContent,saved=readMetricsCache(activePeriod);
  $('tz-metrics-error').style.display='none';$('tz-metrics-updated').textContent='Chargement des données Taoswap…';
@@ -111,12 +138,12 @@ async function load(force=false){
   kpis(h,rows,period);
   try{
    await ensureChart();drawAll(rows,period);
-   const fallback=$('tz-metrics-data-fallback');if(fallback)fallback.style.display='none';
+   removeMetricsFallback();
    $('tz-metrics-error').style.display='none';
    $('tz-metrics-updated').textContent='Données réseau · '+rows.length+' points affichés · '+w.resolution+' · actualisé '+new Date().toLocaleTimeString('fr-FR');
   }catch(chartError){
-   renderFallback(rows);
-   $('tz-metrics-error').textContent='Les données Taoswap sont reçues, mais les graphiques ne se sont pas initialisés : '+chartError.message+'. Les valeurs restent consultables dans le tableau ci-dessous.';
+   removeMetricsFallback();
+   $('tz-metrics-error').textContent='Les données sont reçues, mais certains graphiques ne sont pas disponibles : '+chartError.message+'.';
    $('tz-metrics-error').style.display='block';
    $('tz-metrics-updated').textContent='Données réseau · '+rows.length+' points reçus · graphiques indisponibles';
   }
@@ -131,7 +158,7 @@ async function load(force=false){
     try{
      kpis(saved.h,cachedRows,period);
      try{await ensureChart();drawAll(cachedRows,period);const fallback=$('tz-metrics-data-fallback');if(fallback)fallback.style.display='none';}
-     catch(chartError){renderFallback(cachedRows);}
+     catch(chartError){removeMetricsFallback();$('tz-metrics-error').textContent='Graphiques indisponibles avec le cache : '+chartError.message;$('tz-metrics-error').style.display='block';}
      loaded=true;
      const age=Math.max(0,Date.now()-(Number(saved.savedAt)||Date.now())),minutes=Math.floor(age/60000),ageLabel=minutes<60?minutes+' min':Math.floor(minutes/60)+' h '+(minutes%60)+' min';
      $('tz-metrics-error').textContent='Le fournisseur de données est indisponible ('+(e.name==='AbortError'?'délai dépassé':e.message)+'). Les dernières données enregistrées localement sont affichées ; elles datent de '+ageLabel+'.';
