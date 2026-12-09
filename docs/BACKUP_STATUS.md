@@ -126,3 +126,6 @@ Le workflow n'a pas encore été exécuté : il ne faut donc pas considérer les
 Cette sauvegarde est un checkpoint de récupération et non un dump complet. Les historiques volumineux complets, Auth, Storage et Vault restent exclus. Le projet fait environ 717 MB, dont environ 512 MB pour l'historique chaîne : il serait imprudent de pousser un dump complet quotidien dans l'historique Git. Pour une restauration intégrale après perte du projet, il faut conserver en plus les sauvegardes natives Supabase compatibles avec le forfait ou un stockage externe indépendant.
 
 - Le checkpoint quotidien inclut désormais `taozoom_subnet_details` (dernier payload par netuid) et le curseur `taoswap_detail_cursor`.
+
+- Le checkpoint du 9 décembre contient maintenant `taoswap-subnet-details.json` : 135 lignes, dernier payload compact par subnet, et le manifeste a été actualisé.
+- Test de restauration non destructif exécuté dans une table temporaire à partir du fichier GitHub : 135/135 lignes insérées, 135 payloads présents, 0 erreur ; transaction annulée ensuite, aucune table de test conservée.
