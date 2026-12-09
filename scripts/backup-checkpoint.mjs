@@ -73,6 +73,7 @@ const exports = [
   ["owner-capture-cache.json", () => readAll("taozoom_owner_capture_cache?select=*&order=netuid.asc")],
   ["owner-identity-history.json", () => readAll("taozoom_owner_identity_history?select=*&order=id.asc")],
   ["social-account-map.json", () => readAll("taozoom_social_account_map?select=*&order=netuid.asc")],
+  ["taoswap-subnet-details.json", () => readAll("taozoom_subnet_details?select=*&order=netuid.asc")],
   ["chain-snapshots-latest.json", () => readAll("taozoom_backup_chain_latest?select=*&order=dataset.asc,netuid.asc")],
 ];
 
@@ -100,7 +101,7 @@ for (const [name, load] of exports) {
 }
 
 const stateRows = await request(
-  "taozoom_collector_state?key=in.(subnet_cursor,market_snapshot_collector)&select=key,value,updated_at&order=key.asc",
+  "taozoom_collector_state?key=in.(subnet_cursor,market_snapshot_collector,taoswap_detail_cursor)&select=key,value,updated_at&order=key.asc",
 );
 const safeState = Array.isArray(stateRows)
   ? stateRows.map((row) => ({ ...row, value: sanitize(row.value) }))
