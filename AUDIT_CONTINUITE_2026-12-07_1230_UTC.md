@@ -254,3 +254,11 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Limite : la publication du nouveau fichier est confirmée par le contenu public, mais le blocage visuel sur un téléphone ne peut être considéré comme résolu qu’après un essai réel dans le navigateur. L’API de gestion des déploiements Vercel continue de répondre 403.
 
 - Complément : les appels non essentiels de la fiche (santé, activité 24 h, enrichissement TaoSwap, économie et détail metagraph) sont maintenant échelonnés après l’affichage du panneau, avec contrôle d’identifiant pour ignorer les tâches d’un ancien subnet si l’utilisateur change de fiche rapidement. Syntaxe vérifiée ; commits complémentaires : `48f4327a5c26cee46d2ffae6a5cb97bd8fccf64f` (chargements échelonnés), `03375311602746a51760a7c8ef4bf875c557c740` (cache-busting).
+
+## 2026-12-09 — Onglet Indicateurs : tableau de secours et graphiques
+
+- Constat : le script `10-taoswap-metrics.js` injectait volontairement un tableau « Données réseau brutes » lorsque Chart.js ou un graphique échouait. Cela ajoutait un tableau non souhaité dans Indicateurs et masquait le défaut d'affichage.
+- Correction : suppression complète de la génération du tableau brut ; ajout de trois sources CDN de secours pour Chart.js (jsDelivr, cdnjs, unpkg), avec délai maximal par source et tentative suivante en cas d'échec ; rendu indépendant des 17 graphiques pour qu'une erreur sur un canvas ne bloque pas les autres ; affichage de l'erreur précise au lieu d'un tableau de données brutes.
+- Contrôles : syntaxe JavaScript vérifiée avec `new Function` ; vérification GitHub confirmant l'absence de « Données réseau brutes » et de `renderFallback` ; 17 identifiants de graphiques présents dans la page ; hauteurs CSS des graphiques présentes pour mobile et desktop.
+- Commits : `669c357d79d51a1d57a62b72f89704527695ca74` (script Indicateurs), `92408fa868dac59305bdc2348e5cff620efa4f02` (cache-busting HTML).
+- Limite : la connexion Vercel ne permet pas de confirmer ici l'état du dernier déploiement public (outil de lecture du déploiement inaccessible). Le code est sauvegardé sur GitHub, branche `health-candidate`. La vérification visuelle finale des graphiques reste à effectuer sur le site.
