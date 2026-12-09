@@ -288,3 +288,12 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Contrôles : quatre onglets présents dans le HTML ; règles responsive ajoutées ; modifications sauvegardées sur `health-candidate`.
 - Commits : `703ade3e5e875a7b7c7f9dc17bdf403ee598516f` (CSS), `7eeb27aa4ea4760b0a477ac806db258663369a01` (HTML).
 - Limite : la page publique consultée ne référence pas encore cette version CSS ; l'accès Vercel nécessaire pour publier en production renvoie 403.
+
+
+## 2026-12-09 — Sortie explicite du panneau subnet (blocage de navigation)
+
+- Diagnostic : l'ouverture d'un subnet affiche une modale plein écran sur mobile (`.modal.open` avec `position:fixed; inset:0; z-index:10` et hauteur 100dvh). Cette modale recouvre volontairement la page principale. La seule sortie visible était une petite croix, ce qui pouvait donner l'impression que tout le site était figé et empêchait de revenir aux onglets principaux.
+- Correction : remplacement de la croix par un bouton explicite « Retour au site », conservé dans l'en-tête sticky ; fermeture également possible en cliquant le fond ou avec la touche Échap. À la fermeture, invalidation des requêtes du subnet courant afin d'empêcher les réponses tardives de modifier l'écran après le retour.
+- Contrôles : syntaxe JavaScript vérifiée ; accolades CSS équilibrées ; cache JS/CSS actualisé dans le HTML.
+- Commits : `b3c91eb84ae117f6f6dc5d07ac0eb72d494903b5` (fermeture + invalidation), `067294c00d8126272ea9265310edb81b284c5559` (bouton sticky), ``2e40377e11e74410293bb1929fb1ec4be71c4c6e`` (HTML/cache).
+- Limite : la modale plein écran est le comportement de détail voulu ; elle ne doit plus empêcher de revenir à la page principale via une commande explicite. Test visuel réel Android non disponible depuis cet environnement.
