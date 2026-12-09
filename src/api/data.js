@@ -76,6 +76,57 @@ module.exports = async function handler(req,res){
    cacheHeader=isNetwork?'s-maxage=60, stale-while-revalidate=14400, stale-if-error=604800':isSubnet?'s-maxage=30, stale-while-revalidate=3600, stale-if-error=604800':'s-maxage=60, stale-while-revalidate=14400, stale-if-error=604800';
   }
  }catch(e){res.status(400).json({error:'Invalid path'});return;}
+ // Durable Plan A: serve scheduled market snapshots from TaoZoom's own Supabase store.
+ // If a snapshot is aging, try the live provider; retain it as Plan C for provider outages.
+ const snapshotRoute = (() => {
+  if(raw==='subnets/latest') return {dataset:'subnet_metrics',freshSeconds:5*60*60};
+  if(raw==='subnet-pools/latest') return {dataset:'subnet_pools',freshSeconds:5*60*60};
+  if(raw==='subnet-emissions/latest') return {dataset:'subnet_emissions',freshSeconds:5*60*60};
+  if(raw==='tao/price/latest') return {dataset:'tao_price',freshSeconds:30*60};
+  if(raw==='taoswap/network-metrics'||raw==='taoswap/network-metrics/') return {dataset:'taoswap_network_metrics',freshSeconds:30*60};
+  if(raw.startsWith('taoswap/network-metrics/history/')) return {dataset:'taoswap_network_history_30d',freshSeconds:26*60*60};
+  return null;
+ })();
+ let durableSnapshot=null;
+ async function readDurableSnapshot(){
+  if(!snapshotRoute) return false;
+  const supabaseUrl=(process.env.SUPABASE_URL||'').replace(/\\/$/,'');
+  let publicKey='';
+  try{
+   const parsed=JSON.parse(process.env.SUPABASE_PUBLISHABLE_KEYS||'{}');
+   publicKey=parsed.default||'';
+  }catch(_){}
+  if(!supabaseUrl||!publicKey) return false;
+  const query=new URLSearchParams({
+   select:'payload,captured_at,snapshot_slot',
+   dataset:'eq.'+snapshotRoute.dataset,
+   order:'snapshot_slot.desc',
+   limit:'1'
+  });
+  const response=await fetch(supabaseUrl+'/rest/v1/taozoom_market_snapshots?'+query.toString(),{
+   headers:{apikey:publicKey,Authorization:'Bearer '+publicKey,Accept:'application/json'},
+   signal:AbortSignal.timeout(4500)
+  });
+  if(!response.ok) throw new Error('Supabase snapshot HTTP '+response.status);
+  const rows=await response.json();
+  const row=Array.isArray(rows)?rows[0]:null;
+  if(!row||!row.payload||typeof row.payload!=='object') return false;
+  const captured=Date.parse(row.captured_at||row.snapshot_slot||'');
+  if(!Number.isFinite(captured)) return false;
+  const ageSeconds=Math.max(0,Math.floor((Date.now()-captured)/1000));
+  durableSnapshot={payload:row.payload,capturedAt:new Date(captured).toISOString(),ageSeconds};
+  if(ageSeconds<=snapshotRoute.freshSeconds){
+   res.setHeader('Content-Type','application/json; charset=utf-8');
+   res.setHeader('Cache-Control','s-maxage=60, stale-while-revalidate=300, stale-if-error=604800');
+   res.setHeader('X-TaoZoom-Data-Source','supabase-snapshot');
+   res.setHeader('X-TaoZoom-Snapshot-At',durableSnapshot.capturedAt);
+   res.setHeader('X-TaoZoom-Snapshot-Age-Seconds',String(ageSeconds));
+   res.status(200).send(JSON.stringify(row.payload));
+   return true;
+  }
+  return false;
+ }
+ try{if(await readDurableSnapshot()) return;}catch(_){/* Live provider remains Plan B. */}
  const configuredKeys=[process.env.BITTENSOR_AI_API_KEY,process.env.BITTENSOR_AI_API_KEY_2,process.env.BITTENSOR_AI_API_KEY_3].filter(Boolean);
  const keys=raw.startsWith('bittensor-ai/')?configuredKeys.map((_,i)=>configuredKeys[(keySlot+i)%configuredKeys.length]):[];
  let response,lastError=null,selectedKey=null;
@@ -133,10 +184,19 @@ module.exports = async function handler(req,res){
     await new Promise(resolve=>setTimeout(resolve,pause));
    }
   }
+  if(!response.ok&&durableSnapshot&&durableSnapshot.ageSeconds<=7*86400){
+   res.setHeader('Content-Type','application/json; charset=utf-8');
+   res.setHeader('Cache-Control','s-maxage=30, stale-while-revalidate=120, stale-if-error=604800');
+   res.setHeader('X-TaoZoom-Data-Source','supabase-stale-fallback');
+   res.setHeader('X-TaoZoom-Snapshot-At',durableSnapshot.capturedAt);
+   res.setHeader('X-TaoZoom-Snapshot-Age-Seconds',String(durableSnapshot.ageSeconds));
+   res.status(200).send(JSON.stringify(durableSnapshot.payload));
+   return;
+  }
   const body=await response.text();
   res.setHeader('Content-Type',response.headers.get('content-type')||'application/json');
   res.setHeader('Cache-Control',response.ok?cacheHeader:'no-store');
   for(const name of ['retry-after','x-ratelimit-limit','x-ratelimit-remaining','x-ratelimit-reset','ratelimit']){const value=response.headers.get(name);if(value)res.setHeader(name,value);}
   res.status(response.status).send(body);
- }catch(e){res.setHeader('Cache-Control','no-store');res.status(502).json({error:'Upstream API unavailable',detail:e.name==='AbortError'||e.name==='TimeoutError'?'upstream timeout':'upstream network error'});}
+ }catch(e){if(durableSnapshot&&durableSnapshot.ageSeconds<=7*86400){res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','s-maxage=30, stale-while-revalidate=120, stale-if-error=604800');res.setHeader('X-TaoZoom-Data-Source','supabase-stale-fallback');res.setHeader('X-TaoZoom-Snapshot-At',durableSnapshot.capturedAt);res.setHeader('X-TaoZoom-Snapshot-Age-Seconds',String(durableSnapshot.ageSeconds));res.status(200).send(JSON.stringify(durableSnapshot.payload));return;}res.setHeader('Cache-Control','no-store');res.status(502).json({error:'Upstream API unavailable',detail:e.name==='AbortError'||e.name==='TimeoutError'?'upstream timeout':'upstream network error'});}
 };
