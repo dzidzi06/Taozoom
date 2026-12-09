@@ -114,7 +114,7 @@ Le checkpoint permet de récupérer l'état courant de plusieurs tables essentie
 - Une vue SQL privée `public.taozoom_backup_chain_latest` expose le dernier snapshot par couple dataset/netuid à l'export, sans autoriser la lecture par `anon` ou `authenticated`.
 - Contrôle SQL après migration : 280 lignes, 280 couples dataset/netuid distincts, aucun payload nul ; droits SELECT refusés à `anon` et `authenticated`, autorisés à `service_role`.
 - Le script `scripts/backup-checkpoint.mjs` exporte les tables courantes essentielles, les 1 000 dernières lignes d'historique santé, les 100 derniers runs, les derniers snapshots marché et chaîne, et un état collecteur filtré.
-- Le workflow `.github/workflows/taozoom-daily-recovery.yml` produit un artefact compressé conservé 30 jours. Il est présent sur `main` (branche par défaut, nécessaire au déclenchement planifié) et sur `health-candidate`. Le script est récupéré depuis `health-candidate`.
+- Le workflow `.github/workflows/taozoom-daily-recovery.yml` produit un artefact compressé conservé 30 jours. Il est présent sur `main` (branche par défaut, nécessaire au déclenchement planifié) et sur `health-candidate`. Le script et la migration de la vue sont également présents sur `main` ; le workflow utilise désormais cette branche par défaut, sans dépendre de la branche applicative.
 - Planification prévue : chaque jour à 02:23 UTC ; déclenchement manuel également possible.
 
 ### Activation nécessaire avant la première exécution
