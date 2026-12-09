@@ -279,3 +279,12 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Contrôles : syntaxe de `06-tz-subnet-tabs-js.js` vérifiée ; attente externe supprimée ; code sauvegardé sur `health-candidate`.
 - Commit : `fb8fae9d064034a18b494b350347f7b6f3b88521`.
 - Limite : les journaux Vercel et l'état de déploiement ne sont pas accessibles via l'API de gestion (403). La réponse HTTP publique et les scripts servis seront contrôlés séparément ; aucune validation visuelle Android n'est revendiquée.
+
+
+## 2026-12-09 — Navigation principale sur mobile
+
+- Constat : la barre principale utilisait une rangée flex sans retour à la ligne. Sur les écrans étroits, la largeur cumulée des quatre onglets pouvait pousser « Revenus » hors de la zone visible et donner l'impression que les onglets étaient décalés.
+- Correction : passage à une grille de deux colonnes sous 700 px ; les quatre onglets restent visibles sans défilement horizontal. Cache CSS actualisé dans `index.html`.
+- Contrôles : quatre onglets présents dans le HTML ; règles responsive ajoutées ; modifications sauvegardées sur `health-candidate`.
+- Commits : `703ade3e5e875a7b7c7f9dc17bdf403ee598516f` (CSS), `7eeb27aa4ea4760b0a477ac806db258663369a01` (HTML).
+- Limite : la page publique consultée ne référence pas encore cette version CSS ; l'accès Vercel nécessaire pour publier en production renvoie 403.
