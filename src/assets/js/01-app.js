@@ -393,7 +393,7 @@ async function loadSharedHealth(){
   const snapshotMonitor=$('tz-snapshot-status');
   if(snapshotMonitor&&payload.market_snapshots){
    const datasets=Array.isArray(payload.market_snapshots.datasets)?payload.market_snapshots.datasets:[];
-   const names={tao_price:'Prix TAO',subnet_metrics:'Métriques des subnets',subnet_pools:'Pools des subnets',subnet_emissions:'Émissions des subnets'};
+   const names={tao_price:'Prix TAO',subnet_metrics:'Métriques des subnets',subnet_pools:'Pools des subnets',subnet_emissions:'Émissions des subnets',taoswap_network_metrics:'Métriques réseau Taoswap',taoswap_network_history_30d:'Historique réseau 30 jours'};
    const detail=datasets.map(item=>{
     const age=item.age_seconds===null?'jamais':item.age_seconds<3600?Math.max(1,Math.round(item.age_seconds/60))+' min':Math.round(item.age_seconds/3600)+' h';
     return (names[item.dataset]||item.dataset)+': '+item.freshness+' · '+age+(item.last_error?' · dernière tentative en erreur':'');
