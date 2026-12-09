@@ -243,3 +243,12 @@ Modifications : `src/assets/js/18-tz-realizations-relevance.js`, `src/api/taodai
 - Correction : initialisation unique du panneau d’aide ; observation limitée au corps du tableau #rows ; traitement uniquement des nouveaux nœuds ajoutés pour retirer les infobulles des indicateurs.
 - Contrôle : syntaxe JavaScript vérifiée avec new Function. Référence HTML cache-bustée vers 20261209-observer-scope1.
 - Limite : correction enregistrée sur health-candidate. Le contrôle du déploiement public reste bloqué par les réponses Vercel 403 ; aucune confirmation de mise en production n’est revendiquée.
+
+
+## 2026-12-09 — Allègement de l’ouverture des fiches subnet
+
+- Constat : un clic sur un subnet déclenchait trois appels TaoMarketCap, cinq appels secondaires, puis jusqu’à quatre appels de secours si une seule des deux sources principales échouait. La lecture de l’historique des transactions owner était également attendue avant la fin du rendu de la fiche.
+- Correction : suppression de l’appel initial à la table complète des subnets ; réduction du chargement initial à deux lectures TaoMarketCap et trois lectures secondaires ; activation du groupe de secours uniquement si les deux sources principales sont absentes ; chargement de l’historique owner en arrière-plan après l’affichage.
+- Contrôles : syntaxe de `01-app.js` vérifiée ; ancienne requête initiale `/subnets/table/` absente ; fichier public servi en HTTP 200 et contenant le nouveau code ; page publique servie en HTTP 200 et référençant `01-app.js?v=20261209-subnetload1`.
+- Commits : `f4769f1a7c2812c70b8330f3e25f43ff50f50305` (JavaScript), `c79c9d1f9e133b8dd24c0c9ad2247c37450189d2` (cache-busting HTML).
+- Limite : la publication du nouveau fichier est confirmée par le contenu public, mais le blocage visuel sur un téléphone ne peut être considéré comme résolu qu’après un essai réel dans le navigateur. L’API de gestion des déploiements Vercel continue de répondre 403.
