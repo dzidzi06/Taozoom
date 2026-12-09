@@ -164,7 +164,9 @@ async function load(force=false){
    getJSON('network-metrics/',{},controller.signal),
    getJSON('network-metrics/history/',{date_from:w.from,date_to:w.to,resolution:w.resolution},controller.signal)
   ]);
-  saveMetricsCache(period,{savedAt:Date.now(),h,d,from:w.from,to:w.to,resolution:w.resolution});
+  const centralAgesForCache=Object.values(window.__tzMetricsCentralAges||{});
+  const cacheSavedAt=centralAgesForCache.length?Date.now()-Math.max(...centralAgesForCache):Date.now();
+  saveMetricsCache(period,{savedAt:cacheSavedAt,h,d,from:w.from,to:w.to,resolution:w.resolution});
   if(seq!==requestNo)return;
   // The API accepts ISO instants but currently returns the full UTC day;
   // apply the exact rolling window locally so 6h/12h/24h are genuinely short.
