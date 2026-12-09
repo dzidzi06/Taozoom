@@ -112,6 +112,61 @@ Deno.serve(async (req: Request) => {
     });
     const snapshotOverall = snapshotDatasets.every((item) => item.freshness === "fresh") ? "fresh" :
       snapshotDatasets.some((item) => item.freshness === "unavailable") ? "unavailable" : "degraded";
+
+    // Monitor chain snapshots independently from the market API cache.
+    // The private view returns one latest row per dataset/netuid, avoiding a
+    // large scan of the append-only chain history table.
+    const chainFreshnessLimits: Record<string, { fresh: number; aging: number }> = {
+      alpha_prices: { fresh: 40 * 60, aging: 75 * 60 },
+      block_emission: { fresh: 40 * 60, aging: 75 * 60 },
+      dynamic_info: { fresh: 50 * 60, aging: 90 * 60 },
+      emission_weights: { fresh: 40 * 60, aging: 75 * 60 },
+      root_baskets: { fresh: 40 * 60, aging: 75 * 60 },
+      root_basket_flows: { fresh: 40 * 60, aging: 75 * 60 },
+      root_basket_history: { fresh: 50 * 60, aging: 90 * 60 },
+      rpc_health: { fresh: 40 * 60, aging: 75 * 60 },
+      tao_usd_price: { fresh: 40 * 60, aging: 75 * 60 },
+      chain_events: { fresh: 15 * 60, aging: 30 * 60 },
+      chain_activity: { fresh: 15 * 60, aging: 30 * 60 },
+    };
+    const { data: latestChainRows, error: latestChainError } = await supabase
+      .from("taozoom_backup_chain_latest")
+      .select("dataset,netuid,captured_at,provider_count")
+      .order("captured_at", { ascending: false });
+    if (latestChainError) throw latestChainError;
+    const chainByDataset = new Map<string, { lastCaptured: number; rows: number; netuids: Set<number>; providers: number }>();
+    for (const row of latestChainRows || []) {
+      const dataset = String(row.dataset || "");
+      if (!chainFreshnessLimits[dataset]) continue;
+      const captured = Date.parse(row.captured_at);
+      if (!Number.isFinite(captured)) continue;
+      const current = chainByDataset.get(dataset) || { lastCaptured: 0, rows: 0, netuids: new Set<number>(), providers: 0 };
+      current.lastCaptured = Math.max(current.lastCaptured, captured);
+      current.rows++;
+      current.netuids.add(Number(row.netuid));
+      current.providers = Math.max(current.providers, Number(row.provider_count) || 0);
+      chainByDataset.set(dataset, current);
+    }
+    const chainDatasets = Object.entries(chainFreshnessLimits).map(([dataset, limits]) => {
+      const current = chainByDataset.get(dataset);
+      const ageSeconds = current ? Math.max(0, Math.floor((snapshotNow - current.lastCaptured) / 1000)) : null;
+      const freshness = ageSeconds === null ? "unavailable" :
+        ageSeconds <= limits.fresh ? "fresh" : ageSeconds <= limits.aging ? "aging" : "stale";
+      return {
+        dataset,
+        freshness,
+        age_seconds: ageSeconds,
+        last_captured_at: current ? new Date(current.lastCaptured).toISOString() : null,
+        rows: current?.rows || 0,
+        netuids: current?.netuids.size || 0,
+        provider_count: current?.providers || 0,
+      };
+    });
+    const chainOverall = chainDatasets.every((item) => item.freshness === "fresh") ? "fresh" :
+      chainDatasets.some((item) => item.freshness === "unavailable") ? "unavailable" :
+      chainDatasets.some((item) => item.freshness === "stale") ? "degraded" : "aging";
+    const pipelineOverall = snapshotOverall === "fresh" && chainOverall === "fresh" ? "fresh" :
+      snapshotOverall === "unavailable" || chainOverall === "unavailable" ? "unavailable" : "degraded";
     let savedLogos = Array.isArray(stateValue.subnet_logos) ? stateValue.subnet_logos : [];
     const logoSnapshotAge = stateValue.subnet_logos_refreshed_at ? Date.now() - Date.parse(stateValue.subnet_logos_refreshed_at) : Infinity;
     if (!savedLogos.length || !Number.isFinite(logoSnapshotAge) || logoSnapshotAge > 30 * 60 * 1000) {
@@ -164,6 +219,11 @@ Deno.serve(async (req: Request) => {
         last_status: snapshotState.last_status || "unknown",
         datasets: snapshotDatasets,
       },
+      chain_snapshots: {
+        status: chainOverall,
+        datasets: chainDatasets,
+      },
+      data_pipeline: { status: pipelineOverall },
       data: enriched,
     };
     healthResponseCache.set(cacheKey, { expiresAt: Date.now() + 60_000, body: responseBody });
