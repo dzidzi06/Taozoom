@@ -110,7 +110,8 @@ Deno.serve(async (req: Request) => {
               originError = origin.label + " HTTP " + candidate.status;
               continue;
             }
-            const ageHeader = Number(candidate.headers.get("age"));
+            const rawAgeHeader = candidate.headers.get("age");
+            const ageHeader = rawAgeHeader === null ? NaN : Number(rawAgeHeader);
             const dateHeader = Date.parse(candidate.headers.get("date") || "");
             const ageMs = Number.isFinite(ageHeader) && ageHeader >= 0
               ? ageHeader * 1000
