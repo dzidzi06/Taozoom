@@ -118,11 +118,11 @@ Deno.serve(async (req: Request) => {
     const chainFreshnessLimits: Record<string, { fresh: number; aging: number }> = {
       alpha_prices: { fresh: 40 * 60, aging: 75 * 60 },
       block_emission: { fresh: 40 * 60, aging: 75 * 60 },
-      dynamic_info: { fresh: 50 * 60, aging: 90 * 60 },
+      dynamic_info: { fresh: 75 * 60, aging: 120 * 60 },
       emission_weights: { fresh: 40 * 60, aging: 75 * 60 },
       root_baskets: { fresh: 40 * 60, aging: 75 * 60 },
       root_basket_flows: { fresh: 40 * 60, aging: 75 * 60 },
-      root_basket_history: { fresh: 50 * 60, aging: 90 * 60 },
+      root_basket_history: { fresh: 270 * 60, aging: 360 * 60 },
       rpc_health: { fresh: 40 * 60, aging: 75 * 60 },
       tao_usd_price: { fresh: 40 * 60, aging: 75 * 60 },
       chain_events: { fresh: 15 * 60, aging: 30 * 60 },
