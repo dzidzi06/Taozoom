@@ -247,9 +247,10 @@ Deno.serve(async (req: Request) => {
       errors.push("monitor state write: " + String(error).slice(0, 120));
     }
 
+    const finalStatus = errors.length ? (results.length ? "partial" : "failed") : collectorStatus;
     return Response.json({
       ok: results.length > 0,
-      status: collectorStatus,
+      status: finalStatus,
       captured_at: now.toISOString(),
       saved: results,
       pruned,
