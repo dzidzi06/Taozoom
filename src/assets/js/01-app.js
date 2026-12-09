@@ -869,14 +869,13 @@ async function openDetail(id){id=Number(id);if(!Number.isInteger(id)||id<0)retur
 
 let chainCache={},chainState={};
 const shortAddr=v=>v?String(v).slice(0,8)+'…'+String(v).slice(-6):'—';
-const TMC_API='https://api.taomarketcap.com/public/v1';
 const tmcMemory=new Map();
 async function tmcGet(path,ttl=300000){
   const key=path,now=Date.now(),cached=tmcMemory.get(key);
   if(cached&&now-cached.at<ttl)return cached.data;
   try{
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
-    const response=await fetch(TMC_API+path,{headers:{accept:'application/json'},signal:controller.signal,cache:'no-store'});
+    const response=await fetch('/api/data?path='+encodeURIComponent('taomarketcap'+path),{headers:{accept:'application/json'},signal:controller.signal,cache:'no-store'});
     clearTimeout(timer);
     if(!response.ok)throw new Error('TaoMarketCap API '+response.status);
     const data=await response.json();tmcMemory.set(key,{data,at:now});return data;
