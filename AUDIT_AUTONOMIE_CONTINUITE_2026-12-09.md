@@ -58,6 +58,7 @@ Limites : ce checkpoint n'est pas un dump intégral de Supabase. Il ne contient 
 
 ### 6. Surveillance et limites connues
 - Les collecteurs, le watchdog et l'endpoint de santé existent déjà ; leurs tâches planifiées ont été observées actives et leurs appels récents ont réussi.
+- Un workflow GitHub Actions de surveillance de production est maintenant planifié toutes les 15 minutes sur la branche par défaut. Il vérifie la page d'accueil, la fraîcheur du prix TAO, la liste des subnets et les métriques réseau Taoswap. Son premier test réel sur le site de production a réussi. Une exécution en échec apparaît dans GitHub Actions et peut déclencher les notifications GitHub selon les préférences du compte.
 - Les journaux d'exécution Supabase récents montrent des réponses HTTP 200 pour les collecteurs consultés.
 - L'accès à l'API de gestion Vercel renvoie 403 ; les variables d'environnement, les logs de runtime et le statut du déploiement ne peuvent donc pas être confirmés depuis cette session.
 - Aucun engagement de disponibilité 100 % ne peut être déduit de ces contrôles.
@@ -70,10 +71,13 @@ Limites : ce checkpoint n'est pas un dump intégral de Supabase. Il ne contient 
 - `bbdcba2` — lecture prioritaire des snapshots Supabase pour les six flux marché.
 - `4cab9fa` — correction de normalisation URL du client Supabase.
 - `c6f7862` — correction du workflow quotidien sur la branche par défaut `main`.
+- `155a777` — surveillance de production toutes les 15 minutes, workflow actif sur `main`.
+- `3864702` — déclenchement de validation du moniteur sur `health-candidate`.
 
 ## Vérifications à terminer
 - Confirmer que `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEYS` sont définies dans l'environnement Production Vercel.
-- Attendre le résultat de la validation GitHub Actions après le correctif de syntaxe.
+- Validation GitHub Actions après le correctif de syntaxe : réussie (JavaScript, script de sauvegarde, contrôles Deno et tests owner lock).
+- Validation réelle du moniteur de production : réussie (page, prix TAO, subnets, Taoswap).
 - Exécuter un checkpoint manuel depuis GitHub Actions et vérifier l'archive produite avant de considérer la sauvegarde étendue validée.
 - Tester la panne simulée d'un fournisseur pour les six routes DB-first et vérifier le retour du snapshot périmé.
 - Étendre progressivement la lecture DB-first aux routes critiques restantes, sans changer leurs formats JSON avant tests.
