@@ -103,3 +103,6 @@ Point de vigilance : deux événements de niveau `error` sont présents dans les
 Le dernier correctif de chronologie owner est disponible sur `health-candidate` au commit `122e04f`, avec aperçu Vercel `READY`. Il n'est pas encore dans la production `main`.
 
 Le checkpoint quotidien reste non validé tant que le secret privé GitHub `SUPABASE_SERVICE_ROLE_KEY` n'a pas été ajouté par le propriétaire du dépôt et que l'archive n'a pas été produite puis vérifiée. Ne jamais placer cette clé dans le code ou dans une conversation.
+
+
+Complément de corrélation des logs : les deux événements `error` de `taozoom-chain-events` correspondent à deux requêtes HTTP 502 d'environ 20–22 secondes. Les autres requêtes de cette fonction relevées dans l'échantillon sont HTTP 200 et les tâches cron restent `succeeded`. Il s'agit donc de deux échecs ponctuels de requête masqués par la continuité des exécutions, pas d'une preuve d'interruption générale. La cause amont reste à identifier ; conserver ce point dans les anomalies à traiter.
