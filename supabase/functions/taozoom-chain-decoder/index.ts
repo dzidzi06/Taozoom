@@ -166,6 +166,18 @@ Deno.serve(async (req: Request) => {
       readPending(url, key, cursor),
       readMetadata(url, key),
     ]);
+
+    // Keep only a five-block metadata safety window behind the decoded cursor.
+    // Pending blocks above the cursor are never deleted.
+    if (cursor !== null) {
+      const safeThroughBlock = Math.max(0, cursor - 5);
+      const cleanupEvents = await fetch(
+        url + "/rest/v1/taozoom_chain_snapshots?dataset=eq.chain_events&block_number=lte." + safeThroughBlock,
+        { method: "DELETE", headers: { apikey: key, Authorization: "Bearer " + key, Prefer: "return=minimal" }, signal: AbortSignal.timeout(8000) },
+      );
+      if (!cleanupEvents.ok) console.warn("chain events retention cleanup HTTP", cleanupEvents.status);
+    }
+
     if (!blocks.length) return Response.json({ ok: true, status: "caught_up", cursor, blocks_decoded: 0, duration_ms: Date.now() - started });
 
     const registries = new Map<number, TypeRegistry>();
