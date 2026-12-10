@@ -54,6 +54,27 @@ async function load(){
  $('tz-trades').innerHTML=trades.slice(0,50).map(x=>'<tr><td>'+esc(x.timestamp||x.time?new Date(x.timestamp||x.time).toLocaleString('fr-FR'):'—')+'</td><td>'+esc(x.action||x.side||'—')+'</td><td>'+fmt(x.value_tao??(x.tao_rao?Number(x.tao_rao)/1e9:NaN),4)+' τ</td><td>'+esc(short(x.wallet||x.coldkey||x.signer))+'</td><td>'+esc(short(x.validator||x.hotkey))+'</td><td>'+fmt(x.block_number||x.height,0)+'</td></tr>').join('')||'<tr><td colspan="6">Aucun mouvement</td></tr>';
  $('tz-status').textContent='Données chargées · '+rows.length+' validateurs · '+trades.length+' dernières transactions · '+(volr.status==='fulfilled'?'volumes 24 h agrégés':'volumes 24 h indisponibles')+staleNote+'.';
 }
+const ROOT_BASKET_DIRECT_URL='https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_chain_snapshots';
+const ROOT_BASKET_PUBLIC_KEY='sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen';
+let rootBasketDirectCache=null,rootBasketDirectAt=0,rootBasketDirectPromise=null;
+async function readLatestRootBasketDirect(){
+ if(rootBasketDirectCache&&Date.now()-rootBasketDirectAt<30000)return rootBasketDirectCache;
+ if(rootBasketDirectPromise)return rootBasketDirectPromise;
+ rootBasketDirectPromise=(async()=>{
+  const q=new URLSearchParams({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_baskets',netuid:'eq.-1',order:'block_number.desc',limit:'3'});
+  const response=await fetch(ROOT_BASKET_DIRECT_URL+'?'+q.toString(),{
+   headers:{apikey:ROOT_BASKET_PUBLIC_KEY,Authorization:'Bearer '+ROOT_BASKET_PUBLIC_KEY,Accept:'application/json'},
+   cache:'no-store',signal:AbortSignal.timeout(10000)
+  });
+  if(!response.ok)throw Error('Snapshot Root Basket HTTP '+response.status);
+  const candidates=await response.json();
+  const row=(Array.isArray(candidates)?candidates:[]).find(x=>Number(x.provider_count)>=2&&Array.isArray(x.payload?.validators));
+  if(!row)throw Error('Aucun snapshot Root Basket confirmé par au moins 2 nœuds');
+  rootBasketDirectCache=row;rootBasketDirectAt=Date.now();return row;
+ })();
+ try{return await rootBasketDirectPromise}
+ finally{rootBasketDirectPromise=null}
+}
 let selectionRequest=0;
 // Le classement Tao.com expose les hotkeys en SS58 (prefixe Bittensor 42),
 // tandis que le snapshot Root Basket conserve la cle publique brute en hex.
@@ -85,23 +106,26 @@ async function select(hk){
  selected=hk;render();const request=++selectionRequest;
  const validator=rows.find(x=>normalizeHotkey(x.hotkey)===normalizeHotkey(hk));
  $('tz-detail-title').textContent='Basket · '+(validator?.name||short(hk));
- $('tz-detail-note').textContent='Lecture directe des positions de ce validateur dans le snapshot Root Basket on-chain…';
+ $('tz-detail-note').textContent='Lecture du dernier snapshot Root Basket confirmé…';
  $('tz-positions').innerHTML='<span class="tz-muted">Chargement des subnets détenus…</span>';
  try{
-  if(typeof readChainSnapshotData!=='function')throw Error('Lecteur du snapshot blockchain indisponible');
-  const chain=await readChainSnapshotData(),payload=chain?.rootBasket?.payload;
+  const snapshot=await readLatestRootBasketDirect(),payload=snapshot.payload;
   if(request!==selectionRequest)return;
-  if(!payload||!Array.isArray(payload.validators))throw Error('Snapshot Root Basket vérifié indisponible');
-  const match=payload.validators.find(v=>normalizeHotkey(v.hotkey)===normalizeHotkey(hk));
-  if(!match)throw Error('Ce hotkey du classement ne figure pas dans le snapshot Root Basket actuel. Vérification des identifiants nécessaire.');
-  const found=(Array.isArray(match.holdings)?match.holdings:[]).map(h=>{
-   const netuid=Number(h.netuid),rao=Number(h.realizable_tao_rao);
-   return {n:netuid,tao:Number.isFinite(rao)?rao/1e9:null,alpha:Number(h.alpha),spot:Number(h.spot_tao),anchor:payload.block_number};
-  }).filter(x=>Number.isInteger(x.n)&&x.n>0).sort((a,b)=>(b.tao??-1)-(a.tao??-1));
-  const data={found,failed:0,requested:found.length,seen:found.length,complete:true};
+  const target=normalizeHotkey(hk);
+  const match=payload.validators.find(v=>normalizeHotkey(v.hotkey)===target);
+  if(!match)throw Error('Identifiant absent du snapshot confirmé (bloc '+snapshot.block_number+'). Classement et snapshot à synchroniser.');
+  const holdings=Array.isArray(match.holdings)?match.holdings:[];
+  const found=holdings.map(h=>{
+   const netuid=Number(h.netuid);
+   const rao=Number(h.realizable_tao_rao);
+   const tao=Number.isFinite(rao)?rao/1e9:(Number.isFinite(Number(h.realizable_tao))?Number(h.realizable_tao):null);
+   return {n:netuid,tao,alpha:Number(h.alpha),spot:Number(h.spot_tao),anchor:Number(snapshot.block_number)};
+  }).filter(x=>Number.isInteger(x.n)&&x.n>0&&x.tao!==null&&Number.isFinite(x.tao))
+   .sort((a,b)=>b.tao-a.tao);
+  const data={found,failed:0,requested:holdings.length,seen:found.length,complete:found.length===holdings.length};
   cache.set(hk,data);draw(data);
-  $('tz-detail-note').textContent=found.length+' subnets détenus · exposition réalisable estimée '+fmt(found.reduce((s,x)=>s+(x.tao||0),0),6)+' τ · validateur confirmé au bloc '+fmt(chain.rootBasket.block_number,0)+' ('+chain.rootBasket.provider_count+' nœuds).';
-  if(!found.length)$('tz-positions').innerHTML='<span class="tz-muted">Aucune position Alpha détenue par ce validateur dans le snapshot actuel.</span>';
+  $('tz-detail-note').textContent=found.length+' subnets détenus · exposition réalisable estimée '+fmt(found.reduce((s,x)=>s+x.tao,0),6)+' τ · bloc '+fmt(snapshot.block_number,0)+' · '+snapshot.provider_count+' nœuds concordants.';
+  if(!found.length)$('tz-positions').innerHTML='<span class="tz-muted">Le validateur est confirmé, mais aucune position exploitable ne figure dans ce snapshot.</span>';
  }catch(e){
   if(request!==selectionRequest)return;
   $('tz-detail-note').textContent='Composition indisponible : '+e.message;
