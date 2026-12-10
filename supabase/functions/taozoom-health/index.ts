@@ -69,13 +69,13 @@ Deno.serve(async (req: Request) => {
       if (batch.length < pageSize) break;
       offset += pageSize;
     }
-    const { data: stateRow, error: stateError } = await supabase.from("taozoom_collector_state")
-      .select("value").eq("key", "subnet_cursor").maybeSingle();
-    if (stateError) throw stateError;
+    // Read both collector states in one PostgREST request instead of two.
+    const { data: collectorStateRows, error: collectorStateError } = await supabase.from("taozoom_collector_state")
+      .select("key,value,updated_at").in("key", ["subnet_cursor", "market_snapshot_collector"]);
+    if (collectorStateError) throw collectorStateError;
+    const stateRow = (collectorStateRows || []).find((row: any) => row.key === "subnet_cursor");
+    const snapshotStateRow = (collectorStateRows || []).find((row: any) => row.key === "market_snapshot_collector");
     const stateValue = stateRow?.value && typeof stateRow.value === "object" ? stateRow.value : {};
-    const { data: snapshotStateRow, error: snapshotStateError } = await supabase.from("taozoom_collector_state")
-      .select("value,updated_at").eq("key", "market_snapshot_collector").maybeSingle();
-    if (snapshotStateError) throw snapshotStateError;
     const snapshotState = snapshotStateRow?.value && typeof snapshotStateRow.value === "object" ? snapshotStateRow.value : {};
     const snapshotNow = Date.now();
     const snapshotLimits: Record<string, number> = {
