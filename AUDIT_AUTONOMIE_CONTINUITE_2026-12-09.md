@@ -168,3 +168,12 @@ Commits GitHub sur `health-candidate` :
 - `8e4bd5cbdd5c475024dae2cda5cc5081c97f5e87` — fusion des lectures collector state santé ; validation GitHub réussie.
 
 Aucune donnée historique n'a été supprimée dans cette optimisation. Aucune modification du frontend n'a été faite.
+
+### Vue de dernière chaîne — optimisation SQL mesurée
+
+L'analyse `EXPLAIN ANALYZE` de la vue `taozoom_backup_chain_latest` a confirmé un coût de tri incrémental sur 35 152 lignes : 3 532 ms avant correction.
+- Ajout de l'index couvrant `(dataset, netuid, captured_at DESC, id DESC) INCLUDE (provider_count)`.
+- Nouveau plan : Index Only Scan, sans tri incrémental ; exécution mesurée à 271 ms pour 282 lignes.
+- Gain mesuré sur ce test : environ 13 fois plus rapide. Cela réduit le risque de timeout, mais ne constitue pas encore une mesure directe d'Egress en Go.
+- Migration appliquée à Supabase et enregistrée dans `supabase/migrations/20261210120500_optimize_chain_latest_view_order.sql`.
+- Commit migration : `33b4ccb41c21a31060aa67dac7672942234ff30b`.
