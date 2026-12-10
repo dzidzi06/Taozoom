@@ -117,25 +117,28 @@ async function readPending(url: string, key: string, cursor: number | null) {
   return Array.isArray(rows) ? rows : [];
 }
 
-async function readMetadata(url: string, key: string) {
-  const q = new URLSearchParams({
-    select: "spec_version:payload->spec_version,metadata_hex:payload->>metadata_hex",
-    dataset: "eq.chain_events",
-    "payload->>metadata_hex": "not.is.null",
-    order: "block_number.desc",
-    limit: "5",
-  });
-  const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
-    headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(12000),
-  });
-  if (!response.ok) throw new Error("Runtime metadata read HTTP " + response.status);
-  const rows = await response.json();
+async function readMetadata(url: string, key: string, versions: number[]) {
   const map = new Map<number, string>();
-  for (const row of Array.isArray(rows) ? rows : []) {
-    const version = Number(row?.spec_version);
-    const hex = row?.metadata_hex;
-    if (Number.isInteger(version) && typeof hex === "string" && hex.startsWith("0x") && !map.has(version)) map.set(version, hex);
-  }
+  // Fetch only the runtime versions required by the pending blocks, and only
+  // after confirming there is work to decode. This avoids transferring large
+  // metadata blobs on idle decoder runs or for unrelated historical versions.
+  await Promise.all([...new Set(versions)].map(async (version) => {
+    const q = new URLSearchParams({
+      select: "metadata_hex:payload->>metadata_hex",
+      dataset: "eq.chain_events",
+      "payload->>spec_version": "eq." + String(version),
+      "payload->>metadata_hex": "not.is.null",
+      order: "block_number.desc",
+      limit: "1",
+    });
+    const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
+      headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw new Error("Runtime metadata read HTTP " + response.status + " for spec version " + version);
+    const rows = await response.json();
+    const hex = Array.isArray(rows) && rows.length ? rows[0]?.metadata_hex : null;
+    if (typeof hex === "string" && hex.startsWith("0x")) map.set(version, hex);
+  }));
   return map;
 }
 
@@ -162,10 +165,19 @@ Deno.serve(async (req: Request) => {
   try {
     if (!(await isValidCollectorToken(token))) return Response.json({ error: "Unauthorized" }, { status: 401 });
     const cursor = await readCursor(url, key);
-    const [blocks, metadataByVersion] = await Promise.all([
-      readPending(url, key, cursor),
-      readMetadata(url, key),
-    ]);
+    const blocks = await readPending(url, key, cursor);
+    const embeddedMetadata = new Map<number, string>();
+    for (const row of blocks) {
+      const version = Number(row?.payload?.spec_version);
+      const hex = row?.payload?.metadata_hex;
+      if (Number.isInteger(version) && typeof hex === "string" && hex.startsWith("0x")) {
+        embeddedMetadata.set(version, hex);
+      }
+    }
+    const versionsNeedingMetadata = [...new Set(blocks
+      .map((row: any) => Number(row?.payload?.spec_version))
+      .filter((version: number) => Number.isInteger(version) && !embeddedMetadata.has(version)))];
+    const metadataByVersion = await readMetadata(url, key, versionsNeedingMetadata);
 
     // Keep only a five-block metadata safety window behind the decoded cursor.
     // Pending blocks above the cursor are never deleted.
