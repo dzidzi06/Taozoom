@@ -201,3 +201,9 @@ Complément de validation après le premier essai :
 - Le premier déploiement v13 avait une erreur de fusion de la métadonnée intégrée aux blocs en attente ; le décodeur retournait encore `Missing runtime metadata`. Correction appliquée dans `1e5687ebf9c11c207f77e4f73c95483a9695166d` et déployée en v14.
 - Test contrôlé après correction : réponse HTTP 200, 35 blocs traités et curseur décodé aligné sur le bloc brut 9 691 721.
 - CI GitHub chain activity, health UI et surveillance : succès sur le commit v14.
+
+### Vérification du endpoint santé après déploiement
+
+- Appel contrôlé de `taozoom-health` v18 : HTTP 200, 1 223 indicateurs renvoyés.
+- Le journal PostgREST confirme une seule requête `taozoom_collector_state` avec les deux clés `subnet_cursor` et `market_snapshot_collector`, au lieu de deux lectures séparées.
+- La vue de dernière chaîne et son nouvel index ont été mesurés à 271 ms contre 3 532 ms avant indexation.
