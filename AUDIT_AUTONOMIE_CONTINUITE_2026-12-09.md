@@ -106,3 +106,6 @@ Le checkpoint quotidien reste non validé tant que le secret privé GitHub `SUPA
 
 
 Complément de corrélation des logs : les deux événements `error` de `taozoom-chain-events` correspondent à deux requêtes HTTP 502 d'environ 20–22 secondes. Les autres requêtes de cette fonction relevées dans l'échantillon sont HTTP 200 et les tâches cron restent `succeeded`. Il s'agit donc de deux échecs ponctuels de requête masqués par la continuité des exécutions, pas d'une preuve d'interruption générale. La cause amont reste à identifier ; conserver ce point dans les anomalies à traiter.
+
+
+Contrôle GitHub complémentaire du 10 décembre : le moniteur planifié sur `main` a une exécution `schedule` réussie à 06:32 UTC. La liste des artefacts du dépôt ne contient actuellement aucun checkpoint `taozoom-recovery` ; la sauvegarde automatique n'est donc pas encore démontrée en production.
