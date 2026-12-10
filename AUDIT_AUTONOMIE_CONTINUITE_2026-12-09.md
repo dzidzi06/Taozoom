@@ -147,3 +147,24 @@ Conclusion : malgré les deux réponses HTTP 502 ponctuelles observées sur le c
 - Rétention santé : job 16 actif chaque jour à 03:17 UTC ; 116,005 entrées environ sur 7 jours.
 - Analyse des logs REST sur 24h : 3,358 GET de snapshots par les fonctions Edge, 282 GET de snapshots depuis navigateurs, 577 écritures de santé. Les journaux n'exposent pas de taille fiable des corps de réponse (content-length absent ou nul) ; ils ne permettent donc pas d'attribuer précisément les 6 GB d'Egress au niveau des octets.
 - Les métriques Egress du tableau de bord Supabase restent la source de vérité pour mesurer le débit. Ne pas réduire davantage la rétention santé sans audit des consommateurs UI et des besoins d'historique.
+
+## Optimisation PostgREST Egress — 2026-12-10
+
+Analyse des journaux PostgREST sur 24 h :
+- `taozoom_chain_snapshots` : 3 754 lectures GET observées, dont 3 351 depuis des fonctions Edge et 257 depuis des navigateurs.
+- `taozoom_health_current` : 1 390 lectures GET internes, avec pagination sur 1 000 lignes puis le reliquat.
+- `taozoom_collector_state` : 799 lectures GET internes.
+- Les journaux n'exposent pas systématiquement les octets de réponse ; ces compteurs mesurent les requêtes, pas l'Egress exact en Go.
+
+Corrections appliquées :
+- `taozoom-chain-events` : fusion de la lecture du curseur et de l'état de métadonnées dans une seule requête PostgREST étroite. Suppression du scan séparé de 50 versions de métadonnées à chaque exécution. Le collecteur conserve son quorum RPC 2-sur-5 et recharge les métadonnées lors d'un changement de version.
+- Fonction Supabase déployée en version 18. Exécution observée après déploiement : HTTP 200. La requête combinée a retourné 89 octets dans le journal ; elle remplace les deux anciennes lectures du curseur et des métadonnées.
+- `taozoom-health` : les deux lectures distinctes de `taozoom_collector_state` sont regroupées en une seule requête filtrée sur les deux clés.
+- La fonction de santé a été déployée en version 18. Les journaux n'affichent pas encore d'appel post-déploiement permettant de valider son résultat en production.
+
+Commits GitHub sur `health-candidate` :
+- `698dfd626c4218c94441870ce08d12a5d18cb291` — fusion des lectures chain-events.
+- `8e3a29b206d61a918f70afab20f5dbb3ec3b3f90` — correction du garde de type TypeScript ; CI chain activity validée.
+- `8e4bd5cbdd5c475024dae2cda5cc5081c97f5e87` — fusion des lectures collector state santé ; validation GitHub réussie.
+
+Aucune donnée historique n'a été supprimée dans cette optimisation. Aucune modification du frontend n'a été faite.
