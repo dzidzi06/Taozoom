@@ -196,3 +196,8 @@ Le décodeur a effectivement échoué parce que la métadonnée runtime v499 ava
 - Le curseur décodé rejoint le dernier bloc brut : 9 691 721. Une seule ligne de métadonnées runtime est conservée.
 - Fréquence du décodeur réduite de 2 à 5 minutes ; 40 blocs par exécution restent supérieurs au flux entrant observé (~25 blocs par 5 minutes). Cela réduit la fréquence des lectures lourdes tout en gardant un délai de mise à jour court.
 - Migration de planification : `20261210121500_reduce_chain_decoder_poll_frequency.sql`. Fonction déployée en v14 ; validation GitHub chain activity réussie pour le code précédent, nouveau test de type à confirmer après le dernier commit.
+
+Complément de validation après le premier essai :
+- Le premier déploiement v13 avait une erreur de fusion de la métadonnée intégrée aux blocs en attente ; le décodeur retournait encore `Missing runtime metadata`. Correction appliquée dans `1e5687ebf9c11c207f77e4f73c95483a9695166d` et déployée en v14.
+- Test contrôlé après correction : réponse HTTP 200, 35 blocs traités et curseur décodé aligné sur le bloc brut 9 691 721.
+- CI GitHub chain activity, health UI et surveillance : succès sur le commit v14.
