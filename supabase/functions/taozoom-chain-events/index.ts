@@ -10,8 +10,7 @@ const RETENTION_HOURS = 24;
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const EVENTS_KEY = "0x" + twox128("System") + twox128("Events");
 const TIMESTAMP_KEY = "0x" + twox128("Timestamp") + twox128("Now");
-let chainEventsCursorCache: { value: number | null; expiresAt: number } | null = null;
-let knownMetadataVersionCache: { value: number[]; expiresAt: number } | null = null;
+let chainEventsCursorCache: { value: { blockNumber: number | null; specVersion: number | null; metadataKnown: boolean }; expiresAt: number } | null = null;
 let chainEventsTokenCache: { value: string; expiresAt: number } | null = null;
 
 function xxhash64(input: number[], seed = 0n) {
@@ -94,41 +93,33 @@ async function isValidCollectorToken(candidate: string): Promise<boolean> {
   return difference === 0;
 }
 
-async function readCursor(url: string, serviceKey: string): Promise<number | null> {
+async function readCursor(url: string, serviceKey: string) {
   if (chainEventsCursorCache && chainEventsCursorCache.expiresAt > Date.now()) return chainEventsCursorCache.value;
-  const query = new URLSearchParams({ select: "block_number", dataset: "eq.chain_events", order: "block_number.desc", limit: "1" });
+  // Read the cursor and the latest runtime metadata status together.
+  // This removes the separate 50-row metadata-version scan on every run.
+  const query = new URLSearchParams({
+    select: "block_number,spec_version:payload->spec_version,metadata_confidence:payload->metadata_confidence",
+    dataset: "eq.chain_events",
+    order: "block_number.desc",
+    limit: "1",
+  });
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + query, {
     headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
     signal: AbortSignal.timeout(12000),
   });
   if (!response.ok) throw new Error("Cursor read HTTP " + response.status);
   const rows = await response.json();
-  const value = Array.isArray(rows) && rows.length ? Number(rows[0].block_number) : null;
+  const row = Array.isArray(rows) && rows.length ? rows[0] : null;
+  const confidence = String(row?.metadata_confidence || "");
+  const value = {
+    blockNumber: row ? Number(row.block_number) : null,
+    specVersion: row ? Number(row.spec_version) : null,
+    metadataKnown: ["2-of-5", "single-archive-fallback", "known-version-cache"].includes(confidence),
+  };
+  if (!Number.isInteger(value.blockNumber)) value.blockNumber = null;
+  if (!Number.isInteger(value.specVersion)) value.specVersion = null;
   chainEventsCursorCache = { value, expiresAt: Date.now() + 180_000 };
   return value;
-}
-async function readKnownMetadataVersions(url: string, serviceKey: string): Promise<Set<number>> {
-  if (knownMetadataVersionCache && knownMetadataVersionCache.expiresAt > Date.now()) return new Set(knownMetadataVersionCache.value);
-  const query = new URLSearchParams({
-    select: "spec_version:payload->spec_version",
-    dataset: "eq.chain_events",
-    "payload->>metadata_hex": "not.is.null",
-    order: "block_number.desc",
-    limit: "50",
-  });
-  const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + query, {
-    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
-    signal: AbortSignal.timeout(12000),
-  });
-  if (!response.ok) throw new Error("Metadata version lookup HTTP " + response.status);
-  const rows = await response.json();
-  const versions = new Set<number>();
-  for (const row of Array.isArray(rows) ? rows : []) {
-    const version = Number(row?.spec_version);
-    if (Number.isInteger(version)) versions.add(version);
-  }
-  knownMetadataVersionCache = { value: [...versions], expiresAt: Date.now() + 60 * 60 * 1000 };
-  return versions;
 }
 async function saveBlock(url: string, serviceKey: string, row: any) {
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?on_conflict=dataset,netuid,block_hash", {
@@ -182,8 +173,16 @@ Deno.serve(async (req: Request) => {
     const sortedFinalizedHeads = liveHeads.map((item: any) => item.height).sort((a: number, b: number) => b - a);
     const targetHead = sortedFinalizedHeads[1];
     const providerFinalizedHeads = new Map<string, number>(headResults.filter((item: any) => item.ok).map((item: any): [string, number] => [item.provider.name, item.height]));
-    const cursor = await readCursor(supabaseUrl, serviceKey);
-    const knownMetadataVersions = await readKnownMetadataVersions(supabaseUrl, serviceKey);
+    const chainState = await readCursor(supabaseUrl, serviceKey);
+    const cursor = chainState.blockNumber;
+    // The latest stored block records whether its runtime already has verified metadata.
+    // A runtime upgrade triggers the existing multi-provider metadata quorum below.
+    const knownMetadataVersions = new Set<number>();
+    if (chainState.metadataKnown && Number.isInteger(chainState.specVersion)) {
+      knownMetadataVersions.add(chainState.specVersion as number);
+    }
+    let latestProcessedSpecVersion = chainState.specVersion;
+    let latestProcessedMetadataKnown = chainState.metadataKnown;
     const start = cursor === null ? Math.max(1, targetHead - MAX_BLOCKS_PER_RUN + 1) : cursor + 1;
     const end = Math.min(targetHead, start + MAX_BLOCKS_PER_RUN - 1);
     if (start > end) {
@@ -298,9 +297,10 @@ Deno.serve(async (req: Request) => {
         }
         if (metadataHex) {
           knownMetadataVersions.add(winner.value.spec_version);
-          knownMetadataVersionCache = { value: [...knownMetadataVersions], expiresAt: Date.now() + 60 * 60 * 1000 };
         }
       }
+      latestProcessedSpecVersion = winner.value.spec_version;
+      latestProcessedMetadataKnown = knownMetadataVersions.has(winner.value.spec_version);
       await saveBlock(supabaseUrl, serviceKey, {
         dataset: "chain_events",
         netuid: -1,
@@ -326,7 +326,16 @@ Deno.serve(async (req: Request) => {
       saved.push(height);
     }
 
-    if (saved.length) chainEventsCursorCache = { value: saved[saved.length - 1], expiresAt: Date.now() + 180_000 };
+    if (saved.length) {
+      chainEventsCursorCache = {
+        value: {
+          blockNumber: saved[saved.length - 1],
+          specVersion: latestProcessedSpecVersion,
+          metadataKnown: latestProcessedMetadataKnown,
+        },
+        expiresAt: Date.now() + 180_000,
+      };
+    }
 
     const cutoff = new Date(Date.now() - RETENTION_HOURS * 3600_000).toISOString();
     const cleanup = await fetch(
