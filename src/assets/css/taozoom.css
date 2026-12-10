@@ -1186,3 +1186,35 @@ body[data-theme="light"] .tz-realization-status.low{background:#ffe9ec!important
 @media(max-width:700px){#modal .dialogtop{position:sticky;top:0;padding:12px 10px 10px;gap:8px;}#modal .dialogtop>div{min-width:0;flex:1;}#modal .dialogtop h2{font-size:17px;}#modal .dialogtop .close{min-width:118px;min-height:44px;padding:8px 9px;font-size:12px;}}
 
 #modal .dialogtop .close::after{content:"Retour au site";}
+
+
+/* Revenue: séparation visuelle nette entre ventes externes et flux on-chain */
+#tz-revenue .tz-revenue-kpi{position:relative;overflow:hidden;padding:18px 18px 15px}
+#tz-revenue .tz-revenue-kpi--external{border:1px solid #3475b9;background:linear-gradient(145deg,#102b47,#0c192a);box-shadow:inset 4px 0 #55a9ff}
+#tz-revenue .tz-revenue-kpi--chain{border:1px solid #278b70;background:linear-gradient(145deg,#10382f,#0c1e20);box-shadow:inset 4px 0 #43d5a2}
+#tz-revenue .tz-revenue-kpi-label{display:flex;align-items:center;gap:9px}
+#tz-revenue .tz-revenue-kpi-label i{display:grid;place-items:center;width:25px;height:25px;border-radius:7px;background:#1d4770;color:#a9d5ff;font-style:normal;font-size:11px;font-weight:900}
+#tz-revenue .tz-revenue-kpi--chain .tz-revenue-kpi-label i{background:#155440;color:#a8f4d6}
+#tz-revenue .tz-revenue-kpi-label small{letter-spacing:1.2px;font-size:10px;font-weight:900}
+#tz-revenue .tz-revenue-kpi--external .tz-revenue-kpi-label small{color:#8fc7ff}
+#tz-revenue .tz-revenue-kpi--chain .tz-revenue-kpi-label small{color:#83e5c1}
+#tz-revenue .tz-revenue-kpi h3{margin:11px 0 2px;font-size:15px;color:#f0f6ff}
+#tz-revenue .tz-revenue-kpi--chain h3{color:#d8fff0}
+#tz-revenue .tz-revenue-kpi strong{font-size:clamp(23px,3vw,32px);margin:7px 0}
+#tz-revenue .tz-revenue-kpi footer{margin-top:12px;padding-top:9px;border-top:1px solid #ffffff20;font-size:9px;font-weight:900;letter-spacing:.7px;color:#9eb4cc}
+#tz-revenue .tz-revenue-kpi--chain footer{color:#8fe3c2}
+#tz-revenue .tz-revenue-table th.tz-col-external{background:#173858;color:#a9d5ff;border-top:2px solid #55a9ff}
+#tz-revenue .tz-revenue-table th.tz-col-chain{background:#124437;color:#a8f4d6;border-top:2px solid #43d5a2}
+#tz-revenue .tz-revenue-table td:nth-child(2){background:#10233a55}
+#tz-revenue .tz-revenue-table td:nth-child(3){background:#10372d55}
+body[data-theme="light"] #tz-revenue .tz-revenue-kpi--external{background:linear-gradient(145deg,#edf6ff,#fff)!important;border-color:#8bbce8!important;box-shadow:inset 4px 0 #3187d5}
+body[data-theme="light"] #tz-revenue .tz-revenue-kpi--chain{background:linear-gradient(145deg,#e9fbf3,#fff)!important;border-color:#82cdb0!important;box-shadow:inset 4px 0 #20a879}
+body[data-theme="light"] #tz-revenue .tz-revenue-kpi h3{color:#172437!important}
+body[data-theme="light"] #tz-revenue .tz-revenue-kpi--chain h3{color:#14563f!important}
+body[data-theme="light"] #tz-revenue .tz-revenue-kpi--external .tz-revenue-kpi-label small{color:#23669f!important}
+body[data-theme="light"] #tz-revenue .tz-revenue-kpi--chain .tz-revenue-kpi-label small{color:#167653!important}
+body[data-theme="light"] #tz-revenue .tz-revenue-kpi footer{color:#53677f!important;border-color:#d6e0eb}
+body[data-theme="light"] #tz-revenue .tz-revenue-kpi--chain footer{color:#167653!important}
+body[data-theme="light"] #tz-revenue .tz-revenue-table th.tz-col-external{background:#dceeff!important;color:#205d91!important}
+body[data-theme="light"] #tz-revenue .tz-revenue-table th.tz-col-chain{background:#d9f5e9!important;color:#176447!important}
+@media(max-width:600px){#tz-revenue .tz-revenue-kpi{padding:14px 12px}#tz-revenue .tz-revenue-kpi strong{font-size:21px}#tz-revenue .tz-revenue-kpi h3{font-size:13px}}
