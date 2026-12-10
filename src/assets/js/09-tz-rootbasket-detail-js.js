@@ -103,7 +103,7 @@ async function load(){
    weekFlows=validatorFlows(flows,weekBase,netuid);
   }
   const dayNow=capital,dayBefore=findCapital(dayBase),weekNow=capital,weekBefore=findCapital(weekBase);
-  const historyNote='Comparaison 24 h : '+(dayBase?'snapshot de référence disponible':'historique en constitution ou référence indisponible')+'. Comparaison 7 j : '+(weekBase?'snapshot de référence disponible':'première fenêtre complète attendue à partir du 13 décembre 2026')+'.';
+  const historyNote='Comparaison 24 h : '+(dayBase?'snapshot de référence disponible':'historique en constitution ou référence indisponible')+'. Comparaison 7 j : '+(weekBase?'snapshot de référence disponible':'recul de 7 jours pas encore atteint ou snapshot de référence indisponible')+'.';
   render({
    netuid,validatorCount:aggregate?.validators_count??holders.length,capital,
    share:rootTotal>0?capital/rootTotal*100:null,
@@ -116,7 +116,7 @@ async function load(){
  }catch(e){
   if(thisRequest!==requestId)return;
   p.innerHTML='<div class="chain-empty">Indicateurs Root Basket indisponibles : '+esc(e.message)+'. Les autres informations du subnet restent accessibles.</div>';
- }finally{loading=false;}
+ }finally{if(thisRequest===requestId)loading=false;}
 }
-window.addEventListener('tz-subnet-selected',()=>{loadedFor=null;setTimeout(load,0)});
+window.addEventListener('tz-subnet-selected',()=>{loadedFor=null;requestId++;loading=false;setTimeout(load,0)});
 })();
