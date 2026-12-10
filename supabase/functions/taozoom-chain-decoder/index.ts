@@ -178,6 +178,7 @@ Deno.serve(async (req: Request) => {
       .map((row: any) => Number(row?.payload?.spec_version))
       .filter((version: number) => Number.isInteger(version) && !embeddedMetadata.has(version)))];
     const metadataByVersion = await readMetadata(url, key, versionsNeedingMetadata);
+    for (const [version, hex] of embeddedMetadata) metadataByVersion.set(version, hex);
 
     // Keep only a five-block metadata safety window behind the decoded cursor.
     // Pending blocks above the cursor are never deleted.
