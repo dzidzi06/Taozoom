@@ -625,13 +625,13 @@ function renderMarketActivity(data,period){
  const buys=numericValue(d.buys),sells=numericValue(d.sells),buyers=numericValue(d.buyers),sellers=numericValue(d.sellers),traders=numericValue(d.traders);
  let bars='';
  if(buy!==null&&sell!==null){
-  bars=comparisonBar(buy,sell,['Achats','Ventes'],[fmt(buy,3)+' τ',fmt(sell,3)+' τ']);
+  bars=comparisonBar(buy,sell,['Achats','Ventes'],[fmt(buy,1)+' τ',fmt(sell,1)+' τ']);
  }else if(total!==null){
   const width=total>0?100:0;
-  bars='<div class="comparison-bar-block"><div class="comparison-bar-labels"><span><b>Volume total</b><strong>'+fmt(total,3)+' τ</strong></span></div><div class="comparison-bar-track" role="img" aria-label="Volume total '+fmt(total,3)+' TAO"><span class="comparison-bar-buy" style="width:'+width+'%"></span></div></div>';
+  bars='<div class="comparison-bar-block"><div class="comparison-bar-labels"><span><b>Volume total</b><strong>'+fmt(total,1)+' τ</strong></span></div><div class="comparison-bar-track" role="img" aria-label="Volume total '+fmt(total,1)+' TAO"><span class="comparison-bar-buy" style="width:'+width+'%"></span></div></div>';
  }
  const cards=[];
- if(total!==null)cards.push(['Volume total',fmt(total,3)+' τ']);
+ if(total!==null)cards.push(['Volume total',fmt(total,1)+' τ']);
  if(buys!==null)cards.push(['Nombre d’achats',fmt(buys,0)]);
  if(sells!==null)cards.push(['Nombre de ventes',fmt(sells,0)]);
  if(buyers!==null)cards.push(['Acheteurs uniques',fmt(buyers,0)]);
@@ -1026,7 +1026,7 @@ function renderEmissionMix(rows,meta){
     metrics[role]={count:list.length,epoch,daily,epochKnown,dailyKnown,positive};
   }
   const total=Object.values(metrics).reduce((a,m)=>({count:a.count+m.count,epoch:a.epoch+m.epoch,daily:a.daily+m.daily,epochKnown:a.epochKnown+m.epochKnown,dailyKnown:a.dailyKnown+m.dailyKnown,positive:a.positive+m.positive}),{count:0,epoch:0,daily:0,epochKnown:0,dailyKnown:0,positive:0});
-  const val=(v,n)=>n?fmt(v,3)+' α'+alphaTaoLabel(v):'—';
+  const val=(v,n)=>n?fmt(v,1)+' α'+alphaTaoLabel(v):'—';
   const pct=(v)=>total.epochKnown&&total.epoch!==0?(v/total.epoch*100).toFixed(1)+'%':'—';
   const card=(label,m)=>'<div class="emission-role-card"><div class="emission-role-head"><b>'+label+'</b><span>'+fmt(m.count)+' UID</span></div><div class="emission-role-metrics"><div><label>Émission snapshot</label><strong>'+val(m.epoch,m.epochKnown)+'</strong></div><div><label>Part du total</label><strong>'+pct(m.epoch)+'</strong></div><div><label>Alpha / jour publié</label><strong>'+val(m.daily,m.dailyKnown)+'</strong></div></div><div class="small">'+(m.epochKnown?m.positive+' / '+m.epochKnown+' UID avec émission positive':'Émission non publiée')+'</div></div>';
   const cards=Object.entries(labels).map(([role,label])=>card(label,metrics[role])).join('');
@@ -1061,10 +1061,10 @@ function renderConviction(conv,econ){
   const lockHealth=readSubnetHealth(selected).lock?.value||{};
   const lockAuto=typeof lockHealth.owner_cut_auto_lock_enabled==='boolean'?(lockHealth.owner_cut_auto_lock_enabled?'Activé':'Désactivé'):'Non vérifié';
   const lockMode=typeof lockHealth.owner_lock_decaying==='boolean'?(lockHealth.owner_lock_decaying?'Décroissant · sortie':'Perpétuel'):'Non vérifié';
-  const lockRatio=Number.isFinite(Number(lockHealth.owner_locked_ratio_pct))?fmt(lockHealth.owner_locked_ratio_pct,2)+'%':'—';
+  const lockRatio=Number.isFinite(Number(lockHealth.owner_locked_ratio_pct))?fmt(lockHealth.owner_locked_ratio_pct,1)+'%':'—';
   const lockAmount=Number.isFinite(Number(lockHealth.owner_locked_alpha))?fmt(lockHealth.owner_locked_alpha,4)+' α':'—';
   const ownerAmount=Number.isFinite(Number(lockHealth.owner_total_alpha))?fmt(lockHealth.owner_total_alpha,4)+' α':'—';
-  const items=[['Alpha verrouillée',locked===null?'—':fmt(locked,2)+' α'+alphaTaoLabel(locked)],['Alpha déverrouillée',unlocked===null?'—':fmt(unlocked,2)+' α'+alphaTaoLabel(unlocked)],['Conviction totale',total===null?'—':fmt(total,2)+' α'+alphaTaoLabel(total)],['Conviction owner',owner===null?'—':fmt(owner,2)+' α'+alphaTaoLabel(owner)],['Auto-lock owner',lockAuto],['Mode du lock owner',lockMode],['Lock / Alpha owner',lockRatio],['Montant verrouillé owner',lockAmount],['Alpha totale owner',ownerAmount],['Concentration leader',leader===null?'—':fmt(leader,2)+'%'],['Market cap',market===null?'—':money(market)],['TAO dans le pool',taoPool===null?'—':fmt(taoPool,2)+' τ']];
+  const items=[['Alpha verrouillée',locked===null?'—':fmt(locked,1)+' α'+alphaTaoLabel(locked)],['Alpha déverrouillée',unlocked===null?'—':fmt(unlocked,1)+' α'+alphaTaoLabel(unlocked)],['Conviction totale',total===null?'—':fmt(total,1)+' α'+alphaTaoLabel(total)],['Conviction owner',owner===null?'—':fmt(owner,1)+' α'+alphaTaoLabel(owner)],['Auto-lock owner',lockAuto],['Mode du lock owner',lockMode],['Lock / Alpha owner',lockRatio],['Montant verrouillé owner',lockAmount],['Alpha totale owner',ownerAmount],['Concentration leader',leader===null?'—':fmt(leader,1)+'%'],['Market cap',market===null?'—':money(market)],['TAO dans le pool',taoPool===null?'—':fmt(taoPool,1)+' τ']];
   $('convictionstats').innerHTML=items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
 }
 function ownerTradeCards(trades,ownerKey){
@@ -1152,7 +1152,7 @@ async function loadChainDetail(id){
   // Chargement initial limité pour éviter les appels redondants et lourds sur mobile.
   const tmcRequests=await Promise.allSettled([
     tmcGet('/subnets/neurons/'+q+'/',300000),
-    tmcGet('/accounts/subnet-holders/'+q+'/?limit=30&order_by=rank&sort=desc')
+    tmcGet('/accounts/subnet-holders/'+q+'/?limit=100&order_by=rank&sort=desc')
   ]);
   const extraRequests=await Promise.allSettled([
     get('/bittensor/subnets/'+q+'/conviction'),
@@ -1208,7 +1208,7 @@ async function loadChainDetail(id){
   const convictionData=extraRequests[0].status==='fulfilled'?extraRequests[0].value:null;
   const economicsData=extraRequests[1].status==='fulfilled'?extraRequests[1].value:null;
   const convObj=convictionData?.data||convictionData||{};
-  const ownerConviction=alphaAmount(convObj,['owner_conviction_alpha_rao','owner_conviction_rao','owner_conviction_alpha','owner_conviction']);setSubnetHealth(id,'lock',ownerConviction===null?'unknown':ownerConviction>0?'good':'bad',ownerConviction===null?'Conviction owner non publiée':ownerConviction>0?fmt(ownerConviction,2)+' α de conviction owner':'Aucune conviction owner détectée');
+  const ownerConviction=alphaAmount(convObj,['owner_conviction_alpha_rao','owner_conviction_rao','owner_conviction_alpha','owner_conviction']);setSubnetHealth(id,'lock',ownerConviction===null?'unknown':ownerConviction>0?'good':'bad',ownerConviction===null?'Conviction owner non publiée':ownerConviction>0?fmt(ownerConviction,1)+' α de conviction owner':'Aucune conviction owner détectée');
   const econObj=economicsData?.data||economicsData||{};
   const ownerKey=chainVal(owner,['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);
   selectedOwnerKey=ownerKey?String(ownerKey):null;
@@ -1230,8 +1230,8 @@ async function loadChainDetail(id){
   const rankedValidators=validatorRows.map(n=>chainStakeAlpha(n)??chainStakeTao(n)).filter(v=>v!==null).sort((a,b)=>b-a);
   const validatorStakeTotal=rankedValidators.reduce((a,b)=>a+b,0);
   const concentration=count=>validatorStakeTotal>0?rankedValidators.slice(0,count).reduce((a,b)=>a+b,0)/validatorStakeTotal*100:null;
-  const stats='<div class="detail"><span class="klabel">UID récupérés</span><strong>'+fmt(neurons.length)+'</strong></div><div class="detail"><span class="klabel">Miners enregistrés</span><strong>'+fmt(miners.length)+'</strong></div><div class="detail"><span class="klabel">Miners rémunérés</span><strong>'+fmt(rewardedMiners)+'</strong><div class="small">Émission Alpha positive au dernier epoch · uniquement les lignes avec émission publiée</div></div><div class="detail"><span class="klabel">Validators</span><strong>'+fmt(validatorRows.length)+'</strong></div><div class="detail"><span class="klabel">Détenteurs listés</span><strong>'+fmt(holders.length)+'</strong></div><div class="detail"><span class="klabel">Stake Alpha observé</span><strong>'+(alphaTotal?fmt(alphaTotal,2)+' α'+alphaTaoLabel(alphaTotal):'—')+'</strong></div><div class="detail"><span class="klabel">Stake validators Top 5</span><strong>'+(concentration(5)===null?'—':fmt(concentration(5),2)+'%')+'</strong></div><div class="detail"><span class="klabel">Stake validators Top 10</span><strong>'+(concentration(10)===null?'—':fmt(concentration(10),2)+'%')+'</strong></div>';
-  const tmcPaths=['/subnets/neurons/'+q+'/','/accounts/subnet-holders/'+q+'/?limit=30&order_by=rank&sort=desc'];
+  const stats='<div class="detail"><span class="klabel">UID récupérés</span><strong>'+fmt(neurons.length)+'</strong></div><div class="detail"><span class="klabel">Miners enregistrés</span><strong>'+fmt(miners.length)+'</strong></div><div class="detail"><span class="klabel">Miners rémunérés</span><strong>'+fmt(rewardedMiners)+'</strong><div class="small">Émission Alpha positive au dernier epoch · uniquement les lignes avec émission publiée</div></div><div class="detail"><span class="klabel">Validators</span><strong>'+fmt(validatorRows.length)+'</strong></div><div class="detail"><span class="klabel">Détenteurs listés</span><strong>'+fmt(holders.length)+'</strong></div><div class="detail"><span class="klabel">Stake Alpha observé</span><strong>'+(alphaTotal?fmt(alphaTotal,1)+' α'+alphaTaoLabel(alphaTotal):'—')+'</strong></div><div class="detail"><span class="klabel">Stake validators Top 5</span><strong>'+(concentration(5)===null?'—':fmt(concentration(5),1)+'%')+'</strong></div><div class="detail"><span class="klabel">Stake validators Top 10</span><strong>'+(concentration(10)===null?'—':fmt(concentration(10),1)+'%')+'</strong></div>';
+  const tmcPaths=['/subnets/neurons/'+q+'/','/accounts/subnet-holders/'+q+'/?limit=100&order_by=rank&sort=desc'];
   const tmcStates=tmcPaths.map(path=>tmcMeta.get(path)).filter(Boolean);
   const tmcAgeSeconds=tmcStates.length?Math.max(...tmcStates.map(meta=>Math.max(0,(Number(meta.ageMs)||0)+(Date.now()-(meta.fetchedAt||Date.now())))/1000)):null;
   const tmcStale=tmcStates.some(meta=>meta.fallback||meta.cacheStatus==='STALE')||(tmcAgeSeconds!==null&&tmcAgeSeconds>300);
