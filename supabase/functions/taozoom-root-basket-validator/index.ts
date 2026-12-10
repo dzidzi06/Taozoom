@@ -13,12 +13,14 @@ let snapshotExpiresAt = 0;
 let snapshotPromise: Promise<any> | null = null;
 
 function normalizeHotkey(value: string) {
-  const raw = String(value || "").trim().toLowerCase();
-  if (/^0x[0-9a-f]{64}$/.test(raw)) return raw.slice(2);
-  if (/^[0-9a-f]{64}$/.test(raw)) return raw;
-  if (raw.length < 40 || raw.length > 60) return null;
+  const address = String(value || "").trim();
+  const hex = address.toLowerCase();
+  if (/^0x[0-9a-f]{64}$/.test(hex)) return hex.slice(2);
+  if (/^[0-9a-f]{64}$/.test(hex)) return hex;
+  // Base58 is case-sensitive: preserve the original SS58 string.
+  if (address.length < 40 || address.length > 60) return null;
   let number = 0n;
-  for (const char of raw) {
+  for (const char of address) {
     const digit = alphabet.indexOf(char);
     if (digit < 0) return null;
     number = number * 58n + BigInt(digit);
@@ -28,7 +30,7 @@ function normalizeHotkey(value: string) {
     bytes.unshift(Number(number & 255n));
     number >>= 8n;
   }
-  for (let i = 0; i < raw.length && raw[i] === "1"; i++) bytes.unshift(0);
+  for (let i = 0; i < address.length && address[i] === "1"; i++) bytes.unshift(0);
   if (bytes.length !== 35 || bytes[0] !== 42) return null;
   return bytes.slice(1, 33).map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
