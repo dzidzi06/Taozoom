@@ -172,7 +172,7 @@ Deno.serve(async (req: Request) => {
     if (cursor !== null) {
       const safeThroughBlock = Math.max(0, cursor - 5);
       const cleanupEvents = await fetch(
-        url + "/rest/v1/taozoom_chain_snapshots?dataset=eq.chain_events&block_number=lte." + safeThroughBlock,
+        url + "/rest/v1/taozoom_chain_snapshots?dataset=eq.chain_events&block_number=lte." + safeThroughBlock + "&payload->>metadata_hex=is.null",
         { method: "DELETE", headers: { apikey: key, Authorization: "Bearer " + key, Prefer: "return=minimal" }, signal: AbortSignal.timeout(8000) },
       );
       if (!cleanupEvents.ok) console.warn("chain events retention cleanup HTTP", cleanupEvents.status);
