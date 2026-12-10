@@ -21,7 +21,7 @@ const WINDOW_MS=30*24*60*60*1000;
 const ANNUAL_FACTOR=365/30;
 const GAMMA_PAGE_SIZE=100;
 const GAMMA_MAX_PAGES=25;
-let rows=[],gammaByNetuid={},taoUsd=null,loading=false,loaded=false;
+let rows=[],gammaByNetuid={},taoUsd=null,loading=false,loaded=false,loadPromise=null;
 let requestQueue=Promise.resolve(),lastGammaRequest=0;
 let sortMode='onchain',searchValue='';
 function shell(){
@@ -56,7 +56,7 @@ function saveGammaCache(){
 function cacheFresh(item){
  if(!item||!Number.isFinite(Number(item.savedAt)))return false;
  const ttl=item.complete?GAMMA_TTL:GAMMA_INCOMPLETE_TTL;
- return Date.now()-Number(item.savedAt)<ttl;
+ const age=Date.now()-Number(item.savedAt);return age>=0&&age<ttl;
 }
 async function gammaPace(){
  const next=requestQueue.then(async()=>{
@@ -67,37 +67,42 @@ async function gammaPace(){
  requestQueue=next.catch(()=>{});
  await next;
 }
-async function fetchGammaSubnet(netuid){
- const from=Date.now()-WINDOW_MS,eventsSeen=new Set();
- let page=1,hasNext=true,complete=false,oldestTs=Infinity,paidTao=0,eventCount=0;
+async function fetchGammaSubnet(netuid,force=false){
+ const now=Date.now(),from=now-WINDOW_MS,eventsSeen=new Set();
+ let page=1,hasNext=true,complete=false,malformedEvents=false,oldestTs=Infinity,paidTao=0,eventCount=0;
  while(hasNext&&page<=GAMMA_MAX_PAGES){
   const path='taoswap/v1/gamma/?netuid='+encodeURIComponent(netuid)+'&page_size='+GAMMA_PAGE_SIZE+'&page='+page;
   await gammaPace();
-  const response=await fetch('/api/data?path='+encodeURIComponent(path),{headers:{accept:'application/json'},cache:'force-cache',signal:AbortSignal.timeout(18000)});
+  const response=await fetch('/api/data?path='+encodeURIComponent(path),{headers:{accept:'application/json'},cache:force?'no-store':'no-cache',signal:AbortSignal.timeout(18000)});
   if(!response.ok){const error=new Error('Gamma SN'+netuid+' HTTP '+response.status);error.status=response.status;throw error;}
-  const payload=await response.json(),batch=Array.isArray(payload.results)?payload.results:[];
-  if(!batch.length){complete=payload.pagination?.has_next!==true;break;}
+  const payload=await response.json();
+  if(!payload||!Array.isArray(payload.results)||!payload.pagination||typeof payload.pagination.has_next!=='boolean')throw new Error('Réponse Gamma invalide pour SN'+netuid);
+  const batch=payload.results;
+  if(!batch.length){
+   if(payload.pagination.has_next)throw new Error('Historique Gamma vide mais pagination inachevée pour SN'+netuid);
+   complete=true;break;
+  }
   for(const ev of batch){
-   const ts=ev.timestamp?Date.parse(ev.timestamp):NaN;
-   if(!Number.isFinite(ts))continue;
+   const rawTs=ev.timestamp,ts=typeof rawTs==='number'?rawTs:Date.parse(rawTs);
+   if(!Number.isFinite(ts)){malformedEvents=true;continue;}
    oldestTs=Math.min(oldestTs,ts);
-   const id=String(ev.block)+'-'+String(ev.event_idx??ev.extrinsic_idx??'');
+   const id=ev.id!=null?'id:'+ev.id:ev.block!=null&&ev.event_idx!=null?String(ev.block)+':'+String(ev.event_idx):JSON.stringify([ev.block,ev.timestamp,ev.kind,ev.netuid,ev.source_netuid,ev.coldkey,ev.hotkey,ev.tao_rao,ev.alpha_rao,ev.value_rao,ev.service,ev.reference,ev.destination]);
    if(eventsSeen.has(id))continue;
    eventsSeen.add(id);
-   if(ts>=from&&ts<=Date.now()&&ev.kind==='mint'){
+   if(ts>=from&&ts<=now&&ev.kind==='mint'){
     const amount=Number(ev.tao_rao);
     if(Number.isFinite(amount)&&amount>0){paidTao+=amount/1e9;eventCount++;}
    }
   }
-  hasNext=payload.pagination?.has_next===true;
+  hasNext=payload.pagination.has_next;
   if(!hasNext){complete=true;break;}
   if(oldestTs<=from){complete=true;break;}
   page++;
  }
- return {paidTao,complete,oldestTs:Number.isFinite(oldestTs)?oldestTs:null,pages:Math.min(page,GAMMA_MAX_PAGES),eventCount,savedAt:Date.now()};
+ return {paidTao,complete:complete&&!malformedEvents,oldestTs:Number.isFinite(oldestTs)?oldestTs:null,pages:Math.min(page,GAMMA_MAX_PAGES),eventCount,savedAt:Date.now()};
 }
-async function loadGamma(){
- gammaByNetuid=readGammaCache();
+async function loadGamma(force=false){
+ gammaByNetuid=force?{}:readGammaCache();
  const enabled=rows.filter(r=>Number(r.netuid)>0&&r.gamma_enabled===true);
  for(const r of rows){
   const id=String(r.netuid);
@@ -110,7 +115,7 @@ async function loadGamma(){
  const workers=Array.from({length:4},async()=>{
   while(next<pending.length){
    const item=pending[next++],id=String(item.netuid);
-   try{gammaByNetuid[id]=await fetchGammaSubnet(Number(id));}
+   try{gammaByNetuid[id]=await fetchGammaSubnet(Number(id),force);}
    catch(e){failed++;gammaByNetuid[id]={paidTao:null,complete:false,error:e.message,savedAt:Date.now()};}
    done++;saveGammaCache();
    const status=$('tz-revenue-updated');
@@ -165,52 +170,74 @@ function render(){
   }
   const offchainSource=company?'<a href="https://taopill.ai/" target="_blank" rel="noopener noreferrer">TaoPill</a> · donnée au '+SOURCE_DATE:'Hors chaîne : non communiqué';
   return '<tr><td><b>'+esc(rowName(r))+'</b><small>SN'+id+'</small></td><td>'+companyHtml+'</td><td>'+chainHtml+'</td><td><small>'+detail+'</small><small>'+offchainSource+'</small></td></tr>';
- }).join(''):'<tr><td colspan="4">Aucun subnet ne correspond à cette recherche.</td></tr>';
+ }).join(''):(rows.length?'<tr><td colspan="4">Aucun subnet ne correspond à cette recherche.</td></tr>':'<tr><td colspan="4">Répertoire des subnets indisponible.</td></tr>');
  const companyEntries=Object.values(COMPANY_REVENUE),companyTotal=companyEntries.reduce((s,x)=>s+x.annualizedUsd,0);
  const chainRows=rows.map(r=>annualizedOnchain(r)).filter(x=>x.complete&&x.annualizedTao!==null);
- const chainTotalTao=chainRows.reduce((s,x)=>s+x.annualizedTao,0);
- const chainTotalUsd=taoUsd==null?null:chainTotalTao*taoUsd;
+ const chainTotalTao=chainRows.length?chainRows.reduce((s,x)=>s+x.annualizedTao,0):null;
+ const chainTotalUsd=chainTotalTao===null||taoUsd==null?null:chainTotalTao*taoUsd;
  const companyTotalEl=$('tr-company-total'),companyCoverage=$('tr-company-coverage');
  if(companyTotalEl)companyTotalEl.textContent=fmtUsd(companyTotal);
  if(companyCoverage)companyCoverage.textContent=companyEntries.length+' subnets avec un chiffre publié · source TaoPill · données au '+SOURCE_DATE+' · non auditées.';
  const onchainTotalEl=$('tr-onchain-total'),onchainCoverage=$('tr-onchain-coverage');
- if(onchainTotalEl)onchainTotalEl.textContent=chainTotalUsd==null?fmtTao(chainTotalTao)+'/an':fmtUsd(chainTotalUsd);
+ if(onchainTotalEl)onchainTotalEl.textContent=chainTotalTao===null?'Données indisponibles':(chainTotalUsd==null?fmtTao(chainTotalTao)+'/an':fmtUsd(chainTotalUsd));
  if(onchainCoverage)onchainCoverage.textContent=chainRows.length+'/'+rows.length+' subnets couverts · rachats owner suivis + Gamma acheté en TAO · cours TAO '+(taoUsd==null?'indisponible':fmtUsd(taoUsd))+' · estimation annualisée à partir des 30 derniers jours.';
  const status=$('tz-revenue-status');
  if(status)status.textContent='Répertoire : '+rows.length+' subnets · hors chaîne : '+companyEntries.length+' chiffres publiés (dernière donnée importée : '+SOURCE_DATE+') · on-chain : '+chainRows.length+' subnets avec couverture complète. Les valeurs hors chaîne sont un instantané TaoPill ; les valeurs on-chain sont recalculées depuis les données Bittensor.ai et TaoSwap, avec cache local de 4 h. Les données manquantes ne sont jamais remplacées par zéro.';
  const updated=$('tz-revenue-updated');
  if(updated)updated.textContent='TAO/USD : '+(taoUsd==null?'indisponible':fmtUsd(taoUsd))+' · ' +new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
- window.tzRevenueDiagnostics={phase:'connected',rows:rows.length,companyReported:companyEntries.length,onchainComplete:chainRows.length,gammaEnabled:rows.filter(r=>r.gamma_enabled===true).length,gammaCached:Object.keys(gammaByNetuid).length,taoUsd,companyDataDate:SOURCE_DATE};
+ window.tzRevenueDiagnostics={phase:'rendered',loaded,loading,rows:rows.length,companyReported:companyEntries.length,onchainComplete:chainRows.length,onchainAnnualizedTao:chainTotalTao,onchainAnnualizedUsd:chainTotalUsd,gammaEnabled:rows.filter(r=>r.gamma_enabled===true).length,gammaCached:Object.keys(gammaByNetuid).length,taoUsd,companyDataDate:SOURCE_DATE};
 }
 async function load(force=false){
- if(loading)return;loading=true;
- const status=$('tz-revenue-status'),body=$('tz-revenue-rows');
- if(status)status.textContent='Chargement des chiffres d’affaires et des données on-chain…';
- if(body)body.innerHTML='<tr><td colspan="4">Lecture du répertoire des subnets…</td></tr>';
- try{
-  if(force){gammaByNetuid={};try{localStorage.removeItem(CACHE_KEY);}catch(e){}}
-  const [directory,price]=await Promise.all([
-   fetch('/api/data?path='+encodeURIComponent('bittensor-ai/subnets?include=buyback,meta'),{cache:'force-cache',signal:AbortSignal.timeout(20000)}),
-   fetch('/api/data?path='+encodeURIComponent('tao/price/latest'),{cache:'force-cache',signal:AbortSignal.timeout(12000)}).catch(()=>null)
-  ]);
-  if(!directory.ok)throw new Error('Répertoire des subnets HTTP '+directory.status);
-  const payload=await directory.json();
-  rows=(Array.isArray(payload.data)?payload.data:[]).filter(r=>Number(r.netuid)>0&&Number(r.netuid)<=131&&r.is_current_life!==false);
-  if(!rows.length)throw new Error('Le répertoire ne contient aucun subnet exploitable.');
-  taoUsd=null;
-  if(price?.ok){try{const p=await price.json();const n=Number(p.price_usd);if(Number.isFinite(n)&&n>0)taoUsd=n;}catch(e){}}
-  loading=false;loaded=true;render();
-  loading=true;
-  await loadGamma();
-  loading=false;render();
- }catch(e){
-  loading=false;
-  if(body)body.innerHTML='<tr><td colspan="4">Sources on-chain indisponibles : '+esc(e.message)+'. Les chiffres hors chaîne publiés restent distincts des données manquantes.</td></tr>';
-  if(status)status.textContent='Impossible de charger le répertoire ou les sources on-chain : '+e.message;
-  window.tzRevenueDiagnostics={phase:'error',error:e.message};
+ if(loadPromise)return loadPromise;
+ loading=true;
+ const refreshButton=$('tz-revenue-refresh'),updated=$('tz-revenue-updated');
+ if(refreshButton){refreshButton.disabled=true;refreshButton.setAttribute('aria-busy','true');refreshButton.textContent='↻ Mise à jour…';}
+ if(updated)updated.textContent='Connexion aux sources…';
+ window.tzRevenueDiagnostics={phase:'loading',loaded,loading:true,rows:rows.length};
+ const task=(async()=>{
+  const status=$('tz-revenue-status'),body=$('tz-revenue-rows');
+  if(status)status.textContent='Chargement des chiffres commerciaux et des données on-chain…';
+  if(body)body.innerHTML='<tr><td colspan="4">Lecture du répertoire des subnets…</td></tr>';
+  try{
+   if(force){gammaByNetuid={};try{localStorage.removeItem(CACHE_KEY);}catch(e){}}
+   const cacheMode=force?'no-store':'no-cache';
+   const [directory,price]=await Promise.all([
+    fetch('/api/data?path='+encodeURIComponent('bittensor-ai/subnets?include=buyback,meta'),{cache:cacheMode,signal:AbortSignal.timeout(20000)}),
+    fetch('/api/data?path='+encodeURIComponent('tao/price/latest'),{cache:cacheMode,signal:AbortSignal.timeout(12000)}).catch(()=>null)
+   ]);
+   if(!directory.ok)throw new Error('Répertoire des subnets HTTP '+directory.status);
+   const payload=await directory.json();
+   if(!payload||!Array.isArray(payload.data))throw new Error('Format du répertoire des subnets invalide.');
+   const seen=new Set();
+   rows=payload.data.filter(r=>{
+    const id=Number(r?.netuid);
+    if(!Number.isInteger(id)||id<=0||id>131||r.is_current_life===false||seen.has(id))return false;
+    seen.add(id);return true;
+   });
+   if(!rows.length)throw new Error('Le répertoire ne contient aucun subnet exploitable.');
+   taoUsd=null;
+   if(price?.ok){try{const p=await price.json();const n=Number(p.price_usd);if(Number.isFinite(n)&&n>0)taoUsd=n;}catch(e){}}
+   loaded=true;render();
+   await loadGamma(force);
+   render();
+   const diag=window.tzRevenueDiagnostics||{};
+   window.tzRevenueDiagnostics={...diag,phase:diag.onchainComplete===rows.length?'ready':'partial',loaded:true,loading:false,rows:rows.length,gammaCached:Object.keys(gammaByNetuid).length};
+  }catch(e){
+   if(rows.length)render();
+   if(body)body.innerHTML='<tr><td colspan="4">Sources on-chain indisponibles : '+esc(e.message)+'. Les chiffres commerciaux publiés restent distincts des données manquantes.</td></tr>';
+   if(status)status.textContent='Impossible de charger le répertoire ou les sources on-chain : '+e.message;
+   window.tzRevenueDiagnostics={phase:'error',loaded,loading:false,rows:rows.length,error:e.message};
+  }
+ })();
+ loadPromise=task;
+ try{await task;}finally{
+  loading=false;loadPromise=null;
+  if(refreshButton){refreshButton.disabled=false;refreshButton.removeAttribute('aria-busy');refreshButton.textContent='↻ Actualiser';}
+  const diag=window.tzRevenueDiagnostics||{};
+  window.tzRevenueDiagnostics={...diag,loading:false};
  }
 }
 shell();
-window.tzLoadRevenue=()=>{if(!loaded&&!loading)load();else render();};
+window.tzLoadRevenue=()=>{if(loadPromise)return loadPromise;if(!loaded)return load();render();return Promise.resolve();};
 window.tzRevenueDiagnostics={phase:'waiting',loaded:false};
 })();

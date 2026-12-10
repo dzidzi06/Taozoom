@@ -1218,3 +1218,13 @@ body[data-theme="light"] #tz-revenue .tz-revenue-kpi--chain footer{color:#167653
 body[data-theme="light"] #tz-revenue .tz-revenue-table th.tz-col-external{background:#dceeff!important;color:#205d91!important}
 body[data-theme="light"] #tz-revenue .tz-revenue-table th.tz-col-chain{background:#d9f5e9!important;color:#176447!important}
 @media(max-width:600px){#tz-revenue .tz-revenue-kpi{padding:14px 12px}#tz-revenue .tz-revenue-kpi strong{font-size:21px}#tz-revenue .tz-revenue-kpi h3{font-size:13px}}
+
+/* Revenue reliability: preserve the two-column identity in both themes and on phones */
+body[data-theme="light"] #tz-revenue .tz-revenue-table td:nth-child(2){background:#edf6ff!important}
+body[data-theme="light"] #tz-revenue .tz-revenue-table td:nth-child(3){background:#e9fbf3!important}
+body[data-theme="light"] #tz-revenue .tz-revenue-kpi strong{color:#172437!important}
+@media(max-width:600px){
+ #tz-revenue .tz-revenue-kpis{grid-template-columns:1fr!important}
+ #tz-revenue .tz-revenue-kpi strong{overflow-wrap:anywhere}
+ #tz-revenue .tz-revenue-panel-head{flex-wrap:wrap}
+}

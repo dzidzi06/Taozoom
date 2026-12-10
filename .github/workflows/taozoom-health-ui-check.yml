@@ -40,6 +40,8 @@ jobs:
           node --check src/sw.js
       - name: Validate recovery checkpoint exporter
         run: node --check scripts/backup-checkpoint.mjs
+      - name: Test Revenue tab loading, calculations and partial-data handling
+        run: node scripts/test-revenue-ui.mjs
       - name: Set up Deno for collector type-check
         uses: denoland/setup-deno@v2
         with:
