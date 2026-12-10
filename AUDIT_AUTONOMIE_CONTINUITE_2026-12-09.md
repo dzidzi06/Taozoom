@@ -135,3 +135,15 @@ Conclusion : malgré les deux réponses HTTP 502 ponctuelles observées sur le c
 - Déploiement Supabase `taozoom-chain-decoder` version 11, SHA `24df17d50f17e28eba97ec7f523e69639fd951d9b057fa028187747482e7fb3e`.
 - Code associé sauvegardé sur `health-candidate`, commit `f639ba636122a0db0e80264fcf805aac8f8d191a`.
 - À recontrôler : le curseur d'activité était au bloc 9 691 226 à 10:42 UTC tandis que les événements bruts montaient au bloc 9 691 256 ; le décodeur doit rattraper ce retard après ses prochaines exécutions. La consommation Egress est cumulative sur le cycle et ne diminue pas rétroactivement après le nettoyage ; mesurer son rythme futur dans le tableau Usage.
+
+
+## Contrôle complémentaire des quotas — 10 décembre 2026, 12:20 CET
+
+- PostgreSQL database size mesurée : 183 MB (192,100,019 bytes).
+- Tables principales : `taozoom_health_history` 95 MB ; `taozoom_chain_snapshots` 39 MB ; `cron.job_run_details` 10 MB après rétention.
+- `chain_activity` : 30,030 lignes, 11.1 MB de payload, zéro ligne avec le champ brut `events`; les nouveaux blocs continuent d'arriver jusqu'au bloc 9,691,436.
+- `chain_events` : 20 blocs en attente au dernier relevé, blocs 9,691,417 à 9,691,436. Le job decoder (job 14) est actif toutes les 2 minutes et ses dernières exécutions SQL sont réussies.
+- Rétention Cron : 5,179 lignes antérieures à 7 jours supprimées ; table ramenée de 23 MB à 10 MB. Job pg_cron 17 actif chaque jour à 03:27 UTC.
+- Rétention santé : job 16 actif chaque jour à 03:17 UTC ; 116,005 entrées environ sur 7 jours.
+- Analyse des logs REST sur 24h : 3,358 GET de snapshots par les fonctions Edge, 282 GET de snapshots depuis navigateurs, 577 écritures de santé. Les journaux n'exposent pas de taille fiable des corps de réponse (content-length absent ou nul) ; ils ne permettent donc pas d'attribuer précisément les 6 GB d'Egress au niveau des octets.
+- Les métriques Egress du tableau de bord Supabase restent la source de vérité pour mesurer le débit. Ne pas réduire davantage la rétention santé sans audit des consommateurs UI et des besoins d'historique.
