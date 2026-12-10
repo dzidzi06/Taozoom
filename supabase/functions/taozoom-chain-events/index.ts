@@ -121,6 +121,28 @@ async function readCursor(url: string, serviceKey: string) {
   chainEventsCursorCache = { value, expiresAt: Date.now() + 180_000 };
   return value;
 }
+async function readKnownMetadataVersions(url: string, serviceKey: string): Promise<Set<number>> {
+  // Confirm metadata is still persisted; never trust a warm isolate cache after retention.
+  const query = new URLSearchParams({
+    select: "spec_version:payload->spec_version",
+    dataset: "eq.chain_events",
+    "payload->>metadata_hex": "not.is.null",
+    order: "block_number.desc",
+    limit: "1",
+  });
+  const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + query, {
+    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw new Error("Metadata version lookup HTTP " + response.status);
+  const rows = await response.json();
+  const versions = new Set<number>();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const version = Number(row?.spec_version);
+    if (Number.isInteger(version)) versions.add(version);
+  }
+  return versions;
+}
 async function saveBlock(url: string, serviceKey: string, row: any) {
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?on_conflict=dataset,netuid,block_hash", {
     method: "POST",
@@ -177,12 +199,10 @@ Deno.serve(async (req: Request) => {
     const cursor = chainState.blockNumber;
     // The latest stored block records whether its runtime already has verified metadata.
     // A runtime upgrade triggers the existing multi-provider metadata quorum below.
-    const knownMetadataVersions = new Set<number>();
-    if (chainState.metadataKnown && Number.isInteger(chainState.specVersion)) {
-      knownMetadataVersions.add(chainState.specVersion as number);
-    }
+    const knownMetadataVersions = await readKnownMetadataVersions(supabaseUrl, serviceKey);
     let latestProcessedSpecVersion = chainState.specVersion;
-    let latestProcessedMetadataKnown = chainState.metadataKnown;
+    let latestProcessedMetadataKnown = Number.isInteger(chainState.specVersion) &&
+      knownMetadataVersions.has(chainState.specVersion as number);
     const start = cursor === null ? Math.max(1, targetHead - MAX_BLOCKS_PER_RUN + 1) : cursor + 1;
     const end = Math.min(targetHead, start + MAX_BLOCKS_PER_RUN - 1);
     if (start > end) {
