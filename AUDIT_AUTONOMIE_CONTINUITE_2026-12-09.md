@@ -207,3 +207,23 @@ Complément de validation après le premier essai :
 - Appel contrôlé de `taozoom-health` v18 : HTTP 200, 1 223 indicateurs renvoyés.
 - Le journal PostgREST confirme une seule requête `taozoom_collector_state` avec les deux clés `subnet_cursor` et `market_snapshot_collector`, au lieu de deux lectures séparées.
 - La vue de dernière chaîne et son nouvel index ont été mesurés à 271 ms contre 3 532 ms avant indexation.
+
+### Réduction de la réponse PostgREST « emission_weights » — 10/12
+
+Un contrôle des journaux de production a isolé un GET mobile en erreur HTTP 500 sur `taozoom_chain_snapshots`, dataset `emission_weights`, avec `limit=500`. PostgREST l'a annulé après environ 7,4 s (SQLSTATE 57014). Le plan SQL seul était rapide ; le volume de données renvoyé est donc un point à réduire.
+
+- Vérification de couverture : les 200 lignes les plus récentes couvrent déjà les 136 netuids présents dans ce dataset ; 500 lignes n'apportaient pas de subnet supplémentaire.
+- Taille JSON calculée sur les données actuelles : 108 kB pour 200 lignes contre 271 kB pour 500 lignes, soit environ 60 % de données en moins pour cette lecture, sans perte de couverture des 136 subnets au moment du contrôle.
+- Frontend ajusté dans `src/assets/js/01-app.js` : limite réduite de 500 à 200.
+- Version du script actualisée dans `src/index.html` pour invalider le cache.
+- Modifications limitées à ces deux fichiers sur `health-candidate`. Le site de production n'est pas encore modifié.
+- Cette réduction est mesurée sur le JSON stocké, pas sur les octets réellement facturés par Supabase ; la baisse réelle d'Egress reste à confirmer dans Usage.
+
+Validation des traitements après optimisation blockchain :
+- Le décodeur v14 a répondu HTTP 200 lors des cycles planifiés de 12:20 et 12:25 UTC.
+- Le dernier bloc brut et le dernier bloc décodé sont tous deux au bloc 9 691 766 ; les curseurs sont alignés.
+- 36 lignes de métadonnées sont conservées dans les snapshots `chain_events`, aucune ligne brute `events` n'est stockée dans `chain_activity`.
+- Les collectes visibles dans les deux dernières heures sont en statut success, sans erreurs déclarées sur les 20 dernières exécutions.
+- Les contrôles Supabase de sécurité, performance et santé renvoient zéro anomalie de sévérité warning ou supérieure à cet instant.
+
+Limite : les anciens HTTP 502 du décodeur correspondent aux versions 11 à 13 avant la version 14 ; les appels récents v14 sont HTTP 200. Un HTTP 500 isolé sur le GET `emission_weights` a été traité par la réduction de limite ; le succès du prochain chargement navigateur reste à confirmer.
