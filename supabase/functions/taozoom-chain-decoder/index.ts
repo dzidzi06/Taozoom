@@ -191,7 +191,7 @@ Deno.serve(async (req: Request) => {
 
       try {
         const rawEvents = registry.createType("Vec<FrameSystemEventRecord>", payload.events_hex);
-        // Store only compact aggregates. Full event arguments and extrinsics are not read by
+        // Store only compact aggregates. Full event arguments and extrinsics are intentionally not persisted or read by
         // TaoZoom's UI; owner history uses the block coverage and timestamp retained below.
         const counts: Record<string, number> = {};
         let relevantEventCount = 0;
