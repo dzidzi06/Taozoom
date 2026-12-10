@@ -186,3 +186,13 @@ Un contrôle SQL a montré qu'aucune ligne récente de `chain_events` ne contena
 - Déploiements Supabase : chain-events v19 ; chain-decoder v12.
 - Commits GitHub : `d10dc39c62ef59690674a68f89dd0112978191d7` et `d2a19460bca2dd34f70cbcfb94fa306d85da0a07`.
 - CI chain activity : succès. La prochaine exécution planifiée doit confirmer qu'une ligne metadata est recréée pour la version runtime active ; ce point reste à vérifier dans les journaux après le prochain cycle.
+
+### Récupération et optimisation du décodeur — validation du 10/12
+
+Le décodeur a effectivement échoué parce que la métadonnée runtime v499 avait disparu de l'historique brut. Après correction de la rétention, le collecteur a recréé une ligne de métadonnées v499 au bloc 9 691 692 (826 166 caractères). Cette ligne est maintenant protégée des deux nettoyages.
+- `taozoom-chain-events` v20 : vérification de la présence persistée de la métadonnée en base à chaque cycle ; ne se fie plus à un cache mémoire susceptible d'être obsolète.
+- `taozoom-chain-decoder` v14 : lit les blocs en attente d'abord, évite toute lecture de métadonnées lorsqu'il n'y a rien à décoder, ne demande que les versions réellement nécessaires et réutilise la métadonnée intégrée aux blocs en attente.
+- Test manuel contrôlé : HTTP 200, 35 blocs décodés (9 691 687 à 9 691 721), 686 événements pertinents, aucune erreur, durée 3,144 s.
+- Le curseur décodé rejoint le dernier bloc brut : 9 691 721. Une seule ligne de métadonnées runtime est conservée.
+- Fréquence du décodeur réduite de 2 à 5 minutes ; 40 blocs par exécution restent supérieurs au flux entrant observé (~25 blocs par 5 minutes). Cela réduit la fréquence des lectures lourdes tout en gardant un délai de mise à jour court.
+- Migration de planification : `20261210121500_reduce_chain_decoder_poll_frequency.sql`. Fonction déployée en v14 ; validation GitHub chain activity réussie pour le code précédent, nouveau test de type à confirmer après le dernier commit.
