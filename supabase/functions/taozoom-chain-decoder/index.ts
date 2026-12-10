@@ -191,63 +191,22 @@ Deno.serve(async (req: Request) => {
 
       try {
         const rawEvents = registry.createType("Vec<FrameSystemEventRecord>", payload.events_hex);
-        const extrinsics = (payload.extrinsics_hex || []).map((hex: string) => {
-          try {
-            const ext: any = registry!.createType("Extrinsic", hex);
-            return {
-              signer: ext.isSigned ? ext.signer.toString() : null,
-              call: String(ext.method.section) + "." + String(ext.method.method),
-              call_args: ext.method.args.map((item: any) => item.toJSON()),
-            };
-          } catch {
-            return null;
-          }
-        });
-        const events: any[] = [];
+        // Store only compact aggregates. Full event arguments and extrinsics are not read by
+        // TaoZoom's UI; owner history uses the block coverage and timestamp retained below.
         const counts: Record<string, number> = {};
+        let relevantEventCount = 0;
         for (let index = 0; index < rawEvents.length; index++) {
           const record: any = rawEvents[index];
           const event = record.event;
           const section = String(event.section);
           const method = String(event.method);
           if (!isRelevant(section, method)) continue;
-          const argsList = event.data.map((item: any) => item.toJSON());
-          const typeDef = event.typeDef || [];
-          const metaFields = event.meta?.fields || [];
-          const args: Record<string, any> = {};
-          argsList.forEach((value: any, i: number) => {
-            const metaName = metaFields[i]?.name?.toString?.() || "";
-            const fieldName = metaName || "arg" + i;
-            args[fieldName] = value;
-          });
-          const extIndex = phaseExtrinsicIndex(record.phase);
-          const ext = extIndex !== null ? extrinsics[extIndex] : null;
-          if (section === "subtensorModule" && ["StakeAdded", "StakeRemoved"].includes(method)) {
-            args.coldkey = argsList[0] ?? null;
-            args.hotkey = argsList[1] ?? null;
-          }
           const kind = category(section, method);
           counts[kind] = (counts[kind] || 0) + 1;
-          events.push({
-            event_id: String(row.block_number) + "-" + index,
-            event_index: index,
-            extrinsic_index: extIndex,
-            phase: record.phase.toString(),
-            section,
-            method,
-            category: kind,
-            netuid: netuidFromArgs(args, typeDef, argsList),
-            tao_amount_rao: typedAmount(argsList, typeDef, /TaoBalance/),
-            alpha_amount_rao: typedAmount(argsList, typeDef, /AlphaBalance/),
-            args,
-            args_list: argsList,
-            signer: ext?.signer ?? null,
-            call: ext?.call ?? null,
-            call_args: ext?.call_args ?? null,
-          });
+          relevantEventCount++;
         }
 
-        totalRelevantEvents += events.length;
+        totalRelevantEvents += relevantEventCount;
         await saveActivity(url, key, {
           dataset: "chain_activity",
           netuid: -1,
@@ -262,9 +221,8 @@ Deno.serve(async (req: Request) => {
             spec_version: version,
             timestamp_ms: timestampMs(payload.timestamp_hex),
             total_event_count: rawEvents.length,
-            relevant_event_count: events.length,
+            relevant_event_count: relevantEventCount,
             counts,
-            events,
           },
         });
         decodedBlocks.push(Number(row.block_number));
