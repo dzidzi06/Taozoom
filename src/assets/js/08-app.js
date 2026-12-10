@@ -55,7 +55,32 @@ async function load(){
  $('tz-status').textContent='Données chargées · '+rows.length+' validateurs · '+trades.length+' dernières transactions · '+(volr.status==='fulfilled'?'volumes 24 h agrégés':'volumes 24 h indisponibles')+staleNote+'.';
 }
 let selectionRequest=0;
-function normalizeHotkey(value){return String(value||'').trim().toLowerCase().replace(/^0x/,'')}
+// Le classement Tao.com expose les hotkeys en SS58 (prefixe Bittensor 42),
+// tandis que le snapshot Root Basket conserve la cle publique brute en hex.
+const SS58_ALPHABET='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function ss58HotkeyToHex(value){
+ const address=String(value||'').trim();
+ if(!address||address.length<40||address.length>60)return null;
+ let number=0n;
+ for(const char of address){
+  const digit=SS58_ALPHABET.indexOf(char);
+  if(digit<0)return null;
+  number=number*58n+BigInt(digit);
+ }
+ const bytes=[];
+ while(number>0n){bytes.unshift(Number(number&255n));number>>=8n;}
+ for(let i=0;i<address.length&&address[i]==='1';i++)bytes.unshift(0);
+ // Bittensor utilise le prefixe SS58 42 : 1 octet de prefixe,
+ // 32 octets de cle publique et 2 octets de checksum.
+ if(bytes.length!==35||bytes[0]!==42)return null;
+ return bytes.slice(1,33).map(byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+function normalizeHotkey(value){
+ const raw=String(value||'').trim().toLowerCase();
+ if(/^0x[0-9a-f]{64}$/.test(raw))return raw.slice(2);
+ if(/^[0-9a-f]{64}$/.test(raw))return raw;
+ return ss58HotkeyToHex(raw)||raw;
+}
 async function select(hk){
  selected=hk;render();const request=++selectionRequest;
  const validator=rows.find(x=>normalizeHotkey(x.hotkey)===normalizeHotkey(hk));
