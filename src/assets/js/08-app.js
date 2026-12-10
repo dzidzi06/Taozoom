@@ -54,7 +54,35 @@ async function load(){
  $('tz-trades').innerHTML=trades.slice(0,50).map(x=>'<tr><td>'+esc(x.timestamp||x.time?new Date(x.timestamp||x.time).toLocaleString('fr-FR'):'—')+'</td><td>'+esc(x.action||x.side||'—')+'</td><td>'+fmt(x.value_tao??(x.tao_rao?Number(x.tao_rao)/1e9:NaN),4)+' τ</td><td>'+esc(short(x.wallet||x.coldkey||x.signer))+'</td><td>'+esc(short(x.validator||x.hotkey))+'</td><td>'+fmt(x.block_number||x.height,0)+'</td></tr>').join('')||'<tr><td colspan="6">Aucun mouvement</td></tr>';
  $('tz-status').textContent='Données chargées · '+rows.length+' validateurs · '+trades.length+' dernières transactions · '+(volr.status==='fulfilled'?'volumes 24 h agrégés':'volumes 24 h indisponibles')+staleNote+'.';
 }
-function select(hk){selected=hk;render();let v=rows.find(x=>x.hotkey===hk);$('tz-detail-title').textContent='Basket · '+(v?.name||short(hk));const book=window.tzRootFundsBySubnet||{},ids=Object.keys(book),found=[];let verified=0;for(const [id,item] of Object.entries(book)){if(!Array.isArray(item.funds))continue;verified++;const fund=item.funds.find(x=>x.hotkey===hk);if(fund){const n=Number(fund.realizable_tao_rao);found.push({n:Number(id),name:'SN'+id,tao:Number.isFinite(n)?n/1e9:null,anchor:fund.anchor_height||null})}}found.sort((a,b)=>(b.tao??-1)-(a.tao??-1));const data={found,failed:0,requested:131,seen:verified,complete:verified>=131};cache.set(hk,data);draw(data);if(!data.complete)$('tz-detail-note').textContent+=' · positions en cours de chargement, ce résultat sera actualisé automatiquement.'}
+let selectionRequest=0;
+function normalizeHotkey(value){return String(value||'').trim().toLowerCase().replace(/^0x/,'')}
+async function select(hk){
+ selected=hk;render();const request=++selectionRequest;
+ const validator=rows.find(x=>normalizeHotkey(x.hotkey)===normalizeHotkey(hk));
+ $('tz-detail-title').textContent='Basket · '+(validator?.name||short(hk));
+ $('tz-detail-note').textContent='Lecture directe des positions de ce validateur dans le snapshot Root Basket on-chain…';
+ $('tz-positions').innerHTML='<span class="tz-muted">Chargement des subnets détenus…</span>';
+ try{
+  if(typeof readChainSnapshotData!=='function')throw Error('Lecteur du snapshot blockchain indisponible');
+  const chain=await readChainSnapshotData(),payload=chain?.rootBasket?.payload;
+  if(request!==selectionRequest)return;
+  if(!payload||!Array.isArray(payload.validators))throw Error('Snapshot Root Basket vérifié indisponible');
+  const match=payload.validators.find(v=>normalizeHotkey(v.hotkey)===normalizeHotkey(hk));
+  if(!match)throw Error('Ce hotkey du classement ne figure pas dans le snapshot Root Basket actuel. Vérification des identifiants nécessaire.');
+  const found=(Array.isArray(match.holdings)?match.holdings:[]).map(h=>{
+   const netuid=Number(h.netuid),rao=Number(h.realizable_tao_rao);
+   return {n:netuid,tao:Number.isFinite(rao)?rao/1e9:null,alpha:Number(h.alpha),spot:Number(h.spot_tao),anchor:payload.block_number};
+  }).filter(x=>Number.isInteger(x.n)&&x.n>0).sort((a,b)=>(b.tao??-1)-(a.tao??-1));
+  const data={found,failed:0,requested:found.length,seen:found.length,complete:true};
+  cache.set(hk,data);draw(data);
+  $('tz-detail-note').textContent=found.length+' subnets détenus · exposition réalisable estimée '+fmt(found.reduce((s,x)=>s+(x.tao||0),0),6)+' τ · validateur confirmé au bloc '+fmt(chain.rootBasket.block_number,0)+' ('+chain.rootBasket.provider_count+' nœuds).';
+  if(!found.length)$('tz-positions').innerHTML='<span class="tz-muted">Aucune position Alpha détenue par ce validateur dans le snapshot actuel.</span>';
+ }catch(e){
+  if(request!==selectionRequest)return;
+  $('tz-detail-note').textContent='Composition indisponible : '+e.message;
+  $('tz-positions').innerHTML='<span class="tz-muted">Aucune composition affichée plutôt que des positions non vérifiées.</span>';
+ }
+}
 window.addEventListener('tz-root-funds-updated',()=>{if(selected)select(selected)});
 function draw(d){let total=d.found.reduce((s,x)=>s+(x.tao||0),0),a=d.found.filter(x=>x.tao!=null).slice(0,20),max=Math.max(1,...a.map(x=>x.tao));$('tz-detail-note').textContent=a.length+' positions identifiées · exposition réalisable estimée '+fmt(total,1)+' τ · '+d.seen+'/'+d.requested+' subnets vérifiés'+(d.complete?' · couverture complète':' · couverture partielle')+'.';$('tz-positions').innerHTML=a.map(x=>'<div class="tz-bar"><span>SN'+x.n+'</span><div class="tz-track"><div class="tz-fill" style="width:'+Math.max(1,x.tao/max*100)+'%"></div></div><b>'+fmt(x.tao,1)+' τ</b></div>').join('')||'<span class="tz-muted">Aucune position exploitable.</span>'}
 document.querySelectorAll('[data-lim]').forEach(b=>b.onclick=()=>{lim=+b.dataset.lim;document.querySelectorAll('[data-lim]').forEach(x=>x.classList.toggle('active',x===b));render()});$('tz-search').oninput=render;
