@@ -90,8 +90,10 @@ async function fetchGammaSubnet(netuid,force=false){
    if(eventsSeen.has(id))continue;
    eventsSeen.add(id);
    if(ts>=from&&ts<=now&&ev.kind==='mint'){
+    if(ev.tao_rao==null||ev.tao_rao===''){malformedEvents=true;continue;}
     const amount=Number(ev.tao_rao);
-    if(Number.isFinite(amount)&&amount>0){paidTao+=amount/1e9;eventCount++;}
+    if(!Number.isFinite(amount)||amount<0){malformedEvents=true;continue;}
+    if(amount>0){paidTao+=amount/1e9;eventCount++;}
    }
   }
   hasNext=payload.pagination.has_next;

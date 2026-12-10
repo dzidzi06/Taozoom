@@ -16,6 +16,7 @@ const now=Date.now(),directory=[
  {netuid:51,is_current_life:true,gamma_enabled:true,owner_buyback_30d_tao_rao:'1000000000',meta:{name:'Lium'}},
  {netuid:4,is_current_life:true,gamma_enabled:false,owner_buyback_30d_tao_rao:'3000000000',meta:{name:'Targon'}},
  {netuid:5,is_current_life:true,gamma_enabled:true,owner_buyback_30d_tao_rao:'500000000',meta:{name:'Partial'}},
+ {netuid:6,is_current_life:true,gamma_enabled:true,owner_buyback_30d_tao_rao:'1000000000',meta:{name:'Malformed'}},
  {netuid:51,is_current_life:true,gamma_enabled:true,owner_buyback_30d_tao_rao:'1000000000',meta:{name:'Duplicate'}}
 ];
 const calls=[];
@@ -27,6 +28,7 @@ async function fetchMock(url,options={}){
  if(path.startsWith('taoswap/v1/gamma/')){
   const netuid=Number(new URLSearchParams(path.split('?')[1]||'').get('netuid'));
   if(netuid===5)throw new Error('test network outage');
+  if(netuid===6)return {ok:true,status:200,json:async()=>({results:[{block:102,event_idx:3,timestamp:new Date(now-86400000).toISOString(),kind:'mint',tao_rao:null}],pagination:{has_next:false}})};
   return {ok:true,status:200,json:async()=>({results:[
    {block:100,event_idx:1,timestamp:new Date(now-86400000).toISOString(),kind:'mint',tao_rao:'2000000000'},
    {block:101,event_idx:2,timestamp:new Date(now-86400000).toISOString(),kind:'emission_mint',tao_rao:null}
@@ -41,17 +43,17 @@ assert.match(root.innerHTML,/Ventes aux clients/);
 assert.match(root.innerHTML,/Flux de valeur observés/);
 await window.tzLoadRevenue();
 assert.equal(window.tzRevenueDiagnostics.phase,'partial');
-assert.equal(window.tzRevenueDiagnostics.rows,3,'duplicate netuid must be removed');
+assert.equal(window.tzRevenueDiagnostics.rows,4,'duplicate netuid must be removed');
 assert.equal(window.tzRevenueDiagnostics.onchainComplete,2,'only fully covered subnets are aggregated');
 assert.equal(window.tzRevenueDiagnostics.taoUsd,100);
 assert.equal(window.tzRevenueDiagnostics.onchainAnnualizedTao,73);
 assert.ok(getElementById('tr-company-total').textContent.includes('54,74'));
 const table=getElementById('tz-revenue-rows').innerHTML;
-assert.match(table,/Lium/);assert.match(table,/Targon/);assert.match(table,/Données partielles/);assert.doesNotMatch(table,/Duplicate/);
+assert.match(table,/Lium/);assert.match(table,/Targon/);assert.match(table,/Données partielles/);assert.doesNotMatch(table,/Duplicate/);assert.match(table,/Malformed/);
 assert.ok(calls.some(c=>c.path.startsWith('taoswap/v1/gamma/')&&c.cache==='no-cache'));
 const refresh=getElementById('tz-revenue-refresh');
 await refresh.listeners.click[0]();
 assert.ok(calls.some(c=>c.path.startsWith('taoswap/v1/gamma/')&&c.cache==='no-store'),'manual refresh must bypass browser cache');
 assert.equal(refresh.disabled,false,'refresh button must be re-enabled');
 assert.equal(window.tzRevenueDiagnostics.phase,'partial');
-console.log('Revenue UI tests passed: loading, deduplication, annualization, Gamma mint filtering, partial errors and forced refresh.');
+console.log('Revenue UI tests passed: loading, deduplication, annualization, Gamma mint filtering, malformed mint rejection, partial errors and forced refresh.');
