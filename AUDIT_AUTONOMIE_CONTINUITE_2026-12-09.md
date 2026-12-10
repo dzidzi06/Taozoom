@@ -85,3 +85,21 @@ Limites : ce checkpoint n'est pas un dump intégral de Supabase. Il ne contient 
 - Exécuter un checkpoint manuel depuis GitHub Actions et vérifier l'archive produite avant de considérer la sauvegarde étendue validée.
 - Tester la panne simulée d'un fournisseur pour les six routes DB-first et vérifier le retour du snapshot périmé.
 - Étendre progressivement la lecture DB-first aux routes critiques restantes, sans changer leurs formats JSON avant tests.
+
+
+## Mise à jour de vérification — 10 décembre 2026, 09:08 UTC
+
+Contrôles en lecture seule effectués sur le projet Supabase actif :
+
+- Projet Supabase : état `ACTIVE_HEALTHY`.
+- Les huit tâches planifiées TaoZoom sont actives.
+- Sur les dernières 24 heures, les huit tâches présentent uniquement des exécutions `succeeded` dans `cron.job_run_details` : 2 158 exécutions réussies au total, aucune exécution échouée retournée par cette requête.
+- Dernières exécutions observées : santé 09:08 UTC ; décodeur 09:07 ; événements chaîne 09:06 ; watchdog 09:06 ; indexeur 09:01 ; warmup 09:03 ; snapshots marché 08:57 ; santé de surface 08:54.
+- Les snapshots marché sont bien alimentés : prix TAO et métriques Taoswap capturés à 08:57 UTC ; métriques, pools et émissions subnet capturés à 08:11 UTC sur le créneau 08:00, avec 137 lignes par payload.
+- Les trois familles de contrôles Supabase (sécurité, performance, santé) ont répondu `complete` sans issue remontée au seuil warning.
+
+Point de vigilance : deux événements de niveau `error` sont présents dans les logs de la fonction `taozoom-chain-events` sur la période, alors que les exécutions cron correspondantes sont déclarées réussies. Les journaux disponibles ne donnent pas le message d'erreur associé ; il faut corréler ces événements aux identifiants d'exécution avant de conclure qu'ils sont bénins. Des avertissements périodiques existent aussi sur `taozoom-chain-decoder`.
+
+Le dernier correctif de chronologie owner est disponible sur `health-candidate` au commit `122e04f`, avec aperçu Vercel `READY`. Il n'est pas encore dans la production `main`.
+
+Le checkpoint quotidien reste non validé tant que le secret privé GitHub `SUPABASE_SERVICE_ROLE_KEY` n'a pas été ajouté par le propriétaire du dépôt et que l'archive n'a pas été produite puis vérifiée. Ne jamais placer cette clé dans le code ou dans une conversation.
