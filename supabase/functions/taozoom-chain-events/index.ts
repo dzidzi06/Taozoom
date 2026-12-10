@@ -339,7 +339,7 @@ Deno.serve(async (req: Request) => {
 
     const cutoff = new Date(Date.now() - RETENTION_HOURS * 3600_000).toISOString();
     const cleanup = await fetch(
-      supabaseUrl + "/rest/v1/taozoom_chain_snapshots?dataset=eq.chain_events&captured_at=lt." + encodeURIComponent(cutoff),
+      supabaseUrl + "/rest/v1/taozoom_chain_snapshots?dataset=eq.chain_events&captured_at=lt." + encodeURIComponent(cutoff) + "&payload->>metadata_hex=is.null",
       { method: "DELETE", headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, Prefer: "return=minimal" }, signal: AbortSignal.timeout(8000) },
     );
     if (!cleanup.ok) failures.push("Retention cleanup HTTP " + cleanup.status);
