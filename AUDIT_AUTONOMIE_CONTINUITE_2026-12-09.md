@@ -122,3 +122,16 @@ Contrôle complémentaire des snapshots chaîne dans Supabase :
 - `root_basket_history` : dernière capture 07:46:02 UTC.
 
 Conclusion : malgré les deux réponses HTTP 502 ponctuelles observées sur le collecteur d'événements à 00:12 et 03:30 UTC, l'indexation a repris et les événements sont à moins de quelques blocs du dernier bloc chaîne capturé par les autres datasets à 09:16 UTC. Aucun rattrapage massif n'est actuellement nécessaire. Les deux erreurs restent à diagnostiquer ; le dernier état des données est toutefois frais.
+
+
+## Optimisations quotas Supabase — 10 décembre 2026
+
+- Nettoyage de `taozoom_health_history` : conservation glissante de 7 jours ; suppression des entrées antérieures. Le nettoyage quotidien est planifié à 03:17 UTC via pg_cron (job 16).
+- `VACUUM FULL ANALYZE` exécuté sur `taozoom_health_history` : taille de table ramenée de 158 MB à 95 MB.
+- `chain_activity` : suppression du champ `events` volumineux sur les anciennes lignes ; conservation des numéros de blocs, dates, compteurs, catégories, hashes et autres champs de résumé. Les nouvelles écritures sont compactes.
+- `chain_events` : les blocs déjà décodés jusqu'au curseur 9 691 226 ont été supprimés ; 16 blocs en attente ont été conservés à ce moment. Le décodeur v11 conserve désormais une fenêtre de sécurité de cinq blocs derrière le curseur et ne supprime pas les blocs en attente.
+- `VACUUM FULL ANALYZE` exécuté sur `taozoom_chain_snapshots`.
+- Taille réelle PostgreSQL mesurée après compactage : 194 MB (avant intervention : 882 MB sur le tableau de bord utilisateur). Les tables principales mesurées : snapshots 174 MB, historique santé 95 MB.
+- Déploiement Supabase `taozoom-chain-decoder` version 11, SHA `24df17d50f17e28eba97ec7f523e69639fd951d9b057fa028187747482e7fb3e`.
+- Code associé sauvegardé sur `health-candidate`, commit `f639ba636122a0db0e80264fcf805aac8f8d191a`.
+- À recontrôler : le curseur d'activité était au bloc 9 691 226 à 10:42 UTC tandis que les événements bruts montaient au bloc 9 691 256 ; le décodeur doit rattraper ce retard après ses prochaines exécutions. La consommation Egress est cumulative sur le cycle et ne diminue pas rétroactivement après le nettoyage ; mesurer son rythme futur dans le tableau Usage.
