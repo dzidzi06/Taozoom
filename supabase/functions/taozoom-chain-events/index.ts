@@ -279,7 +279,7 @@ Deno.serve(async (req: Request) => {
             return { provider: provider.name, ok: false, error: String(error).slice(0, 160) };
           }
         }));
-        const metadataCandidates = metadataReads.filter((r: any) => r.ok);
+        const metadataCandidates = metadataReads.filter((r: any) => r.ok) as { provider: string; value: string; key: string; ok: boolean }[];
         const metadataWinner = majority(metadataCandidates);
         if (metadataWinner && metadataWinner.providers.length >= 2) {
           metadataHex = metadataWinner.value;
