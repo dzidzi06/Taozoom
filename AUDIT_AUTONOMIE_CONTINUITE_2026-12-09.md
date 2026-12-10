@@ -109,3 +109,16 @@ Complément de corrélation des logs : les deux événements `error` de `taozoom
 
 
 Contrôle GitHub complémentaire du 10 décembre : le moniteur planifié sur `main` a une exécution `schedule` réussie à 06:32 UTC. La liste des artefacts du dépôt ne contient actuellement aucun checkpoint `taozoom-recovery` ; la sauvegarde automatique n'est donc pas encore démontrée en production.
+
+
+## Vérification de continuité chaîne — 10 décembre 2026, 09:16 UTC
+
+Contrôle complémentaire des snapshots chaîne dans Supabase :
+
+- `chain_events` : bloc le plus récent 9 690 821, capturé à 09:15:07 UTC ; 7 200 lignes conservées, cohérentes avec la rétention de 24 h ; confiance du dernier lot `2-of-5`.
+- `alpha_prices`, `block_emission`, `emission_weights`, `root_basket_flows`, `root_baskets`, `rpc_health` et `tao_usd_price` : dernier bloc observé 9 690 826 à 09:16:04 UTC.
+- `chain_activity` : bloc 9 690 806 à 09:13:02 UTC.
+- `dynamic_info` : bloc 9 690 751 à 09:01:02 UTC.
+- `root_basket_history` : dernière capture 07:46:02 UTC.
+
+Conclusion : malgré les deux réponses HTTP 502 ponctuelles observées sur le collecteur d'événements à 00:12 et 03:30 UTC, l'indexation a repris et les événements sont à moins de quelques blocs du dernier bloc chaîne capturé par les autres datasets à 09:16 UTC. Aucun rattrapage massif n'est actuellement nécessaire. Les deux erreurs restent à diagnostiquer ; le dernier état des données est toutefois frais.
