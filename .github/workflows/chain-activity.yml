@@ -26,9 +26,9 @@ jobs:
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Type-check raw Subtensor event collector
-        run: deno check --node-modules-dir=auto supabase/functions/taozoom-chain-events/index.ts
       - name: Type-check metadata-aware activity decoder
         run: deno check --node-modules-dir=auto supabase/functions/taozoom-chain-decoder/index.ts
+      - name: Type-check raw Subtensor event collector
+        run: deno check --node-modules-dir=auto supabase/functions/taozoom-chain-events/index.ts
       - name: Type-check on-chain owner activity endpoint
         run: deno check --node-modules-dir=auto supabase/functions/taozoom-owner-events/index.ts
