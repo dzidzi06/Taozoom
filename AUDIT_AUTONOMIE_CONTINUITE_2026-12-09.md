@@ -177,3 +177,12 @@ L'analyse `EXPLAIN ANALYZE` de la vue `taozoom_backup_chain_latest` a confirmé 
 - Gain mesuré sur ce test : environ 13 fois plus rapide. Cela réduit le risque de timeout, mais ne constitue pas encore une mesure directe d'Egress en Go.
 - Migration appliquée à Supabase et enregistrée dans `supabase/migrations/20261210120500_optimize_chain_latest_view_order.sql`.
 - Commit migration : `33b4ccb41c21a31060aa67dac7672942234ff30b`.
+
+### Conservation des métadonnées blockchain
+
+Un contrôle SQL a montré qu'aucune ligne récente de `chain_events` ne contenait de `metadata_hex`, alors que le décodeur en a besoin pour interpréter les blocs. Les deux nettoyages pouvaient supprimer la dernière copie des métadonnées d'une version runtime.
+- Le collecteur `taozoom-chain-events` conserve désormais les lignes portant `payload.metadata_hex` lors de la rétention 24 h.
+- Le décodeur `taozoom-chain-decoder` conserve ces mêmes lignes lors du nettoyage des blocs déjà décodés (la fenêtre de blocs non décodés reste inchangée).
+- Déploiements Supabase : chain-events v19 ; chain-decoder v12.
+- Commits GitHub : `d10dc39c62ef59690674a68f89dd0112978191d7` et `d2a19460bca2dd34f70cbcfb94fa306d85da0a07`.
+- CI chain activity : succès. La prochaine exécution planifiée doit confirmer qu'une ligne metadata est recréée pour la version runtime active ; ce point reste à vérifier dans les journaux après le prochain cycle.
