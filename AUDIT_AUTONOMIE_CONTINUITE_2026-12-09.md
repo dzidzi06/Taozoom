@@ -227,3 +227,13 @@ Validation des traitements après optimisation blockchain :
 - Les contrôles Supabase de sécurité, performance et santé renvoient zéro anomalie de sévérité warning ou supérieure à cet instant.
 
 Limite : les anciens HTTP 502 du décodeur correspondent aux versions 11 à 13 avant la version 14 ; les appels récents v14 sont HTTP 200. Un HTTP 500 isolé sur le GET `emission_weights` a été traité par la réduction de limite ; le succès du prochain chargement navigateur reste à confirmer.
+
+
+## Correction Root Basket — 2026-12-10
+
+- Diagnostic Supabase : snapshot Root Basket présent au bloc 9,691,801, quorum RPC 4, 191 validateurs, 135 agrégats subnet, capital réalisable agrégé 47,704.07 TAO ; snapshot des flux avec 7,888 positions Alpha.
+- Historique : première observation conservée le 2026-12-06 06:49 UTC. Une référence antérieure à 24 h est disponible (2026-12-09 09:16 UTC) et permet les comparaisons 24 h. Aucune référence antérieure à 7 jours n'existe encore ; première fenêtre complète attendue à partir du 2026-12-13. Ne pas remplacer ces valeurs manquantes par zéro.
+- Réparation UI : ajout du panneau de composition Root Basket dans le détail subnet ; déclenchement du chargement à chaque ouverture de subnet ; mise à jour des versions d'assets pour éviter l'ancien cache.
+- Tableau Root Basket : libellés explicites pour distinguer l'historique 7 jours en constitution des comparaisons 24 h. Les positions actuelles restent basées sur les snapshots on-chain.
+- Fichiers modifiés pour cette correction : `src/assets/js/01-app.js`, `src/index.html`, `src/assets/js/09-tz-rootbasket-detail-js.js`, `src/assets/js/11-tz-rootbasket-analytics.js`.
+- Validation GitHub/Vercel : commit `2e4c5f2b74d63b195f8c8cc1e4882c49ae83b4de`, contrôle Vercel réussi, aperçu READY : https://taozoom-grd709ooo-belgasmiramzi-1400.vercel.app/ . Production `main` non fusionnée.
