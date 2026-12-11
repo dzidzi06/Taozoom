@@ -119,10 +119,9 @@ async function loadGamma(force=false){
    const item=pending[next++],id=String(item.netuid);
    try{gammaByNetuid[id]=await fetchGammaSubnet(Number(id),force);}
    catch(e){failed++;gammaByNetuid[id]={paidTao:null,complete:false,error:e.message,savedAt:Date.now()};}
-   done++;saveGammaCache();
+   done++;
    const status=$('tz-revenue-updated');
    if(status)status.textContent='Lecture Gamma : '+done+'/'+pending.length+' subnets · '+failed+' indisponible(s)';
-   render();
   }
  });
  await Promise.all(workers);
