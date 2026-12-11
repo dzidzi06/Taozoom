@@ -64,7 +64,6 @@ async function readChainSnapshotData(force=false){
  if(!force&&chainSnapshotCache&&Date.now()-chainSnapshotReadAt<300000)return chainSnapshotCache;
  if(chainSnapshotPromise)return chainSnapshotPromise;
  chainSnapshotPromise=(async()=>{
-  const headers={apikey:CENTRAL_SNAPSHOT_KEY,Authorization:'Bearer '+CENTRAL_SNAPSHOT_KEY,Accept:'application/json'};
   let bundle;
   try {
    const response=await fetch('/api/chain-snapshot',{headers:{accept:'application/json'},signal:AbortSignal.timeout(12000)});
@@ -80,13 +79,16 @@ async function readChainSnapshotData(force=false){
     if(!response.ok)throw Error('Chain snapshot HTTP '+response.status);
     return response.json();
    };
+   const [prices,dynamic,weights,blockEmission,taoUsd]=await Promise.all([
     fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.alpha_prices',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
     fetchRows({select:'netuid,payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.dynamic_info',order:'netuid.asc',limit:'200'}),
     fetchRows({select:'netuid,payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.emission_weights',order:'captured_at.desc',limit:'200'}),
     fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.block_emission',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
     fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.tao_usd_price',netuid:'eq.-1',order:'block_number.desc',limit:'1'})
    ]);
+   bundle={prices,dynamic,weights,blockEmission,taoUsd};
   }
+  const {prices,dynamic,weights,blockEmission,taoUsd}=bundle;
   const priceRow=Array.isArray(prices)?prices.find(x=>Number(x.provider_count)>=2):null;
   const priceMap=new Map((priceRow?.payload?.prices||[]).map(x=>[Number(x.netuid),Number(x.price_rao)/1e9]).filter(x=>Number.isInteger(x[0])&&Number.isFinite(x[1])&&x[1]>0));
   const latestByNetuid=(rows)=>{
