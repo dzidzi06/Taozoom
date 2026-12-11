@@ -22,26 +22,7 @@ const CENTRAL_SNAPSHOT_TTL_MS={
   '/subnet-pools/latest':5*60*60*1000,
   '/subnet-emissions/latest':5*60*60*1000
 };
-const CENTRAL_SNAPSHOT_URL='https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_market_snapshots';
 const CENTRAL_SNAPSHOT_KEY='sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen';
-async function readCentralSnapshot(path){
-  const dataset=CENTRAL_SNAPSHOT_DATASETS[path];if(!dataset)return null;
-  const query=new URLSearchParams({select:'payload,captured_at',dataset:'eq.'+dataset,order:'snapshot_slot.desc',limit:'1'});
-  const response=await fetch(CENTRAL_SNAPSHOT_URL+'?'+query.toString(),{
-    headers:{apikey:CENTRAL_SNAPSHOT_KEY,Authorization:'Bearer '+CENTRAL_SNAPSHOT_KEY,Accept:'application/json'},
-    cache:'no-store',signal:AbortSignal.timeout(6000)
-  });
-  if(!response.ok)throw Error('Central snapshot HTTP '+response.status);
-  const rows=await response.json(),row=Array.isArray(rows)?rows[0]:null;
-  if(!row||!row.payload)throw Error('Aucun snapshot central disponible');
-  const at=Date.parse(row.captured_at);
-  return {data:row.payload,at:Number.isFinite(at)?at:Date.now()};
-}
-function saveCentralSnapshot(path,snapshot){
-  if(!snapshot?.data)return;
-  apiMemory.set(path,{data:snapshot.data,at:snapshot.at});
-  try{localStorage.setItem('taozoom:v1:'+path,JSON.stringify({data:snapshot.data,at:snapshot.at}))}catch(e){}
-}
 const CHAIN_SNAPSHOT_URL='https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_chain_snapshots';
 let chainSnapshotCache=null,chainSnapshotReadAt=0,chainSnapshotPromise=null;
 const CHAIN_SNAPSHOT_STORAGE_KEY='taozoom:chain-snapshot:v1';
@@ -803,14 +784,12 @@ function renderTaoswapEmissionSplit(data){
  box.innerHTML='<div class="emission-split-top"><div><span class="klabel">Émission quotidienne · répartition principale</span><strong>'+(mainTao===null?'—':fmt(mainTao,6)+' τ / jour')+'</strong></div><span class="tag">Bloc '+esc(d.as_of_block??'—')+'</span></div>'+(barValid?'<div class="emission-split-bar emission-split-bar-large" role="img" aria-label="Répartition des émissions : '+main.map(e=>e.label+' '+fmtPct(e.pct)).join(', ')+(chainWeights&&chainUnallocated>0?', non attribué '+fmtPct(chainUnallocated):'')+'">'+main.map(segment).join('')+(chainWeights&&chainUnallocated>0?segment({cls:'unallocated',label:'Non attribué',pct:chainUnallocated}):'')+'</div>':'<div class="bubble-empty">Graphique principal indisponible : parts incomplètes ou incohérentes.</div>')+'<div class="emission-split-columns"><span>Acteur</span><span>Part des émissions</span><span>Montant quotidien</span></div><div class="emission-split-legend emission-split-legend-large">'+mainRows+'</div>'+(gammaEntries.length?'<div class="emission-gamma-block"><div class="emission-gamma-heading"><strong>Allocations Gamma</strong><span>'+(gammaTao===null?'—':fmt(gammaTao,6)+' τ / jour')+'</span></div>'+(gammaEntries.every(e=>e.pct!==null)&&gammaSum<=100.5?'<div class="emission-split-bar emission-split-bar-large emission-gamma-bar">'+gammaEntries.filter(e=>e.pct>0).map(segment).join('')+'</div>':'<div class="small">Barre Gamma indisponible : parts non publiées ou incohérentes.</div>')+'<div class="emission-split-columns"><span>Allocation</span><span>Part</span><span>Montant quotidien</span></div><div class="emission-split-legend emission-split-legend-large">'+gammaRows+'</div></div>':'<div class="small emission-no-gamma">Aucune allocation Gamma publiée pour ce subnet.</div>')+'<div class="small emission-split-note">'+notes.map(esc).join(' ')+'</div>';
 }
 async function readCentralTaoswapSubnetDetail(id){
- const endpoint='https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_subnet_details';
- const query=new URLSearchParams({select:'payload,captured_at,last_attempt_at,last_success_at,last_error,source',netuid:'eq.'+id,limit:'1'});
- const response=await fetch(endpoint+'?'+query.toString(),{
-  headers:{apikey:CENTRAL_SNAPSHOT_KEY,Authorization:'Bearer '+CENTRAL_SNAPSHOT_KEY,Accept:'application/json'},
-  cache:'no-store',signal:AbortSignal.timeout(6000)
+ const response=await fetch('/api/subnet-detail?netuid='+encodeURIComponent(id),{
+  headers:{Accept:'application/json'},
+  cache:'no-store',signal:AbortSignal.timeout(7000)
  });
  if(!response.ok)throw Error('Snapshot Taoswap HTTP '+response.status);
- const rows=await response.json(),row=Array.isArray(rows)?rows[0]:null;
+ const row=await response.json();
  if(!row||!row.payload||typeof row.payload!=='object')return null;
  const capturedAt=Date.parse(row.captured_at||row.last_success_at||'');
  return {...row,capturedAt:Number.isFinite(capturedAt)?capturedAt:null};
