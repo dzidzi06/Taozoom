@@ -1,0 +1,264 @@
+const BACKPROP_WEB = "https://backprop.finance/api";
+const BACKPROP_API = "https://api.backprop.finance/api";
+const PAGE_SIZE = 20;
+const MAX_PAGE = 10;
+const MIN_REALIZED_PNL = 200;
+const MIN_ALPHA_TAO = 50;
+const MIN_SUBNETS = 2;
+const ACTIVE_DAYS = 7;
+
+function number(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+async function getJson(url, headers = {}) {
+  const response = await fetch(url, {
+    headers: { Accept: "application/json", ...headers },
+    signal: AbortSignal.timeout(8000),
+  });
+  const raw = await response.text();
+  let body = null;
+  try { body = JSON.parse(raw); } catch {}
+  return { status: response.status, body };
+}
+
+async function mapLimit(items, concurrency, fn) {
+  const output = new Array(items.length);
+  let cursor = 0;
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (true) {
+      const index = cursor++;
+      if (index >= items.length) return;
+      try { output[index] = await fn(items[index], index); }
+      catch (error) { output[index] = { verified: false, error: error?.name || "fetch_error" }; }
+    }
+  }));
+  return output;
+}
+
+function summarizeTransactions(body, now) {
+  const items = Array.isArray(body?.items) ? body.items : [];
+  const next = body?.next ?? null;
+  const cutoff7d = now - ACTIVE_DAYS * 86400000;
+  const cutoff24h = now - 86400000;
+  const oldestTime = items.length ? Date.parse(items[items.length - 1].time || "") : NaN;
+  const coverage7dComplete = !next || (Number.isFinite(oldestTime) && oldestTime < cutoff7d);
+  const coverage24hComplete = !next || (Number.isFinite(oldestTime) && oldestTime < cutoff24h);
+
+  const alphaEvents = items.filter(event =>
+    Number(event.netuid) > 0 &&
+    event.time &&
+    String(event.kind || "").toLowerCase() !== "fee"
+  );
+  const recent7d = alphaEvents.filter(event => Date.parse(event.time) >= cutoff7d);
+  const trades = alphaEvents.filter(event => ["buy", "sell"].includes(String(event.kind || "").toLowerCase()));
+
+  function flowSince(cutoff) {
+    const bySubnet = new Map();
+    for (const trade of trades) {
+      const time = Date.parse(trade.time);
+      if (!Number.isFinite(time) || time < cutoff) continue;
+      const netuid = Number(trade.netuid);
+      const kind = String(trade.kind || "").toLowerCase();
+      const value = number(trade.tao_amount) * (kind === "buy" ? 1 : -1);
+      const current = bySubnet.get(netuid) || { netuid, netBuy: 0, buys: 0, sells: 0, volume: 0 };
+      current.netBuy += value;
+      current.volume += Math.abs(number(trade.tao_amount));
+      if (kind === "buy") current.buys += 1;
+      else current.sells += 1;
+      bySubnet.set(netuid, current);
+    }
+    return [...bySubnet.values()];
+  }
+
+  const recentTrades = trades.filter(event => Date.parse(event.time) >= cutoff7d);
+  return {
+    items,
+    next,
+    recent7d,
+    activityCount7d: recent7d.length,
+    latestActivity: recent7d[0]?.time || null,
+    activityCount7dComplete: coverage7dComplete,
+    coverage24hComplete,
+    coverage7dComplete,
+    flows24h: coverage24hComplete ? flowSince(cutoff24h) : null,
+    flows7d: coverage7dComplete ? flowSince(cutoff7d) : null,
+    recentTrades7d: recentTrades,
+  };
+}
+
+async function inspectWallet(wallet, headers, now) {
+  const address = String(wallet?.address || "");
+  if (!/^5[1-9A-HJ-NP-Za-km-z]{47}$/.test(address)) {
+    return { verified: false, address: "", reason: "Adresse invalide" };
+  }
+
+  const [positionsResponse, transactionsResponse] = await Promise.all([
+    getJson(BACKPROP_API + "/wallets/" + address + "/positions", headers),
+    getJson(BACKPROP_API + "/wallets/" + address + "/transactions?limit=100", headers),
+  ]);
+
+  const positions = positionsResponse.body;
+  const transactions = transactionsResponse.body;
+  if (positionsResponse.status !== 200 || !Array.isArray(positions) ||
+      transactionsResponse.status !== 200 || !Array.isArray(transactions?.items)) {
+    return {
+      verified: false,
+      address,
+      reason: "Données de positions ou transactions indisponibles",
+      apiStatus: { positions: positionsResponse.status, transactions: transactionsResponse.status },
+    };
+  }
+
+  const alphaPositions = positions.filter(position =>
+    number(position.netuid) > 0 && number(position.alpha_held) > 0
+  );
+  const missingPriceNetuids = alphaPositions
+    .filter(position => number(position.price) <= 0)
+    .map(position => Number(position.netuid));
+  const pricedPositions = alphaPositions.filter(position => number(position.price) > 0);
+  const alphaCapitalTao = pricedPositions.reduce(
+    (sum, position) => sum + number(position.alpha_held) * number(position.price), 0
+  );
+  const tx = summarizeTransactions(transactions, now);
+  const realizedPnlTao = Number(wallet.realizedPnl);
+  const verified = Number.isFinite(realizedPnlTao) && missingPriceNetuids.length === 0;
+
+  const criteria = {
+    realizedPnl: realizedPnlTao >= MIN_REALIZED_PNL,
+    alphaCapital: alphaCapitalTao >= MIN_ALPHA_TAO,
+    subnetCount: pricedPositions.length >= MIN_SUBNETS,
+    recentActivity: tx.activityCount7d > 0,
+  };
+
+  const netBuy24h = tx.coverage24hComplete && tx.flows24h
+    ? tx.flows24h.reduce((sum, flow) => sum + flow.netBuy, 0) : null;
+  const netBuy7d = tx.coverage7dComplete && tx.flows7d
+    ? tx.flows7d.reduce((sum, flow) => sum + flow.netBuy, 0) : null;
+
+  return {
+    verified,
+    address,
+    rank: number(wallet.realizedPnlRank) || number(wallet.rank),
+    realizedPnlTao,
+    alphaCapitalTao,
+    subnetCount: pricedPositions.length,
+    subnets: pricedPositions.map(position => ({
+      netuid: Number(position.netuid),
+      capitalTao: number(position.alpha_held) * number(position.price),
+      alphaHeld: number(position.alpha_held),
+      priceTao: number(position.price),
+    })).sort((a, b) => b.capitalTao - a.capitalTao),
+    lastActivity: tx.latestActivity,
+    activityCount7d: tx.activityCount7d,
+    activityCount7dComplete: tx.activityCount7dComplete,
+    coverage24hComplete: tx.coverage24hComplete,
+    coverage7dComplete: tx.coverage7dComplete,
+    netBuy24h,
+    netBuy7d,
+    flows24h: tx.flows24h,
+    flows7d: tx.flows7d,
+    recentTransactions: tx.recent7d.slice(0, 10).map(event => ({
+      time: event.time,
+      kind: event.kind,
+      netuid: Number(event.netuid),
+      taoAmount: number(event.tao_amount),
+      alphaAmount: event.alpha_amount == null ? null : number(event.alpha_amount),
+      direction: event.direction || null,
+    })),
+    profileUrl: "https://backprop.finance/dtao/profile/" + address,
+    criteria,
+    eligible: verified && Object.values(criteria).every(Boolean),
+    missingPriceNetuids,
+    txHasMore: Boolean(tx.next),
+  };
+}
+
+function aggregateFlows(wallets, field, coverageField) {
+  const map = new Map();
+  let completeWallets = 0;
+  for (const wallet of wallets) {
+    if (!wallet[coverageField]) continue;
+    completeWallets += 1;
+    for (const flow of wallet[field] || []) {
+      const current = map.get(flow.netuid) || {
+        netuid: flow.netuid, netBuyTao: 0, buyers: 0, sellers: 0, volumeTao: 0,
+      };
+      current.netBuyTao += flow.netBuy;
+      current.buyers += flow.buys > 0 ? 1 : 0;
+      current.sellers += flow.sells > 0 ? 1 : 0;
+      current.volumeTao += flow.volume;
+      map.set(flow.netuid, current);
+    }
+  }
+  return {
+    completeWallets,
+    totalWallets: wallets.length,
+    rows: [...map.values()].sort((a, b) => Math.abs(b.netBuyTao) - Math.abs(a.netBuyTao)),
+  };
+}
+
+module.exports = async function handler(req, res) {
+  if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
+  const page = Math.floor(Number(req.query?.page || 1));
+  if (!Number.isInteger(page) || page < 1 || page > MAX_PAGE) {
+    return res.status(400).json({ error: "Page invalide. Les 200 premiers portefeuilles sont répartis sur 10 pages." });
+  }
+
+  const apiKey = process.env.BACKPROP_API_KEY || "";
+  if (!apiKey) {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(503).json({ error: "Clé API Backprop non configurée pour cet environnement." });
+  }
+
+  const headers = { Authorization: "Bearer " + apiKey, "X-API-Key": apiKey };
+  const now = Date.now();
+  try {
+    const leaderboardResponse = await getJson(
+      BACKPROP_WEB + "/leaderboards?roles=trader&sortBy=realized&limit=" + PAGE_SIZE + "&page=" + page
+    );
+    const candidates = leaderboardResponse.body?.body?.leaderboards;
+    if (leaderboardResponse.status !== 200 || !Array.isArray(candidates)) {
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(502).json({ error: "Classement PnL réalisé indisponible.", upstreamStatus: leaderboardResponse.status });
+    }
+
+    const screened = await mapLimit(candidates, 5, wallet => inspectWallet(wallet, headers, now));
+    const eligibleWallets = screened.filter(wallet => wallet?.eligible);
+    const rejectedCount = screened.filter(wallet => wallet?.verified && !wallet?.eligible).length;
+    const unverifiedCount = screened.filter(wallet => !wallet?.verified).length;
+    const flows24h = aggregateFlows(eligibleWallets, "flows24h", "coverage24hComplete");
+    const flows7d = aggregateFlows(eligibleWallets, "flows7d", "coverage7dComplete");
+
+    const result = {
+      page,
+      pageSize: PAGE_SIZE,
+      maxPages: MAX_PAGE,
+      candidatesScanned: screened.length,
+      candidatesScannedTotal: page * PAGE_SIZE,
+      eligibleCount: eligibleWallets.length,
+      rejectedCount,
+      unverifiedCount,
+      eligibleWallets,
+      flows24h,
+      flows7d,
+      hasMore: page < MAX_PAGE && candidates.length === PAGE_SIZE,
+      checkedAt: new Date(now).toISOString(),
+      criteria: {
+        realizedPnlTao: MIN_REALIZED_PNL,
+        alphaCapitalTao: MIN_ALPHA_TAO,
+        minSubnets: MIN_SUBNETS,
+        activeWithinDays: ACTIVE_DAYS,
+      },
+      note: "Capital Alpha calculé au prix spot, Root exclu. Les flux sont affichés uniquement lorsque la couverture de transactions est complète sur la période.",
+    };
+
+    res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=1800, stale-if-error=86400");
+    res.setHeader("Vary", "Accept-Encoding");
+    return res.status(200).json(result);
+  } catch (error) {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(502).json({ error: "Analyse Smart Money temporairement indisponible.", detail: error?.name || "fetch_error" });
+  }
+};
