@@ -61,7 +61,7 @@ function persistChainSnapshot(value){
 }
 async function readChainSnapshotData(force=false){
  if(!chainSnapshotCache){chainSnapshotCache=readPersistedChainSnapshot();chainSnapshotReadAt=chainSnapshotCache?.readAt||0}
- if(!force&&chainSnapshotCache&&Date.now()-chainSnapshotReadAt<120000)return chainSnapshotCache;
+ if(!force&&chainSnapshotCache&&Date.now()-chainSnapshotReadAt<300000)return chainSnapshotCache;
  if(chainSnapshotPromise)return chainSnapshotPromise;
  chainSnapshotPromise=(async()=>{
   const headers={apikey:CENTRAL_SNAPSHOT_KEY,Authorization:'Bearer '+CENTRAL_SNAPSHOT_KEY,Accept:'application/json'};
@@ -133,6 +133,16 @@ async function get(path){
   let lastError;
   let centralSnapshot=null;
   if(CENTRAL_SNAPSHOT_DATASETS[path]){
+    const centralTtl=CENTRAL_SNAPSHOT_TTL_MS[path]||0;
+    const savedAge=saved?.at?Math.max(0,Date.now()-Number(saved.at)):Infinity;
+    // Reuse a still-fresh local snapshot before contacting PostgREST.
+    // The collector refreshes these datasets centrally; a browser reload
+    // must not trigger four identical database reads every time.
+    if(saved?.data&&savedAge<=centralTtl){
+      apiStaleCount++;
+      apiStaleAgeMs=Math.max(apiStaleAgeMs,savedAge);
+      return saved.data;
+    }
     try{
       centralSnapshot=await readCentralSnapshot(path);
       const age=centralSnapshot?Math.max(0,Date.now()-centralSnapshot.at):Infinity;
