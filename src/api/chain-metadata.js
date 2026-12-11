@@ -14,7 +14,7 @@ module.exports = async function handler(req, res) {
     ? req.query.spec_version[0]
     : req.query?.spec_version;
   const rawVersion = rawValue === undefined || rawValue === null ? "" : String(rawValue);
-  if (!/^\\d{1,6}$/.test(rawVersion)) {
+  if (!/^\d{1,6}$/.test(rawVersion)) {
     return res.status(400).json({ error: "Invalid spec_version" });
   }
 
