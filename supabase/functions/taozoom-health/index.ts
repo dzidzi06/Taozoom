@@ -8,6 +8,20 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "GET, OPTIONS",
 };
 
+function jsonResponse(body: unknown, req: Request, headers: HeadersInit = {}, status = 200) {
+  const responseHeaders = new Headers(headers);
+  responseHeaders.set("Content-Type", "application/json; charset=utf-8");
+  const json = JSON.stringify(body);
+  const acceptsGzip = /(?:^|,)\\s*gzip\\s*(?:,|$)/i.test(req.headers.get("accept-encoding") || "");
+  if (acceptsGzip) {
+    responseHeaders.set("Content-Encoding", "gzip");
+    responseHeaders.set("Vary", "Accept-Encoding");
+    const compressed = new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"));
+    return new Response(compressed, { status, headers: responseHeaders });
+  }
+  return new Response(json, { status, headers: responseHeaders });
+}
+
 function freshnessLimits(indicator: string) {
   // Collector cadence: public surface probes every 15 min; subnet metrics rotate
   // one subnet every 2 min (~4.4 h full sweep); owner concentration is refreshed daily.
@@ -114,7 +128,7 @@ Deno.serve(async (req: Request) => {
     const cacheKey = netuidParam === null ? "all" : netuidParam;
     const cached = healthResponseCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
-      return Response.json(cached.body, { headers: { ...corsHeaders, "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400" } });
+      return jsonResponse(cached.body, req, { ...corsHeaders, "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400" });
     }
     const supabase = createClient(supabaseUrl, secretKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const data: any[] = [];
@@ -342,8 +356,9 @@ Deno.serve(async (req: Request) => {
     if (healthResponseCache.size > 20) {
       for (const [key, value] of healthResponseCache) if (value.expiresAt <= Date.now()) healthResponseCache.delete(key);
     }
-    return Response.json(responseBody, {
-      headers: { ...corsHeaders, "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400" },
+    return jsonResponse(responseBody, req, {
+      ...corsHeaders,
+      "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400",
     });
   } catch (_error) {
     return Response.json({ error: "Health data temporarily unavailable" }, { status: 503, headers: { ...corsHeaders, "Cache-Control": "public, s-maxage=5, stale-if-error=86400" } });
