@@ -633,7 +633,7 @@ function renderMarketActivity(data,period){
   bars=comparisonBar(buy,sell,['Achats','Ventes'],[window.tzFormatTao(buy,1),window.tzFormatTao(sell,1)]);
  }else if(total!==null){
   const width=total>0?100:0;
-  bars='<div class="comparison-bar-block"><div class="comparison-bar-labels"><span><b>Volume total</b><strong>'+window.tzFormatTao(total,1)</strong></span></div><div class="comparison-bar-track" role="img" aria-label="Volume total '+fmt(total,1)+' TAO"><span class="comparison-bar-buy" style="width:'+width+'%"></span></div></div>';
+  bars='<div class="comparison-bar-block"><div class="comparison-bar-labels"><span><b>Volume total</b><strong>'+window.tzFormatTao(total,1)+'</strong></span></div><div class="comparison-bar-track" role="img" aria-label="Volume total '+window.tzFormatTao(total,1)+'"><span class="comparison-bar-buy" style="width:'+width+'%"></span></div></div>';
  }
  const cards=[];
  if(total!==null)cards.push(['Volume total',window.tzFormatTao(total,1)]);
