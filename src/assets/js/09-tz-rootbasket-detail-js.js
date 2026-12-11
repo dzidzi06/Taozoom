@@ -41,12 +41,10 @@ function render(data){
  }).join('')+'</div><div class="rb-note">Le capital représente la valeur réalisable cumulée des positions des validateurs Root sur ce subnet, rapportée à la NAV totale du Root Basket. L’accumulation et la distribution comparent les quantités Alpha des mêmes validateurs entre deux snapshots ; les nouveaux validateurs sans point de comparaison sont exclus. '+esc(data.historyNote)+'</div>';
 }
 async function fetchBaseline(target,tolerance){
- const from=new Date(target-tolerance).toISOString(),to=new Date(target).toISOString();
- const q=new URLSearchParams({select:'payload,captured_at,block_number,provider_count',dataset:'eq.root_basket_history',netuid:'eq.-1',order:'captured_at.desc',limit:'2',and:'(captured_at.gte.'+from+',captured_at.lte.'+to+')'});
- const response=await fetch(SNAPSHOT_URL+'?'+q.toString(),{headers:{apikey:PUBLIC_KEY,Authorization:'Bearer '+PUBLIC_KEY,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000)});
+ const q=new URLSearchParams({target:String(target),tolerance:String(tolerance)});
+ const response=await fetch('/api/root-basket-history?'+q.toString(),{headers:{accept:'application/json'},signal:AbortSignal.timeout(12000)});
  if(!response.ok)throw Error('Historique Root Basket HTTP '+response.status);
- const rows=await response.json();
- return Array.isArray(rows)?rows.find(x=>Number(x.provider_count)>=2&&Array.isArray(x.payload?.alpha_positions)&&Array.isArray(x.payload?.subnet_aggregates))||null:null;
+ const result=await response.json();return result?.snapshot||null;
 }
 function holdingMap(snapshot){
  const out=new Map(),hotkeys=snapshot?.payload?.hotkeys||[];
