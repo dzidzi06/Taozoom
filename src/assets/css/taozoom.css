@@ -1228,3 +1228,11 @@ body[data-theme="light"] #tz-revenue .tz-revenue-kpi strong{color:#172437!import
  #tz-revenue .tz-revenue-kpi strong{overflow-wrap:anywhere}
  #tz-revenue .tz-revenue-panel-head{flex-wrap:wrap}
 }
+
+/* Sélecteur global de devise */
+.header-actions{gap:9px;flex-wrap:wrap;justify-content:flex-end}
+.tz-currency-toggle{display:inline-flex;align-items:center;gap:3px;padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--panel);white-space:nowrap}
+.tz-currency-toggle button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:5px 9px;border:0;border-radius:6px;background:transparent;color:var(--muted);font:700 11px Inter,system-ui,sans-serif;cursor:pointer}
+.tz-currency-toggle button.active{background:var(--green);color:#fff}
+.tz-currency-toggle .currency-symbol{font-size:14px;line-height:1}
+@media(max-width:620px){.header-actions{gap:6px}.tz-currency-toggle button{padding:5px 7px}.tz-theme-toggle{padding:7px 8px;font-size:10px}}
