@@ -21,7 +21,7 @@ function render(data){
  const p=panel();if(!p)return;
  const cards=[
   ['VALIDATEURS DÉTENTEURS',fmt(data.validatorCount,0), 'Validateurs Root ayant une position sur SN'+data.netuid],
-  ['CAPITAL ROOT SUR CE SUBNET',fmt(data.capital,2)+' τ',data.share==null?'Part du capital Root indisponible':fmt(data.share,2)+' % de la NAV totale du Root Basket'],
+  ['CAPITAL ROOT SUR CE SUBNET',(window.tzFormatTao?window.tzFormatTao(data.capital,2):fmt(data.capital,2)+' τ'),data.share==null?'Part du capital Root indisponible':fmt(data.share,2)+' % de la NAV totale du Root Basket'],
   ['ÉVOLUTION DU CAPITAL · 24 H',null,null,'day'],
   ['ÉVOLUTION DU CAPITAL · 7 J',null,null,'week'],
   ['VALIDATEURS QUI ACCUMULENT · 24 H',null,null,'acc24'],
@@ -118,5 +118,5 @@ async function load(){
   p.innerHTML='<div class="chain-empty">Indicateurs Root Basket indisponibles : '+esc(e.message)+'. Les autres informations du subnet restent accessibles.</div>';
  }finally{if(thisRequest===requestId)loading=false;}
 }
-window.addEventListener('tz-subnet-selected',()=>{loadedFor=null;requestId++;loading=false;setTimeout(load,0)});
+window.addEventListener('tz-subnet-selected',()=>{loadedFor=null;requestId++;loading=false;setTimeout(load,0)});window.addEventListener('tz-currency-changed',()=>{if(loadedFor!==null){loadedFor=null;requestId++;loading=false;setTimeout(load,0)}});
 })();
