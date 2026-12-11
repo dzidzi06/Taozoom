@@ -1,7 +1,9 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id);
-const endpoint='/api/central-history';
+const endpoint='https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_market_snapshots';
+const publicKey='sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen';
+const periods={ '24h':86400000,'7d':7*86400000,'30d':30*86400000,'90d':90*86400000 };
 const palette={blue:'#79b8ff',green:'#55d6a0',violet:'#b69cff',gold:'#e7b45b',cyan:'#54d5df',red:'#ff7185'};
 let period='7d',chart=null,busy=false,subnets=[],selectedNetuid='all';
 const fmt=(v,d=2)=>Number(v).toLocaleString('fr-FR',{maximumFractionDigits:d});
@@ -30,10 +32,11 @@ function aggregate(row,dataset){
 async function loadSubnets(){
  const select=$('tz-central-history-subnet');if(!select)return;
  try{
-  const response=await fetch(endpoint+'?dataset=subnet_metrics',{headers:{Accept:'application/json'}});
+  const q=new URLSearchParams({select:'payload',dataset:'eq.subnet_metrics',order:'snapshot_slot.desc',limit:'1'});
+  const response=await fetch(endpoint+'?'+q.toString(),{headers:{apikey:publicKey,Authorization:'Bearer '+publicKey,Accept:'application/json'},cache:'no-store'});
   if(!response.ok)throw Error('Liste des subnets indisponible');
-  const result=await response.json();
-  subnets=Array.isArray(result.subnets)?result.subnets:[];
+  const records=await response.json(),rows=embedded(records?.[0]?.payload,'subnets');
+  subnets=rows.filter(x=>Number.isInteger(Number(x.netuid))&&Number(x.netuid)>0).map(x=>({netuid:Number(x.netuid),name:String(x.name||('Subnet '+x.netuid))})).sort((a,b)=>a.netuid-b.netuid);
   const current=selectedNetuid;select.replaceChildren(new Option('Tous les subnets','all'));
   for(const subnet of subnets)select.add(new Option('SN'+subnet.netuid+' · '+subnet.name,String(subnet.netuid)));
   select.value=[...select.options].some(o=>o.value===current)?current:'all';selectedNetuid=select.value;
@@ -44,12 +47,13 @@ async function load(){
  if(busy)return;busy=true;
  const status=$('tz-central-history-status'),count=$('tz-central-history-count'),dataset=$('tz-central-history-dataset').value;
  syncSubnetVisibility();
+ const now=Date.now(),from=new Date(now-periods[period]).toISOString();
  status.textContent='Lecture de l’historique central…';count.textContent='Chargement';
  try{
-  const q=new URLSearchParams({dataset,period,netuid:selectedNetuid});
-  const response=await fetch(endpoint+'?'+q.toString(),{headers:{Accept:'application/json'}});
+  const q=new URLSearchParams({select:'dataset,snapshot_slot,captured_at,payload',dataset:'eq.'+dataset,snapshot_slot:'gte.'+from,order:'snapshot_slot.desc',limit:'1000'});
+  const response=await fetch(endpoint+'?'+q.toString(),{headers:{apikey:publicKey,Authorization:'Bearer '+publicKey,Accept:'application/json'},cache:'no-store'});
   if(!response.ok)throw Error('Historique indisponible (HTTP '+response.status+')');
-  const result=await response.json(),records=result.records;
+  const records=await response.json();
   if(!Array.isArray(records)||!records.length)throw Error('Aucun snapshot enregistré sur cette période. La collecte vient de commencer ; l’historique va se remplir progressivement.');
   records.reverse();
   const labels=records.map(r=>r.snapshot_slot||r.captured_at);
