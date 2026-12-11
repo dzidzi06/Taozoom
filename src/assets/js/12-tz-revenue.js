@@ -5,7 +5,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{minimumFractionDigits:0,maximumFractionDigits:d}):'—';
 const rao=v=>v==null||v===''?null:(Number.isFinite(Number(v))?Number(v)/1e9:null);
 const fmtTao=v=>v==null?'—':(window.tzFormatTao?window.tzFormatTao(v,2):fmt(v,2)+' τ');
-const fmtUsd=v=>v==null?'—':new Intl.NumberFormat('fr-FR',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2}).format(v);
+const fmtUsd=v=>{if(v==null)return '—';if(window.__tzCurrencyMode==='tao'){const rate=Number(window.__tzTaoUsd||taoUsd);return rate>0?fmt(Number(v)/rate,4)+' τ':'—'}return new Intl.NumberFormat('fr-FR',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2}).format(v)};
 const SOURCE_DATE='9 décembre 2026';
 const COMPANY_REVENUE={
   51:{annualizedUsd:42200000,kind:'Rapporté'},
