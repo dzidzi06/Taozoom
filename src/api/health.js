@@ -73,7 +73,7 @@ module.exports = async (req, res) => {
       signal: AbortSignal.timeout(9000)
     });
     const raw = await upstream.text();
-    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400");
+    res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600, stale-if-error=86400");
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     if (!upstream.ok) return res.status(upstream.status).send(raw);
     const payload = JSON.parse(raw);
