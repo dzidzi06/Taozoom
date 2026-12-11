@@ -54,19 +54,17 @@ async function load(){
  $('tz-trades').innerHTML=trades.slice(0,50).map(x=>'<tr><td>'+esc(x.timestamp||x.time?new Date(x.timestamp||x.time).toLocaleString('fr-FR'):'—')+'</td><td>'+esc(x.action||x.side||'—')+'</td><td>'+fmt(x.value_tao??(x.tao_rao?Number(x.tao_rao)/1e9:NaN),4)+' τ</td><td>'+esc(short(x.wallet||x.coldkey||x.signer))+'</td><td>'+esc(short(x.validator||x.hotkey))+'</td><td>'+fmt(x.block_number||x.height,0)+'</td></tr>').join('')||'<tr><td colspan="6">Aucun mouvement</td></tr>';
  $('tz-status').textContent='Données chargées · '+rows.length+' validateurs · '+trades.length+' dernières transactions · '+(volr.status==='fulfilled'?'volumes 24 h agrégés':'volumes 24 h indisponibles')+staleNote+'.';
 }
-const ROOT_BASKET_VALIDATOR_URL='https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-root-basket-validator';
-const ROOT_BASKET_PUBLIC_KEY='sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen';
 let selectionRequest=0;
 async function readValidatorBasket(hotkey){
- const url=ROOT_BASKET_VALIDATOR_URL+'?hotkey='+encodeURIComponent(String(hotkey||''));
- const response=await fetch(url,{
-  headers:{apikey:ROOT_BASKET_PUBLIC_KEY,Authorization:'Bearer '+ROOT_BASKET_PUBLIC_KEY,Accept:'application/json'},
-  cache:'no-store',signal:AbortSignal.timeout(12000)
- });
- const body=await response.json().catch(()=>({}));
- if(!response.ok)throw Error(body.detail||body.error||('HTTP '+response.status));
- if(!body.ok||!Array.isArray(body.holdings))throw Error(body.error||'Composition du validateur indisponible');
- return body;
+  const url='/api/root-basket-validator?hotkey='+encodeURIComponent(String(hotkey||''));
+  const response=await fetch(url,{
+   headers:{Accept:'application/json'},
+   cache:'no-store',signal:AbortSignal.timeout(12000)
+  });
+  const body=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(body.detail||body.error||('HTTP '+response.status));
+  if(!body.ok||!Array.isArray(body.holdings))throw Error(body.error||'Composition du validateur indisponible');
+  return body;
 }
 async function select(hk){
  selected=hk;render();const request=++selectionRequest;
