@@ -59,6 +59,11 @@ function persistChainSnapshot(value){
   localStorage.setItem(CHAIN_SNAPSHOT_STORAGE_KEY,JSON.stringify({savedAt:Date.now(),result}));
  }catch(e){console.warn('TaoZoom local chain cache unavailable',e)}
 }
+function scheduleChainSnapshotPersistence(value){
+ const persist=()=>persistChainSnapshot(value);
+ if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(persist,{timeout:2500});
+ else setTimeout(persist,1000);
+}
 async function readChainSnapshotData(force=false){
  if(!chainSnapshotCache){chainSnapshotCache=readPersistedChainSnapshot();chainSnapshotReadAt=chainSnapshotCache?.readAt||0}
  if(!force&&chainSnapshotCache&&Date.now()-chainSnapshotReadAt<300000)return chainSnapshotCache;
@@ -108,7 +113,7 @@ async function readChainSnapshotData(force=false){
    taoUsd:Array.isArray(taoUsd)&&taoUsd[0]?.provider_count>=2?taoUsd[0]:null,
    readAt:Date.now()
   };
-  chainSnapshotCache=result;chainSnapshotReadAt=Date.now();persistChainSnapshot(result);return result;
+  chainSnapshotCache=result;chainSnapshotReadAt=Date.now();scheduleChainSnapshotPersistence(result);return result;
  })();
  try{return await chainSnapshotPromise}
  catch(error){
@@ -355,7 +360,7 @@ function emissionFields(e){
 }
 function updateBreadth(){const up=all.filter(x=>x.change24>0).length,down=all.filter(x=>x.change24<0).length,positive=all.filter(x=>volumeData(x.netuid).net>0).length,negative=all.filter(x=>volumeData(x.netuid).net<0).length;$('breadthup').textContent=up;$('breadthdown').textContent=down;$('breadthin').textContent=positive;$('breadthout').textContent=negative;}
 const subnetHealth=new Map();
-const sharedHealth=new Map();let sharedHealthLoading=false;
+const sharedHealth=new Map();const localHealthCache=new Map();let sharedHealthLoading=false;
 function healthFreshness(row){
  const explicit=String(row?.freshness||"").toLowerCase();
  if(["fresh","aging","stale","unverified"].includes(explicit))return explicit;
@@ -439,7 +444,15 @@ async function loadSharedHealth(){
   // Keep the live map update small; localStorage parsing/writes are deferred
   // until the browser is idle so the health refresh cannot freeze table scrolling.
   sharedHealth.clear();for(const [id,items] of next)sharedHealth.set(id,items);
-  const persistHealthCache=()=>{for(const [id,items] of next)saveSubnetHealth(id,items)};
+  const persistHealthCache=()=>{
+   const entries=[...next.entries()];let index=0;
+   const persistChunk=()=>{
+    const end=Math.min(index+40,entries.length);
+    for(;index<end;index++){const [id,items]=entries[index];saveSubnetHealth(id,items)}
+    if(index<entries.length){if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(persistChunk,{timeout:1500});else setTimeout(persistChunk,80)}
+   };
+   persistChunk();
+  };
   if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(persistHealthCache,{timeout:4000});
   else setTimeout(persistHealthCache,1200);
   if(next.size)render();
@@ -447,12 +460,13 @@ async function loadSharedHealth(){
 }
 async function loadSubnetHealth(id){const current=sharedHealth.get(Number(id))||{};if(current.github?.value&&Number.isFinite(Number(current.github.value.commits_30d)))return current.github;try{const response=await fetch('/api/health?netuid='+encodeURIComponent(id),{headers:{accept:'application/json'},cache:'no-store'});if(!response.ok)throw new Error('Health API '+response.status);const payload=await response.json(),items={...current},statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};for(const rawRow of payload.data||[]){const row=normalizeLegacyEmissionSplitRow(normalizeOwnerLockRow(normalizeOwnerEconomicsRow(normalizeConfirmedMissingLinksRow(rawRow))));if(Number(row.netuid)!==Number(id))continue;const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();items[row.indicator]={status:statusMap[row.status]||'unknown',detail:row.value?.detail||'',at,source:row.source||'',value:row.value||null,freshness:healthFreshness(row),age_seconds:row.age_seconds??null}}sharedHealth.set(Number(id),items);return items.github||null}catch(error){console.warn('Subnet health unavailable for SN'+id,error.message);return current.github||null}}
 function readSubnetHealth(id){
- let local={};
- try{const x=JSON.parse(localStorage.getItem('taozoom:health:'+id)||'null');if(x&&Date.now()-x.savedAt<=7*86400000)local=x.items||{}}catch(e){}
- return {...local,...(sharedHealth.get(Number(id))||{})};
+ const key=Number(id);let local=localHealthCache.get(key);
+ if(!local){local={};try{const x=JSON.parse(localStorage.getItem('taozoom:health:'+key)||'null');if(x&&Date.now()-x.savedAt<=7*86400000)local=x.items||{}}catch(e){}localHealthCache.set(key,local)}
+ return {...local,...(sharedHealth.get(key)||{})};
 }
 function saveSubnetHealth(id,items){
- try{localStorage.setItem('taozoom:health:'+id,JSON.stringify({savedAt:Date.now(),items}))}catch(e){}
+ const key=Number(id);localHealthCache.set(key,items);
+ try{localStorage.setItem('taozoom:health:'+key,JSON.stringify({savedAt:Date.now(),items}))}catch(e){}
 }
 function setSubnetHealth(id,key,status,detail){
  const items=readSubnetHealth(id);items[key]={status,detail:detail||'',at:Date.now()};saveSubnetHealth(id,items);
