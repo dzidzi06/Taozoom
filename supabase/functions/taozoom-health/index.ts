@@ -12,7 +12,7 @@ function jsonResponse(body: unknown, req: Request, headers: HeadersInit = {}, st
   const responseHeaders = new Headers(headers);
   responseHeaders.set("Content-Type", "application/json; charset=utf-8");
   const json = JSON.stringify(body);
-  const acceptsGzip = /(?:^|,)\\s*gzip\\s*(?:,|$)/i.test(req.headers.get("accept-encoding") || "");
+  const acceptsGzip = /(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers.get("accept-encoding") || "");
   if (acceptsGzip) {
     responseHeaders.set("Content-Encoding", "gzip");
     responseHeaders.set("Vary", "Accept-Encoding");
