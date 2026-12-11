@@ -50,7 +50,7 @@ const HEALTH_VALUE_FIELDS: Record<string, string[]> = {
   owner: ["detail", "owner_coldkey", "owner_pct", "owner_rank", "holders_count", "top5_pct", "top10_pct", "top20_pct", "percentage_basis", "threshold_defined", "thresholds", "last_refresh_error"],
   lock: ["detail", "owner_coldkey", "owner_cut_auto_lock_enabled", "owner_auto_lock_enabled", "owner_lock_decaying", "owner_locked_ratio_pct", "owner_locked_alpha", "owner_total_alpha", "last_verified_at", "last_refresh_error"],
   miners: ["detail", "rewarded_miners", "miner_count", "coldkeys_with_positive_incentive", "total_neurons", "rewarded_neurons", "complete", "coldkey_coverage", "last_refresh_error"],
-  burn: ["detail", "coverage", "field_coverage", "missing_fields", "stale", "alpha_burn_30d", "buyback_tao_30d", "owner_pool_buys_tao_30d", "last_refresh_error"],
+  burn: ["detail", "coverage", "field_coverage", "missing_fields", "stale", "alpha_burn_30d", "buybacks_30d", "buyback_alpha_30d", "buyback_tao_30d", "buyback_tao_30d_rao", "owner_pool_buys_tao_30d", "owner_pool_buys_alpha_30d", "data_time", "last_refresh_error"],
   owner_economics: ["detail", "coverage_complete_30d", "health_has_measured_owner_amount", "owner_extra_emission_detected", "owner_extra_emission_alpha_30d", "owner_extra_emission_share_sum_30d", "last_refresh_error"],
   emission_split: ["detail", "complete_windows", "windows", "health_has_positive_emission_amount", "last_refresh_error"],
 };
@@ -58,7 +58,13 @@ const HEALTH_VALUE_FIELDS: Record<string, string[]> = {
 // Remove large diagnostic point arrays before the response leaves Supabase.
 // The UI uses the compact summary fields; the detailed source records remain
 // stored in taozoom_health_current for audit and future analysis.
-function compactHealthRow(row: any) {
+const DETAILED_HEALTH_VALUE_FIELDS: Record<string, string[]> = {
+  burn: ["detail", "coverage", "field_coverage", "missing_fields", "stale", "alpha_burn_30d", "alpha_burn_30d_rao", "buybacks_30d", "buyback_alpha_30d", "buyback_alpha_30d_rao", "buyback_tao_30d", "buyback_tao_30d_rao", "owner_pool_buys_tao_30d", "owner_pool_buys_tao_30d_rao", "owner_pool_buys_alpha_30d", "owner_pool_buys_alpha_30d_rao", "data_time", "data_block", "zero_is_measured", "source_fields", "last_refresh_error"],
+  owner_economics: ["detail", "coverage_complete_30d", "health_has_measured_owner_amount", "owner_extra_emission_detected", "owner_extra_emission_alpha_30d", "owner_extra_emission_share_sum_30d", "owner_protocol_cut_alpha_30d", "owner_uid_count", "owner_uids", "owner_coldkey", "latest", "points", "point_count", "window", "interpretation", "attribution", "attribution_vocabulary", "blind_spots", "field_sources", "updated_at", "last_refresh_error"],
+  emission_split: ["detail", "complete_windows", "windows", "health_has_positive_emission_amount", "points", "point_count", "window", "miner_earnings", "interpretation", "field_sources", "updated_at", "last_refresh_error"],
+};
+
+function compactHealthRow(row: any, detailed = false) {
   if (!row?.value || typeof row.value !== "object" || Array.isArray(row.value)) return row;
   const value = { ...row.value };
   if (row.indicator === "owner_economics") {
@@ -100,7 +106,7 @@ function compactHealthRow(row: any) {
             })
         );
   }
-  const fields = HEALTH_VALUE_FIELDS[row.indicator];
+  const fields = (detailed ? DETAILED_HEALTH_VALUE_FIELDS[row.indicator] : null) || HEALTH_VALUE_FIELDS[row.indicator];
   if (!fields) return row;
   const compact: Record<string, unknown> = {};
   for (const key of fields) if (Object.prototype.hasOwnProperty.call(value, key)) compact[key] = value[key];
@@ -125,7 +131,8 @@ Deno.serve(async (req: Request) => {
     if (netuidParam !== null && !/^\d{1,3}$/.test(netuidParam)) {
       return Response.json({ error: "Invalid netuid" }, { status: 400, headers: corsHeaders });
     }
-    const cacheKey = netuidParam === null ? "all" : netuidParam;
+    const detailedMode = netuidParam !== null && url.searchParams.get("detail") === "1";
+    const cacheKey = (netuidParam === null ? "all" : netuidParam) + (detailedMode ? ":detail" : "");
     const cached = healthResponseCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
       return jsonResponse(cached.body, req, { ...corsHeaders, "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400" });
@@ -146,6 +153,19 @@ Deno.serve(async (req: Request) => {
       data.push(...batch);
       if (batch.length < pageSize) break;
       offset += pageSize;
+    }
+    if (detailedMode) {
+      const now = new Date();
+      const detailedData = data.map(row => addFreshness(row, now.getTime())).map(row => compactHealthRow(row, true));
+      const responseBody = { ok: true, count: detailedData.length, generated_at: now.toISOString(), data: detailedData };
+      healthResponseCache.set(cacheKey, { expiresAt: Date.now() + 60_000, body: responseBody });
+      if (healthResponseCache.size > 20) {
+        for (const [key, value] of healthResponseCache) if (value.expiresAt <= Date.now()) healthResponseCache.delete(key);
+      }
+      return jsonResponse(responseBody, req, {
+        ...corsHeaders,
+        "Cache-Control": "public, max-age=30, s-maxage=300, stale-while-revalidate=900, stale-if-error=86400",
+      });
     }
     // Read both collector states in one PostgREST request instead of two.
     const { data: collectorStateRows, error: collectorStateError } = await supabase.from("taozoom_collector_state")
@@ -350,7 +370,7 @@ Deno.serve(async (req: Request) => {
       },
       subnet_details: subnetDetails,
       data_pipeline: { status: pipelineOverall },
-      data: enriched.map(compactHealthRow),
+      data: enriched.map(row => compactHealthRow(row, detailedMode)),
     };
     healthResponseCache.set(cacheKey, { expiresAt: Date.now() + 60_000, body: responseBody });
     if (healthResponseCache.size > 20) {
