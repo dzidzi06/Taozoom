@@ -53,49 +53,34 @@ const series={
 const additive=new Set(['pools_from_chain_tao','pools_from_miners_tao','pools_from_owners_tao','pools_from_stakers_tao','pools_from_root_claims_tao','pools_from_protocol_tao','volume_tao','net_flow_tao','stake_trades']);
 function dateLabel(s,full=false,period=activePeriod){const d=new Date(s);if(Number.isNaN(d.getTime()))return String(s??'');const options=full?{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}:period==='all'?{day:'2-digit',month:'2-digit',year:'2-digit'}:{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'};return d.toLocaleString('fr-FR',options)}
 function dateWindow(p){const now=new Date(),to=now.toISOString();if(p==='all')return{from:'2025-02-13T00:00:00Z',to,resolution:'day'};if(p==='1h'){const start=new Date(now);start.setUTCHours(0,0,0,0);return{from:start.toISOString(),to,resolution:'hour'}}const hours={'4h':4,'1d':24,'7d':168,'14d':336,'30d':720};if(hours[p])return{from:new Date(now.getTime()-hours[p]*3600000).toISOString(),to,resolution:'hour'};if(p==='3m')return{from:new Date(now.getTime()-90*86400000).toISOString(),to,resolution:'4h'};return{from:new Date(now.getTime()-365*86400000).toISOString(),to,resolution:'day'}}
-const CENTRAL_SNAPSHOT_URL='https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_market_snapshots';
-const CENTRAL_SNAPSHOT_KEY='sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen';
-async function readCentralMetricsSnapshot(dataset,signal){
- const q=new URLSearchParams({select:'payload,captured_at',dataset:'eq.'+dataset,order:'snapshot_slot.desc',limit:'1'});
- const response=await fetch(CENTRAL_SNAPSHOT_URL+'?'+q.toString(),{headers:{apikey:CENTRAL_SNAPSHOT_KEY,Authorization:'Bearer '+CENTRAL_SNAPSHOT_KEY,Accept:'application/json'},cache:'no-store',signal});
- if(!response.ok)throw Error('Snapshot central HTTP '+response.status);
- const rows=await response.json(),row=Array.isArray(rows)?rows[0]:null;
- if(!row?.payload)return null;
- const at=Date.parse(row.captured_at);
- return {payload:row.payload,at:Number.isFinite(at)?at:0,age:Number.isFinite(at)?Math.max(0,Date.now()-at):Infinity};
-}
-function markCentralMetrics(dataset,snapshot,stale){
- window.__tzMetricsCentralAges=window.__tzMetricsCentralAges||{};
- window.__tzMetricsCentralAges[dataset]=snapshot.age;
- if(stale)window.__tzMetricsCentralStale=true;
-}
 async function getJSON(path,params,signal){
- const q=new URLSearchParams(params||{}),route='taoswap/'+path+(q.size?'?'+q.toString():'');
- const url=PROXY+encodeURIComponent(route);
  const isCurrent=path==='network-metrics/';
  const isThirtyDayHistory=path==='network-metrics/history/'&&params?.resolution==='hour'&&Date.parse(params?.date_from||'')>=Date.now()-30*86400000;
  const dataset=isCurrent?'taoswap_network_metrics':isThirtyDayHistory?'taoswap_network_history_30d':null;
- const ttl=isCurrent?30*60000:26*60*60000;
- let central=null;
- if(dataset){
-  try{
-   central=await readCentralMetricsSnapshot(dataset,signal);
-   if(central&&central.age<=ttl){markCentralMetrics(dataset,central,false);return central.payload}
-  }catch(error){console.warn('Snapshot central Taoswap indisponible',error.message)}
+ const requestParams={...(params||{})};
+ // The 30-day central snapshot is refreshed daily. Keep its CDN URL stable
+ // for the UTC day instead of generating a unique cache key on every visit.
+ if(isThirtyDayHistory){
+  const now=new Date(),startOfDay=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
+  requestParams.date_from=new Date(startOfDay-30*86400000).toISOString();
+  requestParams.date_to=new Date(startOfDay+86400000).toISOString();
  }
- try{
-  const response=await fetch(url,{method:'GET',headers:{Accept:'application/json'},cache:'no-store',signal});
-  if(!response.ok){let msg='HTTP '+response.status;try{const j=await response.json();msg=j.detail||j.message||j.error||msg}catch{}throw Error(msg)}
-  return await response.json();
- }catch(error){
-  if(dataset){
-   try{
-    central=central||await readCentralMetricsSnapshot(dataset,signal);
-    if(central?.payload){markCentralMetrics(dataset,central,central.age>ttl);return central.payload}
-   }catch(snapshotError){console.warn('Aucun snapshot Taoswap exploitable',snapshotError.message)}
-  }
-  throw error;
+ const q=new URLSearchParams(requestParams),route='taoswap/'+path+(q.size?'?'+q.toString():'');
+ const url=PROXY+encodeURIComponent(route);
+ const response=await fetch(url,{method:'GET',headers:{Accept:'application/json'},cache:'no-store',signal});
+ if(!response.ok){
+  let msg='HTTP '+response.status;
+  try{const j=await response.json();msg=j.detail||j.message||j.error||msg}catch{}
+  throw Error(msg);
  }
+ const source=response.headers.get('X-TaoZoom-Data-Source');
+ const ageSeconds=Number(response.headers.get('X-TaoZoom-Snapshot-Age-Seconds'));
+ if(dataset&&source&&Number.isFinite(ageSeconds)){
+  window.__tzMetricsCentralAges=window.__tzMetricsCentralAges||{};
+  window.__tzMetricsCentralAges[dataset]=Math.max(0,ageSeconds)*1000;
+  if(source==='supabase-stale-fallback')window.__tzMetricsCentralStale=true;
+ }
+ return response.json();
 }
 const METRICS_CACHE_PREFIX='tz-metrics-snapshot-v1:';
 function readMetricsCache(period){try{return JSON.parse(localStorage.getItem(METRICS_CACHE_PREFIX+period)||'null')}catch(e){return null}}
