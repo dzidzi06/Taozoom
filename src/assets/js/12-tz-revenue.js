@@ -240,6 +240,6 @@ async function load(force=false){
  }
 }
 shell();
-window.tzLoadRevenue=()=>{if(loadPromise)return loadPromise;if(!loaded)return load();render();return Promise.resolve();};window.addEventListener('tz-currency-changed',()=>{if(loaded)render()});
+window.tzLoadRevenue=()=>{if(loadPromise)return loadPromise;if(!loaded)return load();render();return Promise.resolve();};if(typeof window.addEventListener==='function')window.addEventListener('tz-currency-changed',()=>{if(loaded)render()});
 window.tzRevenueDiagnostics={phase:'waiting',loaded:false};
 })();
