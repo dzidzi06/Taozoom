@@ -22,7 +22,17 @@ async function latest(dataset, netuid) {
 
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
-  const netuid = String((req.query && req.query.netuid) || "");
+  const queryValue = (key) => {
+    const value = req.query && req.query[key];
+    if (typeof value === "string") return value;
+    if (Array.isArray(value) && typeof value[0] === "string") return value[0];
+    try {
+      return new URL(req.url || "/", "https://taozoom.local").searchParams.get(key) || "";
+    } catch (_) {
+      return "";
+    }
+  };
+  const netuid = queryValue("netuid").trim();
   if (!/^\\d{1,3}$/.test(netuid) || Number(netuid) < 1) {
     return res.status(400).json({ error: "netuid invalide" });
   }
