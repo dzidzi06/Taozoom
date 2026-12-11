@@ -49,7 +49,8 @@
     fetchBaseline(currentAt-7*86400000,8*3600000)
    ]);
    const aggregateMap=snapshot=>new Map((snapshot?.payload?.subnet_aggregates||[]).map(x=>[Number(x.netuid),x]));
-   const currentAgg=aggregateMap(currentFlows),dayAgg=aggregateMap(dayBase),weekAgg=aggregateMap(weekBase);
+   // Capital history comes from root_baskets snapshots; root_basket_flows only contains Alpha positions.
+   const currentAgg=aggregateMap(currentSnapshot),dayAgg=aggregateMap(dayBase),weekAgg=aggregateMap(weekBase);
    const ids=new Set([...currentAgg.keys(),...dayAgg.keys(),...weekAgg.keys(),...rows.map(x=>Number(x.netuid))]);
    historyBySubnet=new Map();
    for(const id of ids){
@@ -105,11 +106,12 @@
    if(!payload||!Array.isArray(payload.validators))throw Error('Aucun snapshot Root Basket vérifié. Les dernières données locales sont conservées.');
    const appSubnets=typeof all!=='undefined'&&Array.isArray(all)?all:[];
    for(const x of appSubnets){const n=Number(x.netuid);if(n>0)names.set(n,x.name||x.subnet_name||x.symbol||('Subnet '+n));}
-   if(typeof chainSubnetRows==='function')for(const x of chainSubnetRows(chain)){if(x.netuid>0&&!names.has(x.netuid))names.set(x.netuid,x.name||('Subnet '+x.netuid));}
-   const ids=[...chain.priceMap.keys()].filter(n=>Number.isInteger(n)&&n>0).sort((a,b)=>a-b);
-   if(!ids.length)throw Error('La liste des subnets n’est pas disponible dans le snapshot');
-   totalSubnets=ids.length;
+   // The dedicated Root Basket response is not the general chain snapshot: derive
+   // the table's subnet list from its verified aggregates, not chain.priceMap.
    const aggregate=new Map((payload.subnet_aggregates||[]).map(x=>[Number(x.netuid),x]));
+   const ids=[...aggregate.keys()].filter(n=>Number.isInteger(n)&&n>0).sort((a,b)=>a-b);
+   if(!ids.length)throw Error('Aucune allocation subnet présente dans le snapshot Root Basket');
+   totalSubnets=ids.length;
    const fundsBySubnet=new Map();
    for(const validator of payload.validators){
     for(const holding of validator.holdings||[]){
