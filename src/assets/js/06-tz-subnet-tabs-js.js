@@ -28,7 +28,7 @@ displayRows.forEach((r,i)=>{const x=L+i*step+step/2,col=r.close>=r.open?"#20b889
  });
 
  }
-c.fillStyle="#9aaabc";c.textAlign="left";c.font="10px system-ui";c.fillText("VOLUME",L,T+plotH+volH+14);c.fillText("TAO",w-R+7,T+plotH+volH+14);
+c.fillStyle="#9aaabc";c.textAlign="left";c.font="10px system-ui";c.fillText("VOLUME",L,T+plotH+volH+14);c.fillText(window.__tzCurrencyMode==="usd"?"USD":"TAO",w-R+7,T+plotH+volH+14);
 }function renderTooltip(e){const amount=e.direction.startsWith("transfer")?(e.amountAlpha==null?"—":fmtN(e.amountAlpha,5)+" α"):(e.amountTao==null?"—":fmtN(e.amountTao,5)+" τ");tip.textContent=(e.direction||"opération")+" · "+new Date(e.time).toLocaleString("fr-FR")+" · "+amount+" · bloc "+(e.block??"—")}canvas.addEventListener("mousemove",ev=>{if(!lastRows.length)return;const rect=canvas.getBoundingClientRect(),x=ev.clientX-rect.left,L=64,R=54,step=(rect.width-L-R)/lastRows.length,ix=Math.max(0,Math.min(lastRows.length-1,Math.floor((x-L)/step))),r=lastRows[ix];if(r)tip.textContent=new Date(r.time).toLocaleString("fr-FR")+" · Ouverture "+(window.tzFormatTao?window.tzFormatTao(r.open,6):fmtN(r.open,6))+" · Plus haut "+(window.tzFormatTao?window.tzFormatTao(r.high,6):fmtN(r.high,6))+" · Plus bas "+(window.tzFormatTao?window.tzFormatTao(r.low,6):fmtN(r.low,6))+" · Clôture "+fmtN(r.close,6)+" τ · Volume "+fmtN(r.volume||0,2)+" τ"});canvas.addEventListener("mouseleave",()=>{tip.textContent="Chandeliers OHLC · Prix Alpha en TAO · marqueurs du propriétaire"});const baseDraw=window.drawChart;async function loadTF(tf){
  const seq=++chartLoadSeq,netuid=Number(window.__tzSelectedSubnet);
  const current=()=>seq===chartLoadSeq&&netuid===Number(window.__tzSelectedSubnet)&&modal.classList.contains("open");
