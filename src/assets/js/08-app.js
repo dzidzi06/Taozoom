@@ -36,14 +36,14 @@ async function load(){
  rows=(v._embedded?.validators||[]).map(x=>({...x,tao:Number(x.total_hotkey_alpha??x.stake_alpha??0)/1e9})).sort((a,b)=>b.tao-a.tao);
  let total=rows.reduce((s,x)=>s+x.tao,0);
  rows.forEach((x,i)=>{x.rank=i+1;x.share=total?x.tao/total*100:0});
- $('tz-total').textContent=fmt(total,0)+' τ';
+ $('tz-total').textContent=(window.tzFormatTao?window.tzFormatTao(total,0):fmt(total,0)+' τ');
  $('tz-count').textContent=fmt(rows.length,0);
  $('tz-updated').textContent='Bloc '+(v.block_number||v.as_of_block||'—');
  render();
  const staleNote=rootStaleAge?' · cache local de secours, '+Math.floor(rootStaleAge/3600000)+' h '+Math.floor(rootStaleAge%3600000/60000)+' min de retard':'';
  if(volr.status==='fulfilled'&&volr.value.current){
-  $('tz-buy').textContent=fmt(Number(volr.value.current.buy_volume_tao),1)+' τ';
-  $('tz-sell').textContent=fmt(Number(volr.value.current.sell_volume_tao),1)+' τ';
+  $('tz-buy').textContent=(window.tzFormatTao?window.tzFormatTao(Number(volr.value.current.buy_volume_tao),1):fmt(Number(volr.value.current.buy_volume_tao),1)+' τ');
+  $('tz-sell').textContent=(window.tzFormatTao?window.tzFormatTao(Number(volr.value.current.sell_volume_tao),1):fmt(Number(volr.value.current.sell_volume_tao),1)+' τ');
  }else{$('tz-buy').textContent='—';$('tz-sell').textContent='—'}
  if(tr.status==='rejected'){
   $('tz-trades').innerHTML='<tr><td colspan="6">Historique des mouvements temporairement indisponible</td></tr>';
@@ -95,7 +95,7 @@ async function select(hk){
   $('tz-positions').innerHTML='<span class="tz-muted">Aucune composition affichée plutôt que des positions non vérifiées.</span>';
  }
 }
-window.addEventListener('tz-root-funds-updated',()=>{if(selected)select(selected)});
+window.addEventListener('tz-root-funds-updated',()=>{if(selected)select(selected)});window.addEventListener('tz-currency-changed',()=>{render();const cached=cache.get(selected);if(selected&&cached)draw(cached)});
 function draw(d){let total=d.found.reduce((s,x)=>s+(x.tao||0),0),a=d.found.filter(x=>x.tao!=null),max=Math.max(1,...a.map(x=>x.tao));$('tz-detail-note').textContent=a.length+' positions identifiées · exposition réalisable estimée '+fmt(total,1)+' τ · '+d.seen+'/'+d.requested+' subnets vérifiés'+(d.complete?' · couverture complète':' · couverture partielle')+'.';$('tz-positions').style.maxHeight='560px';$('tz-positions').style.overflowY='auto';$('tz-positions').innerHTML=a.map(x=>'<div class="tz-bar"><span>SN'+x.n+'</span><div class="tz-track"><div class="tz-fill" style="width:'+Math.max(1,x.tao/max*100)+'%"></div></div><b>'+fmt(x.tao,1)+' τ</b></div>').join('')||'<span class="tz-muted">Aucune position exploitable.</span>'}
 document.querySelectorAll('[data-lim]').forEach(b=>b.onclick=()=>{lim=+b.dataset.lim;document.querySelectorAll('[data-lim]').forEach(x=>x.classList.toggle('active',x===b));render()});$('tz-search').oninput=render;
 })();
