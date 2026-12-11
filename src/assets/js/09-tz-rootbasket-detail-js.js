@@ -11,7 +11,7 @@ function signed(n,d=2){if(n==null||!Number.isFinite(Number(n)))return '—';cons
 function deltaMarkup(now,base){
  if(base==null||!Number.isFinite(Number(base)))return '<strong>En constitution</strong><small>Historique de référence indisponible</small>';
  const diff=Number(now)-Number(base),pct=Number(base)!==0?diff/Number(base)*100:null,cls=diff>0?'positive':diff<0?'negative':'';
- return '<strong class="'+cls+'">'+signed(diff,2)+' τ</strong><small>'+(pct==null?'—':signed(pct,2)+' %')+' sur la période</small>';
+ return '<strong class="'+cls+'">'+(window.tzFormatTao?window.tzFormatTao(diff,2):signed(diff,2)+' τ')+'</strong><small>'+(pct==null?'—':signed(pct,2)+' %')+' sur la période</small>';
 }
 function countMarkup(value,period){
  if(value==null)return '<strong>En constitution</strong><small>Comparaison '+period+' indisponible</small>';
