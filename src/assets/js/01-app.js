@@ -1289,15 +1289,14 @@ async function loadOwnerChartEvents(period,pts){
    return rows;
   }
  }catch(e){}
- const endpoint='https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-owner-events';
- const publicKey='sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen';
+ const endpoint='/api/owner-events';
  $('ownerbubbles').innerHTML='<div class="bubble-empty">Vérification de l’owner protocolaire et chargement des opérations…</div>';
  try{
   let cursor=null,page=0,all=[],canonicalOwner=null,hasMore=false;
   do{
    if(!isCurrent())return[];
-   const u=new URL(endpoint);u.searchParams.set('netuid',String(netuid));u.searchParams.set('limit','100');u.searchParams.set('start',start);u.searchParams.set('end',end);if(cursor)u.searchParams.set('cursor',cursor);
-   const response=await fetch(u.toString(),{headers:{apikey:publicKey,Accept:'application/json'},signal:AbortSignal.timeout(20000)});
+   const u=new URL(endpoint,window.location.origin);u.searchParams.set('netuid',String(netuid));u.searchParams.set('limit','100');u.searchParams.set('start',start);u.searchParams.set('end',end);if(cursor)u.searchParams.set('cursor',cursor);
+   const response=await fetch(u.toString(),{headers:{Accept:'application/json'},signal:AbortSignal.timeout(20000)});
    let payload={};try{payload=await response.json()}catch(e){}
    if(!isCurrent())return[];
    if(!response.ok){const msg=payload.message||(payload.status==='owner_source_unavailable'?'Source de l’owner protocolaire indisponible.':'Source des opérations indisponible.');throw new Error(msg)}
