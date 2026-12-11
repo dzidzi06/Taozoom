@@ -42,7 +42,8 @@ function summarizeTransactions(body, now) {
   const next = body?.next ?? null;
   const cutoff7d = now - ACTIVE_DAYS * 86400000;
   const cutoff24h = now - 86400000;
-  const times = items.map(event => Date.parse(event.time || "")).filter(Number.isFinite);\n  const oldestTime = times.length ? Math.min(...times) : NaN;
+  const times = items.map(event => Date.parse(event.time || "")).filter(Number.isFinite);
+  const oldestTime = times.length ? Math.min(...times) : NaN;
   const coverage7dComplete = !next || (Number.isFinite(oldestTime) && oldestTime < cutoff7d);
   const coverage24hComplete = !next || (Number.isFinite(oldestTime) && oldestTime < cutoff24h);
 
