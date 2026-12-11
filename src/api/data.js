@@ -79,12 +79,14 @@ module.exports = async function handler(req,res){
  // Durable Plan A: serve scheduled market snapshots from TaoZoom's own Supabase store.
  // If a snapshot is aging, try the live provider; retain it as Plan C for provider outages.
  const snapshotRoute = (() => {
-  if(raw==='subnets/latest') return {dataset:'subnet_metrics',freshSeconds:5*60*60};
-  if(raw==='subnet-pools/latest') return {dataset:'subnet_pools',freshSeconds:5*60*60};
-  if(raw==='subnet-emissions/latest') return {dataset:'subnet_emissions',freshSeconds:5*60*60};
-  if(raw==='tao/price/latest') return {dataset:'tao_price',freshSeconds:30*60};
-  if(raw==='taoswap/network-metrics'||raw==='taoswap/network-metrics/') return {dataset:'taoswap_network_metrics',freshSeconds:30*60};
-  if(raw.startsWith('taoswap/network-metrics/history/')) return {dataset:'taoswap_network_history_30d',freshSeconds:26*60*60};
+  if(raw==='subnets/latest') return {dataset:'subnet_metrics',freshSeconds:5*60*60,cacheSeconds:300};
+  if(raw==='subnet-pools/latest') return {dataset:'subnet_pools',freshSeconds:5*60*60,cacheSeconds:300};
+  if(raw==='subnet-emissions/latest') return {dataset:'subnet_emissions',freshSeconds:5*60*60,cacheSeconds:300};
+  if(raw==='tao/price/latest') return {dataset:'tao_price',freshSeconds:30*60,cacheSeconds:120};
+  if(raw==='taoswap/network-metrics'||raw==='taoswap/network-metrics/') return {dataset:'taoswap_network_metrics',freshSeconds:30*60,cacheSeconds:300};
+  // This 30-day history is refreshed daily and is about 815 KB. A six-hour
+  // shared cache avoids repeatedly transferring the same large payload.
+  if(raw.startsWith('taoswap/network-metrics/history/')) return {dataset:'taoswap_network_history_30d',freshSeconds:26*60*60,cacheSeconds:6*60*60};
   return null;
  })();
  let durableSnapshot=null;
@@ -119,7 +121,8 @@ module.exports = async function handler(req,res){
   durableSnapshot={payload:row.payload,capturedAt:new Date(captured).toISOString(),ageSeconds};
   if(ageSeconds<=snapshotRoute.freshSeconds){
    res.setHeader('Content-Type','application/json; charset=utf-8');
-   res.setHeader('Cache-Control','s-maxage=60, stale-while-revalidate=300, stale-if-error=604800');
+   const sharedCacheSeconds=snapshotRoute.cacheSeconds||300;
+   res.setHeader('Cache-Control','s-maxage='+sharedCacheSeconds+', stale-while-revalidate=300, stale-if-error=604800');
    res.setHeader('X-TaoZoom-Data-Source','supabase-snapshot');
    res.setHeader('X-TaoZoom-Snapshot-At',durableSnapshot.capturedAt);
    res.setHeader('X-TaoZoom-Snapshot-Age-Seconds',String(ageSeconds));
