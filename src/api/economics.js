@@ -1,4 +1,5 @@
 const SNAPSHOT_URL = "https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_chain_snapshots";
+const HEALTH_URL = "https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-health";
 const PUBLIC_KEY = "sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen";
 
 async function latest(dataset, netuid) {
@@ -20,6 +21,29 @@ async function latest(dataset, netuid) {
   return Array.isArray(rows) ? rows[0] || null : null;
 }
 
+async function detailedHealth(netuid) {
+  const url = new URL(HEALTH_URL);
+  url.searchParams.set("netuid", String(netuid));
+  url.searchParams.set("detail", "1");
+  const response = await fetch(url.toString(), {
+    headers: { apikey: PUBLIC_KEY, accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!response.ok) throw new Error("Health economics HTTP " + response.status);
+  const payload = await response.json();
+  return Array.isArray(payload?.data) ? payload.data : [];
+}
+
+function metric(value) {
+  const n = value === null || value === undefined || value === "" ? null : Number(value);
+  return Number.isFinite(n) ? { value: n, display: n.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) } : null;
+}
+
+function rowFor(rows, indicator) {
+  return rows.find(row => row && row.indicator === indicator) || null;
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
   const queryValue = (key) => {
@@ -38,11 +62,12 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const [dynamicRow, weightsRow, blockRow, usdRow] = await Promise.all([
+    const [dynamicRow, weightsRow, blockRow, usdRow, healthRows] = await Promise.all([
       latest("dynamic_info", netuid),
       latest("emission_weights", netuid),
       latest("block_emission", -1),
       latest("tao_usd_price", -1),
+      detailedHealth(netuid).catch(() => []),
     ]);
     if (!dynamicRow) return res.status(503).json({ error: "Snapshot blockchain du subnet indisponible" });
 
@@ -59,10 +84,29 @@ module.exports = async function handler(req, res) {
       provider_count: weightsRow.provider_count,
     }] : [];
 
+    const burnRow = rowFor(healthRows, "burn");
+    const burn = burnRow?.value || null;
+    const ownerRow = rowFor(healthRows, "owner_economics");
+    const ownerEconomics = ownerRow?.value ? {
+      ...ownerRow.value,
+      updated_at: ownerRow.updated_at || ownerRow.verified_at || ownerRow.observed_at || null,
+    } : null;
+    const splitRow = rowFor(healthRows, "emission_split");
+    const emissionSplit = splitRow?.value ? {
+      ...splitRow.value,
+      updated_at: splitRow.updated_at || splitRow.verified_at || splitRow.observed_at || null,
+    } : {
+      points,
+      point_count: points.length,
+      updated_at: weightsRow?.captured_at || null,
+      detail: weightsRow
+        ? "Répartition lue directement dans le runtime Subtensor au bloc " + weightsRow.block_number + ", confirmée par " + weightsRow.provider_count + " nœuds."
+        : "Répartition on-chain en attente du prochain snapshot d'émissions.",
+    };
+
     res.setHeader("Content-Type", "application/json; charset=utf-8");
-    // The source snapshots refresh every 15 minutes; caching longer avoids
-    // repeating four PostgREST reads for every subnet visit.
-    res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=1800, stale-if-error=604800");
+    // Cache one subnet detail for 5 minutes; the detailed health read is limited to this subnet.
+    res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=900, stale-if-error=604800");
     return res.status(200).json({
       netuid: Number(netuid),
       updated: dynamicRow.captured_at,
@@ -77,27 +121,22 @@ module.exports = async function handler(req, res) {
         alpha_in_rao: dynamic.alpha_in_rao || null,
         subnet_volume_rao: dynamic.subnet_volume_rao || null,
       },
-      alphaBurn30d: null,
-      buybacks30d: null,
+      alphaBurn30d: metric(burn?.alpha_burn_30d),
+      buybacks30d: metric(burn?.buybacks_30d),
       emissions30d: null,
+      buybacksUsd30d: null,
       coveragePct: null,
       ownerBuybackSharePct: null,
       ownerBuyCount: null,
       revenues: [],
-      ownerEconomics: null,
-      emissionSplit: {
-        points,
-        point_count: points.length,
-        updated_at: weightsRow?.captured_at || null,
-        detail: weightsRow
-          ? "Répartition lue directement dans le runtime Subtensor au bloc " + weightsRow.block_number + ", confirmée par " + weightsRow.provider_count + " nœuds. Les montants quotidiens par acteur, les burn/buybacks et les revenus commerciaux ne sont pas reconstruits par ce snapshot."
-          : "Répartition on-chain en attente du prochain snapshot d'émissions.",
-      },
+      burn,
+      ownerEconomics,
+      emissionSplit,
       networkEmissionPerBlockTao: blockRow?.payload?.emission_tao_per_block ?? null,
       taoUsd: usdRow?.payload?.accepted_price_usd ?? null,
       taoUsdFresh: usdRow?.payload?.fresh ?? false,
-      sourceMode: "subtensor-chain-snapshots",
-      unavailableFields: ["burn_30d", "buyback_30d", "owner_daily_amount", "commercial_revenue", "gamma_service_credits"],
+      sourceMode: "subtensor-chain-snapshots+verified-health",
+      unavailableFields: ["emissions_30d", "buyback_owner_share", "buyback_operation_count", "commercial_revenue", "gamma_service_credits"],
     });
   } catch (error) {
     res.setHeader("Cache-Control", "no-store");
