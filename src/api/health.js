@@ -15,34 +15,42 @@ function compactHealthRow(row) {
   const value = { ...row.value };
   if (row.indicator === "owner_economics") {
     const points = Array.isArray(value.points) ? value.points : [];
-    const extraAlpha = points.reduce((sum, point) => {
-      const n = Number(point?.owner_uid_alpha ?? 0);
-      return sum + (Number.isFinite(n) && n > 0 ? n : 0);
-    }, 0);
-    const extraShare = points.reduce((sum, point) => {
-      const n = Number(point?.owner_attributed_share ?? 0);
-      return sum + (Number.isFinite(n) && n > 0 ? n : 0);
-    }, 0);
-    const measured = points.some(point =>
-      ["owner_uid_alpha", "owner_attributed_share", "owner_cut_alpha", "owner_validator_dividends_alpha"]
-        .some(key => {
-          const n = Number(point?.[key]);
-          return Number.isFinite(n) && n > 0;
-        })
-    );
+    const extraAlpha = typeof value.owner_extra_emission_alpha_30d === "number"
+      ? value.owner_extra_emission_alpha_30d
+      : points.reduce((sum, point) => {
+          const n = Number(point?.owner_uid_alpha ?? 0);
+          return sum + (Number.isFinite(n) && n > 0 ? n : 0);
+        }, 0);
+    const extraShare = typeof value.owner_extra_emission_share_sum_30d === "number"
+      ? value.owner_extra_emission_share_sum_30d
+      : points.reduce((sum, point) => {
+          const n = Number(point?.owner_attributed_share ?? 0);
+          return sum + (Number.isFinite(n) && n > 0 ? n : 0);
+        }, 0);
+    const measured = typeof value.health_has_measured_owner_amount === "boolean"
+      ? value.health_has_measured_owner_amount
+      : points.some(point =>
+          ["owner_uid_alpha", "owner_attributed_share", "owner_cut_alpha", "owner_validator_dividends_alpha"]
+            .some(key => {
+              const n = Number(point?.[key]);
+              return Number.isFinite(n) && n > 0;
+            })
+        );
     value.health_has_measured_owner_amount = measured;
     value.owner_extra_emission_detected = extraAlpha > 1e-12 || extraShare > 1e-12;
     value.owner_extra_emission_alpha_30d = extraAlpha;
     value.owner_extra_emission_share_sum_30d = extraShare;
   } else if (row.indicator === "emission_split") {
     const points = Array.isArray(value.points) ? value.points : [];
-    value.health_has_positive_emission_amount = points.some(point =>
-      ["total_tao", "uid_alpha", "gamma_alpha", "miner_alpha", "owner_alpha", "validator_alpha", "burned_alpha", "removed_alpha"]
-        .some(key => {
-          const n = Number(point?.[key]);
-          return Number.isFinite(n) && n > 0;
-        })
-    );
+    value.health_has_positive_emission_amount = typeof value.health_has_positive_emission_amount === "boolean"
+      ? value.health_has_positive_emission_amount
+      : points.some(point =>
+          ["total_tao", "uid_alpha", "gamma_alpha", "miner_alpha", "owner_alpha", "validator_alpha", "burned_alpha", "removed_alpha"]
+            .some(key => {
+              const n = Number(point?.[key]);
+              return Number.isFinite(n) && n > 0;
+            })
+        );
   }
   const fields = HEALTH_VALUE_FIELDS[row.indicator];
   if (!fields) return row;
