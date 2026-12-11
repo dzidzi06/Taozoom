@@ -23,7 +23,7 @@ async function latest(dataset, netuid) {
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
   const netuid = String((req.query && req.query.netuid) || "");
-  if (!/^\d{1,3}$/.test(netuid) || Number(netuid) < 1) {
+  if (!/^\\d{1,3}$/.test(netuid) || Number(netuid) < 1) {
     return res.status(400).json({ error: "netuid invalide" });
   }
 
@@ -50,7 +50,9 @@ module.exports = async function handler(req, res) {
     }] : [];
 
     res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300, stale-if-error=604800");
+    // The source snapshots refresh every 15 minutes; caching longer avoids
+    // repeating four PostgREST reads for every subnet visit.
+    res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=1800, stale-if-error=604800");
     return res.status(200).json({
       netuid: Number(netuid),
       updated: dynamicRow.captured_at,
