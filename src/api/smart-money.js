@@ -42,7 +42,7 @@ function summarizeTransactions(body, now) {
   const next = body?.next ?? null;
   const cutoff7d = now - ACTIVE_DAYS * 86400000;
   const cutoff24h = now - 86400000;
-  const oldestTime = items.length ? Date.parse(items[items.length - 1].time || "") : NaN;
+  const times = items.map(event => Date.parse(event.time || "")).filter(Number.isFinite);\n  const oldestTime = times.length ? Math.min(...times) : NaN;
   const coverage7dComplete = !next || (Number.isFinite(oldestTime) && oldestTime < cutoff7d);
   const coverage24hComplete = !next || (Number.isFinite(oldestTime) && oldestTime < cutoff24h);
 
@@ -51,7 +51,7 @@ function summarizeTransactions(body, now) {
     event.time &&
     String(event.kind || "").toLowerCase() !== "fee"
   );
-  const recent7d = alphaEvents.filter(event => Date.parse(event.time) >= cutoff7d);
+  const recent7d = alphaEvents.filter(event => Date.parse(event.time) >= cutoff7d)\n    .sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
   const trades = alphaEvents.filter(event => ["buy", "sell"].includes(String(event.kind || "").toLowerCase()));
 
   function flowSince(cutoff) {
@@ -78,7 +78,7 @@ function summarizeTransactions(body, now) {
     next,
     recent7d,
     activityCount7d: recent7d.length,
-    latestActivity: recent7d[0]?.time || null,
+    latestActivity: recent7d.reduce((latest, event) => !latest || Date.parse(event.time) > Date.parse(latest) ? event.time : latest, null),
     activityCount7dComplete: coverage7dComplete,
     coverage24hComplete,
     coverage7dComplete,
