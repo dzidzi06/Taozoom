@@ -119,25 +119,42 @@ async function readPending(url: string, key: string, cursor: number | null) {
 
 async function readMetadata(url: string, key: string, versions: number[]) {
   const map = new Map<number, string>();
-  // Fetch only the runtime versions required by the pending blocks, and only
-  // after confirming there is work to decode. This avoids transferring large
-  // metadata blobs on idle decoder runs or for unrelated historical versions.
+  // Runtime metadata is immutable for a spec_version. Read it through the
+  // Vercel CDN cache so Supabase PostgREST does not transfer the same ~0.8 MB
+  // blob on every five-minute decoder run. Fall back to PostgREST if the CDN
+  // endpoint is unavailable, preserving decoder continuity.
   await Promise.all([...new Set(versions)].map(async (version) => {
-    const q = new URLSearchParams({
-      select: "metadata_hex:payload->>metadata_hex",
-      dataset: "eq.chain_events",
-      "payload->>spec_version": "eq." + String(version),
-      "payload->>metadata_hex": "not.is.null",
-      order: "block_number.desc",
-      limit: "1",
-    });
-    const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
-      headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(12000),
-    });
-    if (!response.ok) throw new Error("Runtime metadata read HTTP " + response.status + " for spec version " + version);
-    const rows = await response.json();
-    const hex = Array.isArray(rows) && rows.length ? rows[0]?.metadata_hex : null;
-    if (typeof hex === "string" && hex.startsWith("0x")) map.set(version, hex);
+    let hex: unknown = null;
+    try {
+      const cached = await fetch(
+        "https://taozoom.vercel.app/api/chain-metadata?spec_version=" + encodeURIComponent(String(version)),
+        { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) },
+      );
+      if (!cached.ok) throw new Error("Vercel metadata cache HTTP " + cached.status);
+      const payload = await cached.json();
+      hex = payload?.metadata_hex;
+    } catch (cacheError) {
+      console.warn("Vercel runtime metadata cache unavailable; using Supabase fallback", version, String(cacheError).slice(0, 120));
+      const q = new URLSearchParams({
+        select: "metadata_hex:payload->>metadata_hex",
+        dataset: "eq.chain_events",
+        "payload->>spec_version": "eq." + String(version),
+        "payload->>metadata_hex": "not.is.null",
+        order: "block_number.desc",
+        limit: "1",
+      });
+      const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
+        headers: { apikey: key, Authorization: "Bearer " + key },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) throw new Error("Runtime metadata fallback HTTP " + response.status + " for spec version " + version);
+      const rows = await response.json();
+      hex = Array.isArray(rows) && rows.length ? rows[0]?.metadata_hex : null;
+    }
+    if (typeof hex !== "string" || !/^0x[0-9a-f]+$/i.test(hex)) {
+      throw new Error("Runtime metadata missing or invalid for spec version " + version);
+    }
+    map.set(version, hex);
   }));
   return map;
 }
