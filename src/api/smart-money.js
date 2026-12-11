@@ -52,7 +52,8 @@ function summarizeTransactions(body, now) {
     event.time &&
     String(event.kind || "").toLowerCase() !== "fee"
   );
-  const recent7d = alphaEvents.filter(event => Date.parse(event.time) >= cutoff7d)\n    .sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
+  const recent7d = alphaEvents.filter(event => Date.parse(event.time) >= cutoff7d)
+    .sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
   const trades = alphaEvents.filter(event => ["buy", "sell"].includes(String(event.kind || "").toLowerCase()));
 
   function flowSince(cutoff) {
