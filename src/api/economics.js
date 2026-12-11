@@ -106,7 +106,7 @@ module.exports = async function handler(req, res) {
 
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     // Cache one subnet detail for 5 minutes; the detailed health read is limited to this subnet.
-    res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=900, stale-if-error=604800");
+    res.setHeader("Cache-Control", "public, s-maxage=600, stale-while-revalidate=1800, stale-if-error=604800");
     return res.status(200).json({
       netuid: Number(netuid),
       updated: dynamicRow.captured_at,
