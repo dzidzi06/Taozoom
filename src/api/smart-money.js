@@ -122,7 +122,7 @@ async function inspectWallet(wallet, headers, now) {
     (sum, position) => sum + number(position.alpha_held) * number(position.price), 0
   );
   const tx = summarizeTransactions(transactions, now);
-  const realizedPnlTao = Number(wallet.realizedPnl);
+  const realizedPnlTao = wallet.realizedPnl == null ? NaN : Number(wallet.realizedPnl);
   const verified = Number.isFinite(realizedPnlTao) && missingPriceNetuids.length === 0;
 
   const criteria = {
@@ -140,7 +140,7 @@ async function inspectWallet(wallet, headers, now) {
   return {
     verified,
     address,
-    rank: number(wallet.realizedPnlRank) || number(wallet.rank),
+    rank: wallet.realizedPnlRank == null ? null : number(wallet.realizedPnlRank),
     realizedPnlTao,
     alphaCapitalTao,
     subnetCount: pricedPositions.length,
@@ -254,7 +254,7 @@ module.exports = async function handler(req, res) {
       note: "Capital Alpha calculé au prix spot, Root exclu. Les flux sont affichés uniquement lorsque la couverture de transactions est complète sur la période.",
     };
 
-    res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=1800, stale-if-error=86400");
+    res.setHeader("Cache-Control", req.query?.refresh === "1" ? "no-store" : "public, s-maxage=900, stale-while-revalidate=1800, stale-if-error=86400");
     res.setHeader("Vary", "Accept-Encoding");
     return res.status(200).json(result);
   } catch (error) {
