@@ -151,29 +151,16 @@ async function get(path){
   const mem=apiMemory.get(path),saved=mem||readSaved(path);
   const controllerTimeout=8000;
   let lastError;
-  let centralSnapshot=null;
   if(CENTRAL_SNAPSHOT_DATASETS[path]){
     const centralTtl=CENTRAL_SNAPSHOT_TTL_MS[path]||0;
     const savedAge=saved?.at?Math.max(0,Date.now()-Number(saved.at)):Infinity;
-    // Reuse a still-fresh local snapshot before contacting PostgREST.
-    // The collector refreshes these datasets centrally; a browser reload
-    // must not trigger four identical database reads every time.
+    // Keep a fresh browser snapshot locally. For stale data, use /api/data:
+    // its shared Vercel cache prevents every visitor from querying Supabase.
     if(saved?.data&&savedAge<=centralTtl){
       apiStaleCount++;
       apiStaleAgeMs=Math.max(apiStaleAgeMs,savedAge);
       return saved.data;
     }
-    try{
-      centralSnapshot=await readCentralSnapshot(path);
-      const age=centralSnapshot?Math.max(0,Date.now()-centralSnapshot.at):Infinity;
-      const ttl=CENTRAL_SNAPSHOT_TTL_MS[path]||0;
-      if(centralSnapshot?.data&&age<=ttl&&(!saved?.data||centralSnapshot.at>=(saved.at||0))){
-        saveCentralSnapshot(path,centralSnapshot);
-        apiStaleCount++;
-        apiStaleAgeMs=Math.max(apiStaleAgeMs,age);
-        return centralSnapshot.data;
-      }
-    }catch(error){lastError=error}
   }
   for(let attempt=0;attempt<2;attempt++){
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),controllerTimeout);
@@ -205,17 +192,6 @@ async function get(path){
         const at=stamps.length?Math.min(...stamps):Date.now();
         apiStaleCount++;apiStaleAgeMs=Math.max(apiStaleAgeMs,Date.now()-at);
         return path==='/subnets/latest'?{_embedded:{subnets:dynamicRows}}:{_embedded:{subnet_pools:poolRows}};
-      }
-    }catch(error){lastError=lastError||error}
-  }
-  if(CACHEABLE.includes(path)){
-    try{
-      const central=centralSnapshot||await readCentralSnapshot(path);
-      if(central&&central.data&&(!saved?.data||central.at>=(saved.at||0))){
-        const age=Math.max(0,Date.now()-central.at);
-        apiStaleCount++;apiStaleAgeMs=Math.max(apiStaleAgeMs,age);
-        saveCentralSnapshot(path,central);
-        return central.data;
       }
     }catch(error){lastError=lastError||error}
   }
@@ -296,7 +272,9 @@ async function load(){
   if($('count'))$('count').textContent='Mise à jour…';
   const previousCount=all.length;
   try{
-    let chain=chainSnapshotCache||readPersistedChainSnapshot();const chainRefresh=readChainSnapshotData().catch(error=>{console.warn('Direct Subtensor snapshots unavailable',error);return null});if(!chain)chain=await Promise.race([chainRefresh,new Promise(resolve=>setTimeout(()=>resolve(null),2500))]);
+    let chain=chainSnapshotCache||readPersistedChainSnapshot();
+    const chainRefresh=readChainSnapshotData().catch(error=>{console.warn('Direct Subtensor snapshots unavailable',error);return null});
+    const chainReady=chain?Promise.resolve(chain):Promise.race([chainRefresh,new Promise(resolve=>setTimeout(()=>resolve(null),2500))]);
     const ageMs=value=>{const time=Date.parse(value||'');return Number.isFinite(time)?Math.max(0,Date.now()-time):Infinity};
     const markChainStale=age=>{apiStaleCount++;if(Number.isFinite(age))apiStaleAgeMs=Math.max(apiStaleAgeMs,age)};
     if(chain){
@@ -306,8 +284,13 @@ async function load(){
     }
     const chainUsdPayload=chain?.taoUsd?.payload||null,chainUsd=Number(chainUsdPayload?.accepted_price_usd),chainUsdSnapshotAge=ageMs(chain?.taoUsd?.captured_at);
     const chainUsdFresh=!!chainUsdPayload?.fresh&&chainUsdSnapshotAge<30*60000&&Number.isFinite(chainUsd)&&chainUsd>0;
-    const results=await Promise.allSettled([get('/subnets/latest'),get('/subnet-pools/latest'),chainUsdFresh?Promise.resolve(null):get('/tao/price/latest'),get('/subnet-emissions/latest')]);
-    if(!chain)chain=await Promise.race([chainRefresh,new Promise(resolve=>setTimeout(()=>resolve(null),250))]);
+    // Start market requests while the chain bundle is loading instead of
+    // waiting for the chain timeout first. Both groups now progress in parallel.
+    const [chainResult,results]=await Promise.all([
+      chainReady,
+      Promise.allSettled([get('/subnets/latest'),get('/subnet-pools/latest'),chainUsdFresh?Promise.resolve(null):get('/tao/price/latest'),get('/subnet-emissions/latest')])
+    ]);
+    chain=chainResult||chainSnapshotCache||chain;
     const val=i=>results[i].status==='fulfilled'?results[i].value:null;
     const sr=val(0),pr=val(1),tr=val(2),er=val(3);
     if(sr){const next=embedded(sr).map(normSub).filter(x=>Number.isFinite(x.netuid));if(next.length)all=next.filter(x=>Number.isInteger(x.netuid)&&x.netuid>=1)}
@@ -453,7 +436,12 @@ async function loadSharedHealth(){
    const id=Number(logo.netuid);if(!Number.isInteger(id)||typeof logo.logo_url!=='string')continue;
    const items=next.get(id)||{};items.logo={status:'unknown',detail:'Logo officiel enregistré dans les métadonnées du subnet',value:{logo_url:logo.logo_url,name:logo.name||null,symbol:logo.symbol||null},source:'Métadonnées publiques du subnet'};next.set(id,items);
   }
-  sharedHealth.clear();for(const [id,items] of next){const merged={...readSubnetHealth(id),...items};sharedHealth.set(id,merged);saveSubnetHealth(id,merged);}
+  // Keep the live map update small; localStorage parsing/writes are deferred
+  // until the browser is idle so the health refresh cannot freeze table scrolling.
+  sharedHealth.clear();for(const [id,items] of next)sharedHealth.set(id,items);
+  const persistHealthCache=()=>{for(const [id,items] of next)saveSubnetHealth(id,items)};
+  if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(persistHealthCache,{timeout:4000});
+  else setTimeout(persistHealthCache,1200);
   if(next.size)render();
  }catch(e){}finally{sharedHealthLoading=false}
 }
@@ -1394,7 +1382,10 @@ window.ensureChartJs=window.ensureChartJs||function(){
  return __tzChartJsPromise;
 };
 async function drawChart(period){try{await window.ensureChartJs()}catch(e){$('chartnote').textContent='Bibliothèque graphique indisponible : '+e.message;return}document.querySelectorAll('[data-chart]').forEach(b=>b.classList.toggle('active',b.dataset.chart===period));$('chartnote').textContent='Chargement des prix et volumes…';$('chartstats').innerHTML='<div class="chartstat"><span>Dernier prix</span><strong>—</strong></div><div class="chartstat"><span>Variation période</span><strong>—</strong></div><div class="chartstat"><span>Plus haut / bas</span><strong>—</strong></div><div class="chartstat"><span>Volume cumulé</span><strong>—</strong></div>';try{const interval=period==='24h'?'5m':period==='7d'?'1h':'1d',limit=period==='24h'?288:period==='7d'?168:30,raw=await get('/bittensor/subnets/'+selected+'/prices?interval='+interval+'&currency=tao&limit='+limit),data=embedded(raw),pts=data.map(p=>{const dt=chartDate(pick(p,['time','timestamp','created_at','date']));const y=Number(pick(p,['close_tao','close_usd','close','price_tao','price','value']));const v=Number(pick(p,['volume_tao','volume_usd','volume']));return {x:dt,y,volume:Number.isFinite(v)&&v>=0?v:null}}).filter(p=>p.x&&Number.isFinite(p.y)).sort((a,b)=>a.x-b.x);if(!pts.length)throw Error('Aucun point historique renvoyé.');loadOwnerChartEvents(period,pts).catch(()=>{});if(chart)chart.destroy();const labels=pts.map(p=>p.x.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:period==='30d'?undefined:'2-digit',minute:period==='30d'?undefined:'2-digit'}));const first=pts[0].y,last=pts[pts.length-1].y,low=Math.min(...pts.map(p=>p.y)),high=Math.max(...pts.map(p=>p.y)),vols=pts.map(p=>p.volume),hasVolume=vols.some(v=>v!==null),totalVol=hasVolume?vols.reduce((a,v)=>a+(v||0),0):null;const change=first!==0?(last/first-1)*100:null;$('chartstats').innerHTML='<div class="chartstat"><span>Dernier prix · TAO</span><strong>'+fmt(last,6)+'</strong></div><div class="chartstat"><span>Variation période</span><strong style="color:'+(change>=0?'#55d6a0':'#ff7185')+'">'+signed(change,2)+'%</strong></div><div class="chartstat"><span>Plus haut / bas · TAO</span><strong>'+fmt(high,5)+' / '+fmt(low,5)+'</strong></div><div class="chartstat"><span>Volume cumulé · TAO</span><strong>'+(totalVol===null?'—':fmt(totalVol,2))+'</strong></div>';const datasets=[{type:'line',label:'Prix Alpha (TAO)',data:pts.map(p=>p.y),yAxisID:'y',borderColor:'#55d6a0',backgroundColor:'#55d6a022',fill:true,tension:.22,pointRadius:0,borderWidth:2,order:1}];if(hasVolume)datasets.push({type:'bar',label:'Volume (TAO)',data:vols.map(v=>v||0),yAxisID:'y1',backgroundColor:'#5c83ad55',borderColor:'#5c83ad88',borderWidth:0,barPercentage:.9,categoryPercentage:.95,order:2});chart=new Chart($('pricechart').getContext('2d'),{type:'bar',data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,labels:{color:'#91a2b9',boxWidth:10,font:{size:10}}},tooltip:{callbacks:{label:c=>{if(c.dataset.ownerEventsByIndex){const evs=c.dataset.ownerEventsByIndex[c.dataIndex]||[];return evs.slice(0,5).map(e=>(e.direction==='buy'||e.direction==='stake'?'ACHAT':'VENTE')+' · '+(e.amount===null?'—':fmt(e.amount,4)+' τ')+' · bloc '+(e.block??'—')+(e.extrinsic?' · '+String(e.extrinsic).slice(0,16):''))}return c.dataset.yAxisID==='y1'?'Volume : '+fmt(c.parsed.y,4)+' TAO':'Prix : '+fmt(c.parsed.y,7)+' TAO'}}}},scales:{x:{ticks:{color:'#91a2b9',maxTicksLimit:8},grid:{color:'#223248'}},y:{position:'left',ticks:{color:'#91a2b9'},grid:{color:'#223248'},title:{display:true,text:'Prix Alpha · TAO',color:'#91a2b9'}},y1:{position:'right',display:hasVolume,grid:{drawOnChartArea:false},ticks:{display:false},title:{display:false}}}}});$('chartnote').textContent=pts.length+' points historiques · '+interval+' · prix et volumes exprimés en TAO'+(hasVolume?'':' · volume non fourni par la source')}catch(e){$('chartnote').textContent='Historique indisponible : '+e.message;if(chart){chart.destroy();chart=null}}}
-document.querySelectorAll('[data-market-period]').forEach(b=>b.onclick=()=>loadMarketActivity(selected,b.dataset.marketPeriod));document.querySelectorAll('[data-chart]').forEach(b=>b.onclick=()=>drawChart(b.dataset.chart));const closeSubnetDetail=()=>{$('modal').classList.remove('open');window.__tzSelectedSubnet=null;window.__tzDetailRequestId=(window.__tzDetailRequestId||0)+1};$('close').onclick=closeSubnetDetail;$('modal').onclick=e=>{if(e.target===$('modal'))closeSubnetDetail()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('modal').classList.contains('open'))closeSubnetDetail()});window.addEventListener('error',()=>{const s=document.querySelector('header .status');if(s){s.style.color='#e7b45b';s.firstChild.textContent='● AFFICHAGE PROTÉGÉ '}});window.addEventListener('unhandledrejection',()=>{const s=document.querySelector('header .status');if(s){s.style.color='#e7b45b';s.firstChild.textContent='● SOURCE EN RETARD '}});load();loadSharedHealth();setInterval(()=>{if(document.visibilityState==='visible'){load();loadSharedHealth()}},60000);window.addEventListener('online',()=>load());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
+document.querySelectorAll('[data-market-period]').forEach(b=>b.onclick=()=>loadMarketActivity(selected,b.dataset.marketPeriod));document.querySelectorAll('[data-chart]').forEach(b=>b.onclick=()=>drawChart(b.dataset.chart));const closeSubnetDetail=()=>{$('modal').classList.remove('open');window.__tzSelectedSubnet=null;window.__tzDetailRequestId=(window.__tzDetailRequestId||0)+1};$('close').onclick=closeSubnetDetail;$('modal').onclick=e=>{if(e.target===$('modal'))closeSubnetDetail()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('modal').classList.contains('open'))closeSubnetDetail()});window.addEventListener('error',()=>{const s=document.querySelector('header .status');if(s){s.style.color='#e7b45b';s.firstChild.textContent='● AFFICHAGE PROTÉGÉ '}});window.addEventListener('unhandledrejection',()=>{const s=document.querySelector('header .status');if(s){s.style.color='#e7b45b';s.firstChild.textContent='● SOURCE EN RETARD '}});load();
+const scheduleHealthRefresh=()=>{if(document.visibilityState!=='visible')return;if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(()=>loadSharedHealth(),{timeout:5000});else setTimeout(()=>loadSharedHealth(),1500)};
+scheduleHealthRefresh();
+setInterval(()=>{if(document.visibilityState==='visible'){load();scheduleHealthRefresh()}},60000);window.addEventListener('online',()=>load());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
 
 async function runGlobalLookup(){
  const input=$('global-search'),box=$('global-lookup-results');if(!input||!box)return;
