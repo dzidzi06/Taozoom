@@ -40,7 +40,10 @@ module.exports = async function handler(req, res) {
       return res.status(502).json({ error: "Invalid owner events response" });
     }
     res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60, stale-if-error=300");
+    const historicalPage = Boolean(cursor || start || end);
+    res.setHeader("Cache-Control", historicalPage
+      ? "public, s-maxage=900, stale-while-revalidate=1800, stale-if-error=86400"
+      : "public, s-maxage=60, stale-while-revalidate=180, stale-if-error=3600");
     res.setHeader("X-TaoZoom-Data-Source", "supabase-owner-events");
     return res.status(200).json(body);
   } catch (error) {
