@@ -33,7 +33,7 @@ module.exports = async function handler(req, res) {
     }
   };
   const netuid = queryValue("netuid").trim();
-  if (!/^\\d{1,3}$/.test(netuid) || Number(netuid) < 1) {
+  if (!/^\d{1,3}$/.test(netuid) || Number(netuid) < 1) {
     return res.status(400).json({ error: "netuid invalide" });
   }
 
