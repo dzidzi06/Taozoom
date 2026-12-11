@@ -29,7 +29,7 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const [prices, dynamic, weights, blockEmission, rootBasket, rootBasketFlows, taoUsd] =
+    const [prices, dynamic, weights, blockEmission, taoUsd] =
       await Promise.all([
         readRows({
           select: "payload,captured_at,block_number,block_hash,provider_count",
@@ -59,20 +59,6 @@ module.exports = async function handler(req, res) {
         }),
         readRows({
           select: "payload,captured_at,block_number,block_hash,provider_count",
-          dataset: "eq.root_baskets",
-          netuid: "eq.-1",
-          order: "block_number.desc",
-          limit: "1",
-        }),
-        readRows({
-          select: "payload,captured_at,block_number,block_hash,provider_count",
-          dataset: "eq.root_basket_flows",
-          netuid: "eq.-1",
-          order: "block_number.desc",
-          limit: "1",
-        }),
-        readRows({
-          select: "payload,captured_at,block_number,block_hash,provider_count",
           dataset: "eq.tao_usd_price",
           netuid: "eq.-1",
           order: "block_number.desc",
@@ -87,7 +73,7 @@ module.exports = async function handler(req, res) {
     );
     res.setHeader("X-TaoZoom-Chain-Snapshot", "shared-cdn-cache");
     return res.status(200).json({
-      prices, dynamic, weights, blockEmission, rootBasket, rootBasketFlows, taoUsd,
+      prices, dynamic, weights, blockEmission, taoUsd,
     });
   } catch (error) {
     res.setHeader("Cache-Control", "no-store");
