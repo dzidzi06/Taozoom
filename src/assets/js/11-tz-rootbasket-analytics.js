@@ -7,7 +7,12 @@
  const setText=(id,v)=>{const e=$(id);if(e)e.textContent=v};
  let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,totalSubnets=134,historyBySubnet=new Map(),validatorFlowBySubnet=new Map(),historyLoading=false;
  const readCache=()=>{try{return JSON.parse(localStorage.getItem(cacheKey)||'{}')}catch{return {}}};
- const writeCache=v=>{try{localStorage.setItem(cacheKey,JSON.stringify(v))}catch{}};
+ let cacheWritePending=false;
+ const writeCache=v=>{
+  if(cacheWritePending)return;cacheWritePending=true;
+  const persist=()=>{cacheWritePending=false;try{localStorage.setItem(cacheKey,JSON.stringify(v))}catch{}};
+  if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(persist,{timeout:3000});else setTimeout(persist,1200);
+ };
  let cache=readCache();
  window.tzRootFundsBySubnet=window.tzRootFundsBySubnet||{};
  rows=Object.keys(cache).map(id=>cachedRow(Number(id))).filter(Boolean);render();
