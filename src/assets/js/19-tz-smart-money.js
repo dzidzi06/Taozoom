@@ -84,13 +84,19 @@
   function renderFlows() {
     const f24 = aggregateFlows("flows24h");
     const f7d = aggregateFlows("flows7d");
+    const by24 = new Map(f24.rows.map(row => [row.netuid, row]));
+    const by7d = new Map(f7d.rows.map(row => [row.netuid, row]));
+    const netuids = [...new Set([...by24.keys(), ...by7d.keys()])];
+    const rows = netuids.map(netuid => ({ netuid, d24:by24.get(netuid), d7:by7d.get(netuid) }))
+      .sort((a,b)=>Math.abs(b.d24?.netBuyTao||0)-Math.abs(a.d24?.netBuyTao||0)).slice(0,15);
     const coverage = $("tz-sm-flow-coverage");
     if (coverage) coverage.textContent = "Couverture complète : " + f24.covered + "/" + f24.total + " wallets · 24 h ; " + f7d.covered + "/" + f7d.total + " · 7 j";
-    const rows = f24.rows.slice(0, 15);
     $("tz-sm-flow-rows").innerHTML = rows.length ? rows.map(row => {
-      const s = signal(row.netBuyTao);
-      return '<tr><td>SN' + row.netuid + '</td><td class="' + (row.netBuyTao > 0 ? "pos" : row.netBuyTao < 0 ? "neg" : "") + '">' + tao(row.netBuyTao) + '</td><td>' + fmt(row.buyers,0) + '</td><td>' + fmt(row.sellers,0) + '</td><td><span class="tz-sm-signal ' + s.cls + '">' + s.label + '</span></td></tr>';
-    }).join("") : '<tr><td colspan="5" class="muted">Les flux 24 h seront affichés lorsque la couverture des transactions sera complète.</td></tr>';
+      const s = signal(row.d24 ? row.d24.netBuyTao : null);
+      const n24 = row.d24?.netBuyTao;
+      const n7d = row.d7?.netBuyTao;
+      return '<tr><td>SN' + row.netuid + '</td><td class="' + (n24 > 0 ? "pos" : n24 < 0 ? "neg" : "") + '">' + tao(n24) + '</td><td class="' + (n7d > 0 ? "pos" : n7d < 0 ? "neg" : "") + '">' + tao(n7d) + '</td><td>' + fmt(row.d24?.buyers,0) + '</td><td>' + fmt(row.d24?.sellers,0) + '</td><td><span class="tz-sm-signal ' + s.cls + '">' + s.label + '</span></td></tr>';
+    }).join("") : '<tr><td colspan="6" class="muted">Les flux seront affichés lorsque la couverture des transactions sera complète.</td></tr>';
   }
 
   function renderWallets() {
@@ -106,9 +112,10 @@
         '<td>' + fmt(wallet.subnetCount,0) + '</td>' +
         '<td>' + esc(age(wallet.lastActivity)) + '<div class="small">' + fmt(wallet.activityCount7d,0) + ' opérations / 7 j</div></td>' +
         '<td class="' + (wallet.netBuy24h > 0 ? "pos" : wallet.netBuy24h < 0 ? "neg" : "") + '">' + tao(wallet.netBuy24h) + '</td>' +
+        '<td class="' + (wallet.netBuy7d > 0 ? "pos" : wallet.netBuy7d < 0 ? "neg" : "") + '">' + tao(wallet.netBuy7d) + '</td>' +
         '<td><span class="tz-sm-signal ' + s.cls + '">' + s.label + '</span></td>' +
       '</tr>';
-    }).join("") : '<tr><td colspan="8" class="muted">Aucun portefeuille qualifié dans les lots déjà examinés.</td></tr>';
+    }).join("") : '<tr><td colspan="9" class="muted">Aucun portefeuille qualifié dans les lots déjà examinés.</td></tr>';
     document.querySelectorAll(".tz-sm-wallet-row").forEach(row => row.addEventListener("click", () => showDetail(row.dataset.address)));
   }
 
