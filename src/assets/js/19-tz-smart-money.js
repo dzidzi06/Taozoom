@@ -1,0 +1,195 @@
+(() => {
+  const $ = id => document.getElementById(id);
+  const state = {
+    page: 0,
+    hasMore: true,
+    loading: false,
+    wallets: new Map(),
+    scanned: 0,
+    rejected: 0,
+    unverified: 0,
+    checkedAt: null,
+    detailAddress: null,
+  };
+
+  const fmt = (value, digits = 2) => {
+    const n = Number(value);
+    return Number.isFinite(n) ? n.toLocaleString("fr-FR", { maximumFractionDigits: digits, minimumFractionDigits: 0 }) : "—";
+  };
+  const tao = value => value == null ? "—" : fmt(value, 2) + " τ";
+  const short = value => value ? value.slice(0, 7) + "…" + value.slice(-6) : "—";
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
+  const date = value => {
+    if (!value) return "—";
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("fr-FR", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
+  };
+  const age = value => {
+    if (!value) return "—";
+    const hours = Math.max(0, (Date.now() - Date.parse(value)) / 3600000);
+    if (!Number.isFinite(hours)) return "—";
+    if (hours < 1) return Math.max(1, Math.round(hours * 60)) + " min";
+    if (hours < 24) return Math.round(hours) + " h";
+    return Math.floor(hours / 24) + " j";
+  };
+  const signal = value => {
+    if (value == null) return { label:"Couverture partielle", cls:"partial" };
+    if (value > 0.000001) return { label:"Accumulation", cls:"buy" };
+    if (value < -0.000001) return { label:"Distribution", cls:"sell" };
+    return { label:"Neutre", cls:"neutral" };
+  };
+
+  function updateStatus(message, kind = "") {
+    const node = $("tz-sm-status");
+    if (node) {
+      node.textContent = message;
+      node.className = "tz-sm-status" + (kind ? " " + kind : "");
+    }
+  }
+
+  function aggregateFlows(field) {
+    const map = new Map();
+    let covered = 0;
+    for (const wallet of state.wallets.values()) {
+      const rows = wallet[field];
+      const complete = field === "flows24h" ? wallet.coverage24hComplete : wallet.coverage7dComplete;
+      if (!complete || !Array.isArray(rows)) continue;
+      covered++;
+      for (const row of rows) {
+        const current = map.get(row.netuid) || { netuid:row.netuid, netBuyTao:0, buyers:0, sellers:0, volumeTao:0 };
+        current.netBuyTao += Number(row.netBuy) || 0;
+        current.buyers += Number(row.buys) > 0 ? 1 : 0;
+        current.sellers += Number(row.sells) > 0 ? 1 : 0;
+        current.volumeTao += Number(row.volume) || 0;
+        map.set(row.netuid, current);
+      }
+    }
+    return { covered, total:state.wallets.size, rows:[...map.values()].sort((a,b)=>Math.abs(b.netBuyTao)-Math.abs(a.netBuyTao)) };
+  }
+
+  function renderKpis() {
+    const wallets = [...state.wallets.values()];
+    const capital = wallets.reduce((sum, wallet) => sum + (Number(wallet.alphaCapitalTao) || 0), 0);
+    const net24 = wallets.filter(w => w.netBuy24h != null).reduce((sum,w)=>sum+Number(w.netBuy24h),0);
+    const complete24 = wallets.filter(w => w.coverage24hComplete).length;
+    $("tz-sm-kpi-scanned").textContent = fmt(state.scanned, 0) + " / 200";
+    $("tz-sm-kpi-eligible").textContent = fmt(wallets.length, 0);
+    $("tz-sm-kpi-capital").textContent = tao(capital);
+    $("tz-sm-kpi-netflow").textContent = complete24 ? tao(net24) : "—";
+    $("tz-sm-kpi-netflow-note").textContent = complete24 + " / " + wallets.length + " portefeuilles avec couverture 24 h complète";
+    $("tz-sm-kpi-filtered").textContent = fmt(state.rejected, 0);
+    $("tz-sm-kpi-unverified").textContent = fmt(state.unverified, 0);
+  }
+
+  function renderFlows() {
+    const f24 = aggregateFlows("flows24h");
+    const f7d = aggregateFlows("flows7d");
+    const coverage = $("tz-sm-flow-coverage");
+    if (coverage) coverage.textContent = "Couverture complète : " + f24.covered + "/" + f24.total + " wallets · 24 h ; " + f7d.covered + "/" + f7d.total + " · 7 j";
+    const rows = f24.rows.slice(0, 15);
+    $("tz-sm-flow-rows").innerHTML = rows.length ? rows.map(row => {
+      const s = signal(row.netBuyTao);
+      return '<tr><td>SN' + row.netuid + '</td><td class="' + (row.netBuyTao > 0 ? "pos" : row.netBuyTao < 0 ? "neg" : "") + '">' + tao(row.netBuyTao) + '</td><td>' + fmt(row.buyers,0) + '</td><td>' + fmt(row.sellers,0) + '</td><td><span class="tz-sm-signal ' + s.cls + '">' + s.label + '</span></td></tr>';
+    }).join("") : '<tr><td colspan="5" class="muted">Les flux 24 h seront affichés lorsque la couverture des transactions sera complète.</td></tr>';
+  }
+
+  function renderWallets() {
+    const wallets = [...state.wallets.values()].sort((a,b)=>Number(b.realizedPnlTao)-Number(a.realizedPnlTao));
+    $("tz-sm-wallet-rows").innerHTML = wallets.length ? wallets.map(wallet => {
+      const s = signal(wallet.netBuy24h);
+      const selected = state.detailAddress === wallet.address ? " selected" : "";
+      return '<tr class="tz-sm-wallet-row' + selected + '" data-address="' + esc(wallet.address) + '">' +
+        '<td>' + fmt(wallet.rank,0) + '</td>' +
+        '<td><b>' + esc(short(wallet.address)) + '</b><div class="small">' + esc(wallet.subnets.map(x=>"SN"+x.netuid).join(" · ")) + '</div></td>' +
+        '<td class="pos">' + tao(wallet.realizedPnlTao) + '</td>' +
+        '<td>' + tao(wallet.alphaCapitalTao) + '</td>' +
+        '<td>' + fmt(wallet.subnetCount,0) + '</td>' +
+        '<td>' + esc(age(wallet.lastActivity)) + '<div class="small">' + fmt(wallet.activityCount7d,0) + ' opérations / 7 j</div></td>' +
+        '<td class="' + (wallet.netBuy24h > 0 ? "pos" : wallet.netBuy24h < 0 ? "neg" : "") + '">' + tao(wallet.netBuy24h) + '</td>' +
+        '<td><span class="tz-sm-signal ' + s.cls + '">' + s.label + '</span></td>' +
+      '</tr>';
+    }).join("") : '<tr><td colspan="8" class="muted">Aucun portefeuille qualifié dans les lots déjà examinés.</td></tr>';
+    document.querySelectorAll(".tz-sm-wallet-row").forEach(row => row.addEventListener("click", () => showDetail(row.dataset.address)));
+  }
+
+  function showDetail(address) {
+    const wallet = state.wallets.get(address);
+    if (!wallet) return;
+    state.detailAddress = address;
+    renderWallets();
+    const tx = wallet.recentTransactions || [];
+    $("tz-sm-detail").innerHTML =
+      '<div class="tz-sm-detail-head"><div><div class="eyebrow">FICHE PORTEFEUILLE</div><h3>' + esc(short(wallet.address)) + '</h3><div class="small">PnL réalisé ' + tao(wallet.realizedPnlTao) + ' · Capital Alpha ' + tao(wallet.alphaCapitalTao) + ' · ' + fmt(wallet.subnetCount,0) + ' subnets</div></div><a href="' + esc(wallet.profileUrl) + '" target="_blank" rel="noopener noreferrer">Historique complet ↗</a></div>' +
+      '<div class="tz-sm-detail-grid"><div><small>Dernière activité</small><strong>' + esc(date(wallet.lastActivity)) + '</strong></div><div><small>Flux net 24 h</small><strong>' + tao(wallet.netBuy24h) + '</strong></div><div><small>Flux net 7 j</small><strong>' + tao(wallet.netBuy7d) + '</strong></div><div><small>Couverture 7 j</small><strong>' + (wallet.coverage7dComplete ? "Complète" : "Partielle") + '</strong></div></div>' +
+      '<div class="tz-sm-subnets">' + wallet.subnets.map(x=>'<span>SN'+x.netuid+' · '+tao(x.capitalTao)+'</span>').join("") + '</div>' +
+      '<h4>Dernières opérations dTAO</h4>' +
+      (tx.length ? '<div class="tz-sm-table-wrap"><table class="tz-sm-table tz-sm-transactions"><thead><tr><th>Date</th><th>Opération</th><th>Subnet</th><th>Montant TAO</th></tr></thead><tbody>' +
+      tx.map(x=>'<tr><td>'+esc(date(x.time))+'</td><td>'+esc(x.kind)+'</td><td>SN'+fmt(x.netuid,0)+'</td><td>'+tao(x.taoAmount)+'</td></tr>').join("") +
+      '</tbody></table></div>' : '<div class="small">Aucune opération Alpha récente disponible.</div>');
+  }
+
+  async function loadPage(page, forceRefresh = false) {
+    if (state.loading) return;
+    state.loading = true;
+    const nextButton = $("tz-sm-load-next");
+    const refreshButton = $("tz-sm-refresh");
+    if (nextButton) nextButton.disabled = true;
+    if (refreshButton) refreshButton.disabled = true;
+    updateStatus("Vérification des 20 portefeuilles suivants…");
+    try {
+      const url = "/api/smart-money?page=" + page + (forceRefresh ? "&refresh=1" : "");
+      const response = await fetch(url, { headers:{ Accept:"application/json" } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Erreur API " + response.status);
+      if (page === 1 && forceRefresh) {
+        state.wallets.clear();
+        state.scanned = 0;
+        state.rejected = 0;
+        state.unverified = 0;
+        state.detailAddress = null;
+      }
+      for (const wallet of data.eligibleWallets || []) state.wallets.set(wallet.address, wallet);
+      state.scanned = Math.max(state.scanned, Number(data.candidatesScannedTotal) || page * 20);
+      state.rejected += Number(data.rejectedCount) || 0;
+      state.unverified += Number(data.unverifiedCount) || 0;
+      state.page = page;
+      state.hasMore = Boolean(data.hasMore);
+      state.checkedAt = data.checkedAt || null;
+      renderKpis();
+      renderFlows();
+      renderWallets();
+      const last = state.checkedAt ? date(state.checkedAt) : "—";
+      updateStatus(state.scanned + " / 200 examinés · " + state.wallets.size + " qualifiés · " + state.rejected + " écartés · " + state.unverified + " non vérifiés · mise à jour " + last);
+    } catch (error) {
+      updateStatus("Impossible de charger ce lot : " + error.message, "error");
+    } finally {
+      state.loading = false;
+      if (nextButton) {
+        nextButton.disabled = !state.hasMore;
+        nextButton.textContent = state.hasMore ? "Charger les 20 suivants" : "Top 200 examinés";
+      }
+      if (refreshButton) refreshButton.disabled = false;
+    }
+  }
+
+  function init() {
+    $("tz-sm-load-next")?.addEventListener("click", () => {
+      if (state.hasMore && state.page < 10) loadPage(state.page + 1);
+    });
+    $("tz-sm-refresh")?.addEventListener("click", () => loadPage(1, true));
+    if ($("tz-sm-kpi-scanned")) {
+      $("tz-sm-kpi-scanned").textContent = "—";
+      $("tz-sm-kpi-eligible").textContent = "—";
+      $("tz-sm-kpi-capital").textContent = "—";
+      $("tz-sm-kpi-netflow").textContent = "—";
+      $("tz-sm-kpi-filtered").textContent = "—";
+      $("tz-sm-kpi-unverified").textContent = "—";
+    }
+    window.tzLoadSmartMoney = () => {
+      if (state.page === 0 && !state.loading) loadPage(1);
+    };
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once:true });
+  else init();
+})();
