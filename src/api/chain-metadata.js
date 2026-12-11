@@ -10,10 +10,11 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const rawVersion = Array.isArray(req.query?.spec_version)
+  const rawValue = Array.isArray(req.query?.spec_version)
     ? req.query.spec_version[0]
     : req.query?.spec_version;
-  if (typeof rawVersion !== "string" || !/^\\d{1,6}$/.test(rawVersion)) {
+  const rawVersion = rawValue === undefined || rawValue === null ? "" : String(rawValue);
+  if (!/^\\d{1,6}$/.test(rawVersion)) {
     return res.status(400).json({ error: "Invalid spec_version" });
   }
 
