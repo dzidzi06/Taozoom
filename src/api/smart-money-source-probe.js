@@ -10,7 +10,7 @@ async function readJson(url, headers = {}) {
   const raw = await response.text();
   let body = null;
   try { body = JSON.parse(raw); } catch {}
-  return { status: response.status, contentType: response.headers.get("content-type"), body, raw: raw.slice(0, 1200) };
+  return { status: response.status, contentType: response.headers.get("content-type"), body, raw: raw.slice(0, 1000) };
 }
 
 function shape(result) {
@@ -25,7 +25,6 @@ function shape(result) {
     pagination: body?.pagination || null,
     freshness: body?.freshness || null,
     error: body?.error || null,
-    preview: body ? null : result.raw,
   };
 }
 
@@ -37,31 +36,46 @@ module.exports = async function handler(req, res) {
   const output = { checkedAt: new Date().toISOString(), candidateAddress: ADDRESS };
   if (kind === "all" || kind === "backprop") {
     const key = process.env.BACKPROP_API_KEY || "";
-    const paths = ["/", "/openapi.json", "/swagger.json", "/docs", "/v1/openapi.json", "/api/openapi.json"];
-    const results = [];
-    for (const path of paths) {
-      try {
-        const result = await readJson(BACKPROP_BASE + path, key ? {
-          Authorization: "Bearer " + key,
-          "X-API-Key": key,
-        } : {});
-        const body = result.body;
-        results.push({
-          path,
-          status: result.status,
-          contentType: result.contentType,
-          jsonKeys: body && typeof body === "object" ? Object.keys(body) : [],
-          openApiPaths: body?.paths && typeof body.paths === "object" ? Object.keys(body.paths).slice(0, 100) : [],
-          title: body?.info?.title || body?.title || null,
-          version: body?.info?.version || body?.openapi || null,
-          preview: body ? null : result.raw.slice(0, 240),
-        });
-        if (body?.paths && Object.keys(body.paths).length) break;
-      } catch (error) {
-        results.push({ path, error: error?.name || "fetch_error" });
+    const auth = key ? { Authorization: "Bearer " + key, "X-API-Key": key } : {};
+    const specResult = await readJson(BACKPROP_BASE + "/api/openapi.json", auth);
+    const spec = specResult.body || {};
+    const paths = spec.paths || {};
+    const selectedPaths = Object.keys(paths).filter(path =>
+      /wallets|accounts|leaderboard|trader|screener|subnets\/trades|top-purchases/i.test(path)
+    );
+    const operations = {};
+    for (const path of selectedPaths) {
+      const item = paths[path] || {};
+      operations[path] = {};
+      for (const [method, operation] of Object.entries(item)) {
+        if (!["get", "post"].includes(method)) continue;
+        operations[path][method] = {
+          operationId: operation?.operationId || null,
+          summary: operation?.summary || null,
+          parameters: (operation?.parameters || []).map(p => ({
+            name: p.name, in: p.in, required: Boolean(p.required), schema: p.schema || null,
+          })),
+          security: operation?.security || null,
+          responseCodes: Object.keys(operation?.responses || {}),
+        };
       }
     }
-    output.backprop = { keyConfigured: Boolean(key), results };
+    const schemas = spec.components?.schemas || {};
+    const relevantSchemas = Object.fromEntries(Object.entries(schemas).filter(([name]) =>
+      /wallet|account|position|pnl|transaction|trade|leaderboard|pagination/i.test(name)
+    ));
+    output.backprop = {
+      keyConfigured: Boolean(key),
+      specStatus: specResult.status,
+      specContentType: specResult.contentType,
+      title: spec.info?.title || null,
+      version: spec.info?.version || null,
+      servers: spec.servers || [],
+      securitySchemes: spec.components?.securitySchemes || {},
+      operations,
+      schemaNames: Object.keys(relevantSchemas),
+      schemas: relevantSchemas,
+    };
   }
   if (kind === "all" || kind === "tao") {
     const endpoints = [
@@ -80,13 +94,15 @@ module.exports = async function handler(req, res) {
             timestamp: row.timestamp || row.created_at || row.time || null,
             type: row.type || row.action || row.event_type || null,
             netuid: row.netuid ?? row.subnet_id ?? null,
-            keys: Object.keys(row || {}),
           }));
         }
         if (name === "balance" && result.body) {
           const b = result.body;
-          const rows = Object.values(b?._embedded || {}).find(Array.isArray) || [];
-          results[name].sample = rows[0] ? Object.fromEntries(Object.entries(rows[0]).slice(0, 20)) : Object.fromEntries(Object.entries(b).filter(([k]) => !k.startsWith("_")));
+          const positions = Array.isArray(b.stake_positions) ? b.stake_positions : [];
+          results[name].positionCount = positions.length;
+          results[name].netuids = [...new Set(positions.map(p => Number(p.netuid)).filter(Number.isInteger))];
+          results[name].totalBalanceRao = b.total_balance_rao ?? null;
+          results[name].totalStakedRao = b.total_staked_rao ?? null;
         }
       } catch (error) {
         results[name] = { error: error?.name || "fetch_error" };
