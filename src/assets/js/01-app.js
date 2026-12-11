@@ -65,23 +65,33 @@ async function readChainSnapshotData(force=false){
  if(chainSnapshotPromise)return chainSnapshotPromise;
  chainSnapshotPromise=(async()=>{
   const headers={apikey:CENTRAL_SNAPSHOT_KEY,Authorization:'Bearer '+CENTRAL_SNAPSHOT_KEY,Accept:'application/json'};
-  const fetchRows=async(params)=>{
-   const q=new URLSearchParams(params);
-   const response=await fetch(CHAIN_SNAPSHOT_URL+'?'+q.toString(),{headers,cache:'no-store',signal:AbortSignal.timeout(10000)});
-   if(!response.ok)throw Error('Chain snapshot HTTP '+response.status);
-   return response.json();
-  };
-  const [prices,dynamic,weights]=await Promise.all([
-   fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.alpha_prices',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
-   fetchRows({select:'netuid,payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.dynamic_info',order:'netuid.asc',limit:'200'}),
-   fetchRows({select:'netuid,payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.emission_weights',order:'captured_at.desc',limit:'200'})
-  ]);
-  const [blockEmission,rootBasket,rootBasketFlows,taoUsd]=await Promise.all([
-   fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.block_emission',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
-   fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_baskets',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
-   fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_basket_flows',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
-   fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.tao_usd_price',netuid:'eq.-1',order:'block_number.desc',limit:'1'})
-  ]);
+  let bundle;
+  try {
+   const response=await fetch('/api/chain-snapshot',{headers:{accept:'application/json'},signal:AbortSignal.timeout(12000)});
+   if(!response.ok)throw Error('Shared chain snapshot HTTP '+response.status);
+   bundle=await response.json();
+   if(!bundle||!Array.isArray(bundle.prices)||!Array.isArray(bundle.dynamic)||!Array.isArray(bundle.weights))throw Error('Shared chain snapshot payload invalid');
+  } catch(sharedError) {
+   // Availability fallback: query Supabase directly only if the shared CDN route fails.
+   console.warn('Shared chain snapshot unavailable; using direct Supabase fallback',sharedError);
+   const fetchRows=async(params)=>{
+    const q=new URLSearchParams(params);
+    const response=await fetch(CHAIN_SNAPSHOT_URL+'?'+q.toString(),{headers:{apikey:CENTRAL_SNAPSHOT_KEY,Authorization:'Bearer '+CENTRAL_SNAPSHOT_KEY,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw Error('Chain snapshot HTTP '+response.status);
+    return response.json();
+   };
+   const [prices,dynamic,weights,blockEmission,rootBasket,rootBasketFlows,taoUsd]=await Promise.all([
+    fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.alpha_prices',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
+    fetchRows({select:'netuid,payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.dynamic_info',order:'netuid.asc',limit:'200'}),
+    fetchRows({select:'netuid,payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.emission_weights',order:'captured_at.desc',limit:'200'}),
+    fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.block_emission',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
+    fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_baskets',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
+    fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_basket_flows',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
+    fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.tao_usd_price',netuid:'eq.-1',order:'block_number.desc',limit:'1'})
+   ]);
+   bundle={prices,dynamic,weights,blockEmission,rootBasket,rootBasketFlows,taoUsd};
+  }
+  const {prices,dynamic,weights,blockEmission,rootBasket,rootBasketFlows,taoUsd}=bundle;
   const priceRow=Array.isArray(prices)?prices.find(x=>Number(x.provider_count)>=2):null;
   const priceMap=new Map((priceRow?.payload?.prices||[]).map(x=>[Number(x.netuid),Number(x.price_rao)/1e9]).filter(x=>Number.isInteger(x[0])&&Number.isFinite(x[1])&&x[1]>0));
   const latestByNetuid=(rows)=>{
