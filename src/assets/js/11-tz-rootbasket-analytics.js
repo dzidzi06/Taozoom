@@ -30,8 +30,8 @@
   if(historyLoading)return;historyLoading=true;
   const el=$('tz-rb-history-status');
   try{
-   if((!currentSnapshot||!currentFlows)&&typeof readChainSnapshotData==='function'){
-    const chain=await readChainSnapshotData();currentSnapshot=currentSnapshot||chain?.rootBasket||null;currentFlows=currentFlows||chain?.rootBasketFlows||null;
+   if((!currentSnapshot||!currentFlows)&&typeof readRootBasketSnapshotData==='function'){
+    const chain=await readRootBasketSnapshotData();currentSnapshot=currentSnapshot||chain?.rootBasket||null;currentFlows=currentFlows||chain?.rootBasketFlows||null;
    }
    if(!currentSnapshot?.payload?.validators||!currentFlows?.payload?.alpha_positions)throw Error('Snapshots Root Basket on-chain indisponibles');
    const currentAt=Date.parse(currentFlows.captured_at);
@@ -100,8 +100,8 @@
   const refresh=$('tz-rb-refresh');if(refresh)refresh.disabled=true;
   try{
    status.textContent='Lecture des positions Root Basket directement sur Subtensor…';
-   if(typeof readChainSnapshotData!=='function')throw Error('Lecteur des snapshots blockchain indisponible');
-   const chain=await readChainSnapshotData(!!force),snapshot=chain?.rootBasket,payload=snapshot?.payload;
+   if(typeof readRootBasketSnapshotData!=='function')throw Error('Lecteur des snapshots blockchain indisponible');
+   const chain=await readRootBasketSnapshotData(!!force),snapshot=chain?.rootBasket,payload=snapshot?.payload;
    if(!payload||!Array.isArray(payload.validators))throw Error('Aucun snapshot Root Basket vérifié. Les dernières données locales sont conservées.');
    const appSubnets=typeof all!=='undefined'&&Array.isArray(all)?all:[];
    for(const x of appSubnets){const n=Number(x.netuid);if(n>0)names.set(n,x.name||x.subnet_name||x.symbol||('Subnet '+n));}

@@ -77,8 +77,8 @@ async function load(){
  loading=true;const thisRequest=++requestId;
  p.innerHTML='<div class="chain-empty">Calcul des indicateurs Root Basket pour SN'+netuid+'…</div>';
  try{
-  if(typeof readChainSnapshotData!=='function')throw Error('Lecteur blockchain indisponible');
-  const chain=await readChainSnapshotData(),snapshot=chain?.rootBasket,flows=chain?.rootBasketFlows,payload=snapshot?.payload;
+  if(typeof readRootBasketSnapshotData!=='function')throw Error('Lecteur blockchain indisponible');
+  const chain=await readRootBasketSnapshotData(),snapshot=chain?.rootBasket,flows=chain?.rootBasketFlows,payload=snapshot?.payload;
   if(!payload||!Array.isArray(payload.validators))throw Error('Snapshot Root Basket vérifié indisponible');
   const aggregate=(payload.subnet_aggregates||[]).find(x=>Number(x.netuid)===netuid);
   const holders=payload.validators.filter(v=>(v.holdings||[]).some(h=>Number(h.netuid)===netuid));

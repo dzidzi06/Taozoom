@@ -117,6 +117,21 @@ async function readChainSnapshotData(force=false){
   throw error;
  }finally{chainSnapshotPromise=null}
 }
+let rootBasketSnapshotCache=null,rootBasketSnapshotReadAt=0,rootBasketSnapshotPromise=null;
+async function readRootBasketSnapshotData(force=false){
+ if(!force&&rootBasketSnapshotCache&&Date.now()-rootBasketSnapshotReadAt<300000)return rootBasketSnapshotCache;
+ if(rootBasketSnapshotPromise)return rootBasketSnapshotPromise;
+ rootBasketSnapshotPromise=(async()=>{
+  const response=await fetch('/api/root-basket',{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw Error('Root Basket snapshot HTTP '+response.status);
+  const bundle=await response.json();
+  if(!bundle?.rootBasket?.payload||!Array.isArray(bundle.rootBasket.payload.validators))throw Error('Snapshot des validateurs Root invalide');
+  if(!bundle?.rootBasketFlows?.payload||!Array.isArray(bundle.rootBasketFlows.payload.alpha_positions))throw Error('Snapshot des flux Root invalide');
+  const result={rootBasket:bundle.rootBasket,rootBasketFlows:bundle.rootBasketFlows,readAt:Date.now()};
+  rootBasketSnapshotCache=result;rootBasketSnapshotReadAt=Date.now();return result;
+ })();
+ try{return await rootBasketSnapshotPromise}finally{rootBasketSnapshotPromise=null}
+}
 function chainSubnetRows(chain){
  return [...chain.dynamic.entries()].map(([netuid,row])=>{
   const p=row.payload||{},identity=p.subnet_identity||{};
