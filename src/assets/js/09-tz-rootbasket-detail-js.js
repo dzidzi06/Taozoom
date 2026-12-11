@@ -118,5 +118,5 @@ async function load(){
   p.innerHTML='<div class="chain-empty">Indicateurs Root Basket indisponibles : '+esc(e.message)+'. Les autres informations du subnet restent accessibles.</div>';
  }finally{if(thisRequest===requestId)loading=false;}
 }
-window.addEventListener('tz-subnet-selected',()=>{loadedFor=null;requestId++;loading=false;setTimeout(load,0)});window.addEventListener('tz-currency-changed',()=>{if(loadedFor!==null){loadedFor=null;requestId++;loading=false;setTimeout(load,0)}});
+window.addEventListener('tz-subnet-selected',()=>{loadedFor=null;requestId++;loading=false;setTimeout(load,0)});
 })();
