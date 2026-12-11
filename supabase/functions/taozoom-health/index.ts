@@ -29,6 +29,70 @@ function addFreshness(row: any, nowMs: number) {
   return { ...row, freshness, age_seconds: ageSeconds };
 }
 
+const HEALTH_VALUE_FIELDS: Record<string, string[]> = {
+  github: ["detail", "repository", "commits_30d", "commits_7d", "last_refresh_error"],
+  x: ["detail", "absence_confirmed", "handle", "username", "account", "account_handle", "x_handle", "x_handles", "account_url", "account_verified", "account_source_url", "posts_30d", "last_post_at", "last_refresh_error"],
+  api: ["detail", "surfaces_total", "surfaces_ok", "surfaces_failed", "surfaces_verified", "last_refresh_error"],
+  owner: ["detail", "owner_coldkey", "owner_pct", "owner_rank", "holders_count", "top5_pct", "top10_pct", "top20_pct", "percentage_basis", "threshold_defined", "thresholds", "last_refresh_error"],
+  lock: ["detail", "owner_coldkey", "owner_cut_auto_lock_enabled", "owner_auto_lock_enabled", "owner_lock_decaying", "owner_locked_ratio_pct", "owner_locked_alpha", "owner_total_alpha", "last_verified_at", "last_refresh_error"],
+  miners: ["detail", "rewarded_miners", "miner_count", "coldkeys_with_positive_incentive", "total_neurons", "rewarded_neurons", "complete", "coldkey_coverage", "last_refresh_error"],
+  burn: ["detail", "coverage", "field_coverage", "missing_fields", "stale", "alpha_burn_30d", "buyback_tao_30d", "owner_pool_buys_tao_30d", "last_refresh_error"],
+  owner_economics: ["detail", "coverage_complete_30d", "health_has_measured_owner_amount", "owner_extra_emission_detected", "owner_extra_emission_alpha_30d", "owner_extra_emission_share_sum_30d", "last_refresh_error"],
+  emission_split: ["detail", "complete_windows", "windows", "health_has_positive_emission_amount", "last_refresh_error"],
+};
+
+// Remove large diagnostic point arrays before the response leaves Supabase.
+// The UI uses the compact summary fields; the detailed source records remain
+// stored in taozoom_health_current for audit and future analysis.
+function compactHealthRow(row: any) {
+  if (!row?.value || typeof row.value !== "object" || Array.isArray(row.value)) return row;
+  const value = { ...row.value };
+  if (row.indicator === "owner_economics") {
+    const points = Array.isArray(value.points) ? value.points : [];
+    const extraAlpha = typeof value.owner_extra_emission_alpha_30d === "number"
+      ? value.owner_extra_emission_alpha_30d
+      : points.reduce((sum: number, point: any) => {
+          const n = Number(point?.owner_uid_alpha ?? 0);
+          return sum + (Number.isFinite(n) && n > 0 ? n : 0);
+        }, 0);
+    const extraShare = typeof value.owner_extra_emission_share_sum_30d === "number"
+      ? value.owner_extra_emission_share_sum_30d
+      : points.reduce((sum: number, point: any) => {
+          const n = Number(point?.owner_attributed_share ?? 0);
+          return sum + (Number.isFinite(n) && n > 0 ? n : 0);
+        }, 0);
+    const measured = typeof value.health_has_measured_owner_amount === "boolean"
+      ? value.health_has_measured_owner_amount
+      : points.some((point: any) =>
+          ["owner_uid_alpha", "owner_attributed_share", "owner_cut_alpha", "owner_validator_dividends_alpha"]
+            .some((key) => {
+              const n = Number(point?.[key]);
+              return Number.isFinite(n) && n > 0;
+            })
+        );
+    value.health_has_measured_owner_amount = measured;
+    value.owner_extra_emission_detected = value.owner_extra_emission_detected === true || extraAlpha > 1e-12 || extraShare > 1e-12;
+    value.owner_extra_emission_alpha_30d = extraAlpha;
+    value.owner_extra_emission_share_sum_30d = extraShare;
+  } else if (row.indicator === "emission_split") {
+    const points = Array.isArray(value.points) ? value.points : [];
+    value.health_has_positive_emission_amount = typeof value.health_has_positive_emission_amount === "boolean"
+      ? value.health_has_positive_emission_amount
+      : points.some((point: any) =>
+          ["total_tao", "uid_alpha", "gamma_alpha", "miner_alpha", "owner_alpha", "validator_alpha", "burned_alpha", "removed_alpha"]
+            .some((key) => {
+              const n = Number(point?.[key]);
+              return Number.isFinite(n) && n > 0;
+            })
+        );
+  }
+  const fields = HEALTH_VALUE_FIELDS[row.indicator];
+  if (!fields) return row;
+  const compact: Record<string, unknown> = {};
+  for (const key of fields) if (Object.prototype.hasOwnProperty.call(value, key)) compact[key] = value[key];
+  return { ...row, value: compact };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "GET") return Response.json({ error: "Method not allowed" }, { status: 405, headers: corsHeaders });
@@ -272,7 +336,7 @@ Deno.serve(async (req: Request) => {
       },
       subnet_details: subnetDetails,
       data_pipeline: { status: pipelineOverall },
-      data: enriched,
+      data: enriched.map(compactHealthRow),
     };
     healthResponseCache.set(cacheKey, { expiresAt: Date.now() + 60_000, body: responseBody });
     if (healthResponseCache.size > 20) {
