@@ -36,14 +36,14 @@ async function load(){
  rows=(v._embedded?.validators||[]).map(x=>({...x,tao:Number(x.total_hotkey_alpha??x.stake_alpha??0)/1e9})).sort((a,b)=>b.tao-a.tao);
  let total=rows.reduce((s,x)=>s+x.tao,0);
  rows.forEach((x,i)=>{x.rank=i+1;x.share=total?x.tao/total*100:0});
- $('tz-total').textContent=(window.tzFormatTao?window.tzFormatTao(total,0):fmt(total,0)+' τ');
+ $('tz-total').textContent=(window.tzFormatTao?window.tzFormatTao(total,0):window.tzFormatTao?window.tzFormatTao(total,0):fmt(total,0)+' τ');
  $('tz-count').textContent=fmt(rows.length,0);
  $('tz-updated').textContent='Bloc '+(v.block_number||v.as_of_block||'—');
  render();
  const staleNote=rootStaleAge?' · cache local de secours, '+Math.floor(rootStaleAge/3600000)+' h '+Math.floor(rootStaleAge%3600000/60000)+' min de retard':'';
  if(volr.status==='fulfilled'&&volr.value.current){
-  $('tz-buy').textContent=(window.tzFormatTao?window.tzFormatTao(Number(volr.value.current.buy_volume_tao),1):fmt(Number(volr.value.current.buy_volume_tao),1)+' τ');
-  $('tz-sell').textContent=(window.tzFormatTao?window.tzFormatTao(Number(volr.value.current.sell_volume_tao),1):fmt(Number(volr.value.current.sell_volume_tao),1)+' τ');
+  $('tz-buy').textContent=(window.tzFormatTao?window.tzFormatTao(Number(volr.value.current.buy_volume_tao),1):window.tzFormatTao?window.tzFormatTao(Number(volr.value.current.buy_volume_tao),1):fmt(Number(volr.value.current.buy_volume_tao),1)+' τ');
+  $('tz-sell').textContent=(window.tzFormatTao?window.tzFormatTao(Number(volr.value.current.sell_volume_tao),1):window.tzFormatTao?window.tzFormatTao(Number(volr.value.current.sell_volume_tao),1):fmt(Number(volr.value.current.sell_volume_tao),1)+' τ');
  }else{$('tz-buy').textContent='—';$('tz-sell').textContent='—'}
  if(tr.status==='rejected'){
   $('tz-trades').innerHTML='<tr><td colspan="6">Historique des mouvements temporairement indisponible</td></tr>';
