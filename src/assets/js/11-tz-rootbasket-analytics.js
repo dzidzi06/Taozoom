@@ -41,13 +41,10 @@
    if(!currentSnapshot?.payload?.validators||!currentFlows?.payload?.alpha_positions)throw Error('Snapshots Root Basket on-chain indisponibles');
    const currentAt=Date.parse(currentFlows.captured_at);
    const fetchBaseline=async(target,tolerance)=>{
-    const from=new Date(target-tolerance).toISOString(),to=new Date(target).toISOString();
-    const q=new URLSearchParams({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_basket_history',netuid:'eq.-1',order:'captured_at.desc',limit:'1',and:'(captured_at.gte.'+from+',captured_at.lte.'+to+')'});
-    const response=await fetch('https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_chain_snapshots?'+q.toString(),{
-     headers:{apikey:'sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen',Authorization:'Bearer sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen',Accept:'application/json'},cache:'no-store'
-    });
+    const q=new URLSearchParams({target:String(target),tolerance:String(tolerance)});
+    const response=await fetch('/api/root-basket-history?'+q.toString(),{headers:{accept:'application/json'},signal:AbortSignal.timeout(12000)});
     if(!response.ok)throw Error('Historique on-chain HTTP '+response.status);
-    const found=await response.json();return Array.isArray(found)?found.find(x=>Number(x.provider_count)>=2&&Array.isArray(x.payload?.alpha_positions))||null:null;
+    const result=await response.json();return result?.snapshot||null;
    };
    const [dayBase,weekBase]=await Promise.all([
     fetchBaseline(currentAt-86400000,4*3600000),
