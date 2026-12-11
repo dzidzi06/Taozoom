@@ -80,18 +80,13 @@ async function readChainSnapshotData(force=false){
     if(!response.ok)throw Error('Chain snapshot HTTP '+response.status);
     return response.json();
    };
-   const [prices,dynamic,weights,blockEmission,rootBasket,rootBasketFlows,taoUsd]=await Promise.all([
     fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.alpha_prices',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
     fetchRows({select:'netuid,payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.dynamic_info',order:'netuid.asc',limit:'200'}),
     fetchRows({select:'netuid,payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.emission_weights',order:'captured_at.desc',limit:'200'}),
     fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.block_emission',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
-    fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_baskets',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
-    fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.root_basket_flows',netuid:'eq.-1',order:'block_number.desc',limit:'1'}),
     fetchRows({select:'payload,captured_at,block_number,block_hash,provider_count',dataset:'eq.tao_usd_price',netuid:'eq.-1',order:'block_number.desc',limit:'1'})
    ]);
-   bundle={prices,dynamic,weights,blockEmission,rootBasket,rootBasketFlows,taoUsd};
   }
-  const {prices,dynamic,weights,blockEmission,rootBasket,rootBasketFlows,taoUsd}=bundle;
   const priceRow=Array.isArray(prices)?prices.find(x=>Number(x.provider_count)>=2):null;
   const priceMap=new Map((priceRow?.payload?.prices||[]).map(x=>[Number(x.netuid),Number(x.price_rao)/1e9]).filter(x=>Number.isInteger(x[0])&&Number.isFinite(x[1])&&x[1]>0));
   const latestByNetuid=(rows)=>{
@@ -108,8 +103,6 @@ async function readChainSnapshotData(force=false){
    priceAt:priceRow?.captured_at||null,
    dynamic:latestByNetuid(dynamic),emissions:latestByNetuid(weights),
    blockEmission:Array.isArray(blockEmission)&&blockEmission[0]?.provider_count>=2?blockEmission[0]:null,
-   rootBasket:Array.isArray(rootBasket)&&rootBasket[0]?.provider_count>=2?rootBasket[0]:null,
-   rootBasketFlows:Array.isArray(rootBasketFlows)&&rootBasketFlows[0]?.provider_count>=2?rootBasketFlows[0]:null,
    taoUsd:Array.isArray(taoUsd)&&taoUsd[0]?.provider_count>=2?taoUsd[0]:null,
    readAt:Date.now()
   };
@@ -293,7 +286,6 @@ async function load(){
       const priceAge=ageMs(chain.priceAt);if(priceAge>30*60000)markChainStale(priceAge);
       const dynamicAges=[...chain.dynamic.values()].map(x=>ageMs(x.captured_at));
       if(chain.dynamic.size<100||!dynamicAges.length||Math.max(...dynamicAges)>2*3600000)markChainStale(dynamicAges.length?Math.max(...dynamicAges):Infinity);
-      const rootAge=ageMs(chain.rootBasket?.captured_at);if(rootAge>45*60000)markChainStale(rootAge);
     }
     const chainUsdPayload=chain?.taoUsd?.payload||null,chainUsd=Number(chainUsdPayload?.accepted_price_usd),chainUsdSnapshotAge=ageMs(chain?.taoUsd?.captured_at);
     const chainUsdFresh=!!chainUsdPayload?.fresh&&chainUsdSnapshotAge<30*60000&&Number.isFinite(chainUsd)&&chainUsd>0;
