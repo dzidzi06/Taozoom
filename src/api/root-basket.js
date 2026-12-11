@@ -15,7 +15,7 @@ module.exports=async function handler(req,res){
   if(!rootBasketFlows?.payload||!Array.isArray(rootBasketFlows.payload.alpha_positions))throw new Error("verified_root_basket_flows_unavailable");
   const body=JSON.stringify({rootBasket,rootBasketFlows});
   res.setHeader("Content-Type","application/json; charset=utf-8");
-  res.setHeader("Cache-Control","public, s-maxage=300, stale-while-revalidate=900, stale-if-error=86400");
+  res.setHeader("Cache-Control","public, s-maxage=600, stale-while-revalidate=1800, stale-if-error=86400");
   res.setHeader("Vary","Accept-Encoding");
   // Preserve the complete verified snapshot while reducing transfer size for browsers.
   if(/\bgzip\b/i.test(String(req.headers["accept-encoding"]||""))){
