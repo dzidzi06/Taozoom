@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import worker, { CHAIN_SNAPSHOT_SQL, compactHealthRow } from "./worker.js";
+import worker, { CHAIN_SNAPSHOT_SQL, ROOT_BASKET_SQL, compactHealthRow } from "./worker.js";
 
 const env = {
   ASSETS: {
@@ -69,6 +69,12 @@ test("Neon PostgreSQL schema creates all tables, views, roles and final chain co
     assert.equal(chainBundle.rows[0].blockEmission.length, 1);
     assert.equal(chainBundle.rows[0].taoUsd.length, 1);
     await db.query(
+      "insert into public.taozoom_chain_snapshots (dataset,netuid,block_number,block_hash,provider_count,payload) values ('root_baskets',-1,11,'root-basket-block',3,'{\"validators\":[{\"hotkey\":\"validator-1\"}]}'::jsonb),('root_basket_flows',-1,11,'root-flow-block',3,'{\"alpha_positions\":[{\"netuid\":134}]}'::jsonb)"
+    );
+    const rootBasket = await db.query(ROOT_BASKET_SQL);
+    assert.equal(rootBasket.rows[0].root_basket[0].payload.validators.length, 1);
+    assert.equal(rootBasket.rows[0].root_basket_flows[0].payload.alpha_positions[0].netuid, 134);
+    await db.query(
       "insert into public.taozoom_market_snapshots (dataset,snapshot_slot,payload) values ('taoswap_network_history_30d',now(),'{}'::jsonb)"
     );
     // Current Bittensor subnet IDs are not capped at the historical 131 range.
@@ -132,6 +138,15 @@ test("chain metadata API fails closed when Neon Hyperdrive is not configured", a
   const body = await response.json();
   assert.equal(response.status, 503);
   assert.equal(body.error, "database_not_configured");
+});
+
+test("Root Basket API fails closed when Neon Hyperdrive is missing", async () => {
+  const response = await worker.fetch(new Request("https://preview.test/api/root-basket"), env);
+  const body = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(body.error, "database_not_configured");
+  const method = await worker.fetch(new Request("https://preview.test/api/root-basket", { method: "POST" }), env);
+  assert.equal(method.status, 405);
 });
 
 test("chain snapshot API fails closed when Neon Hyperdrive is missing", async () => {
