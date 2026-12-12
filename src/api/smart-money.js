@@ -201,8 +201,123 @@ function aggregateFlows(wallets, field, coverageField) {
   };
 }
 
+
+async function discoverOnchainWallets(req, res) {
+  const keys = [process.env.BITTENSOR_AI_API_KEY, process.env.BITTENSOR_AI_API_KEY_2, process.env.BITTENSOR_AI_API_KEY_3].filter(Boolean);
+  if (!keys.length) {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(503).json({ error: "Clé Bittensor.ai non configurée pour cet environnement." });
+  }
+  const cursor = String(req.query?.cursor || "");
+  if (cursor.length > 200) return res.status(400).json({ error: "Curseur invalide." });
+  const now = Date.now();
+  const fromTime = new Date(now - 7 * 86400000).toISOString();
+  const tradesUrl = new URL(BACKPROP_API.replace("/api", "") + "/api/v2/trades");
+  tradesUrl.searchParams.set("limit", "1000");
+  tradesUrl.searchParams.set("side", "buy,sell,swap");
+  tradesUrl.searchParams.set("from_time", fromTime);
+  tradesUrl.searchParams.set("order", "desc");
+  if (cursor) tradesUrl.searchParams.set("cursor", cursor);
+
+  async function requestWithKeys(url, options = {}) {
+    let last = null;
+    for (const key of keys) {
+      try {
+        const response = await fetch(url, {
+          ...options,
+          headers: { Accept: "application/json", Authorization: "Bearer " + key, ...(options.headers || {}) },
+          signal: AbortSignal.timeout(12000),
+        });
+        if (response.ok) return { status: response.status, body: await response.json() };
+        last = { status: response.status };
+        if (![401, 403, 429, 500, 502, 503, 504].includes(response.status)) break;
+      } catch (error) { last = { error: error?.name || "fetch_error" }; }
+    }
+    return last || { status: 502 };
+  }
+
+  const tradesResult = await requestWithKeys(tradesUrl.toString());
+  if (tradesResult.status !== 200 || !Array.isArray(tradesResult.body?.data)) {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(tradesResult.status === 401 || tradesResult.status === 403 ? 503 : 502)
+      .json({ error: "Flux de transactions Bittensor.ai indisponible.", upstreamStatus: tradesResult.status || null });
+  }
+
+  const activity = new Map();
+  for (const trade of tradesResult.body.data) {
+    const address = String(trade.coldkey || "");
+    if (!/^5[1-9A-HJ-NP-Za-km-z]{47}$/.test(address) || trade.is_module_account) continue;
+    const amount = number(trade.tao_rao) / 1e9;
+    const row = activity.get(address) || { address, volumeTao: 0, tradeCount7d: 0, latestActivity: null, subnets: new Set() };
+    row.volumeTao += amount;
+    row.tradeCount7d += 1;
+    if (trade.netuid > 0) row.subnets.add(Number(trade.netuid));
+    if (trade.counterpart_netuid > 0) row.subnets.add(Number(trade.counterpart_netuid));
+    if (!row.latestActivity || Date.parse(trade.time) > Date.parse(row.latestActivity)) row.latestActivity = trade.time;
+    activity.set(address, row);
+  }
+  const candidates = [...activity.values()].sort((a, b) => b.volumeTao - a.volumeTao).slice(0, 100);
+  if (!candidates.length) {
+    res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=900, stale-if-error=86400");
+    return res.status(200).json({ wallets: [], scannedTrades: tradesResult.body.data.length, candidateCount: 0, nextCursor: tradesResult.body.meta?.page?.next_cursor || null, checkedAt: new Date(now).toISOString() });
+  }
+
+  const positionsResult = await requestWithKeys("https://api.bittensor.ai/api/v2/accounts/positions/batch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ addresses: candidates.map(row => row.address) }),
+  });
+  if (positionsResult.status !== 200 || !Array.isArray(positionsResult.body?.data)) {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(502).json({ error: "Vérification des positions on-chain indisponible.", upstreamStatus: positionsResult.status || null });
+  }
+
+  const positionsByAddress = new Map(positionsResult.body.data.map(row => [row.address?.ss58, row.positions || []]));
+  const wallets = candidates.map(candidate => {
+    const positions = (positionsByAddress.get(candidate.address) || []).filter(position =>
+      Number(position.netuid) > 0 && number(position.alpha_rao) > 0
+    );
+    const subnetMap = new Map();
+    for (const position of positions) {
+      const valueTao = number(position.value_spot_tao_rao) / 1e9;
+      const current = subnetMap.get(Number(position.netuid)) || { netuid: Number(position.netuid), capitalTao: 0 };
+      current.capitalTao += valueTao;
+      subnetMap.set(Number(position.netuid), current);
+    }
+    const subnets = [...subnetMap.values()].sort((a, b) => b.capitalTao - a.capitalTao);
+    const alphaCapitalTao = subnets.reduce((sum, row) => sum + row.capitalTao, 0);
+    return {
+      address: candidate.address,
+      volumeTao7d: candidate.volumeTao,
+      tradeCount7d: candidate.tradeCount7d,
+      lastActivity: candidate.latestActivity,
+      alphaCapitalTao,
+      subnetCount: subnets.length,
+      subnets,
+      meetsCapital: alphaCapitalTao >= 50,
+      meetsSubnets: subnets.length >= 2,
+      realizedPnlStatus: "not_verified",
+      profileUrl: "https://backprop.finance/dtao/profile/" + candidate.address,
+    };
+  }).filter(wallet => wallet.alphaCapitalTao >= 50 && wallet.subnetCount >= 2)
+    .sort((a, b) => b.volumeTao7d - a.volumeTao7d);
+
+  res.setHeader("Cache-Control", req.query?.refresh === "1" ? "no-store" : "public, s-maxage=300, stale-while-revalidate=900, stale-if-error=86400");
+  res.setHeader("Vary", "Accept-Encoding");
+  return res.status(200).json({
+    wallets,
+    scannedTrades: tradesResult.body.data.length,
+    candidateCount: candidates.length,
+    qualifiedOnchainCount: wallets.length,
+    nextCursor: tradesResult.body.meta?.page?.next_cursor || null,
+    checkedAt: new Date(now).toISOString(),
+    note: "Découverte par transactions dTAO des 7 derniers jours, puis vérification groupée des positions on-chain. Le PnL réalisé Backprop n'est pas fourni par cette source et reste à vérifier.",
+  });
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
+  if (req.query?.source === "discovery") return discoverOnchainWallets(req, res);
   const page = Math.floor(Number(req.query?.page || 1));
   if (!Number.isInteger(page) || page < 1 || page > MAX_PAGE) {
     return res.status(400).json({ error: "Page invalide. Les 2 000 premiers portefeuilles sont répartis sur 100 pages." });
