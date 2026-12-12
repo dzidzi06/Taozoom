@@ -324,9 +324,75 @@ async function discoverOnchainWallets(req, res) {
   });
 }
 
+
+async function discoverStakingWallets(req, res) {
+  const keys = [process.env.BITTENSOR_AI_API_KEY, process.env.BITTENSOR_AI_API_KEY_2, process.env.BITTENSOR_AI_API_KEY_3].filter(Boolean);
+  if (!keys.length) {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(503).json({ error: "Clé API réseau non configurée pour cet environnement." });
+  }
+  const sort = String(req.query?.sort || "stake");
+  const offset = Math.floor(Number(req.query?.offset || 0));
+  const limit = 500;
+  if (!["stake", "rewards"].includes(sort) || !Number.isSafeInteger(offset) || offset < 0 || offset > 10000000 || offset % limit !== 0) {
+    return res.status(400).json({ error: "Paramètres de classement invalides." });
+  }
+  const url = new URL("https://api.bittensor.ai/api/v2/leaderboard");
+  url.searchParams.set("sort", sort);
+  url.searchParams.set("limit", String(limit));
+  url.searchParams.set("offset", String(offset));
+  let result = null;
+  for (const key of keys) {
+    try {
+      const response = await fetch(url.toString(), {
+        headers: { Accept: "application/json", Authorization: "Bearer " + key },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (response.ok) {
+        result = { status: response.status, body: await response.json() };
+        break;
+      }
+      result = { status: response.status };
+      if (![401, 403, 429, 500, 502, 503, 504].includes(response.status)) break;
+    } catch (error) {
+      result = { status: 502, error: error?.name || "fetch_error" };
+    }
+  }
+  if (result?.status !== 200 || !Array.isArray(result.body?.data)) {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(result?.status === 401 || result?.status === 403 ? 503 : 502)
+      .json({ error: "Classement des portefeuilles indisponible.", upstreamStatus: result?.status || null });
+  }
+  const rows = result.body.data.filter(row => /^5[1-9A-HJ-NP-Za-km-z]{47}$/.test(String(row.coldkey || ""))).map(row => ({
+    address: row.coldkey,
+    rank: number(row.rank),
+    stakeTao: number(row.stake_spot_tao_rao) / 1e9,
+    rewards30dTao: number(row.rewards_30d_net_tao_rao) / 1e9,
+    appreciation30dTao: number(row.appreciation_30d_tao_rao) / 1e9,
+    positions: number(row.positions),
+    subnets: number(row.subnets),
+    unpricedPositions: number(row.positions_unpriced),
+    profileUrl: "https://backprop.finance/dtao/profile/" + row.coldkey,
+    realizedPnlStatus: "not_verified",
+  }));
+  const total = number(result.body.meta?.page?.total_count);
+  res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=900, stale-if-error=86400");
+  res.setHeader("Vary", "Accept-Encoding");
+  return res.status(200).json({
+    sort, offset, limit, total, returned: rows.length, rows,
+    hasMore: offset + limit < total,
+    nextOffset: offset + limit < total ? offset + limit : null,
+    checkedAt: result.body.meta?.at?.time || new Date().toISOString(),
+    snapshotDay: result.body.meta?.day || null,
+    incomeDays: number(result.body.meta?.window?.income_days),
+    note: "Adresses issues du classement des coldkeys en staking. Le PnL réalisé individuel n'est pas fourni par ce classement et reste à vérifier.",
+  });
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
   if (req.query?.source === "discovery") return discoverOnchainWallets(req, res);
+  if (req.query?.source === "staking") return discoverStakingWallets(req, res);
   const page = Math.floor(Number(req.query?.page || 1));
   if (!Number.isInteger(page) || page < 1 || page > MAX_PAGE) {
     return res.status(400).json({ error: "Page invalide. Les 10 000 premiers portefeuilles sont répartis sur 500 pages." });
