@@ -38,12 +38,15 @@ async function mapLimit(items, concurrency, fn) {
 }
 
 function detectFastProfitableRoundTrips(items) {
-  const events = (Array.isArray(items) ? items : [])
+  const tradeEvents = (Array.isArray(items) ? items : [])
     .filter(event => Number(event.netuid) > 0 &&
       ["buy", "sell"].includes(String(event.kind || "").toLowerCase()) &&
-      Number.isFinite(Date.parse(event.time || "")) &&
-      number(event.tao_amount) > 0 &&
-      number(event.alpha_amount) > 0)
+      Number.isFinite(Date.parse(event.time || "")));
+  const complete = tradeEvents.every(event =>
+    number(event.tao_amount) > 0 && number(event.alpha_amount) > 0
+  );
+  const events = tradeEvents
+    .filter(event => number(event.tao_amount) > 0 && number(event.alpha_amount) > 0)
     .slice()
     .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
 
@@ -102,7 +105,7 @@ function detectFastProfitableRoundTrips(items) {
       }
     }
   }
-  return { detected: false };
+  return { detected: false, complete };
 }
 
 function summarizeTransactions(body, now) {
@@ -229,7 +232,7 @@ async function inspectWallet(wallet, headers, now) {
     alphaCapital: alphaCapitalTao >= MIN_ALPHA_TAO,
     subnetCount: pricedPositions.length >= MIN_SUBNETS,
     recentActivity: tx.activityCount7d > 0,
-    notMevBot: !mevCheck.detected && tx.coverage7dComplete,
+    notMevBot: !mevCheck.detected && mevCheck.complete && tx.coverage7dComplete,
   };
 
   const netBuy24h = tx.coverage24hComplete && tx.flows24h
@@ -270,8 +273,8 @@ async function inspectWallet(wallet, headers, now) {
     profileUrl: "https://backprop.finance/dtao/profile/" + address,
     criteria,
     mevBot: mevCheck.detected,
-    mevCheckComplete: tx.coverage7dComplete,
-    mevReviewPending: !tx.coverage7dComplete && !mevCheck.detected,
+    mevCheckComplete: mevCheck.complete && tx.coverage7dComplete,
+    mevReviewPending: (!mevCheck.complete || !tx.coverage7dComplete) && !mevCheck.detected,
     mevEvidence: mevCheck.detected ? mevCheck : null,
     eligible: verified && Object.values(criteria).every(Boolean),
     missingPriceNetuids,
@@ -369,7 +372,7 @@ module.exports = async function handler(req, res) {
         alphaCapitalTao: MIN_ALPHA_TAO,
         minSubnets: MIN_SUBNETS,
         activeWithinDays: ACTIVE_DAYS,
-        mevBotRule: "Achat puis revente du même subnet dans les 5 minutes avec prix de vente Alpha supérieur au prix d’achat, sur quantité Alpha appariée.",
+        mevBotRule: "Achat puis revente du même subnet dans les 5 minutes avec bénéfice TAO calculé sur quantité Alpha appariée. Les adresses dont les transactions ou la couverture 7 jours sont incomplètes restent non qualifiées.",
       },
       note: "Capital Alpha calculé au prix spot, Root exclu. Les flux sont affichés uniquement lorsque la couverture de transactions est complète sur la période.",
     };
