@@ -47,6 +47,105 @@ async function servePreviewAsset(request, env) {
   });
 }
 
+
+const HEALTH_VALUE_FIELDS = {
+  github: ["detail", "repository", "commits_30d", "commits_7d", "last_refresh_error"],
+  x: ["detail", "absence_confirmed", "handle", "username", "account", "account_handle", "x_handle", "x_handles", "account_url", "account_verified", "account_source_url", "posts_30d", "last_post_at", "last_refresh_error"],
+  api: ["detail", "surfaces_total", "surfaces_ok", "surfaces_failed", "surfaces_verified", "last_refresh_error"],
+  owner: ["detail", "owner_coldkey", "owner_pct", "owner_rank", "holders_count", "top5_pct", "top10_pct", "top20_pct", "percentage_basis", "threshold_defined", "thresholds", "last_refresh_error"],
+  lock: ["detail", "owner_coldkey", "owner_cut_auto_lock_enabled", "owner_auto_lock_enabled", "owner_lock_decaying", "owner_locked_ratio_pct", "owner_locked_alpha", "owner_total_alpha", "last_verified_at", "last_refresh_error"],
+  miners: ["detail", "rewarded_miners", "miner_count", "coldkeys_with_positive_incentive", "total_neurons", "rewarded_neurons", "complete", "coldkey_coverage", "last_refresh_error"],
+  burn: ["detail", "coverage", "field_coverage", "missing_fields", "stale", "alpha_burn_30d", "buybacks_30d", "buyback_alpha_30d", "buyback_tao_30d", "buyback_tao_30d_rao", "owner_pool_buys_tao_30d", "owner_pool_buys_alpha_30d", "data_time", "last_refresh_error"],
+  owner_economics: ["detail", "coverage_complete_30d", "health_has_measured_owner_amount", "owner_extra_emission_detected", "owner_extra_emission_alpha_30d", "owner_extra_emission_share_sum_30d", "last_refresh_error"],
+  emission_split: ["detail", "complete_windows", "windows", "health_has_positive_emission_amount", "last_refresh_error"]
+};
+
+export function compactHealthRow(row) {
+  if (!row || !row.value || typeof row.value !== "object") return row;
+  const value = { ...row.value };
+  if (row.indicator === "owner_economics") {
+    const points = Array.isArray(value.points) ? value.points : [];
+    const extraAlpha = typeof value.owner_extra_emission_alpha_30d === "number"
+      ? value.owner_extra_emission_alpha_30d
+      : points.reduce((sum, point) => {
+          const n = Number(point?.owner_uid_alpha ?? 0);
+          return sum + (Number.isFinite(n) && n > 0 ? n : 0);
+        }, 0);
+    const extraShare = typeof value.owner_extra_emission_share_sum_30d === "number"
+      ? value.owner_extra_emission_share_sum_30d
+      : points.reduce((sum, point) => {
+          const n = Number(point?.owner_attributed_share ?? 0);
+          return sum + (Number.isFinite(n) && n > 0 ? n : 0);
+        }, 0);
+    const measured = typeof value.health_has_measured_owner_amount === "boolean"
+      ? value.health_has_measured_owner_amount
+      : points.some(point => ["owner_uid_alpha", "owner_attributed_share", "owner_cut_alpha", "owner_validator_dividends_alpha"]
+          .some(key => {
+            const n = Number(point?.[key]);
+            return Number.isFinite(n) && n > 0;
+          }));
+    value.health_has_measured_owner_amount = measured;
+    value.owner_extra_emission_detected = extraAlpha > 1e-12 || extraShare > 1e-12;
+    value.owner_extra_emission_alpha_30d = extraAlpha;
+    value.owner_extra_emission_share_sum_30d = extraShare;
+  } else if (row.indicator === "emission_split") {
+    const points = Array.isArray(value.points) ? value.points : [];
+    value.health_has_positive_emission_amount = typeof value.health_has_positive_emission_amount === "boolean"
+      ? value.health_has_positive_emission_amount
+      : points.some(point => ["total_tao", "uid_alpha", "gamma_alpha", "miner_alpha", "owner_alpha", "validator_alpha", "burned_alpha", "removed_alpha"]
+          .some(key => {
+            const n = Number(point?.[key]);
+            return Number.isFinite(n) && n > 0;
+          }));
+  }
+  const fields = HEALTH_VALUE_FIELDS[row.indicator];
+  if (!fields) return row;
+  const compact = {};
+  for (const key of fields) {
+    if (Object.prototype.hasOwnProperty.call(value, key)) compact[key] = value[key];
+  }
+  return { ...row, value: compact };
+}
+
+async function healthApi(request, env) {
+  const url = new URL(request.url);
+  if (request.method !== "GET") return json({ error: "Méthode non autorisée" }, 405, { allow: "GET" });
+  const rawNetuid = url.searchParams.get("netuid") || "";
+  if (rawNetuid && !/^\\d{1,3}$/.test(rawNetuid)) {
+    return json({ error: "netuid invalide" }, 400);
+  }
+  const netuid = rawNetuid ? Number(rawNetuid) : null;
+  if (netuid !== null && netuid > 999) return json({ error: "netuid invalide" }, 400);
+
+  const hyperdrive = env.NEON_READ || env.HYPERDRIVE;
+  if (!hyperdrive?.connectionString) {
+    return json({ ok: false, error: "database_not_configured" }, 503);
+  }
+
+  const client = new Client({
+    connectionString: hyperdrive.connectionString,
+    connectionTimeoutMillis: 5000,
+    query_timeout: 5000,
+    statement_timeout: 5000,
+  });
+  try {
+    await client.connect();
+    const result = await client.query(
+      "SELECT netuid, indicator, status, value, source, observed_at, verified_at, updated_at FROM public.taozoom_health_current WHERE ($1::integer IS NULL OR netuid = $1) ORDER BY netuid, indicator",
+      [netuid],
+    );
+    return json(
+      { data: result.rows.map(compactHealthRow) },
+      200,
+      { "cache-control": "public, s-maxage=300, stale-while-revalidate=600, stale-if-error=86400" },
+    );
+  } catch {
+    return json({ ok: false, error: "database_unavailable" }, 503);
+  } finally {
+    try { await client.end(); } catch { /* connection already closed */ }
+  }
+}
+
 async function databaseHealth(env) {
   const hyperdrive = env.NEON_READ || env.HYPERDRIVE;
   if (!hyperdrive?.connectionString) {
@@ -85,7 +184,7 @@ export default {
         ok: true,
         service: "taozoom-migration-preview",
         mode: "isolated-static-preview",
-        database: "not-connected",
+        database: env.NEON_READ?.connectionString || env.HYPERDRIVE?.connectionString ? "configured" : "not-connected",
         collectors: "disabled",
         productionAccess: "blocked-by-csp",
       });
@@ -93,6 +192,10 @@ export default {
 
     if (url.pathname === "/api/db-health") {
       return databaseHealth(env);
+    }
+
+    if (url.pathname === "/api/health") {
+      return healthApi(request, env);
     }
 
     // Fail closed until each API route has been ported and contract-tested.
