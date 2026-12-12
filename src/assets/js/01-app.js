@@ -1204,7 +1204,7 @@ async function loadRemainingSubnetHolders(id){
  ds.loading=true;ds.error=null;renderHolderPanel(id);
  try{
   while(!ds.complete&&ds.rows.length<100000&&Number(selected)===Number(id)){
-   await new Promise(resolve=>setTimeout(resolve,6200));
+   await new Promise(resolve=>setTimeout(resolve,10000));
    if(Number(selected)!==Number(id))break;
    const offset=ds.offset,path='/accounts/subnet-holders/'+encodeURIComponent(id)+'/?limit='+HOLDER_PAGE_SIZE+'&offset='+offset+'&order_by=rank&sort=asc';
    const raw=await tmcGet(path,300000),page=holderPageRows(raw);
