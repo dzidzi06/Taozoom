@@ -463,8 +463,10 @@ module.exports = async function handler(req, res) {
       pnlBelow200: screened.filter(wallet => wallet?.verified && wallet?.criteria?.realizedPnl === false).length,
       capitalBelow50: screened.filter(wallet => wallet?.verified && wallet?.criteria?.alphaCapital === false).length,
       fewerThan2Subnets: screened.filter(wallet => wallet?.verified && wallet?.criteria?.subnetCount === false).length,
-      recentActivityMissing: screened.filter(wallet => wallet?.verified && wallet?.criteria?.recentActivity === false).length,
-      mevOrHistoryIncomplete: screened.filter(wallet => wallet?.verified && wallet?.criteria?.notMevBot === false).length,
+      preliminaryThresholdsFailed: screened.filter(wallet => wallet?.verified && wallet?.tradeHistoryPages == null && wallet?.eligible === false).length,
+      recentActivityMissing: screened.filter(wallet => wallet?.tradeHistoryPages != null && wallet?.criteria?.recentActivity === false).length,
+      mevOrHistoryIncomplete: screened.filter(wallet => wallet?.tradeHistoryPages != null && wallet?.criteria?.notMevBot === false).length,
+      historyUnavailable: screened.filter(wallet => wallet?.reason === "Historique d'achats et ventes indisponible").length,
       unverified: unverifiedCount,
     };
     const screeningSample = screened.slice(0, 5).map(wallet => ({
@@ -475,6 +477,7 @@ module.exports = async function handler(req, res) {
       criteria: wallet?.criteria || null,
       reason: wallet?.reason || null,
       missingPriceNetuids: wallet?.missingPriceNetuids || [],
+      apiStatus: wallet?.apiStatus || null,
     }));
     const flows24h = aggregateFlows(eligibleWallets, "flows24h", "coverage24hComplete");
     const flows7d = aggregateFlows(eligibleWallets, "flows7d", "coverage7dComplete");
