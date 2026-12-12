@@ -92,6 +92,22 @@ test("health endpoint reports isolated preview without database or collectors", 
   assert.equal(body.productionAccess, "blocked-by-csp");
 });
 
+test("chain metadata API validates spec_version before attempting a database connection", async () => {
+  const invalid = await worker.fetch(new Request("https://preview.test/api/chain-metadata?spec_version=0"), env);
+  assert.equal(invalid.status, 400);
+  const malformed = await worker.fetch(new Request("https://preview.test/api/chain-metadata?spec_version=abc"), env);
+  assert.equal(malformed.status, 400);
+  const method = await worker.fetch(new Request("https://preview.test/api/chain-metadata?spec_version=1", { method: "POST" }), env);
+  assert.equal(method.status, 405);
+});
+
+test("chain metadata API fails closed when Neon Hyperdrive is not configured", async () => {
+  const response = await worker.fetch(new Request("https://preview.test/api/chain-metadata?spec_version=1"), env);
+  const body = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(body.error, "database_not_configured");
+});
+
 test("health API validates subnet IDs before attempting a database connection", async () => {
   const invalid = await worker.fetch(new Request("https://preview.test/api/health?netuid=1000"), env);
   assert.equal(invalid.status, 400);
