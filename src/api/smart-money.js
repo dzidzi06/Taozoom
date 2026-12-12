@@ -37,6 +37,61 @@ async function mapLimit(items, concurrency, fn) {
   return output;
 }
 
+function detectFastProfitableRoundTrips(items) {
+  const events = (Array.isArray(items) ? items : [])
+    .filter(event => Number(event.netuid) > 0 &&
+      ["buy", "sell"].includes(String(event.kind || "").toLowerCase()) &&
+      Number.isFinite(Date.parse(event.time || "")) &&
+      number(event.tao_amount) > 0 &&
+      number(event.alpha_amount) > 0)
+    .slice()
+    .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+
+  const buysBySubnet = new Map();
+  for (const event of events) {
+    const netuid = Number(event.netuid);
+    const kind = String(event.kind || "").toLowerCase();
+    const time = Date.parse(event.time);
+    if (!buysBySubnet.has(netuid)) buysBySubnet.set(netuid, []);
+    const buys = buysBySubnet.get(netuid);
+
+    if (kind === "buy") {
+      buys.push({
+        time,
+        alphaAmount: number(event.alpha_amount),
+        taoPerAlpha: number(event.tao_amount) / number(event.alpha_amount),
+        remainingAlpha: number(event.alpha_amount),
+      });
+      continue;
+    }
+
+    let remainingToMatch = number(event.alpha_amount);
+    const sellPrice = number(event.tao_amount) / number(event.alpha_amount);
+    for (const buy of buys) {
+      if (remainingToMatch <= 1e-12) break;
+      if (buy.remainingAlpha <= 1e-12) continue;
+      const elapsed = time - buy.time;
+      if (elapsed < 0 || elapsed > 5 * 60 * 1000) continue;
+      const matchedAlpha = Math.min(remainingToMatch, buy.remainingAlpha);
+      if (sellPrice > buy.taoPerAlpha * 1.000001) {
+        return {
+          detected: true,
+          netuid,
+          buyTime: new Date(buy.time).toISOString(),
+          sellTime: new Date(time).toISOString(),
+          delaySeconds: Math.round(elapsed / 1000),
+          buyPriceTao: buy.taoPerAlpha,
+          sellPriceTao: sellPrice,
+          matchedAlpha,
+        };
+      }
+      buy.remainingAlpha -= matchedAlpha;
+      remainingToMatch -= matchedAlpha;
+    }
+  }
+  return { detected: false };
+}
+
 function summarizeTransactions(body, now) {
   const items = Array.isArray(body?.items) ? body.items : [];
   const next = body?.next ?? null;
@@ -152,6 +207,7 @@ async function inspectWallet(wallet, headers, now) {
     }));
   const alphaCapitalTao = pricedPositions.reduce((sum, position) => sum + position.capitalTao, 0);
   const tx = summarizeTransactions(transactions, now);
+  const mevCheck = detectFastProfitableRoundTrips(tx.items);
   const realizedPnlTao = wallet.realizedPnl == null ? NaN : Number(wallet.realizedPnl);
   const verified = Number.isFinite(realizedPnlTao) && missingPriceNetuids.length === 0;
 
@@ -160,6 +216,7 @@ async function inspectWallet(wallet, headers, now) {
     alphaCapital: alphaCapitalTao >= MIN_ALPHA_TAO,
     subnetCount: pricedPositions.length >= MIN_SUBNETS,
     recentActivity: tx.activityCount7d > 0,
+    notMevBot: !mevCheck.detected,
   };
 
   const netBuy24h = tx.coverage24hComplete && tx.flows24h
@@ -199,6 +256,8 @@ async function inspectWallet(wallet, headers, now) {
     })),
     profileUrl: "https://backprop.finance/dtao/profile/" + address,
     criteria,
+    mevBot: mevCheck.detected,
+    mevEvidence: mevCheck.detected ? mevCheck : null,
     eligible: verified && Object.values(criteria).every(Boolean),
     missingPriceNetuids,
     txHasMore: Boolean(tx.next),
@@ -265,6 +324,7 @@ module.exports = async function handler(req, res) {
     const pnlRejectedCount = candidates.length - pnlQualifiedCandidates.length;
     const screened = await mapLimit(pnlQualifiedCandidates, 5, wallet => inspectWallet(wallet, headers, now));
     const eligibleWallets = screened.filter(wallet => wallet?.eligible);
+    const mevBotCount = screened.filter(wallet => wallet?.mevBot).length;
     const rejectedCount = screened.filter(wallet => wallet?.verified && !wallet?.eligible).length;
     const unverifiedCount = screened.filter(wallet => !wallet?.verified).length;
     const flows24h = aggregateFlows(eligibleWallets, "flows24h", "coverage24hComplete");
@@ -280,6 +340,7 @@ module.exports = async function handler(req, res) {
       pnlQualifiedCandidates: pnlQualifiedCandidates.length,
       eligibleCount: eligibleWallets.length,
       rejectedCount,
+      mevBotCount,
       unverifiedCount,
       eligibleWallets,
       flows24h,
@@ -291,6 +352,7 @@ module.exports = async function handler(req, res) {
         alphaCapitalTao: MIN_ALPHA_TAO,
         minSubnets: MIN_SUBNETS,
         activeWithinDays: ACTIVE_DAYS,
+        mevBotRule: "Achat puis revente du même subnet dans les 5 minutes avec prix de vente Alpha supérieur au prix d’achat, sur quantité Alpha appariée.",
       },
       note: "Capital Alpha calculé au prix spot, Root exclu. Les flux sont affichés uniquement lorsque la couverture de transactions est complète sur la période.",
     };
