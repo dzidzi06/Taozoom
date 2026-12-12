@@ -70,6 +70,9 @@ function detectFastProfitableRoundTrips(items) {
     let remainingToMatch = number(event.alpha_amount);
     let matchedCostTao = 0;
     let matchedAlpha = 0;
+    const matchedBuys = [];
+    // Calculer d'abord l'appariement sans modifier les lots : une vente
+    // partiellement couverte peut contenir de l'inventaire plus ancien.
     for (const buy of buys) {
       if (remainingToMatch <= 1e-12) break;
       if (buy.remainingAlpha <= 1e-12) continue;
@@ -78,8 +81,8 @@ function detectFastProfitableRoundTrips(items) {
       const quantity = Math.min(remainingToMatch, buy.remainingAlpha);
       matchedAlpha += quantity;
       matchedCostTao += quantity * buy.taoPerAlpha;
-      buy.remainingAlpha -= quantity;
       remainingToMatch -= quantity;
+      matchedBuys.push({ buy, quantity });
     }
 
     // Ne classer que si toute la quantité revendue est couverte par des achats
@@ -87,14 +90,16 @@ function detectFastProfitableRoundTrips(items) {
     if (remainingToMatch <= 1e-9 && matchedAlpha > 0) {
       const sellProceedsTao = number(event.tao_amount);
       if (sellProceedsTao > matchedCostTao * 1.000001) {
-        const firstBuy = buys.find(buy => buy.time <= time && time - buy.time <= 5 * 60 * 1000);
-        const latestMatchedBuyTime = Math.max(...buys
-          .filter(buy => buy.time <= time && time - buy.time <= 5 * 60 * 1000)
-          .map(buy => buy.time));
+        // Consommer les lots uniquement après un appariement intégral valide.
+        for (const match of matchedBuys) {
+          match.buy.remainingAlpha -= match.quantity;
+        }
+        const earliestMatchedBuyTime = Math.min(...matchedBuys.map(match => match.buy.time));
+        const latestMatchedBuyTime = Math.max(...matchedBuys.map(match => match.buy.time));
         return {
           detected: true,
           netuid,
-          buyTime: new Date(firstBuy?.time || latestMatchedBuyTime).toISOString(),
+          buyTime: new Date(earliestMatchedBuyTime).toISOString(),
           sellTime: new Date(time).toISOString(),
           delaySeconds: Math.round((time - latestMatchedBuyTime) / 1000),
           buyCostTao: matchedCostTao,
