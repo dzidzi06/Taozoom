@@ -43,6 +43,23 @@ test("Neon PostgreSQL schema creates all tables, views, roles and final chain co
       "insert into public.taozoom_chain_snapshots (dataset,netuid,block_number,block_hash,provider_count,payload) values ('chain_activity',64,1,'test-block',5,'{}'::jsonb)"
     );
     await db.query(
+      "insert into public.taozoom_chain_snapshots (dataset,netuid,block_number,block_hash,provider_count,payload) values ('chain_events',-1,2,'metadata-block',3,'{\"spec_version\":1,\"metadata_hex\":\"0xdead\"}'::jsonb)"
+    );
+    const metadata = await db.query(
+      "select payload->>'metadata_hex' as metadata_hex from public.taozoom_chain_snapshots where dataset='chain_events' and payload->>'spec_version'=$1 and payload->>'metadata_hex' is not null order by block_number desc limit 1",
+      ["1"]
+    );
+    assert.equal(metadata.rows[0].metadata_hex, "0xdead");
+    await db.query(
+      "insert into public.taozoom_health_current (netuid,indicator,status,value) values (134,'owner','green','{\"owner_pct\":12.5}'::jsonb)"
+    );
+    const health = await db.query(
+      "select netuid, indicator, status, value, source, observed_at, verified_at, updated_at from public.taozoom_health_current where ($1::integer is null or netuid=$1) order by netuid, indicator",
+      [134]
+    );
+    assert.equal(health.rows[0].netuid, 134);
+    assert.equal(health.rows[0].value.owner_pct, 12.5);
+    await db.query(
       "insert into public.taozoom_market_snapshots (dataset,snapshot_slot,payload) values ('taoswap_network_history_30d',now(),'{}'::jsonb)"
     );
     // Current Bittensor subnet IDs are not capped at the historical 131 range.
