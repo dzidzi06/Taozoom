@@ -1158,10 +1158,20 @@ function holderAddress(row){return String(chainVal(row,['coldkey','owner_coldkey
 function holderMetric(row,keys){const value=chainVal(row,keys);if(value===null||value==='')return null;const number=Number(value);return Number.isFinite(number)?number:null}
 function holderMetricText(value,digits=3){return value===null?'—':fmt(value,digits)}
 function holderActivitySide(event){
- const raw=String(chainVal(event,['direction','side','action','type','operation','event_type'])||'').toLowerCase().replace(/[\s-]/g,'_');
- if(['buy','stake','stake_added','stake_add','stakeadded','buy_alpha','alpha_buy'].includes(raw)||raw.includes('stakeadded'))return 'buy';
- if(['sell','unstake','stake_removed','stake_remove','stakeremoved','sell_alpha','alpha_sell'].includes(raw)||raw.includes('stakeremoved'))return 'sell';
- return null; // Les transferts ne sont pas des achats/ventes.
+ const raw=String(deepValue(event,['direction','side','action','type','operation','event_type','trade_type','event','kind'])||'').toLowerCase().replace(/([a-z])([A-Z])/g,'$1_$2').replace(/[\s-]/g,'_');
+ if(['buy','stake','stake_added','stake_add','stakeadded','buy_alpha','alpha_buy','alpha_stake','stakeadd'].includes(raw)||raw.includes('stakeadded')||raw.includes('stake_added'))return 'buy';
+ if(['sell','unstake','stake_removed','stake_remove','stakeremoved','sell_alpha','alpha_sell','alpha_unstake','stakeremove'].includes(raw)||raw.includes('stakeremoved')||raw.includes('stake_removed'))return 'sell';
+ return null;
+}
+function holderEventWallet(event){
+ const value=deepValue(event,['wallet','coldkey','cold_key','coldkey_ss58','coldkey_address','source_coldkey','from_coldkey','wallet_address','trader','account']);
+ if(value&&typeof value==='object')return String(pick(value,['coldkey','address','ss58','key'])||'');
+ return String(value||'');
+}
+function holderEventAmounts(event){
+ const alpha=deepNumber(event,['amount_alpha_rao','alpha_amount_rao','token_amount_alpha_rao','alpha_rao'],1e9)??alphaAmount(event,['amount_alpha','alpha_amount','token_amount_alpha','amount_in_alpha','alpha']);
+ const tao=deepNumber(event,['amount_tao_rao','tao_amount_rao','tao_rao'],1e9)??deepNumber(event,['amount_tao','tao_amount','value_tao','gross_tao','tao']);
+ return {alpha,tao};
 }
 function holderCursor(raw){
  const direct=raw?.pagination?.next_cursor??raw?.meta?.page?.next_cursor??raw?.next_cursor;
