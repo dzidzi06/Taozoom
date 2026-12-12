@@ -458,6 +458,24 @@ module.exports = async function handler(req, res) {
     const mevReviewPendingCount = screened.filter(wallet => wallet?.mevReviewPending).length;
     const rejectedCount = screened.filter(wallet => wallet?.verified && !wallet?.eligible).length;
     const unverifiedCount = screened.filter(wallet => !wallet?.verified).length;
+    // Rendre visibles les motifs de rejet sans exposer les adresses des candidats.
+    const rejectionBreakdown = {
+      pnlBelow200: screened.filter(wallet => wallet?.verified && wallet?.criteria?.realizedPnl === false).length,
+      capitalBelow50: screened.filter(wallet => wallet?.verified && wallet?.criteria?.alphaCapital === false).length,
+      fewerThan2Subnets: screened.filter(wallet => wallet?.verified && wallet?.criteria?.subnetCount === false).length,
+      recentActivityMissing: screened.filter(wallet => wallet?.verified && wallet?.criteria?.recentActivity === false).length,
+      mevOrHistoryIncomplete: screened.filter(wallet => wallet?.verified && wallet?.criteria?.notMevBot === false).length,
+      unverified: unverifiedCount,
+    };
+    const screeningSample = screened.slice(0, 5).map(wallet => ({
+      rank: wallet?.rank ?? null,
+      realizedPnlTao: Number.isFinite(wallet?.realizedPnlTao) ? wallet.realizedPnlTao : null,
+      alphaCapitalTao: Number.isFinite(wallet?.alphaCapitalTao) ? wallet.alphaCapitalTao : null,
+      subnetCount: Number.isFinite(wallet?.subnetCount) ? wallet.subnetCount : null,
+      criteria: wallet?.criteria || null,
+      reason: wallet?.reason || null,
+      missingPriceNetuids: wallet?.missingPriceNetuids || [],
+    }));
     const flows24h = aggregateFlows(eligibleWallets, "flows24h", "coverage24hComplete");
     const flows7d = aggregateFlows(eligibleWallets, "flows7d", "coverage7dComplete");
 
@@ -474,6 +492,8 @@ module.exports = async function handler(req, res) {
       mevBotCount,
       mevReviewPendingCount,
       unverifiedCount,
+      rejectionBreakdown,
+      screeningSample,
       eligibleWallets,
       flows24h,
       flows7d,
