@@ -1174,8 +1174,8 @@ function holderRenderActivityCell(item,side,complete){
  if(!item)return complete?'—':'Vérification…';
  const count=side==='buy'?item.buyCount:item.sellCount,known=side==='buy'?item.buyAlphaKnown:item.sellAlphaKnown,unknown=side==='buy'?item.buyAlphaUnknown:item.sellAlphaUnknown,alpha=side==='buy'?item.buyAlpha:item.sellAlpha,tao=side==='buy'?item.buyTao:item.sellTao;
  if(!count)return '—';
- const amount=known?fmt(alpha,4)+' α'+(unknown?' + '+unknown+' op. sans montant α':''):unknown?count+' op. · α non publié':count+' op.';
- return amount+(tao>0?' · '+fmt(tao,4)+' τ':'');
+ const amount=known?fmt(alpha,4)+' α'+(unknown?' + '+unknown+' op. sans montant α':''):unknown?'α non publié':'montant indisponible';
+ return count+' op. · '+amount+(tao>0?' · '+fmt(tao,4)+' τ':'');
 }
 function renderHolderPanel(id){
  const box=$('chainpanel'),ds=holderDatasetCache.get(Number(id));if(!box||!ds)return;
