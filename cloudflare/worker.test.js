@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import worker, { CHAIN_SNAPSHOT_SQL, ROOT_BASKET_HISTORY_SQL, ROOT_BASKET_SQL, SUBNET_DETAIL_SQL, compactHealthRow } from "./worker.js";
+import worker, { CHAIN_SNAPSHOT_SQL, ECONOMICS_SQL, ROOT_BASKET_HISTORY_SQL, ROOT_BASKET_SQL, SUBNET_DETAIL_SQL, compactHealthRow } from "./worker.js";
 
 const env = {
   ASSETS: {
@@ -87,6 +87,16 @@ test("Neon PostgreSQL schema creates all tables, views, roles and final chain co
     assert.equal(detail.rows[0].payload.name, "Subnet 134");
     assert.ok(detail.rows[0].last_success_at);
     await db.query(
+      "insert into public.taozoom_chain_snapshots (dataset,netuid,block_number,block_hash,provider_count,payload) values ('dynamic_info',134,20,'economics-dynamic',3,'{\"subnet_name\":\"Subnet 134\",\"token_symbol\":\"ALPHA\"}'::jsonb),('emission_weights',134,20,'economics-weights',3,'{\"shares_percent\":{\"owner\":18,\"validator\":41,\"miner\":41}}'::jsonb),('block_emission',-1,20,'economics-emission',3,'{\"emission_tao_per_block\":0.5}'::jsonb),('tao_usd_price',-1,20,'economics-usd',3,'{\"accepted_price_usd\":300,\"fresh\":true}'::jsonb)"
+    );
+    await db.query(
+      "insert into public.taozoom_health_current (netuid,indicator,status,value) values (134,'burn','green','{\"alpha_burn_30d\":12,\"buybacks_30d\":4}'::jsonb),(134,'owner_economics','yellow','{\"owner_extra_emission_alpha_30d\":2}'::jsonb),(134,'emission_split','green','{\"complete_windows\":2}'::jsonb)"
+    );
+    const economics = await db.query(ECONOMICS_SQL, [134]);
+    assert.equal(economics.rows[0].dynamic[0].payload.subnet_name, "Subnet 134");
+    assert.equal(economics.rows[0].weights[0].payload.shares_percent.owner, 18);
+    assert.equal(economics.rows[0].health.length, 3);
+    await db.query(
       "insert into public.taozoom_market_snapshots (dataset,snapshot_slot,payload) values ('taoswap_network_history_30d',now(),'{}'::jsonb)"
     );
     // Current Bittensor subnet IDs are not capped at the historical 131 range.
@@ -149,6 +159,19 @@ test("chain metadata API fails closed when Neon Hyperdrive is not configured", a
   const response = await worker.fetch(new Request("https://preview.test/api/chain-metadata?spec_version=1"), env);
   const body = await response.json();
   assert.equal(response.status, 503);
+  assert.equal(body.error, "database_not_configured");
+});
+
+test("economics API validates subnet IDs and fails closed without Neon", async () => {
+  const invalid = await worker.fetch(new Request("https://preview.test/api/economics?netuid=0"), env);
+  assert.equal(invalid.status, 400);
+  const malformed = await worker.fetch(new Request("https://preview.test/api/economics?netuid=1x"), env);
+  assert.equal(malformed.status, 400);
+  const method = await worker.fetch(new Request("https://preview.test/api/economics?netuid=134", { method: "POST" }), env);
+  assert.equal(method.status, 405);
+  const unavailable = await worker.fetch(new Request("https://preview.test/api/economics?netuid=134"), env);
+  const body = await unavailable.json();
+  assert.equal(unavailable.status, 503);
   assert.equal(body.error, "database_not_configured");
 });
 
