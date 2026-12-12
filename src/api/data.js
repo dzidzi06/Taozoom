@@ -33,9 +33,9 @@ module.exports = async function handler(req,res){
    if(!isTable&&!isNeurons&&!isHolders){res.status(404).json({error:'Not found'});return;}
    if((isTable||isNeurons)&&parsed.searchParams.size){res.status(400).json({error:'Invalid neurons query'});return;}
    if(isHolders){
-    const limit=parsed.searchParams.get('limit'),orderBy=parsed.searchParams.get('order_by'),sort=parsed.searchParams.get('sort');
-    if(limit&&(!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>100)||orderBy&&orderBy!=='rank'||sort&&sort!=='desc'){res.status(400).json({error:'Invalid holders query'});return;}
-    for(const key of parsed.searchParams.keys())if(!['limit','order_by','sort'].includes(key)){res.status(400).json({error:'Invalid holders query parameter'});return;}
+    const limit=parsed.searchParams.get('limit'),offset=parsed.searchParams.get('offset'),orderBy=parsed.searchParams.get('order_by'),sort=parsed.searchParams.get('sort');
+    if(limit&&(!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>100)||offset&&(!/^\d+$/.test(offset)||Number(offset)>100000)||orderBy&&orderBy!=='rank'||sort&&sort!=='desc'){res.status(400).json({error:'Invalid holders query'});return;}
+    for(const key of parsed.searchParams.keys())if(!['limit','offset','order_by','sort'].includes(key)){res.status(400).json({error:'Invalid holders query parameter'});return;}
    }
    upstream=parsed;
    cacheHeader=isTable?'s-maxage=900, stale-while-revalidate=1800, stale-if-error=604800':'s-maxage=300, stale-while-revalidate=1800, stale-if-error=604800';
