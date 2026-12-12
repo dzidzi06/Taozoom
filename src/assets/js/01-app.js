@@ -1248,8 +1248,8 @@ async function loadSubnetHolderActivity(id){
    const events=chainRows(raw,['trades','events','items','data']);
    for(const event of events){
     const time=chartDate(chainVal(event,['timestamp','time','created_at','block_timestamp']));if(!time||time.getTime()<Date.now()-86400000||time.getTime()>Date.now()+60000)continue;
-    const side=holderActivitySide(event),wallet=chainVal(event,['wallet','coldkey','source_coldkey','actor_coldkey']);if(!side||!wallet)continue;
-    const key=String(wallet).toLowerCase(),amounts=ownerActivityAmounts(event);
+    const side=holderActivitySide(event),wallet=holderEventWallet(event);if(!side||!wallet)continue;
+    const key=wallet.toLowerCase(),amounts=holderEventAmounts(event);
     let item=activity.get(key);if(!item){item={buyCount:0,sellCount:0,buyAlpha:0,sellAlpha:0,buyAlphaKnown:0,sellAlphaKnown:0,buyAlphaUnknown:0,sellAlphaUnknown:0,buyTao:0,sellTao:0,lastTrade:null};activity.set(key,item)}
     const prefix=side==='buy'?'buy':'sell';item[prefix+'Count']++;
     if(amounts.alpha!==null){item[prefix+'Alpha']+=amounts.alpha;item[prefix+'AlphaKnown']++}else item[prefix+'AlphaUnknown']++;
