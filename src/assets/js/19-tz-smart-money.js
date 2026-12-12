@@ -179,11 +179,74 @@
     }
   }
 
+
+  const discovery = { cursor: null, loading: false, seen: new Set(), pages: 0 };
+  function renderDiscovery(rows) {
+    const body = $("tz-sm-discovery-rows");
+    if (!body) return;
+    if (!rows.length && discovery.pages === 0) {
+      body.innerHTML = '<tr><td colspan="7" class="muted">Aucun wallet vérifié dans ce lot de transactions.</td></tr>';
+      return;
+    }
+    const existing = body.querySelectorAll("tr[data-address]");
+    const seen = new Set([...existing].map(row => row.dataset.address));
+    const fresh = rows.filter(row => !seen.has(row.address));
+    if (!fresh.length && discovery.pages === 0) {
+      body.innerHTML = '<tr><td colspan="7" class="muted">Aucun wallet ne dépasse actuellement les seuils de capital et de diversification.</td></tr>';
+      return;
+    }
+    if (discovery.pages === 0) body.innerHTML = "";
+    body.insertAdjacentHTML("beforeend", fresh.map(wallet =>
+      '<tr data-address="' + esc(wallet.address) + '">' +
+      '<td><b>' + esc(short(wallet.address)) + '</b><div class="small"><a href="' + esc(wallet.profileUrl) + '" target="_blank" rel="noopener noreferrer">Profil Backprop ↗</a></div></td>' +
+      '<td>' + tao(wallet.volumeTao7d) + '</td><td>' + fmt(wallet.tradeCount7d,0) + '</td>' +
+      '<td>' + tao(wallet.alphaCapitalTao) + '</td><td>' + fmt(wallet.subnetCount,0) + '</td>' +
+      '<td>' + esc(wallet.subnets.slice(0,4).map(x => "SN" + x.netuid).join(" · ")) + '</td>' +
+      '<td><span class="tz-sm-signal partial">À vérifier</span></td></tr>'
+    ).join(""));
+  }
+  async function loadDiscovery(refresh = false) {
+    if (discovery.loading) return;
+    discovery.loading = true;
+    const next = $("tz-sm-discovery-next"), refreshButton = $("tz-sm-discovery-refresh");
+    if (next) next.disabled = true;
+    if (refreshButton) refreshButton.disabled = true;
+    const status = $("tz-sm-discovery-status");
+    if (status) status.textContent = "Lecture des transactions récentes et vérification groupée des positions…";
+    try {
+      const params = new URLSearchParams({ source:"discovery" });
+      if (discovery.cursor && !refresh) params.set("cursor", discovery.cursor);
+      if (refresh) params.set("refresh","1");
+      const response = await fetch("/api/smart-money?" + params.toString(), { headers:{ Accept:"application/json" } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Erreur API " + response.status);
+      if (refresh) {
+        discovery.cursor = null;
+        discovery.pages = 0;
+        discovery.seen.clear();
+        $("tz-sm-discovery-rows").innerHTML = "";
+      }
+      renderDiscovery(data.wallets || []);
+      discovery.pages++;
+      discovery.cursor = data.nextCursor || null;
+      const count = (data.wallets || []).length;
+      if (status) status.textContent = count + " wallets qualifiés dans ce lot · " + data.scannedTrades + " transactions analysées · " + data.candidateCount + " adresses candidates · " + date(data.checkedAt);
+    } catch (error) {
+      if (status) { status.textContent = "Découverte indisponible : " + error.message; status.className = "tz-sm-status error"; }
+    } finally {
+      discovery.loading = false;
+      if (next) { next.disabled = !discovery.cursor; next.textContent = discovery.cursor ? "Page suivante" : "Fin des transactions disponibles"; }
+      if (refreshButton) refreshButton.disabled = false;
+    }
+  }
+
   function init() {
     $("tz-sm-load-next")?.addEventListener("click", () => {
       if (state.hasMore && state.page < 100) loadPage(state.page + 1);
     });
     $("tz-sm-refresh")?.addEventListener("click", () => loadPage(1, true));
+    $("tz-sm-discovery-refresh")?.addEventListener("click", () => loadDiscovery(true));
+    $("tz-sm-discovery-next")?.addEventListener("click", () => loadDiscovery(false));
     if ($("tz-sm-kpi-scanned")) {
       $("tz-sm-kpi-scanned").textContent = "—";
       $("tz-sm-kpi-eligible").textContent = "—";
@@ -194,6 +257,7 @@
     }
     window.tzLoadSmartMoney = () => {
       if (state.page === 0 && !state.loading) loadPage(1);
+      if (discovery.pages === 0 && !discovery.loading) loadDiscovery(true);
     };
   }
 
