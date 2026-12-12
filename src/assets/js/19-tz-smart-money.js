@@ -188,22 +188,45 @@
     batchLoading = true;
     const button = $("tz-sm-load-next");
     const refresh = $("tz-sm-refresh");
-    if (button) { button.disabled = true; button.textContent = "Analyse des 200 candidats…"; }
+    const targetWallets = 200;
+    if (button) { button.disabled = true; button.textContent = "Recherche de 200 wallets qualifiés…"; }
     if (refresh) refresh.disabled = true;
-    const firstPage = forceRefresh ? 1 : state.page + 1;
-    const lastPage = Math.min(500, firstPage + 9);
     let completed = 0;
+    let lastProgressPage = 0;
     try {
-      for (let page = firstPage; page <= lastPage; page++) {
-        if (page > 1 && !state.hasMore) break;
-        const ok = await loadPage(page, forceRefresh && page === 1);
-        if (!ok) break;
+      if (forceRefresh && state.page !== 0) {
+        const ok = await loadPage(1, true);
+        if (!ok) return;
         completed += 1;
       }
-      updateStatus(completed * 20 + " candidats examinés pendant ce cycle · " + state.scanned + " / 10 000 au total · " + state.wallets.size + " Smart Money qualifiés.");
+      while (state.wallets.size < targetWallets && state.hasMore && state.page < 500) {
+        const firstPage = state.page + 1;
+        const lastPage = Math.min(500, firstPage + 9);
+        for (let page = firstPage; page <= lastPage; page++) {
+          if (!state.hasMore || state.wallets.size >= targetWallets) break;
+          const ok = await loadPage(page, false);
+          if (!ok) break;
+          completed += 1;
+        }
+        if (state.page === lastProgressPage) break;
+        lastProgressPage = state.page;
+        updateStatus("Objectif : 200 wallets qualifiés · " + state.wallets.size + " / 200 trouvés · " + state.scanned + " / 10 000 candidats examinés.");
+        if (!state.hasMore || state.page >= 500 || state.wallets.size >= targetWallets) break;
+        if (completed === 0) break;
+      }
+      if (state.wallets.size >= targetWallets) {
+        updateStatus("Objectif atteint : " + state.wallets.size + " wallets qualifiés · " + state.scanned + " candidats examinés.");
+      } else if (!state.hasMore || state.page >= 500) {
+        updateStatus("Classement épuisé : " + state.wallets.size + " / 200 wallets qualifiés après " + state.scanned + " candidats examinés. Aucun critère n'a été assoupli.");
+      } else {
+        updateStatus("Recherche interrompue : " + state.wallets.size + " / 200 qualifiés · " + state.scanned + " candidats examinés. Vous pouvez relancer la recherche.");
+      }
     } finally {
       batchLoading = false;
-      if (button) { button.disabled = !state.hasMore; button.textContent = state.hasMore ? "Charger 200 candidats supplémentaires" : "Top 10 000 examinés"; }
+      if (button) {
+        button.disabled = !state.hasMore || state.wallets.size >= targetWallets;
+        button.textContent = state.wallets.size >= targetWallets ? "Objectif de 200 atteint" : state.hasMore ? "Continuer la recherche vers 200 wallets" : "Classement épuisé";
+      }
       if (refresh) refresh.disabled = false;
     }
   }
