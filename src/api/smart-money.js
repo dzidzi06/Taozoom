@@ -186,10 +186,9 @@ async function fetchRecentTradeHistory(address, headers, now) {
   // On parcourt les pages jusqu'à couvrir 7 jours, sans gaspiller les lignes
   // sur les frais, transferts et opérations sans rapport avec le trading Alpha.
   while (pagesFetched < maxPages) {
-    const query = new URLSearchParams({ limit: "100", kind: "trade" });
-    if (cursor) query.set("cursor", cursor);
+    const query = "limit=100&kind=trade" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
     const response = await getJson(
-      BACKPROP_API + "/wallets/" + address + "/transactions?" + query.toString(),
+      BACKPROP_API + "/wallets/" + address + "/transactions?" + query,
       headers
     );
     if (response.status !== 200 || !Array.isArray(response.body?.items)) {
