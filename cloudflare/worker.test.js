@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import worker, { CHAIN_SNAPSHOT_SQL, ROOT_BASKET_HISTORY_SQL, ROOT_BASKET_SQL, compactHealthRow } from "./worker.js";
+import worker, { CHAIN_SNAPSHOT_SQL, ROOT_BASKET_HISTORY_SQL, ROOT_BASKET_SQL, SUBNET_DETAIL_SQL, compactHealthRow } from "./worker.js";
 
 const env = {
   ASSETS: {
@@ -81,6 +81,12 @@ test("Neon PostgreSQL schema creates all tables, views, roles and final chain co
     assert.equal(rootHistory.rows.length, 1);
     assert.equal(rootHistory.rows[0].payload.subnet_aggregates[0].netuid, 134);
     await db.query(
+      "insert into public.taozoom_subnet_details (netuid,payload,captured_at,last_success_at) values (134,'{\"name\":\"Subnet 134\"}'::jsonb,now(),now())"
+    );
+    const detail = await db.query(SUBNET_DETAIL_SQL, [134]);
+    assert.equal(detail.rows[0].payload.name, "Subnet 134");
+    assert.ok(detail.rows[0].last_success_at);
+    await db.query(
       "insert into public.taozoom_market_snapshots (dataset,snapshot_slot,payload) values ('taoswap_network_history_30d',now(),'{}'::jsonb)"
     );
     // Current Bittensor subnet IDs are not capped at the historical 131 range.
@@ -143,6 +149,19 @@ test("chain metadata API fails closed when Neon Hyperdrive is not configured", a
   const response = await worker.fetch(new Request("https://preview.test/api/chain-metadata?spec_version=1"), env);
   const body = await response.json();
   assert.equal(response.status, 503);
+  assert.equal(body.error, "database_not_configured");
+});
+
+test("subnet detail API validates netuid and fails closed without Neon", async () => {
+  const invalid = await worker.fetch(new Request("https://preview.test/api/subnet-detail?netuid=1000"), env);
+  assert.equal(invalid.status, 400);
+  const malformed = await worker.fetch(new Request("https://preview.test/api/subnet-detail?netuid=1x"), env);
+  assert.equal(malformed.status, 400);
+  const method = await worker.fetch(new Request("https://preview.test/api/subnet-detail?netuid=134", { method: "POST" }), env);
+  assert.equal(method.status, 405);
+  const unavailable = await worker.fetch(new Request("https://preview.test/api/subnet-detail?netuid=134"), env);
+  const body = await unavailable.json();
+  assert.equal(unavailable.status, 503);
   assert.equal(body.error, "database_not_configured");
 });
 
