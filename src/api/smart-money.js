@@ -212,7 +212,7 @@ async function discoverOnchainWallets(req, res) {
   if (cursor.length > 200) return res.status(400).json({ error: "Curseur invalide." });
   const now = Date.now();
   const fromTime = new Date(now - 7 * 86400000).toISOString();
-  const tradesUrl = new URL(BACKPROP_API.replace("/api", "") + "/api/v2/trades");
+  const tradesUrl = new URL("https://api.bittensor.ai/api/v2/trades");
   tradesUrl.searchParams.set("limit", "1000");
   tradesUrl.searchParams.set("side", "buy,sell,swap");
   tradesUrl.searchParams.set("from_time", fromTime);
