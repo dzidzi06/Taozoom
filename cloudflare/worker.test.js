@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import worker, { compactHealthRow } from "./worker.js";
+import worker, { CHAIN_SNAPSHOT_SQL, compactHealthRow } from "./worker.js";
 
 const env = {
   ASSETS: {
@@ -59,6 +59,15 @@ test("Neon PostgreSQL schema creates all tables, views, roles and final chain co
     );
     assert.equal(health.rows[0].netuid, 134);
     assert.equal(health.rows[0].value.owner_pct, 12.5);
+    await db.query(
+      "insert into public.taozoom_chain_snapshots (dataset,netuid,block_number,block_hash,payload) values ('alpha_prices',-1,10,'prices-block','{}'::jsonb),('dynamic_info',64,10,'dynamic-block','{}'::jsonb),('emission_weights',64,10,'weights-block','{}'::jsonb),('block_emission',-1,10,'emission-block','{}'::jsonb),('tao_usd_price',-1,10,'usd-block','{}'::jsonb)"
+    );
+    const chainBundle = await db.query(CHAIN_SNAPSHOT_SQL);
+    assert.equal(chainBundle.rows[0].prices.length, 1);
+    assert.equal(chainBundle.rows[0].dynamic.length, 1);
+    assert.equal(chainBundle.rows[0].weights.length, 1);
+    assert.equal(chainBundle.rows[0].blockEmission.length, 1);
+    assert.equal(chainBundle.rows[0].taoUsd.length, 1);
     await db.query(
       "insert into public.taozoom_market_snapshots (dataset,snapshot_slot,payload) values ('taoswap_network_history_30d',now(),'{}'::jsonb)"
     );
@@ -123,6 +132,15 @@ test("chain metadata API fails closed when Neon Hyperdrive is not configured", a
   const body = await response.json();
   assert.equal(response.status, 503);
   assert.equal(body.error, "database_not_configured");
+});
+
+test("chain snapshot API fails closed when Neon Hyperdrive is missing", async () => {
+  const response = await worker.fetch(new Request("https://preview.test/api/chain-snapshot"), env);
+  const body = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(body.error, "database_not_configured");
+  const method = await worker.fetch(new Request("https://preview.test/api/chain-snapshot", { method: "POST" }), env);
+  assert.equal(method.status, 405);
 });
 
 test("health API validates subnet IDs before attempting a database connection", async () => {
