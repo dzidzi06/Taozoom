@@ -1144,13 +1144,22 @@ function chainTable(rows,type){
 function renderOwnerQuick(id,s){const box=$('ownerquick');if(!box)return;const o=s?.owner||{},cold=chainVal(o,['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']),hot=chainVal(o,['owner_hotkey','subnet_owner_hotkey','hotkey']),name=chainVal(o,['name','identity_name'])||'Owner du subnet';const epoch=emissionAlphaMetric(o,'emission_alpha'),daily=emissionAlphaMetric(o,'daily_alpha'),spot=epoch===null?null:alphaToTao(epoch,id),dailySpot=daily===null?null:alphaToTao(daily,id),alpha=chainStakeAlpha(o),root=chainStakeTao(o);const item=(k,v)=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+esc(v===null||v===undefined?'Non publié':String(v))+'</strong></div>';box.innerHTML='<div class="sectionhead"><h3>Owner identifié · '+esc(name)+'</h3><span class="tag">Metagraph on-chain</span></div><div class="owner-quick-grid">'+item('Coldkey',cold?shortAddr(cold):null)+item('Hotkey',hot?shortAddr(hot):null)+item('Émission / epoch',epoch===null?null:fmt(epoch,4)+' α · '+(spot===null?'TAO indisponible':fmt(spot,6)+' τ'))+item('Émission / jour',daily===null?null:fmt(daily,4)+' α · '+(dailySpot===null?'TAO indisponible':fmt(dailySpot,6)+' τ'))+item('Stake Alpha',alpha===null?null:fmt(alpha,2)+' α')+item('Stake Root',root===null?null:fmt(root,2)+' τ')+'</div><div class="small">Source : rôle owner du metagraph. Les équivalents TAO sont des conversions au prix spot, pas des revenus encaissés.</div>'}
 const holderDatasetCache=new Map(),HOLDER_PAGE_SIZE=100,HOLDER_DISPLAY_PAGE_SIZE=200;
 function holderPageRows(raw){return chainRows(raw,['holders','accounts','items','results'])}
-function holderNext(raw){return raw?.next??raw?._links?.next?.href??raw?._links?.next??raw?.pagination?.next_cursor??raw?.meta?.page?.next_cursor??null}
+function holderPageInfo(raw){
+ const sources=[raw,raw?.data,raw?.pagination,raw?.data?.pagination,raw?.meta?.page,raw?.data?.meta?.page].filter(Boolean);
+ let count=null,next=null;
+ for(const source of sources){
+  if(count===null){const value=source.count??source.total??source.total_count??source.pagination?.total??source.pagination?.count;if(value!==undefined&&value!==null&&Number.isFinite(Number(value)))count=Number(value)}
+  if(next===null){const value=source.next??source.next_cursor??source._links?.next?.href??source._links?.next??source.pagination?.next_cursor;if(value!==undefined&&value!==null&&value!==false&&value!=='')next=value}
+ }
+ return {count,next};
+}
+function holderNext(raw){return holderPageInfo(raw).next}
 function holderDataset(id,raw,initialRows){
  const key=Number(id);let ds=holderDatasetCache.get(key);if(ds)return ds;
- const rows=Array.isArray(initialRows)?initialRows:holderPageRows(raw),countRaw=chainVal(raw,['count','total','total_count']),count=countRaw===null?NaN:Number(countRaw),hasNext=!!holderNext(raw);
- const byKey=new Map();for(const row of rows){const address=chainVal(row,['coldkey','owner_coldkey','cold_key','address','account']);if(address)byKey.set(String(address).toLowerCase(),row)}
+ const rows=Array.isArray(initialRows)?initialRows:holderPageRows(raw),info=holderPageInfo(raw),count=info.count,hasNext=!!info.next;
+ const byKey=new Map();for(const row of rows){const address=holderAddress(row);if(address)byKey.set(address.toLowerCase(),row)}
  const clean=[...byKey.values()];
- ds={rows:clean,total:Number.isFinite(count)&&count>=0?count:null,offset:raw?clean.length:0,complete:raw?(Number.isFinite(count)&&count>=0?clean.length>=count:!hasNext&&clean.length<HOLDER_PAGE_SIZE):false,loading:false,error:null,page:0,search:'',activity:new Map(),activityLoaded:false,activityLoading:false,activityComplete:false,activityError:null,activityPages:0,activityCount:0,activityAt:null};
+ ds={rows:clean,total:count,offset:raw?rows.length:0,complete:raw?(count!==null?clean.length>=count:!hasNext&&clean.length>=50&&clean.length<HOLDER_PAGE_SIZE):false,loading:false,error:null,page:0,search:'',activity:new Map(),activityLoaded:false,activityLoading:false,activityComplete:false,activityError:null,activityPages:0,activityCount:0,activityAt:null};
  if(!raw) ds.error='Source complète en attente ; les détenteurs seront rechargés depuis le début.'
  holderDatasetCache.set(key,ds);return ds;
 }
@@ -1223,11 +1232,11 @@ async function loadRemainingSubnetHolders(id){
    const raw=await tmcGet(path,300000),page=holderPageRows(raw);
    const seen=new Set(ds.rows.map(row=>holderAddress(row).toLowerCase()));
    let added=0;for(const row of page){const address=holderAddress(row).toLowerCase();if(address&&!seen.has(address)){seen.add(address);ds.rows.push(row);added++}}
-   const countRaw=chainVal(raw,['count','total','total_count']),count=countRaw===null?NaN:Number(countRaw);if(Number.isFinite(count)&&count>=0)ds.total=count;
+   const info=holderPageInfo(raw);if(info.count!==null)ds.total=info.count;
    ds.offset=offset+page.length;
-   const next=holderNext(raw);
+   const next=info.next;
    if(ds.total!==null)ds.complete=ds.rows.length>=ds.total;
-   else ds.complete=!next&&page.length<HOLDER_PAGE_SIZE;
+   else ds.complete=!next&&ds.rows.length>=50&&page.length<HOLDER_PAGE_SIZE;
    if(!page.length){if(ds.total!==null&&ds.rows.length<ds.total)ds.error='Pagination interrompue : '+fmt(ds.rows.length,0)+' / '+fmt(ds.total,0)+' détenteurs récupérés.';ds.complete=ds.total===null||ds.rows.length>=ds.total;break}
    if(!added&&ds.total!==null&&ds.rows.length>=ds.total){ds.complete=true;break}
    renderHolderPanel(id);
