@@ -156,13 +156,13 @@ async function load(){
   const ages=Object.values(window.__tzMetricsCentralAges||{}),age=ages.length?Math.max(...ages):null;
   if(window.__tzMetricsCentralStale){
    const ageLabel=age===null?'':age<3600000?Math.max(1,Math.round(age/60000))+' min':Math.floor(age/3600000)+' h';
-   showError('Le fournisseur Taoswap est indisponible. Dernier instantané central conservé : '+ageLabel+'.');
+   showError('Le fournisseur historique est indisponible. Dernier instantané central conservé : '+ageLabel+'.');
    setUpdated('Instantané central de secours · '+rows.length+' points · '+ageLabel);
   }else if(age!==null){
    const ageLabel=age<3600000?Math.max(1,Math.round(age/60000))+' min':Math.floor(age/3600000)+' h '+Math.floor((age%3600000)/60000)+' min';
-   setUpdated('Données Taoswap · '+rows.length+' points · snapshot central '+ageLabel);
+   setUpdated('Données réseau · '+rows.length+' points · snapshot central '+ageLabel);
   }else{
-   setUpdated('Données Taoswap · '+rows.length+' points · résolution '+w.resolution+' · '+new Date().toLocaleTimeString('fr-FR'));
+   setUpdated('Données réseau · '+rows.length+' points · résolution '+w.resolution+' · '+new Date().toLocaleTimeString('fr-FR'));
   }
  }catch(error){
   if(seq!==requestNo)return;
@@ -174,7 +174,7 @@ async function load(){
     catch(chartError){showError('Graphiques indisponibles avec le cache : '+chartError.message)}
     const age=Math.max(0,Date.now()-(Number(saved.savedAt)||Date.now())),minutes=Math.floor(age/60000);
     const ageLabel=minutes<60?minutes+' min':Math.floor(minutes/60)+' h '+(minutes%60)+' min';
-    showError('Taoswap est temporairement indisponible ('+(error.name==='AbortError'?'délai dépassé':error.message)+'). Dernières données locales affichées, datant de '+ageLabel+'.');
+    showError('Le fournisseur historique est temporairement indisponible ('+(error.name==='AbortError'?'délai dépassé':error.message)+'). Dernières données locales affichées, datant de '+ageLabel+'.');
     setUpdated('Cache local de secours · '+rows.length+' points · '+ageLabel+' de retard');
     return;
    }
