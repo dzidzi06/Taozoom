@@ -1,7 +1,7 @@
 const BACKPROP_WEB = "https://backprop.finance/api";
 const BACKPROP_API = "https://api.backprop.finance/api";
 const PAGE_SIZE = 20;
-const MAX_PAGE = 10;
+const MAX_PAGE = 100;
 const MIN_REALIZED_PNL = 200;
 const MIN_ALPHA_TAO = 50;
 const MIN_SUBNETS = 2;
@@ -205,7 +205,7 @@ module.exports = async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
   const page = Math.floor(Number(req.query?.page || 1));
   if (!Number.isInteger(page) || page < 1 || page > MAX_PAGE) {
-    return res.status(400).json({ error: "Page invalide. Les 200 premiers portefeuilles sont répartis sur 10 pages." });
+    return res.status(400).json({ error: "Page invalide. Les 2 000 premiers portefeuilles sont répartis sur 100 pages." });
   }
 
   const apiKey = process.env.BACKPROP_API_KEY || "";
