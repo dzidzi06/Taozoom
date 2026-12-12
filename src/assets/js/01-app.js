@@ -1141,12 +1141,128 @@ function chainTable(rows,type){
   }).join('');
   return '<div class="small">Top '+Math.min(rows.length,30)+' / '+rows.length+' lignes, triées par stake disponible. Stake Alpha et valeur spot en TAO sont séparés.</div><div class="chain-table-wrap"><table class="chain-table"><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>';
 }
-function renderOwnerQuick(id,s){const box=$('ownerquick');if(!box)return;const o=s?.owner||{},cold=chainVal(o,['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']),hot=chainVal(o,['owner_hotkey','subnet_owner_hotkey','hotkey']),name=chainVal(o,['name','identity_name'])||'Owner du subnet';const epoch=emissionAlphaMetric(o,'emission_alpha'),daily=emissionAlphaMetric(o,'daily_alpha'),spot=epoch===null?null:alphaToTao(epoch,id),dailySpot=daily===null?null:alphaToTao(daily,id),alpha=chainStakeAlpha(o),root=chainStakeTao(o);const item=(k,v)=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+esc(v===null||v===undefined?'Non publié':String(v))+'</strong></div>';box.innerHTML='<div class="sectionhead"><h3>Owner identifié · '+esc(name)+'</h3><span class="tag">Metagraph on-chain</span></div><div class="owner-quick-grid">'+item('Coldkey',cold?shortAddr(cold):null)+item('Hotkey',hot?shortAddr(hot):null)+item('Émission / epoch',epoch===null?null:fmt(epoch,4)+' α · '+(spot===null?'TAO indisponible':fmt(spot,6)+' τ'))+item('Émission / jour',daily===null?null:fmt(daily,4)+' α · '+(dailySpot===null?'TAO indisponible':fmt(dailySpot,6)+' τ'))+item('Stake Alpha',alpha===null?null:fmt(alpha,2)+' α')+item('Stake Root',root===null?null:fmt(root,2)+' τ')+'</div><div class="small">Source : rôle owner du metagraph. Les équivalents TAO sont des conversions au prix spot, pas des revenus encaissés.</div>'}function showChainTab(id,tab){
+function renderOwnerQuick(id,s){const box=$('ownerquick');if(!box)return;const o=s?.owner||{},cold=chainVal(o,['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']),hot=chainVal(o,['owner_hotkey','subnet_owner_hotkey','hotkey']),name=chainVal(o,['name','identity_name'])||'Owner du subnet';const epoch=emissionAlphaMetric(o,'emission_alpha'),daily=emissionAlphaMetric(o,'daily_alpha'),spot=epoch===null?null:alphaToTao(epoch,id),dailySpot=daily===null?null:alphaToTao(daily,id),alpha=chainStakeAlpha(o),root=chainStakeTao(o);const item=(k,v)=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+esc(v===null||v===undefined?'Non publié':String(v))+'</strong></div>';box.innerHTML='<div class="sectionhead"><h3>Owner identifié · '+esc(name)+'</h3><span class="tag">Metagraph on-chain</span></div><div class="owner-quick-grid">'+item('Coldkey',cold?shortAddr(cold):null)+item('Hotkey',hot?shortAddr(hot):null)+item('Émission / epoch',epoch===null?null:fmt(epoch,4)+' α · '+(spot===null?'TAO indisponible':fmt(spot,6)+' τ'))+item('Émission / jour',daily===null?null:fmt(daily,4)+' α · '+(dailySpot===null?'TAO indisponible':fmt(dailySpot,6)+' τ'))+item('Stake Alpha',alpha===null?null:fmt(alpha,2)+' α')+item('Stake Root',root===null?null:fmt(root,2)+' τ')+'</div><div class="small">Source : rôle owner du metagraph. Les équivalents TAO sont des conversions au prix spot, pas des revenus encaissés.</div>'}
+const holderDatasetCache=new Map(),holderActivityJobs=new Map(),HOLDER_PAGE_SIZE=100;
+function holderPageRows(raw){return chainRows(raw,['holders','accounts','items','results'])}
+function holderNext(raw){return raw?.next??raw?._links?.next?.href??raw?._links?.next??raw?.pagination?.next_cursor??raw?.meta?.page?.next_cursor??null}
+function holderDataset(id,raw,initialRows){
+ const key=Number(id);let ds=holderDatasetCache.get(key);if(ds)return ds;
+ const rows=Array.isArray(initialRows)?initialRows:holderPageRows(raw),countRaw=chainVal(raw,['count','total','total_count']),count=Number(countRaw),hasNext=!!holderNext(raw);
+ const byKey=new Map();for(const row of rows){const address=chainVal(row,['coldkey','owner_coldkey','cold_key','address','account']);if(address)byKey.set(String(address).toLowerCase(),row)}
+ const clean=[...byKey.values()];
+ ds={rows:clean,total:Number.isFinite(count)&&count>=0?count:null,offset:clean.length,complete:Number.isFinite(count)&&count>=0?clean.length>=count:!hasNext&&clean.length<HOLDER_PAGE_SIZE,loading:false,error:null,page:0,search:'',activity:new Map(),activityLoaded:false,activityLoading:false,activityComplete:false,activityError:null,activityPages:0,activityCount:0,activityAt:null};
+ if(!raw&&clean.length) {ds.complete=false;ds.error='Extrait initial seulement ; reprise de la pagination en attente.'}
+ holderDatasetCache.set(key,ds);return ds;
+}
+function holderAddress(row){return String(chainVal(row,['coldkey','owner_coldkey','cold_key','address','account'])||'')}
+function holderActivitySide(event){
+ const raw=String(chainVal(event,['direction','action','type','operation','event_type'])||'').toLowerCase().replace(/[\s-]/g,'_');
+ if(raw==='buy'||raw==='stake'||raw==='stake_added'||raw==='stake_add'||raw.includes('stakeadded'))return 'buy';
+ if(raw==='sell'||raw==='unstake'||raw==='stake_removed'||raw==='stake_remove'||raw.includes('stakeremoved'))return 'sell';
+ return null;
+}
+function holderCursor(raw){
+ const direct=raw?.pagination?.next_cursor??raw?.meta?.page?.next_cursor??raw?.next_cursor;
+ if(direct)return direct;
+ const href=raw?._links?.next?.href||raw?._links?.next;
+ if(typeof href==='string'){try{return new URL(href,'https://api.tao.com').searchParams.get('cursor')}catch(e){}}
+ return null;
+}
+function holderRenderActivityCell(item,side,complete){
+ if(!item)return complete?'—':'Vérification…';
+ const count=side==='buy'?item.buyCount:item.sellCount,known=side==='buy'?item.buyAlphaKnown:item.sellAlphaKnown,unknown=side==='buy'?item.buyAlphaUnknown:item.sellAlphaUnknown,alpha=side==='buy'?item.buyAlpha:item.sellAlpha,tao=side==='buy'?item.buyTao:item.sellTao;
+ if(!count)return '—';
+ const amount=known?fmt(alpha,4)+' α':unknown?count+' op. · α non publié':count+' op.';
+ return amount+(tao>0?' · '+fmt(tao,4)+' τ':'');
+}
+function renderHolderPanel(id){
+ const box=$('chainpanel'),ds=holderDatasetCache.get(Number(id));if(!box||!ds)return;
+ const valid=ds.rows.map((row,index)=>({row,index,balance:holderAlphaBalance(row),address:holderAddress(row)})).filter(x=>x.address&&x.balance!==null&&x.balance>=0);
+ const totalBalance=ds.complete?valid.reduce((sum,x)=>sum+x.balance,0):null;
+ const search=String(ds.search||'').trim().toLowerCase();
+ const filtered=valid.filter(x=>!search||x.address.toLowerCase().includes(search));
+ const pages=Math.max(1,Math.ceil(filtered.length/100));ds.page=Math.max(0,Math.min(ds.page,pages-1));
+ const visible=filtered.slice(ds.page*100,(ds.page+1)*100),activity=ds.activity;
+ const buys=[...activity.values()].reduce((n,x)=>n+x.buyCount,0),sells=[...activity.values()].reduce((n,x)=>n+x.sellCount,0);
+ const status=ds.error?'<span class="neg">'+esc(ds.error)+'</span>':ds.loading?'Collecte complète des détenteurs : '+fmt(ds.rows.length,0)+(ds.total!==null?' / '+fmt(ds.total,0):'')+' · pagination progressive (limite de débit de la source).':ds.complete?'Liste complète chargée · '+fmt(ds.rows.length,0)+' détenteurs.':'Liste partielle · '+fmt(ds.rows.length,0)+' détenteurs chargés.';
+ const pct=x=>totalBalance!==null&&totalBalance>0?fmt(x.balance/totalBalance*100,4)+'%':'—';
+ const rows=visible.map(x=>{
+  const a=activity.get(x.address.toLowerCase()),net=a&&a.buyAlphaUnknown===0&&a.sellAlphaUnknown===0?a.buyAlpha-a.sellAlpha:null;
+  const rank=chainVal(x.row,['rank','position'])??(x.index+1);
+  const movement=a?(a.buyCount?'ACHAT':'')+(a.buyCount&&a.sellCount?' / ':'')+(a.sellCount?'VENTE':''):'';
+  return '<tr><td>'+esc(rank)+'</td><td class="addr" title="'+esc(x.address)+'">'+esc(shortAddr(x.address))+'</td><td>'+fmt(x.balance,4)+' α</td><td>'+pct(x)+'</td><td class="pos">'+holderRenderActivityCell(a,'buy',ds.activityComplete)+'</td><td class="neg">'+holderRenderActivityCell(a,'sell',ds.activityComplete)+'</td><td class="'+(net===null?'':net>=0?'pos':'neg')+'">'+(net===null?'—':(net>0?'+':'')+fmt(net,4)+' α')+'</td><td>'+(movement|| (ds.activityComplete?'Aucun':'—'))+'</td></tr>';
+ }).join('');
+ const totalText=totalBalance!==null?fmt(totalBalance,2)+' α':fmt(valid.reduce((s,x)=>s+x.balance,0),2)+' α chargés';
+ const activityText=ds.activityLoading?'Lecture des achats et ventes on-chain sur les dernières 24 h…':ds.activityComplete?ds.activityCount+' opérations · '+buys+' achats · '+sells+' ventes · données complètes sur 24 h':ds.activityError?'Activité 24 h partielle : '+esc(ds.activityError):ds.activityLoaded?'Activité 24 h partielle · '+ds.activityCount+' opérations':'Préparation de la lecture des mouvements 24 h…';
+ box.innerHTML='<div class="tz-holder-head"><div class="tz-holder-kpis"><div class="detail"><span class="klabel">Détenteurs chargés</span><strong>'+fmt(ds.rows.length,0)+(ds.total!==null?' / '+fmt(ds.total,0):'')+'</strong></div><div class="detail"><span class="klabel">Supply détenue par les holders</span><strong>'+totalText+'</strong></div><div class="detail"><span class="klabel">Achats 24 h</span><strong class="pos">'+fmt(buys,0)+'</strong></div><div class="detail"><span class="klabel">Ventes 24 h</span><strong class="neg">'+fmt(sells,0)+'</strong></div></div><div class="tz-holder-status">'+status+'<br>'+activityText+'</div></div><div class="tz-holder-tools"><input id="tz-holder-search" type="search" value="'+esc(ds.search)+'" placeholder="Rechercher une coldkey…"><span class="small">Classement par solde Alpha · fenêtre glissante 24 h</span>'+(ds.error&&!ds.loading?'<button class="btn" type="button" data-holder-retry>Reprendre la collecte</button>':'')+'</div><div class="chain-table-wrap"><table class="chain-table tz-holder-table"><thead><tr><th>Rang</th><th>Détenteur / coldkey</th><th>Solde Alpha</th><th>% supply détenue</th><th>Achats 24 h</th><th>Ventes 24 h</th><th>Flux net Alpha</th><th>Activité</th></tr></thead><tbody>'+(rows||'<tr><td colspan="8" class="muted">Aucun détenteur exploitable dans les données reçues.</td></tr>')+'</tbody></table></div><div class="tz-holder-pagination"><button class="btn" type="button" data-holder-page="-1" '+(ds.page===0?'disabled':'')+'>← Précédent</button><span>Page '+(ds.page+1)+' / '+pages+' · '+fmt(filtered.length,0)+' détenteurs affichés</span><button class="btn" type="button" data-holder-page="1" '+(ds.page>=pages-1?'disabled':'')+'>Suivant →</button></div><div class="tz-holder-method">Le pourcentage est calculé sur la somme des soldes Alpha de tous les détenteurs récupérés. Il devient définitif lorsque la pagination est terminée ; il ne représente pas la supply maximale émise ni les Alpha présents dans le pool. Les transferts ne sont pas assimilés à des achats ou ventes. Les achats/ventes sont attribués à la coldkey source des événements on-chain.</div>';
+ const searchInput=$('tz-holder-search');if(searchInput)searchInput.oninput=()=>{ds.search=searchInput.value;ds.page=0;renderHolderPanel(id)};
+ box.querySelectorAll('[data-holder-page]').forEach(button=>button.addEventListener('click',()=>{ds.page+=Number(button.dataset.holderPage);renderHolderPanel(id)}));
+ box.querySelector('[data-holder-retry]')?.addEventListener('click',()=>{ds.error=null;loadRemainingSubnetHolders(id)});
+}
+async function loadRemainingSubnetHolders(id){
+ const ds=holderDatasetCache.get(Number(id));if(!ds||ds.loading||ds.complete)return;
+ ds.loading=true;ds.error=null;renderHolderPanel(id);
+ try{
+  while(!ds.complete&&ds.rows.length<100000&&Number(selected)===Number(id)){
+   await new Promise(resolve=>setTimeout(resolve,6200));
+   if(Number(selected)!==Number(id))break;
+   const offset=ds.rows.length,path='/accounts/subnet-holders/'+encodeURIComponent(id)+'/?limit='+HOLDER_PAGE_SIZE+'&offset='+offset+'&order_by=rank&sort=desc';
+   const raw=await tmcGet(path,300000),page=holderPageRows(raw);
+   const seen=new Set(ds.rows.map(row=>holderAddress(row).toLowerCase()));
+   let added=0;for(const row of page){const address=holderAddress(row).toLowerCase();if(address&&!seen.has(address)){seen.add(address);ds.rows.push(row);added++}}
+   const count=Number(chainVal(raw,['count','total','total_count']));if(Number.isFinite(count)&&count>=0)ds.total=count;
+   ds.offset=ds.rows.length;
+   const next=holderNext(raw);
+   if(ds.total!==null)ds.complete=ds.rows.length>=ds.total;
+   else ds.complete=!next&&page.length<HOLDER_PAGE_SIZE;
+   if(!page.length||!added){if(ds.total!==null&&ds.rows.length<ds.total)ds.error='Pagination interrompue : '+fmt(ds.rows.length,0)+' / '+fmt(ds.total,0)+' détenteurs récupérés.';ds.complete=ds.total===null||ds.rows.length>=ds.total;break}
+   renderHolderPanel(id);
+  }
+  if(ds.rows.length>=100000&&!ds.complete)ds.error='Limite de sécurité atteinte à 100 000 détenteurs ; liste partielle.';
+ }catch(error){ds.error=String(error?.message||error)}
+ finally{ds.loading=false;renderHolderPanel(id)}
+}
+async function loadSubnetHolderActivity(id){
+ const ds=holderDatasetCache.get(Number(id));if(!ds||ds.activityLoading||ds.activityLoaded)return;
+ ds.activityLoading=true;renderHolderPanel(id);
+ const activity=new Map(),start=new Date(Date.now()-86400000).toISOString(),end=new Date().toISOString();
+ let cursor=null,pages=0,total=0;
+ try{
+  do{
+   const params=new URLSearchParams({start,end,limit:'100'});if(cursor)params.set('cursor',cursor);
+   const raw=await get('/bittensor/subnets/'+encodeURIComponent(id)+'/trades?'+params.toString());
+   const events=chainRows(raw,['trades','events','items','data']);
+   for(const event of events){
+    const time=chartDate(chainVal(event,['timestamp','time','created_at','block_timestamp']));if(!time||time.getTime()<Date.now()-86400000||time.getTime()>Date.now()+60000)continue;
+    const side=holderActivitySide(event),wallet=chainVal(event,['wallet','coldkey','source_coldkey','actor_coldkey']);if(!side||!wallet)continue;
+    const key=String(wallet).toLowerCase(),amounts=ownerActivityAmounts(event);
+    let item=activity.get(key);if(!item){item={buyCount:0,sellCount:0,buyAlpha:0,sellAlpha:0,buyAlphaKnown:0,sellAlphaKnown:0,buyAlphaUnknown:0,sellAlphaUnknown:0,buyTao:0,sellTao:0,lastTrade:null};activity.set(key,item)}
+    const prefix=side==='buy'?'buy':'sell';item[prefix+'Count']++;
+    if(amounts.alpha!==null){item[prefix+'Alpha']+=amounts.alpha;item[prefix+'AlphaKnown']++}else item[prefix+'AlphaUnknown']++;
+    if(amounts.tao!==null)item[prefix+'Tao']+=amounts.tao;
+    if(!item.lastTrade||time>item.lastTrade)item.lastTrade=time;total++;
+   }
+   pages++;cursor=holderCursor(raw);
+  }while(cursor&&pages<50);
+  ds.activity=activity;ds.activityPages=pages;ds.activityCount=total;ds.activityLoaded=true;ds.activityComplete=!cursor;ds.activityAt=Date.now();
+  if(cursor)ds.activityError='Plus de 5 000 événements sur 24 h ; couverture partielle.';
+ }catch(error){ds.activity=activity;ds.activityPages=pages;ds.activityCount=total;ds.activityLoaded=true;ds.activityComplete=false;ds.activityError=String(error?.message||error)}
+ finally{ds.activityLoading=false;renderHolderPanel(id)}
+}
+function openHolderTab(id){
+ const s=chainState[id];if(!s)return;
+ const ds=holderDataset(id,s.holderRaw,s.holders||[]);
+ renderHolderPanel(id);
+ if(!ds.activityLoaded&&!ds.activityLoading)loadSubnetHolderActivity(id);
+ if(!ds.complete&&!ds.loading)loadRemainingSubnetHolders(id);
+}
+function showChainTab(id,tab){
   const s=chainState[id];if(!s)return;
   document.querySelectorAll('[data-chain-tab]').forEach(b=>b.classList.toggle('active',b.dataset.chainTab===tab));
   const owner=s.owner||{},holders=s.holders||[];
   renderOwnerQuick(id,s);
-  if(tab==='miners')$('chainpanel').innerHTML=chainTable(s.miners,'miners');
+  if(tab==='holders'){openHolderTab(id)}
+  else if(tab==='miners')$('chainpanel').innerHTML=chainTable(s.miners,'miners');
   else if(tab==='validators')$('chainpanel').innerHTML=chainTable(s.validators,'validators');
   else if(tab==='owners'){
     const ownerRows=[];
@@ -1164,7 +1280,7 @@ async function loadChainDetail(id){
   $('chainstamp').textContent='Connexion TaoMarketCap…';
   $('chainpanel').innerHTML='<div class="notice">Chargement des données publiques TaoMarketCap…</div>';
   const cached=chainCache[id];
-  if(cached&&Date.now()-(chainCacheAt[id]||0)<300000){chainState[id]=cached;$('chainstamp').textContent=cached.stamp||'Snapshot API';$('chainstats').innerHTML=cached.stats;renderConviction(cached.conviction||{},cached.economics||{});const cachedOwner=chainVal(cached.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);ownerTradeCards(cached.trades||[],cachedOwner);showChainTab(id,'miners');return}
+  if(cached&&Date.now()-(chainCacheAt[id]||0)<300000){chainState[id]=cached;$('chainstamp').textContent=cached.stamp||'Snapshot API';$('chainstats').innerHTML=cached.stats;renderConviction(cached.conviction||{},cached.economics||{});const cachedOwner=chainVal(cached.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);ownerTradeCards(cached.trades||[],cachedOwner);showChainTab(id,'holders');return}
   const q=encodeURIComponent(id);
   // Chargement initial limité pour éviter les appels redondants et lourds sur mobile.
   const tmcRequests=await Promise.allSettled([
@@ -1255,7 +1371,7 @@ async function loadChainDetail(id){
   const tmcSuccessCount=tmcRequests.filter(result=>result.status==='fulfilled').length;
   const stamp='TaoMarketCap via TaoZoom · '+new Date().toLocaleString('fr-FR')+(tmcSuccessCount===0?' · source secondaire utilisée':tmcStale?' · cache ancien / repli':tmcSuccessCount<2?' · source partielle':' · données récentes');
 
-  const state={miners,validators:validatorRows,holders,trades:chainTrades,owner,stamp,stats,source:'TAO Public API + TaoMarketCap',conviction:convObj,economics:econObj};
+  const state={miners,validators:validatorRows,holders,holderRaw,trades:chainTrades,owner,stamp,stats,source:'TAO Public API + TaoMarketCap',conviction:convObj,economics:econObj};
   chainState[id]=state;chainCache[id]=state;chainCacheAt[id]=Date.now();renderOwnerQuick(id,state);
   $('chainstats').innerHTML=stats;$('chainstamp').textContent=stamp;
   renderEmissionMix(neurons,metagraphData||fallbackMeta);
@@ -1263,7 +1379,7 @@ async function loadChainDetail(id){
     const errors=tmcRequests.map((r,i)=>r.status==='rejected'?['Neurons','Holders','Subnet owner'][i]+': '+r.reason.message:null).filter(Boolean);
     $('chainpanel').innerHTML='<div class="chain-empty">TaoMarketCap et la source secondaire sont indisponibles. '+esc(errors.join(' · '))+'</div>';return;
   }
-  showChainTab(id,'miners');
+  showChainTab(id,'holders');
 }
 document.querySelectorAll('[data-chain-tab]').forEach(b=>b.addEventListener('click',()=>showChainTab(selected,b.dataset.chainTab)));
 
