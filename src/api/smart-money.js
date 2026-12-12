@@ -520,3 +520,5 @@ module.exports = async function handler(req, res) {
     return res.status(502).json({ error: "Analyse Smart Money temporairement indisponible.", detail: error?.name || "fetch_error" });
   }
 };
+
+module.exports.inspectWallet = inspectWallet;
