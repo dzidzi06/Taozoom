@@ -59,20 +59,6 @@
 <article class="tz-sm-panel"><div class="tz-sm-panel-head"><div><h3>Portefeuilles qualifiés</h3><p>PnL réalisé ≥ 200 TAO · capital Alpha ≥ 50 TAO · au moins 2 subnets · activité sur 7 jours</p></div></div><div class="tz-sm-table-wrap"><table class="tz-sm-table"><thead><tr><th>Rang PnL</th><th>Portefeuille / positions</th><th>PnL réalisé</th><th>Capital Alpha</th><th>Subnets</th><th>Activité</th><th>Flux net 24 h</th><th>Flux net 7 j</th><th>Lecture</th></tr></thead><tbody id="tz-sm-wallet-rows"><tr><td colspan="9" class="muted">Aucun portefeuille chargé.</td></tr></tbody></table></div><div class="tz-sm-foot">Le classement peut examiner jusqu’à 10 000 adresses triées par PnL réalisé, par cycles de 200 candidats (10 lots de 20). Le capital est calculé au prix spot des positions Alpha ; les positions Root et le TAO libre sont exclus. Les flux sont masqués si la couverture des transactions n’est pas complète.</div></article>
 </div>
 
-<article class="tz-sm-panel" id="tz-sm-discovery-panel">
-  <div class="tz-sm-panel-head"><div><h3>Wallets découverts sur la chaîne</h3><p>Adresses actives sur les marchés dTAO au cours des 7 derniers jours ; jusqu'à 500 candidats vérifiés par page de 1 000 transactions, par lots de 100 positions.</p></div></div>
-  <div class="tz-sm-toolbar"><button class="btn" id="tz-sm-discovery-refresh" type="button">↻ Découvrir / actualiser</button><button class="btn active" id="tz-sm-discovery-next" type="button" disabled >Analyser les 1 000 transactions suivantes</button><span id="tz-sm-discovery-status" class="tz-sm-status">En attente de la découverte on-chain.</span></div>
-  <div class="tz-sm-table-wrap"><table class="tz-sm-table"><thead><tr><th>Coldkey</th><th>Volume échangé 7 j</th><th>Opérations</th><th>Capital Alpha</th><th>Subnets</th><th>Positions principales</th><th>PnL réalisé</th></tr></thead><tbody id="tz-sm-discovery-rows"><tr><td colspan="7" class="muted">Lance la découverte pour rechercher d'autres wallets.</td></tr></tbody></table></div>
-  <div class="tz-sm-foot">Cette liste élargit la découverte au-delà du classement Backprop. Les adresses ne sont pas déclarées Smart Money tant que leur PnL réalisé n'a pas été vérifié.</div>
-</article>
-
-<article class="tz-sm-panel" id="tz-sm-staking-panel">
-  <div class="tz-sm-panel-head"><div><h3>Grand répertoire des portefeuilles</h3><p>Classement des coldkeys qui détiennent du stake ou perçoivent des récompenses. Jusqu'à 500 nouvelles adresses par chargement.</p></div></div>
-  <div class="tz-sm-toolbar"><button class="btn active" type="button" data-tz-sm-staking-sort="stake">Plus gros capitaux stakés</button><button class="btn" type="button" data-tz-sm-staking-sort="rewards">Plus fortes récompenses 30 j</button><button class="btn" id="tz-sm-staking-next" type="button" disabled>Charger les 500 adresses suivantes</button><span id="tz-sm-staking-status" class="tz-sm-status">En attente du classement.</span></div>
-  <div class="tz-sm-table-wrap"><table class="tz-sm-table"><thead><tr><th>Rang</th><th>Coldkey</th><th>Stake valorisé</th><th>Récompenses 30 j</th><th>Appréciation 30 j</th><th>Subnets</th><th>Positions</th><th>Statut PnL</th></tr></thead><tbody id="tz-sm-staking-rows"><tr><td colspan="8" class="muted">Ouvre l'onglet Smart Money pour charger les premières adresses.</td></tr></tbody></table></div>
-  <div class="tz-sm-foot">Cette source élargit fortement le répertoire au-delà des wallets actifs en trading. Les récompenses et le stake ne prouvent pas un PnL réalisé positif : chaque adresse reste « À vérifier » avant son classement Smart Money.</div>
-</article>
-
 <div id="tz-sm-detail" class="tz-sm-detail"></div>
 </section>
 
