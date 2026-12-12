@@ -48,7 +48,8 @@ async function servePreviewAsset(request, env) {
 }
 
 async function databaseHealth(env) {
-  if (!env.HYPERDRIVE?.connectionString) {
+  const hyperdrive = env.NEON_READ || env.HYPERDRIVE;
+  if (!hyperdrive?.connectionString) {
     return json({
       ok: false,
       error: "database_not_configured",
@@ -57,7 +58,7 @@ async function databaseHealth(env) {
   }
 
   const client = new Client({
-    connectionString: env.HYPERDRIVE.connectionString,
+    connectionString: hyperdrive.connectionString,
     connectionTimeoutMillis: 5000,
     query_timeout: 5000,
     statement_timeout: 5000,
