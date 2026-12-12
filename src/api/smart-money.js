@@ -416,7 +416,15 @@ module.exports = async function handler(req, res) {
       return res.status(502).json({ error: "Classement PnL réalisé indisponible.", upstreamStatus: leaderboardResponse.status });
     }
 
-    const screened = await mapLimit(candidates, 5, wallet => inspectWallet(wallet, headers, now));
+    // Le classement peut contenir des traders sans PnL réalisé renseigné.
+    // Les écarter avant les appels individuels évite de consommer inutilement le quota API.
+    const pnlQualifiedCandidates = candidates.filter(wallet => {
+      if (wallet?.realizedPnl == null || wallet.realizedPnl === "") return false;
+      const pnl = Number(wallet.realizedPnl);
+      return Number.isFinite(pnl) && pnl >= MIN_REALIZED_PNL;
+    });
+    const pnlRejectedCount = candidates.length - pnlQualifiedCandidates.length;
+    const screened = await mapLimit(pnlQualifiedCandidates, 5, wallet => inspectWallet(wallet, headers, now));
     const eligibleWallets = screened.filter(wallet => wallet?.eligible);
     const rejectedCount = screened.filter(wallet => wallet?.verified && !wallet?.eligible).length;
     const unverifiedCount = screened.filter(wallet => !wallet?.verified).length;
@@ -427,8 +435,10 @@ module.exports = async function handler(req, res) {
       page,
       pageSize: PAGE_SIZE,
       maxPages: MAX_PAGE,
-      candidatesScanned: screened.length,
+      candidatesScanned: candidates.length,
       candidatesScannedTotal: page * PAGE_SIZE,
+      pnlRejectedCount,
+      pnlQualifiedCandidates: pnlQualifiedCandidates.length,
       eligibleCount: eligibleWallets.length,
       rejectedCount,
       unverifiedCount,
