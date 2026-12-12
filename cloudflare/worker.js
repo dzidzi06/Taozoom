@@ -154,6 +154,73 @@ WITH
       FROM prices, dynamic, weights, block_emission, tao_usd
 `;
 
+export const ROOT_BASKET_HISTORY_SQL = `
+  SELECT payload, captured_at, block_number, provider_count
+  FROM public.taozoom_chain_snapshots
+  WHERE dataset = 'root_basket_history'
+    AND netuid = -1
+    AND provider_count >= 2
+    AND captured_at >= to_timestamp(($1::double precision - $2::double precision) / 1000.0)
+    AND captured_at <= to_timestamp($1::double precision / 1000.0)
+  ORDER BY captured_at DESC
+  LIMIT 3
+`;
+
+async function rootBasketHistoryApi(request, env) {
+  const url = new URL(request.url);
+  if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { allow: "GET" });
+  const target = Number(url.searchParams.get("target"));
+  const tolerance = Number(url.searchParams.get("tolerance"));
+  const now = Date.now();
+  if (!Number.isFinite(target) || !Number.isFinite(tolerance) ||
+      target < now - 30 * 86400000 || target > now + 3600000 ||
+      tolerance < 60000 || tolerance > 8 * 3600000) {
+    return json({ error: "Invalid history window" }, 400);
+  }
+  const hyperdrive = env.NEON_READ || env.HYPERDRIVE;
+  if (!hyperdrive?.connectionString) return json({ error: "database_not_configured" }, 503);
+
+  const client = new Client({
+    connectionString: hyperdrive.connectionString,
+    connectionTimeoutMillis: 5000,
+    query_timeout: 10000,
+    statement_timeout: 10000,
+  });
+  try {
+    await client.connect();
+    const result = await client.query(ROOT_BASKET_HISTORY_SQL, [target, tolerance]);
+    const row = result.rows.find(item =>
+      Array.isArray(item.payload?.alpha_positions) &&
+      Array.isArray(item.payload?.hotkeys) &&
+      Array.isArray(item.payload?.subnet_aggregates)
+    ) || null;
+    const snapshot = row ? {
+      captured_at: row.captured_at,
+      block_number: row.block_number,
+      provider_count: row.provider_count,
+      payload: {
+        hotkeys: row.payload.hotkeys,
+        alpha_positions: row.payload.alpha_positions,
+        subnet_aggregates: row.payload.subnet_aggregates,
+      },
+    } : null;
+    return json(
+      { snapshot },
+      200,
+      {
+        "cache-control": snapshot
+          ? "public, s-maxage=3600, stale-while-revalidate=3600, stale-if-error=86400"
+          : "public, s-maxage=120, stale-while-revalidate=300",
+        "vary": "Accept-Encoding",
+      },
+    );
+  } catch {
+    return json({ error: "Root Basket history unavailable" }, 503);
+  } finally {
+    try { await client.end(); } catch { /* connection already closed */ }
+  }
+}
+
 export const ROOT_BASKET_SQL = `
   WITH root_basket AS (
     SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) AS rows FROM (
@@ -390,6 +457,10 @@ export default {
 
     if (url.pathname === "/api/root-basket") {
       return rootBasketApi(request, env);
+    }
+
+    if (url.pathname === "/api/root-basket-history") {
+      return rootBasketHistoryApi(request, env);
     }
 
     // Fail closed until each API route has been ported and contract-tested.
