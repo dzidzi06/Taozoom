@@ -1236,3 +1236,19 @@ body[data-theme="light"] #tz-revenue .tz-revenue-kpi strong{color:#172437!import
 .tz-currency-toggle button.active{background:var(--green);color:#fff}
 .tz-currency-toggle .currency-symbol{font-size:14px;line-height:1}
 @media(max-width:620px){.header-actions{gap:6px}.tz-currency-toggle button{padding:5px 7px}.tz-theme-toggle{padding:7px 8px;font-size:10px}}
+
+/* Holder view: complete subnet holder distribution and rolling 24h activity */
+.tz-holder-head{display:grid;gap:10px;margin-bottom:12px}
+.tz-holder-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.tz-holder-kpis .detail{min-width:0}
+.tz-holder-kpis .detail strong{font-size:clamp(15px,2vw,21px);overflow-wrap:anywhere}
+.tz-holder-status,.tz-holder-method{font-size:11px;line-height:1.55;color:var(--muted)}
+.tz-holder-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+.tz-holder-tools input{flex:1 1 240px;min-width:0}
+.tz-holder-table{min-width:920px}
+.tz-holder-table td:nth-child(2){min-width:150px}
+.tz-holder-table td:nth-child(4),.tz-holder-table td:nth-child(7){font-variant-numeric:tabular-nums;white-space:nowrap}
+.tz-holder-pagination{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:12px 0;font-size:11px;color:var(--muted)}
+.tz-holder-pagination button:disabled{opacity:.4;cursor:not-allowed}
+.tz-holder-method{padding:10px 0 2px}
+@media(max-width:700px){.tz-holder-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.tz-holder-tools{align-items:stretch}.tz-holder-tools input{flex-basis:100%}.tz-holder-pagination{gap:7px}.tz-holder-pagination span{width:100%;text-align:center;order:-1}}
