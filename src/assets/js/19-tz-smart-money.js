@@ -146,7 +146,7 @@
     if (refreshButton) refreshButton.disabled = true;
     updateStatus("Vérification du lot " + page + " / 500…");
     try {
-      const url = "/api/smart-money?page=" + page + (forceRefresh ? "&refresh=1" : "");
+      const url = "/api/smart-money?page=" + page + "&scan=trade-history-v1" + (forceRefresh ? "&refresh=1" : "");
       const response = await fetch(url, { headers:{ Accept:"application/json" } });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Erreur API " + response.status);
