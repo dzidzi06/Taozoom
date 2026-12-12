@@ -48,9 +48,8 @@ function dateWindow(period){
 function readCache(period){try{return JSON.parse(localStorage.getItem(CACHE_PREFIX+period)||'null')}catch(e){return null}}
 function saveCache(period,value){try{localStorage.setItem(CACHE_PREFIX+period,JSON.stringify(value))}catch(e){}}
 async function getJSON(path,params,signal){
- const isCurrent=path==='network-metrics/';
  const isThirtyDayHistory=path==='network-metrics/history/'&&params?.resolution==='hour'&&Date.parse(params?.date_from||'')>=Date.now()-30*86400000;
- const dataset=isCurrent?'taoswap_network_metrics':isThirtyDayHistory?'taoswap_network_history_30d':null;
+ const dataset=isThirtyDayHistory?'taoswap_network_history_30d':null;
  const requestParams={...(params||{})};
  if(isThirtyDayHistory){
   const now=new Date(),startOfDay=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
@@ -143,17 +142,14 @@ async function load(){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
  try{
   const w=dateWindow(period);
-  const [current,history]=await Promise.all([
-   getJSON('network-metrics/',{},controller.signal),
-   getJSON('network-metrics/history/',{date_from:w.from,date_to:w.to,resolution:w.resolution},controller.signal)
-  ]);
+  const history=await getJSON('network-metrics/history/',{date_from:w.from,date_to:w.to,resolution:w.resolution},controller.signal);
   if(seq!==requestNo)return;
   const from=Date.parse(w.from),to=Date.parse(w.to);
   const rows=(Array.isArray(history.results)?history.results:[]).filter(row=>{
    const t=Date.parse(row.time);return Number.isFinite(t)&&t>=from&&t<=to;
   });
   if(!rows.length)throw Error('Aucun snapshot exploitable pour cette période');
-  saveCache(period,{savedAt:Date.now(),current,history,from:w.from,to:w.to,resolution:w.resolution});
+  saveCache(period,{savedAt:Date.now(),history,from:w.from,to:w.to,resolution:w.resolution});
   await ensureChart();
   if(seq!==requestNo)return;
   drawAll(rows);removeFallback();
@@ -170,7 +166,7 @@ async function load(){
   }
  }catch(error){
   if(seq!==requestNo)return;
-  if(saved?.current&&Array.isArray(saved.history?.results)){
+  if(saved&&Array.isArray(saved.history?.results)){
    const from=Date.parse(saved.from),to=Date.parse(saved.to);
    const rows=saved.history.results.filter(row=>{const t=Date.parse(row.time);return Number.isFinite(t)&&t>=from&&t<=to});
    if(rows.length){
