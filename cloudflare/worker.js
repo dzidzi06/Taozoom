@@ -154,6 +154,164 @@ WITH
       FROM prices, dynamic, weights, block_emission, tao_usd
 `;
 
+export const ECONOMICS_SQL = `
+  WITH
+  dynamic_info AS (
+    SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) AS rows FROM (
+      SELECT payload, captured_at, block_number, provider_count
+      FROM public.taozoom_chain_snapshots
+      WHERE dataset = 'dynamic_info' AND netuid = $1 AND provider_count >= 2
+      ORDER BY block_number DESC LIMIT 1
+    ) t
+  ),
+  emission_weights AS (
+    SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) AS rows FROM (
+      SELECT payload, captured_at, block_number, provider_count
+      FROM public.taozoom_chain_snapshots
+      WHERE dataset = 'emission_weights' AND netuid = $1 AND provider_count >= 2
+      ORDER BY block_number DESC LIMIT 1
+    ) t
+  ),
+  block_emission AS (
+    SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) AS rows FROM (
+      SELECT payload, captured_at, block_number, provider_count
+      FROM public.taozoom_chain_snapshots
+      WHERE dataset = 'block_emission' AND netuid = -1 AND provider_count >= 2
+      ORDER BY block_number DESC LIMIT 1
+    ) t
+  ),
+  tao_usd AS (
+    SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) AS rows FROM (
+      SELECT payload, captured_at, block_number, provider_count
+      FROM public.taozoom_chain_snapshots
+      WHERE dataset = 'tao_usd_price' AND netuid = -1 AND provider_count >= 2
+      ORDER BY block_number DESC LIMIT 1
+    ) t
+  ),
+  health AS (
+    SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY indicator), '[]'::jsonb) AS rows
+    FROM public.taozoom_health_current
+    WHERE netuid = $1 AND indicator IN ('burn', 'owner_economics', 'emission_split')
+  )
+  SELECT dynamic_info.rows AS dynamic, emission_weights.rows AS weights,
+    block_emission.rows AS block_emission, tao_usd.rows AS tao_usd, health.rows AS health
+  FROM dynamic_info, emission_weights, block_emission, tao_usd, health
+`;
+
+function economicsMetric(value) {
+  const n = value === null || value === undefined || value === "" ? null : Number(value);
+  return Number.isFinite(n)
+    ? { value: n, display: n.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) }
+    : null;
+}
+
+function economicsHealthRow(rows, indicator) {
+  return rows.find(row => row && row.indicator === indicator) || null;
+}
+
+async function economicsApi(request, env) {
+  const url = new URL(request.url);
+  if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { allow: "GET" });
+  const rawNetuid = url.searchParams.get("netuid") || "";
+  if (!/^\\d{1,3}$/.test(rawNetuid) || Number(rawNetuid) < 1) {
+    return json({ error: "netuid invalide" }, 400);
+  }
+  const netuid = Number(rawNetuid);
+  const hyperdrive = env.NEON_READ || env.HYPERDRIVE;
+  if (!hyperdrive?.connectionString) return json({ error: "database_not_configured" }, 503);
+
+  const client = new Client({
+    connectionString: hyperdrive.connectionString,
+    connectionTimeoutMillis: 5000,
+    query_timeout: 10000,
+    statement_timeout: 10000,
+  });
+  try {
+    await client.connect();
+    const result = await client.query(ECONOMICS_SQL, [netuid]);
+    const bundle = result.rows[0] || {};
+    const dynamicRow = Array.isArray(bundle.dynamic) ? bundle.dynamic[0] || null : null;
+    const weightsRow = Array.isArray(bundle.weights) ? bundle.weights[0] || null : null;
+    const blockRow = Array.isArray(bundle.block_emission) ? bundle.block_emission[0] || null : null;
+    const usdRow = Array.isArray(bundle.tao_usd) ? bundle.tao_usd[0] || null : null;
+    const healthRows = Array.isArray(bundle.health) ? bundle.health : [];
+    if (!dynamicRow) return json({ error: "Snapshot blockchain du subnet indisponible" }, 503);
+
+    const dynamic = dynamicRow.payload || {};
+    const weights = weightsRow?.payload || {};
+    const shares = weights.shares_percent || {};
+    const share = value => value === null || value === undefined || value === ""
+      ? null
+      : Number.isFinite(Number(value)) ? Number(value) / 100 : null;
+    const points = weightsRow ? [{
+      owner_share: share(shares.owner),
+      validator_share: share(shares.validator),
+      miner_share: share(shares.miner),
+      unallocated_share: share(weights.unallocated_percent),
+      block_number: weightsRow.block_number,
+      provider_count: weightsRow.provider_count,
+    }] : [];
+
+    const burnRow = economicsHealthRow(healthRows, "burn");
+    const burn = burnRow?.value || null;
+    const ownerRow = economicsHealthRow(healthRows, "owner_economics");
+    const ownerEconomics = ownerRow?.value ? {
+      ...ownerRow.value,
+      updated_at: ownerRow.updated_at || ownerRow.verified_at || ownerRow.observed_at || null,
+    } : null;
+    const splitRow = economicsHealthRow(healthRows, "emission_split");
+    const emissionSplit = splitRow?.value ? {
+      ...splitRow.value,
+      updated_at: splitRow.updated_at || splitRow.verified_at || splitRow.observed_at || null,
+    } : {
+      points,
+      point_count: points.length,
+      updated_at: weightsRow?.captured_at || null,
+      detail: weightsRow
+        ? "Répartition lue directement dans le runtime Subtensor au bloc " + weightsRow.block_number + ", confirmée par " + weightsRow.provider_count + " nœuds."
+        : "Répartition on-chain en attente du prochain snapshot d'émissions.",
+    };
+
+    return json({
+      netuid,
+      updated: dynamicRow.captured_at,
+      updatedBlock: dynamicRow.block_number,
+      providerCount: dynamicRow.provider_count,
+      name: dynamic.subnet_identity?.subnet_name || dynamic.subnet_name || "Subnet " + netuid,
+      symbol: dynamic.token_symbol || "α",
+      ownerHotkey: dynamic.owner_hotkey || null,
+      ownerColdkey: dynamic.owner_coldkey || null,
+      pool: {
+        tao_in_rao: dynamic.tao_in_rao || null,
+        alpha_in_rao: dynamic.alpha_in_rao || null,
+        subnet_volume_rao: dynamic.subnet_volume_rao || null,
+      },
+      alphaBurn30d: economicsMetric(burn?.alpha_burn_30d),
+      buybacks30d: economicsMetric(burn?.buybacks_30d),
+      emissions30d: null,
+      buybacksUsd30d: null,
+      coveragePct: null,
+      ownerBuybackSharePct: null,
+      ownerBuyCount: null,
+      revenues: [],
+      burn,
+      ownerEconomics,
+      emissionSplit,
+      networkEmissionPerBlockTao: blockRow?.payload?.emission_tao_per_block ?? null,
+      taoUsd: usdRow?.payload?.accepted_price_usd ?? null,
+      taoUsdFresh: usdRow?.payload?.fresh ?? false,
+      sourceMode: "subtensor-chain-snapshots+verified-health",
+      unavailableFields: ["emissions_30d", "buyback_owner_share", "buyback_operation_count", "commercial_revenue", "gamma_service_credits"],
+    }, 200, {
+      "cache-control": "public, s-maxage=600, stale-while-revalidate=1800, stale-if-error=604800",
+    });
+  } catch {
+    return json({ error: "Snapshot économique on-chain temporairement indisponible" }, 503);
+  } finally {
+    try { await client.end(); } catch { /* connection already closed */ }
+  }
+}
+
 export const SUBNET_DETAIL_SQL = `
   SELECT payload, captured_at, last_attempt_at, last_success_at, last_error, source
   FROM public.taozoom_subnet_details
@@ -510,6 +668,10 @@ export default {
 
     if (url.pathname === "/api/subnet-detail") {
       return subnetDetailApi(request, env);
+    }
+
+    if (url.pathname === "/api/economics") {
+      return economicsApi(request, env);
     }
 
     // Fail closed until each API route has been ported and contract-tested.
