@@ -65,6 +65,14 @@
   <div class="tz-sm-table-wrap"><table class="tz-sm-table"><thead><tr><th>Coldkey</th><th>Volume échangé 7 j</th><th>Opérations</th><th>Capital Alpha</th><th>Subnets</th><th>Positions principales</th><th>PnL réalisé</th></tr></thead><tbody id="tz-sm-discovery-rows"><tr><td colspan="7" class="muted">Lance la découverte pour rechercher d'autres wallets.</td></tr></tbody></table></div>
   <div class="tz-sm-foot">Cette liste élargit la découverte au-delà du classement Backprop. Les adresses ne sont pas déclarées Smart Money tant que leur PnL réalisé n'a pas été vérifié.</div>
 </article>
+
+<article class="tz-sm-panel" id="tz-sm-staking-panel">
+  <div class="tz-sm-panel-head"><div><h3>Grand répertoire des portefeuilles</h3><p>Classement des coldkeys qui détiennent du stake ou perçoivent des récompenses. Jusqu'à 500 nouvelles adresses par chargement.</p></div></div>
+  <div class="tz-sm-toolbar"><button class="btn active" type="button" data-tz-sm-staking-sort="stake">Plus gros capitaux stakés</button><button class="btn" type="button" data-tz-sm-staking-sort="rewards">Plus fortes récompenses 30 j</button><button class="btn" id="tz-sm-staking-next" type="button" disabled>Charger les 500 adresses suivantes</button><span id="tz-sm-staking-status" class="tz-sm-status">En attente du classement.</span></div>
+  <div class="tz-sm-table-wrap"><table class="tz-sm-table"><thead><tr><th>Rang</th><th>Coldkey</th><th>Stake valorisé</th><th>Récompenses 30 j</th><th>Appréciation 30 j</th><th>Subnets</th><th>Positions</th><th>Statut PnL</th></tr></thead><tbody id="tz-sm-staking-rows"><tr><td colspan="8" class="muted">Ouvre l'onglet Smart Money pour charger les premières adresses.</td></tr></tbody></table></div>
+  <div class="tz-sm-foot">Cette source élargit fortement le répertoire au-delà des wallets actifs en trading. Les récompenses et le stake ne prouvent pas un PnL réalisé positif : chaque adresse reste « À vérifier » avant son classement Smart Money.</div>
+</article>
+
 <div id="tz-sm-detail" class="tz-sm-detail"></div>
 </section>
 
@@ -97,7 +105,7 @@
 <script defer  id="taozoom-owner-flow-chart-script" src="/assets/js/04-taozoom-owner-flow-chart-script.js?v=20261207-fr1"></script>
 <script defer  id="tz-owner-flow-svg-js" src="/assets/js/05-tz-owner-flow-svg-js.js?v=20261210-owner-chartjs-lazyfix1"></script><script defer  id="tz-subnet-tabs-js" src="/assets/js/06-tz-subnet-tabs-js.js?v=20261211-currency-display5"></script><script defer id="tz-realizations-js" src="/assets/js/15-tz-realizations.js?v=20261207-realizations4"></script><script defer id="tz-realizations-coverage-js" src="/assets/js/16-tz-realizations-coverage.js?v=20261209-subnetfilter1"></script><script defer id="tz-taodaily-rss-js" src="/assets/js/17-tz-taodaily-rss.js?v=20261207-rss-fr7"></script><script defer id="tz-realizations-relevance-js" src="/assets/js/18-tz-realizations-relevance.js?v=20261209-subnetfilter2"></script><script defer  id="tz-tabs-recovery-js" src="/assets/js/07-tz-tabs-recovery-js.js?v=20261208-navfix1"></script>
 <script defer src="/assets/js/08-app.js?v=20261211-smartmoney-tab1"></script>
-<script defer  id="tz-rootbasket-detail-js" src="/assets/js/09-tz-rootbasket-detail-js.js?v=20261211-history-cache1"></script><script defer id="tz-taoswap-metrics-js" src="/assets/js/10-taoswap-metrics.js?v=20261211-central-cdn1"></script><script defer id="tz-rootbasket-analytics-js" src="/assets/js/11-tz-rootbasket-analytics.js?v=20261211-history-cache1"></script><script defer id="tz-revenue-js" src="/assets/js/12-tz-revenue.js?v=20261211-revenue-cacheperf1"></script><script defer src="/assets/js/13-tz-ui-preferences.js?v=20261208-perf2"></script><script defer id="tz-smart-money-js" src="/assets/js/19-tz-smart-money.js?v=20261212-discovery500"></script><script>
+<script defer  id="tz-rootbasket-detail-js" src="/assets/js/09-tz-rootbasket-detail-js.js?v=20261211-history-cache1"></script><script defer id="tz-taoswap-metrics-js" src="/assets/js/10-taoswap-metrics.js?v=20261211-central-cdn1"></script><script defer id="tz-rootbasket-analytics-js" src="/assets/js/11-tz-rootbasket-analytics.js?v=20261211-history-cache1"></script><script defer id="tz-revenue-js" src="/assets/js/12-tz-revenue.js?v=20261211-revenue-cacheperf1"></script><script defer src="/assets/js/13-tz-ui-preferences.js?v=20261208-perf2"></script><script defer id="tz-smart-money-js" src="/assets/js/19-tz-smart-money.js?v=20261212-staking500"></script><script>
 /* TaoZoom local resilience: keep successful public API responses for offline/API-outage fallback. */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
