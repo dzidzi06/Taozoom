@@ -190,7 +190,7 @@ export const ECONOMICS_SQL = `
   ),
   health AS (
     SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY indicator), '[]'::jsonb) AS rows
-    FROM public.taozoom_health_current
+    FROM public.taozoom_health_current t
     WHERE netuid = $1 AND indicator IN ('burn', 'owner_economics', 'emission_split')
   )
   SELECT dynamic_info.rows AS dynamic, emission_weights.rows AS weights,
