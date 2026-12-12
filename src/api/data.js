@@ -34,7 +34,7 @@ module.exports = async function handler(req,res){
    if((isTable||isNeurons)&&parsed.searchParams.size){res.status(400).json({error:'Invalid neurons query'});return;}
    if(isHolders){
     const limit=parsed.searchParams.get('limit'),offset=parsed.searchParams.get('offset'),orderBy=parsed.searchParams.get('order_by'),sort=parsed.searchParams.get('sort');
-    if(limit&&(!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>100)||offset&&(!/^\d+$/.test(offset)||Number(offset)>100000)||orderBy&&orderBy!=='rank'||sort&&sort!=='desc'){res.status(400).json({error:'Invalid holders query'});return;}
+    if(limit&&(!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>100)||offset&&(!/^\d+$/.test(offset)||Number(offset)>100000)||orderBy&&orderBy!=='rank'||sort&&!['asc','desc'].includes(sort)){res.status(400).json({error:'Invalid holders query'});return;}
     for(const key of parsed.searchParams.keys())if(!['limit','offset','order_by','sort'].includes(key)){res.status(400).json({error:'Invalid holders query parameter'});return;}
    }
    upstream=parsed;
