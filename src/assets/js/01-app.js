@@ -1154,6 +1154,27 @@ function holderPageInfo(raw){
  return {count,next};
 }
 function holderNext(raw){return holderPageInfo(raw).next}
+async function fetchNextHolderPage(id,ds){
+ if(ds.pageFetchPromise)return ds.pageFetchPromise;
+ ds.pageFetchLoading=true;renderHolderPanel(id);
+ ds.pageFetchPromise=(async()=>{
+  const offset=Number(ds.offset)||0,path='/accounts/subnet-holders/'+encodeURIComponent(id)+'/?limit='+HOLDER_PAGE_SIZE+'&offset='+offset+'&order_by=rank&sort=asc';
+  const raw=await tmcGet(path,0),page=holderPageRows(raw),seen=new Set(ds.rows.map(row=>holderAddress(row).toLowerCase()));
+  let added=0;
+  for(const row of page){const address=holderAddress(row).toLowerCase();if(address&&!seen.has(address)){seen.add(address);ds.rows.push(row);added++}}
+  const info=holderPageInfo(raw);
+  ds.offset=offset+page.length;
+  if(info.count!==null)ds.total=info.count;
+  ds.hasNext=!!info.next||(info.count!==null?ds.rows.length<info.count:page.length>=HOLDER_PAGE_SIZE);
+  if(!page.length){ds.hasNext=false;ds.complete=true}
+  else if(!added){ds.hasNext=false;ds.error='La source a renvoyé des détenteurs déjà chargés pour cet offset ; pagination suspendue pour éviter les doublons.'}
+  else if(!ds.hasNext)ds.complete=true;
+  return added;
+ })();
+ try{return await ds.pageFetchPromise}
+ catch(error){ds.error='Impossible de charger la page suivante : '+String(error?.message||error);throw error}
+ finally{ds.pageFetchPromise=null;ds.pageFetchLoading=false;renderHolderPanel(id)}
+}
 function holderDataset(id,raw,initialRows){
  const key=Number(id);let ds=holderDatasetCache.get(key);if(ds)return ds;
  const rows=Array.isArray(initialRows)?initialRows:holderPageRows(raw),info=holderPageInfo(raw),count=info.count,hasNext=!!info.next;
@@ -1222,19 +1243,8 @@ function renderHolderPanel(id){
   const delta=Number(button.dataset.holderPage),target=ds.page+delta;
   if(target<0)return;
   const needed=(target+1)*HOLDER_DISPLAY_PAGE_SIZE;
-  if(delta>0&&needed>ds.rows.length&&ds.hasNext&&!ds.pageFetchLoading){
-   ds.pageFetchLoading=true;renderHolderPanel(id);
-   try{
-    const offset=ds.offset,path='/accounts/subnet-holders/'+encodeURIComponent(id)+'/?limit='+HOLDER_PAGE_SIZE+'&offset='+offset+'&order_by=rank&sort=asc';
-    const raw=await tmcGet(path,0),page=holderPageRows(raw),seen=new Set(ds.rows.map(row=>holderAddress(row).toLowerCase()));let added=0;
-    for(const row of page){const address=holderAddress(row).toLowerCase();if(address&&!seen.has(address)){seen.add(address);ds.rows.push(row);added++}}
-    const info=holderPageInfo(raw);ds.offset=offset+page.length;
-    if(info.count!==null&&info.count>ds.rows.length)ds.total=info.count;
-    if(info.next)ds.hasNext=true;else ds.hasNext=page.length>=HOLDER_PAGE_SIZE;
-    if(!page.length||!added)ds.hasNext=false;
-    if(!page.length)ds.complete=true;
-   }catch(error){ds.error='Impossible de charger la page suivante : '+String(error?.message||error)}
-   finally{ds.pageFetchLoading=false}
+  if(delta>0&&needed>ds.rows.length&&ds.hasNext){
+   try{await fetchNextHolderPage(id,ds)}catch(error){}
   }
   const maxPage=Math.max(0,Math.ceil(ds.rows.length/HOLDER_DISPLAY_PAGE_SIZE)-1);
   if(target<=maxPage)ds.page=target;
@@ -1249,17 +1259,8 @@ async function loadRemainingSubnetHolders(id){
   while(!ds.complete&&ds.rows.length<100000&&Number(selected)===Number(id)){
    await new Promise(resolve=>setTimeout(resolve,6500));
    if(Number(selected)!==Number(id))break;
-   const offset=ds.offset,path='/accounts/subnet-holders/'+encodeURIComponent(id)+'/?limit='+HOLDER_PAGE_SIZE+'&offset='+offset+'&order_by=rank&sort=asc';
-   const raw=await tmcGet(path,300000),page=holderPageRows(raw);
-   const seen=new Set(ds.rows.map(row=>holderAddress(row).toLowerCase()));
-   let added=0;for(const row of page){const address=holderAddress(row).toLowerCase();if(address&&!seen.has(address)){seen.add(address);ds.rows.push(row);added++}}
-   const info=holderPageInfo(raw),next=info.next;
-   if(next&&info.count!==null&&info.count<=page.length)ds.total=null;
-   else if(info.count!==null)ds.total=info.count;
-   ds.offset=offset+page.length;
-   ds.complete=!next&&(ds.total===null?page.length<HOLDER_PAGE_SIZE:ds.rows.length>=ds.total);
-   if(!page.length){if(ds.total!==null&&ds.rows.length<ds.total)ds.error='Pagination interrompue : '+fmt(ds.rows.length,0)+' / '+fmt(ds.total,0)+' détenteurs récupérés.';ds.complete=ds.total===null||ds.rows.length>=ds.total;break}
-   if(!added){ds.error='Pagination arrêtée : la source a renvoyé une page déjà chargée. Les positions supplémentaires ne sont pas confirmées.';ds.complete=false;break}
+   const added=await fetchNextHolderPage(id,ds);
+   if(!added)break;
    renderHolderPanel(id);
   }
   if(ds.rows.length>=100000&&!ds.complete)ds.error='Limite de sécurité atteinte à 100 000 détenteurs ; liste partielle.';
