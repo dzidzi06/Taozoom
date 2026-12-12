@@ -136,13 +136,14 @@
   }
 
   async function loadPage(page, forceRefresh = false) {
-    if (state.loading) return;
+    if (state.loading) return false;
     state.loading = true;
+    let succeeded = false;
     const nextButton = $("tz-sm-load-next");
     const refreshButton = $("tz-sm-refresh");
     if (nextButton) nextButton.disabled = true;
     if (refreshButton) refreshButton.disabled = true;
-    updateStatus("Vérification des 20 portefeuilles suivants…");
+    updateStatus("Vérification du lot " + page + " / 500…");
     try {
       const url = "/api/smart-money?page=" + page + (forceRefresh ? "&refresh=1" : "");
       const response = await fetch(url, { headers:{ Accept:"application/json" } });
@@ -162,6 +163,7 @@
       state.page = page;
       state.hasMore = Boolean(data.hasMore);
       state.checkedAt = data.checkedAt || null;
+      succeeded = true;
       renderKpis();
       renderFlows();
       renderWallets();
@@ -173,12 +175,38 @@
       state.loading = false;
       if (nextButton) {
         nextButton.disabled = !state.hasMore;
-        nextButton.textContent = state.hasMore ? "Charger les 20 suivants" : "Top 10 000 examinés";
+        nextButton.textContent = state.hasMore ? "Charger 200 candidats supplémentaires" : "Top 10 000 examinés";
       }
       if (refreshButton) refreshButton.disabled = false;
     }
+    return succeeded;
   }
 
+  let batchLoading = false;
+  async function loadNext200(forceRefresh = false) {
+    if (batchLoading || state.loading) return;
+    batchLoading = true;
+    const button = $("tz-sm-load-next");
+    const refresh = $("tz-sm-refresh");
+    if (button) { button.disabled = true; button.textContent = "Analyse des 200 candidats…"; }
+    if (refresh) refresh.disabled = true;
+    const firstPage = forceRefresh ? 1 : state.page + 1;
+    const lastPage = Math.min(500, firstPage + 9);
+    let completed = 0;
+    try {
+      for (let page = firstPage; page <= lastPage; page++) {
+        if (page > 1 && !state.hasMore) break;
+        const ok = await loadPage(page, forceRefresh && page === 1);
+        if (!ok) break;
+        completed += 1;
+      }
+      updateStatus(completed * 20 + " candidats examinés pendant ce cycle · " + state.scanned + " / 10 000 au total · " + state.wallets.size + " Smart Money qualifiés.");
+    } finally {
+      batchLoading = false;
+      if (button) { button.disabled = !state.hasMore; button.textContent = state.hasMore ? "Charger 200 candidats supplémentaires" : "Top 10 000 examinés"; }
+      if (refresh) refresh.disabled = false;
+    }
+  }
 
   const discovery = { cursor: null, loading: false, seen: new Set(), pages: 0, scannedTrades: 0, candidates: 0 };
   function renderDiscovery(rows) {
@@ -288,10 +316,8 @@
   }
 
   function init() {
-    $("tz-sm-load-next")?.addEventListener("click", () => {
-      if (state.hasMore && state.page < 500) loadPage(state.page + 1);
-    });
-    $("tz-sm-refresh")?.addEventListener("click", () => loadPage(1, true));
+    $("tz-sm-load-next")?.addEventListener("click", () => loadNext200(false));
+    $("tz-sm-refresh")?.addEventListener("click", () => loadNext200(true));
     $("tz-sm-discovery-refresh")?.addEventListener("click", () => loadDiscovery(true));
     $("tz-sm-discovery-next")?.addEventListener("click", () => loadDiscovery(false));
     $("tz-sm-staking-next")?.addEventListener("click", () => loadStaking(false));
@@ -308,7 +334,7 @@
       $("tz-sm-kpi-unverified").textContent = "—";
     }
     window.tzLoadSmartMoney = () => {
-      if (state.page === 0 && !state.loading) loadPage(1);
+      if (state.page === 0 && !state.loading) loadNext200(false);
       if (discovery.pages === 0 && !discovery.loading) loadDiscovery(true);
       if (staking.rows.size === 0 && !staking.loading) loadStaking(true);
     };
