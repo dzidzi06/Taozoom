@@ -8,6 +8,7 @@
     scanned: 0,
     rejected: 0,
     unverified: 0,
+    mevBots: 0,
     checkedAt: null,
     detailAddress: null,
   };
@@ -153,6 +154,7 @@
       state.scanned = Math.max(state.scanned, Number(data.candidatesScannedTotal) || page * 20);
       state.rejected += (Number(data.rejectedCount) || 0) + (Number(data.pnlRejectedCount) || 0);
       state.unverified += Number(data.unverifiedCount) || 0;
+      state.mevBots += Number(data.mevBotCount) || 0;
       state.page = page;
       state.hasMore = Boolean(data.hasMore);
       state.checkedAt = data.checkedAt || null;
@@ -161,7 +163,7 @@
       renderFlows();
       renderWallets();
       const last = state.checkedAt ? date(state.checkedAt) : "—";
-      updateStatus(state.scanned + " / 10 000 examinés · " + state.wallets.size + " qualifiés · " + state.rejected + " écartés · " + state.unverified + " non vérifiés · mise à jour " + last);
+      updateStatus(state.scanned + " / 10 000 examinés · " + state.wallets.size + " qualifiés · " + state.rejected + " écartés · " + state.unverified + " non vérifiés · " + state.mevBots + " bots MEV exclus · mise à jour " + last);
     } catch (error) {
       updateStatus("Impossible de charger ce lot : " + error.message, "error");
     } finally {
@@ -195,6 +197,7 @@
         state.scanned = 0;
         state.rejected = 0;
         state.unverified = 0;
+        state.mevBots = 0;
         state.detailAddress = null;
         state.page = 0;
         state.hasMore = true;
