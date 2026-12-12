@@ -166,7 +166,7 @@ async function subnetDetailApi(request, env) {
   const url = new URL(request.url);
   if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { allow: "GET" });
   const rawNetuid = url.searchParams.get("netuid") || "";
-  if (!/^\\d{1,3}$/.test(rawNetuid) || Number(rawNetuid) > 999) {
+  if (!/^\d{1,3}$/.test(rawNetuid) || Number(rawNetuid) > 999) {
     return json({ error: "Invalid netuid" }, 400);
   }
   const hyperdrive = env.NEON_READ || env.HYPERDRIVE;
