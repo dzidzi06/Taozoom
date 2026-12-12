@@ -229,7 +229,7 @@ async function inspectWallet(wallet, headers, now) {
     alphaCapital: alphaCapitalTao >= MIN_ALPHA_TAO,
     subnetCount: pricedPositions.length >= MIN_SUBNETS,
     recentActivity: tx.activityCount7d > 0,
-    notMevBot: !mevCheck.detected,
+    notMevBot: !mevCheck.detected && tx.coverage7dComplete,
   };
 
   const netBuy24h = tx.coverage24hComplete && tx.flows24h
@@ -270,6 +270,8 @@ async function inspectWallet(wallet, headers, now) {
     profileUrl: "https://backprop.finance/dtao/profile/" + address,
     criteria,
     mevBot: mevCheck.detected,
+    mevCheckComplete: tx.coverage7dComplete,
+    mevReviewPending: !tx.coverage7dComplete && !mevCheck.detected,
     mevEvidence: mevCheck.detected ? mevCheck : null,
     eligible: verified && Object.values(criteria).every(Boolean),
     missingPriceNetuids,
@@ -338,6 +340,7 @@ module.exports = async function handler(req, res) {
     const screened = await mapLimit(pnlQualifiedCandidates, 5, wallet => inspectWallet(wallet, headers, now));
     const eligibleWallets = screened.filter(wallet => wallet?.eligible);
     const mevBotCount = screened.filter(wallet => wallet?.mevBot).length;
+    const mevReviewPendingCount = screened.filter(wallet => wallet?.mevReviewPending).length;
     const rejectedCount = screened.filter(wallet => wallet?.verified && !wallet?.eligible).length;
     const unverifiedCount = screened.filter(wallet => !wallet?.verified).length;
     const flows24h = aggregateFlows(eligibleWallets, "flows24h", "coverage24hComplete");
@@ -354,6 +357,7 @@ module.exports = async function handler(req, res) {
       eligibleCount: eligibleWallets.length,
       rejectedCount,
       mevBotCount,
+      mevReviewPendingCount,
       unverifiedCount,
       eligibleWallets,
       flows24h,
