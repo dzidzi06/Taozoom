@@ -213,7 +213,7 @@ async function economicsApi(request, env) {
   const url = new URL(request.url);
   if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { allow: "GET" });
   const rawNetuid = url.searchParams.get("netuid") || "";
-  if (!/^\\d{1,3}$/.test(rawNetuid) || Number(rawNetuid) < 1) {
+  if (!/^\d{1,3}$/.test(rawNetuid) || Number(rawNetuid) < 1) {
     return json({ error: "netuid invalide" }, 400);
   }
   const netuid = Number(rawNetuid);
