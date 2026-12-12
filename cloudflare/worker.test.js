@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import worker from "./worker.js";
+import worker, { compactHealthRow } from "./worker.js";
 
 const env = {
   ASSETS: {
@@ -45,6 +45,16 @@ test("Neon PostgreSQL schema creates all tables, views, roles and final chain co
     await db.query(
       "insert into public.taozoom_market_snapshots (dataset,snapshot_slot,payload) values ('taoswap_network_history_30d',now(),'{}'::jsonb)"
     );
+    // Current Bittensor subnet IDs are not capped at the historical 131 range.
+    await db.query(
+      "insert into public.taozoom_root_cache_locks (netuid,locked_until) values (134,now()+interval '30 seconds')"
+    );
+    await db.query(
+      "insert into public.taozoom_root_funds_history (netuid,captured_at,payload) values (134,now(),'{}'::jsonb)"
+    );
+    await assert.rejects(
+      db.query("insert into public.taozoom_root_cache_locks (netuid,locked_until) values (65536,now())")
+    );
 
     const roles = await db.query(
       "select rolname from pg_roles where rolname in ('taozoom_reader','taozoom_writer') order by rolname"
@@ -80,6 +90,41 @@ test("health endpoint reports isolated preview without database or collectors", 
   assert.equal(body.database, "not-connected");
   assert.equal(body.collectors, "disabled");
   assert.equal(body.productionAccess, "blocked-by-csp");
+});
+
+test("health API validates subnet IDs before attempting a database connection", async () => {
+  const invalid = await worker.fetch(new Request("https://preview.test/api/health?netuid=1000"), env);
+  assert.equal(invalid.status, 400);
+  const malformed = await worker.fetch(new Request("https://preview.test/api/health?netuid=1x"), env);
+  assert.equal(malformed.status, 400);
+  const method = await worker.fetch(new Request("https://preview.test/api/health", { method: "POST" }), env);
+  assert.equal(method.status, 405);
+});
+
+test("health API fails closed when Neon Hyperdrive is not configured", async () => {
+  const response = await worker.fetch(new Request("https://preview.test/api/health?netuid=134"), env);
+  const body = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(body.error, "database_not_configured");
+});
+
+test("health payload compaction preserves key investor fields and measured owner economics", () => {
+  const compact = compactHealthRow({
+    netuid: 134,
+    indicator: "owner_economics",
+    status: "yellow",
+    value: {
+      detail: "verified",
+      owner_uid_alpha: 9,
+      owner_extra_emission_alpha_30d: 2,
+      owner_extra_emission_share_sum_30d: 0.1,
+      private_debug_blob: "must-not-leak",
+    },
+  });
+  assert.equal(compact.value.detail, "verified");
+  assert.equal(compact.value.owner_extra_emission_detected, true);
+  assert.equal(compact.value.owner_extra_emission_alpha_30d, 2);
+  assert.equal(Object.hasOwn(compact.value, "private_debug_blob"), false);
 });
 
 test("database health fails closed until Hyperdrive is configured", async () => {
