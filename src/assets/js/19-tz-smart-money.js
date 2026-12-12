@@ -158,7 +158,7 @@
       }
       for (const wallet of data.eligibleWallets || []) state.wallets.set(wallet.address, wallet);
       state.scanned = Math.max(state.scanned, Number(data.candidatesScannedTotal) || page * 20);
-      state.rejected += Number(data.rejectedCount) || 0;
+      state.rejected += (Number(data.rejectedCount) || 0) + (Number(data.pnlRejectedCount) || 0);
       state.unverified += Number(data.unverifiedCount) || 0;
       state.page = page;
       state.hasMore = Boolean(data.hasMore);
