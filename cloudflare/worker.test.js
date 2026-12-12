@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
 import worker from "./worker.js";
 
 const env = {
@@ -17,6 +19,58 @@ const env = {
     },
   },
 };
+
+test("Neon PostgreSQL schema creates all tables, views, roles and final chain constraints", async () => {
+  const sql = await readFile(new URL("./neon/0001_initial_schema.sql", import.meta.url), "utf8");
+  const db = new PGlite();
+  try {
+    await db.exec(sql);
+
+    const tables = await db.query(
+      "select count(*)::int as count from information_schema.tables where table_schema='public' and table_type='BASE TABLE'"
+    );
+    assert.equal(tables.rows[0].count, 16);
+
+    const views = await db.query(
+      "select table_name from information_schema.views where table_schema='public' order by table_name"
+    );
+    assert.deepEqual(views.rows.map(row => row.table_name), [
+      "taozoom_backup_chain_latest",
+      "taozoom_market_latest",
+    ]);
+
+    await db.query(
+      "insert into public.taozoom_chain_snapshots (dataset,netuid,block_number,block_hash,provider_count,payload) values ('chain_activity',64,1,'test-block',5,'{}'::jsonb)"
+    );
+    await db.query(
+      "insert into public.taozoom_market_snapshots (dataset,snapshot_slot,payload) values ('taoswap_network_history_30d',now(),'{}'::jsonb)"
+    );
+
+    const roles = await db.query(
+      "select rolname from pg_roles where rolname in ('taozoom_reader','taozoom_writer') order by rolname"
+    );
+    assert.deepEqual(roles.rows.map(row => row.rolname), ["taozoom_reader", "taozoom_writer"]);
+  } finally {
+    await db.close();
+  }
+});
+
+test("Root cache lock is single-flight and can be released", async () => {
+  const sql = await readFile(new URL("./neon/0001_initial_schema.sql", import.meta.url), "utf8");
+  const db = new PGlite();
+  try {
+    await db.exec(sql);
+    const first = await db.query("select public.taozoom_root_cache_try_lock(64,30) as acquired");
+    const second = await db.query("select public.taozoom_root_cache_try_lock(64,30) as acquired");
+    assert.equal(first.rows[0].acquired, true);
+    assert.equal(second.rows[0].acquired, false);
+    await db.query("select public.taozoom_root_cache_release_lock(64)");
+    const third = await db.query("select public.taozoom_root_cache_try_lock(64,30) as acquired");
+    assert.equal(third.rows[0].acquired, true);
+  } finally {
+    await db.close();
+  }
+});
 
 test("health endpoint reports isolated preview without database or collectors", async () => {
   const response = await worker.fetch(new Request("https://preview.test/api/healthz"), env);
