@@ -1,0 +1,12 @@
+{
+  "name": "taozoom-cloudflare-preview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "dry-run": "wrangler deploy --dry-run --outdir ./.wrangler-dry-run"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
