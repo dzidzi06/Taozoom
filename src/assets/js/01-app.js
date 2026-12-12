@@ -1147,7 +1147,7 @@ function holderPageRows(raw){return chainRows(raw,['holders','accounts','items',
 function holderNext(raw){return raw?.next??raw?._links?.next?.href??raw?._links?.next??raw?.pagination?.next_cursor??raw?.meta?.page?.next_cursor??null}
 function holderDataset(id,raw,initialRows){
  const key=Number(id);let ds=holderDatasetCache.get(key);if(ds)return ds;
- const rows=Array.isArray(initialRows)?initialRows:holderPageRows(raw),countRaw=chainVal(raw,['count','total','total_count']),count=Number(countRaw),hasNext=!!holderNext(raw);
+ const rows=Array.isArray(initialRows)?initialRows:holderPageRows(raw),countRaw=chainVal(raw,['count','total','total_count']),count=countRaw===null?NaN:Number(countRaw),hasNext=!!holderNext(raw);
  const byKey=new Map();for(const row of rows){const address=chainVal(row,['coldkey','owner_coldkey','cold_key','address','account']);if(address)byKey.set(String(address).toLowerCase(),row)}
  const clean=[...byKey.values()];
  ds={rows:clean,total:Number.isFinite(count)&&count>=0?count:null,offset:raw?clean.length:0,complete:raw?(Number.isFinite(count)&&count>=0?clean.length>=count:!hasNext&&clean.length<HOLDER_PAGE_SIZE):false,loading:false,error:null,page:0,search:'',activity:new Map(),activityLoaded:false,activityLoading:false,activityComplete:false,activityError:null,activityPages:0,activityCount:0,activityAt:null};
@@ -1210,7 +1210,7 @@ async function loadRemainingSubnetHolders(id){
    const raw=await tmcGet(path,300000),page=holderPageRows(raw);
    const seen=new Set(ds.rows.map(row=>holderAddress(row).toLowerCase()));
    let added=0;for(const row of page){const address=holderAddress(row).toLowerCase();if(address&&!seen.has(address)){seen.add(address);ds.rows.push(row);added++}}
-   const count=Number(chainVal(raw,['count','total','total_count']));if(Number.isFinite(count)&&count>=0)ds.total=count;
+   const countRaw=chainVal(raw,['count','total','total_count']),count=countRaw===null?NaN:Number(countRaw);if(Number.isFinite(count)&&count>=0)ds.total=count;
    ds.offset=offset+page.length;
    const next=holderNext(raw);
    if(ds.total!==null)ds.complete=ds.rows.length>=ds.total;
