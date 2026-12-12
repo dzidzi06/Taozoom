@@ -418,6 +418,9 @@ function aggregateFlows(wallets, field, coverageField) {
 
 
 module.exports = async function handler(req, res) {
+  if ((req.method === "GET" && !req.query?.page) || (req.method === "POST" && req.query?.mode === "scheduled")) {
+    return require("../lib/smart-money-cache")(req, res);
+  }
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
   const page = Math.floor(Number(req.query?.page || 1));
   if (!Number.isInteger(page) || page < 1 || page > MAX_PAGE) {
