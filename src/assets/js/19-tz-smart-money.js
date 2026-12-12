@@ -11,6 +11,7 @@
     mevBots: 0,
     checkedAt: null,
     detailAddress: null,
+    rejectionBreakdown: null,
   };
 
   const fmt = (value, digits = 2) => {
@@ -144,7 +145,7 @@
     const refreshButton = $("tz-sm-refresh");
     if (nextButton) nextButton.disabled = true;
     if (refreshButton) refreshButton.disabled = true;
-    updateStatus("Vérification du lot " + page + " / 500…");
+    updateStatus("Vérification du lot " + page + " / 2 000…");
     try {
       const url = "/api/smart-money?page=" + page + "&scan=trade-history-v1" + (forceRefresh ? "&refresh=1" : "");
       const response = await fetch(url, { headers:{ Accept:"application/json" } });
@@ -158,12 +159,15 @@
       state.page = page;
       state.hasMore = Boolean(data.hasMore);
       state.checkedAt = data.checkedAt || null;
+      state.rejectionBreakdown = data.rejectionBreakdown || null;
       succeeded = true;
       renderKpis();
       renderFlows();
       renderWallets();
       const last = state.checkedAt ? date(state.checkedAt) : "—";
-      updateStatus(state.scanned + " / 10 000 examinés · " + state.wallets.size + " qualifiés · " + state.rejected + " écartés · " + state.unverified + " non vérifiés · " + state.mevBots + " bots MEV exclus · mise à jour " + last);
+      const reasons = state.rejectionBreakdown;
+      const reasonText = reasons ? " · PnL insuffisant " + reasons.pnlBelow200 + " · capital insuffisant " + reasons.capitalBelow50 + " · moins de 2 subnets " + reasons.fewerThan2Subnets + " · activité/MEV/historique à contrôler " + (reasons.recentActivityMissing + reasons.mevOrHistoryIncomplete) : "";
+      updateStatus(state.scanned + " / 10 000 examinés · " + state.wallets.size + " qualifiés · " + state.rejected + " écartés · " + state.unverified + " non vérifiés · " + state.mevBots + " bots MEV exclus" + reasonText + " · mise à jour " + last);
     } catch (error) {
       updateStatus("Impossible de charger ce lot : " + error.message, "error");
     } finally {
@@ -207,9 +211,9 @@
         if (!ok) return;
         completed += 1;
       }
-      while (state.wallets.size < targetWallets && state.hasMore && state.page < 500) {
+      while (state.wallets.size < targetWallets && state.hasMore && state.page < 2000) {
         const firstPage = state.page + 1;
-        const lastPage = Math.min(500, firstPage + 9);
+        const lastPage = Math.min(2000, firstPage + 9);
         for (let page = firstPage; page <= lastPage; page++) {
           if (!state.hasMore || state.wallets.size >= targetWallets) break;
           const ok = await loadPage(page, false);
@@ -219,7 +223,7 @@
         if (batchFailed || state.page === lastProgressPage) break;
         lastProgressPage = state.page;
         updateStatus("Objectif : 200 wallets qualifiés · " + state.wallets.size + " / 200 trouvés · " + state.scanned + " / 10 000 candidats examinés.");
-        if (!state.hasMore || state.page >= 500 || state.wallets.size >= targetWallets) break;
+        if (!state.hasMore || state.page >= 2000 || state.wallets.size >= targetWallets) break;
         if (batchFailed || completed === 0) break;
       }
       if (state.wallets.size >= targetWallets) {
