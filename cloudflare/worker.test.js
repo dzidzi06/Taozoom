@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import worker, { CHAIN_SNAPSHOT_SQL, ROOT_BASKET_SQL, compactHealthRow } from "./worker.js";
+import worker, { CHAIN_SNAPSHOT_SQL, ROOT_BASKET_HISTORY_SQL, ROOT_BASKET_SQL, compactHealthRow } from "./worker.js";
 
 const env = {
   ASSETS: {
@@ -75,6 +75,12 @@ test("Neon PostgreSQL schema creates all tables, views, roles and final chain co
     assert.equal(rootBasket.rows[0].root_basket[0].payload.validators.length, 1);
     assert.equal(rootBasket.rows[0].root_basket_flows[0].payload.alpha_positions[0].netuid, 134);
     await db.query(
+      "insert into public.taozoom_chain_snapshots (dataset,netuid,block_number,block_hash,provider_count,payload) values ('root_basket_history',-1,12,'root-history-block',4,'{\"hotkeys\":[\"validator-1\"],\"alpha_positions\":[{\"netuid\":134}],\"subnet_aggregates\":[{\"netuid\":134}]}'::jsonb)"
+    );
+    const rootHistory = await db.query(ROOT_BASKET_HISTORY_SQL, [Date.now(), 8 * 60 * 60 * 1000]);
+    assert.equal(rootHistory.rows.length, 1);
+    assert.equal(rootHistory.rows[0].payload.subnet_aggregates[0].netuid, 134);
+    await db.query(
       "insert into public.taozoom_market_snapshots (dataset,snapshot_slot,payload) values ('taoswap_network_history_30d',now(),'{}'::jsonb)"
     );
     // Current Bittensor subnet IDs are not capped at the historical 131 range.
@@ -137,6 +143,19 @@ test("chain metadata API fails closed when Neon Hyperdrive is not configured", a
   const response = await worker.fetch(new Request("https://preview.test/api/chain-metadata?spec_version=1"), env);
   const body = await response.json();
   assert.equal(response.status, 503);
+  assert.equal(body.error, "database_not_configured");
+});
+
+test("Root Basket history API validates its bounded time window", async () => {
+  const oldTarget = Date.now() - 31 * 86400000;
+  const invalid = await worker.fetch(new Request("https://preview.test/api/root-basket-history?target=" + oldTarget + "&tolerance=60000"), env);
+  assert.equal(invalid.status, 400);
+  const method = await worker.fetch(new Request("https://preview.test/api/root-basket-history", { method: "POST" }), env);
+  assert.equal(method.status, 405);
+  const target = Date.now();
+  const unavailable = await worker.fetch(new Request("https://preview.test/api/root-basket-history?target=" + target + "&tolerance=60000"), env);
+  const body = await unavailable.json();
+  assert.equal(unavailable.status, 503);
   assert.equal(body.error, "database_not_configured");
 });
 
