@@ -72,7 +72,7 @@
     const capital = wallets.reduce((sum, wallet) => sum + (Number(wallet.alphaCapitalTao) || 0), 0);
     const net24 = wallets.filter(w => w.netBuy24h != null).reduce((sum,w)=>sum+Number(w.netBuy24h),0);
     const complete24 = wallets.filter(w => w.coverage24hComplete).length;
-    $("tz-sm-kpi-scanned").textContent = fmt(state.scanned, 0) + " / 2 000";
+    $("tz-sm-kpi-scanned").textContent = fmt(state.scanned, 0) + " / 10 000";
     $("tz-sm-kpi-eligible").textContent = fmt(wallets.length, 0);
     $("tz-sm-kpi-capital").textContent = tao(capital);
     $("tz-sm-kpi-netflow").textContent = complete24 ? tao(net24) : "—";
@@ -173,14 +173,14 @@
       state.loading = false;
       if (nextButton) {
         nextButton.disabled = !state.hasMore;
-        nextButton.textContent = state.hasMore ? "Charger les 20 suivants" : "Top 2 000 examinés";
+        nextButton.textContent = state.hasMore ? "Charger les 20 suivants" : "Top 10 000 examinés";
       }
       if (refreshButton) refreshButton.disabled = false;
     }
   }
 
 
-  const discovery = { cursor: null, loading: false, seen: new Set(), pages: 0 };
+  const discovery = { cursor: null, loading: false, seen: new Set(), pages: 0, scannedTrades: 0, candidates: 0 };
   function renderDiscovery(rows) {
     const body = $("tz-sm-discovery-rows");
     if (!body) return;
@@ -188,9 +188,8 @@
       body.innerHTML = '<tr><td colspan="7" class="muted">Aucun wallet vérifié dans ce lot de transactions.</td></tr>';
       return;
     }
-    const existing = body.querySelectorAll("tr[data-address]");
-    const seen = new Set([...existing].map(row => row.dataset.address));
-    const fresh = rows.filter(row => !seen.has(row.address));
+    const fresh = rows.filter(row => !discovery.seen.has(row.address));
+    for (const row of fresh) discovery.seen.add(row.address);
     if (!fresh.length && discovery.pages === 0) {
       body.innerHTML = '<tr><td colspan="7" class="muted">Aucun wallet ne dépasse actuellement les seuils de capital et de diversification.</td></tr>';
       return;
@@ -224,18 +223,22 @@
         discovery.cursor = null;
         discovery.pages = 0;
         discovery.seen.clear();
+        discovery.scannedTrades = 0;
+        discovery.candidates = 0;
         $("tz-sm-discovery-rows").innerHTML = "";
       }
       renderDiscovery(data.wallets || []);
       discovery.pages++;
+      discovery.scannedTrades += Number(data.scannedTrades) || 0;
+      discovery.candidates += Number(data.candidateCount) || 0;
       discovery.cursor = data.nextCursor || null;
       const count = (data.wallets || []).length;
-      if (status) status.textContent = count + " wallets qualifiés dans ce lot · " + data.scannedTrades + " transactions analysées · " + data.candidateCount + " adresses candidates · " + date(data.checkedAt);
+      if (status) status.textContent = discovery.seen.size + " wallets uniques découverts · " + discovery.scannedTrades + " transactions analysées sur " + discovery.pages + " pages · " + discovery.candidates + " adresses candidates vérifiées · +" + count + " dans ce lot · " + date(data.checkedAt);
     } catch (error) {
       if (status) { status.textContent = "Découverte indisponible : " + error.message; status.className = "tz-sm-status error"; }
     } finally {
       discovery.loading = false;
-      if (next) { next.disabled = !discovery.cursor; next.textContent = discovery.cursor ? "Page suivante" : "Fin des transactions disponibles"; }
+      if (next) { next.disabled = !discovery.cursor; next.textContent = discovery.cursor ? "Analyser les 1 000 transactions suivantes" : "Fin des transactions disponibles"; }
       if (refreshButton) refreshButton.disabled = false;
     }
   }
