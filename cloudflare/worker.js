@@ -107,6 +107,83 @@ export function compactHealthRow(row) {
   return { ...row, value: compact };
 }
 
+async function chainSnapshotApi(request, env) {
+  if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { allow: "GET" });
+  const hyperdrive = env.NEON_READ || env.HYPERDRIVE;
+  if (!hyperdrive?.connectionString) return json({ error: "database_not_configured" }, 503);
+
+  const client = new Client({
+    connectionString: hyperdrive.connectionString,
+    connectionTimeoutMillis: 5000,
+    query_timeout: 10000,
+    statement_timeout: 10000,
+  });
+  try {
+    await client.connect();
+    // One bounded SQL statement returns the five datasets used by the dashboard.
+    // Keeping the bundle in one statement reduces Hyperdrive statement usage.
+    const result = await client.query(`
+      WITH
+      prices AS (
+        SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) AS rows FROM (
+          SELECT payload, captured_at, block_number, block_hash, provider_count
+          FROM public.taozoom_chain_snapshots
+          WHERE dataset = 'alpha_prices' AND netuid = -1
+          ORDER BY block_number DESC LIMIT 1
+        ) t
+      ),
+      dynamic AS (
+        SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY netuid ASC), '[]'::jsonb) AS rows FROM (
+          SELECT netuid, payload, captured_at, block_number, block_hash, provider_count
+          FROM public.taozoom_chain_snapshots
+          WHERE dataset = 'dynamic_info'
+          ORDER BY netuid ASC LIMIT 200
+        ) t
+      ),
+      weights AS (
+        SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY captured_at DESC), '[]'::jsonb) AS rows FROM (
+          SELECT netuid, payload, captured_at, block_number, block_hash, provider_count
+          FROM public.taozoom_chain_snapshots
+          WHERE dataset = 'emission_weights'
+          ORDER BY captured_at DESC LIMIT 200
+        ) t
+      ),
+      block_emission AS (
+        SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) AS rows FROM (
+          SELECT payload, captured_at, block_number, block_hash, provider_count
+          FROM public.taozoom_chain_snapshots
+          WHERE dataset = 'block_emission' AND netuid = -1
+          ORDER BY block_number DESC LIMIT 1
+        ) t
+      ),
+      tao_usd AS (
+        SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) AS rows FROM (
+          SELECT payload, captured_at, block_number, block_hash, provider_count
+          FROM public.taozoom_chain_snapshots
+          WHERE dataset = 'tao_usd_price' AND netuid = -1
+          ORDER BY block_number DESC LIMIT 1
+        ) t
+      )
+      SELECT prices.rows AS prices, dynamic.rows AS dynamic, weights.rows AS weights,
+        block_emission.rows AS "blockEmission", tao_usd.rows AS "taoUsd"
+      FROM prices, dynamic, weights, block_emission, tao_usd
+    `);
+    const body = result.rows[0] || { prices: [], dynamic: [], weights: [], blockEmission: [], taoUsd: [] };
+    return json(
+      body,
+      200,
+      {
+        "cache-control": "public, s-maxage=600, stale-while-revalidate=1800, stale-if-error=86400",
+        "x-taozoom-chain-snapshot": "shared-cache",
+      },
+    );
+  } catch {
+    return json({ error: "Chain snapshot bundle unavailable" }, 503);
+  } finally {
+    try { await client.end(); } catch { /* connection already closed */ }
+  }
+}
+
 async function chainMetadataApi(request, env) {
   const url = new URL(request.url);
   if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { allow: "GET" });
@@ -244,6 +321,10 @@ export default {
 
     if (url.pathname === "/api/chain-metadata") {
       return chainMetadataApi(request, env);
+    }
+
+    if (url.pathname === "/api/chain-snapshot") {
+      return chainSnapshotApi(request, env);
     }
 
     // Fail closed until each API route has been ported and contract-tested.
