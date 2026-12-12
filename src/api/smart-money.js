@@ -52,9 +52,16 @@ function summarizeTransactions(body, now) {
     event.time &&
     String(event.kind || "").toLowerCase() !== "fee"
   );
-  const recent7d = alphaEvents.filter(event => Date.parse(event.time) >= cutoff7d)
+  // L'activité qualifiante doit correspondre à une vraie opération dTAO,
+  // pas à un simple événement de portefeuille ou à un frais.
+  const tradeEvents = alphaEvents.filter(event =>
+    ["buy", "sell", "swap"].includes(String(event.kind || "").toLowerCase())
+  );
+  const recent7d = tradeEvents.filter(event => Date.parse(event.time) >= cutoff7d)
     .sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
-  const trades = alphaEvents.filter(event => ["buy", "sell"].includes(String(event.kind || "").toLowerCase()));
+  // Les swaps comptent comme activité, mais ne sont pas inclus dans le netflow
+  // tant que leur sens TAO entrant/sortant n'est pas explicite.
+  const trades = tradeEvents.filter(event => ["buy", "sell"].includes(String(event.kind || "").toLowerCase()));
 
   function flowSince(cutoff) {
     const bySubnet = new Map();
@@ -116,13 +123,34 @@ async function inspectWallet(wallet, headers, now) {
   const alphaPositions = positions.filter(position =>
     number(position.netuid) > 0 && number(position.alpha_held) > 0
   );
-  const missingPriceNetuids = alphaPositions
-    .filter(position => number(position.price) <= 0)
-    .map(position => Number(position.netuid));
-  const pricedPositions = alphaPositions.filter(position => number(position.price) > 0);
-  const alphaCapitalTao = pricedPositions.reduce(
-    (sum, position) => sum + number(position.alpha_held) * number(position.price), 0
-  );
+  // Consolider les éventuelles lignes multiples d'un même subnet :
+  // le nombre de subnets doit compter des netuids distincts, pas des lignes API.
+  const positionsBySubnet = new Map();
+  for (const position of alphaPositions) {
+    const netuid = Number(position.netuid);
+    const alphaHeld = number(position.alpha_held);
+    const price = number(position.price);
+    const current = positionsBySubnet.get(netuid) || {
+      netuid, alphaHeld: 0, capitalTao: 0, hasMissingPrice: false,
+    };
+    current.alphaHeld += alphaHeld;
+    if (price > 0) current.capitalTao += alphaHeld * price;
+    else current.hasMissingPrice = true;
+    positionsBySubnet.set(netuid, current);
+  }
+  const normalizedPositions = [...positionsBySubnet.values()];
+  const missingPriceNetuids = normalizedPositions
+    .filter(position => position.hasMissingPrice)
+    .map(position => position.netuid);
+  const pricedPositions = normalizedPositions
+    .filter(position => !position.hasMissingPrice && position.capitalTao > 0)
+    .map(position => ({
+      netuid: position.netuid,
+      alpha_held: position.alphaHeld,
+      price: position.capitalTao / position.alphaHeld,
+      capitalTao: position.capitalTao,
+    }));
+  const alphaCapitalTao = pricedPositions.reduce((sum, position) => sum + position.capitalTao, 0);
   const tx = summarizeTransactions(transactions, now);
   const realizedPnlTao = wallet.realizedPnl == null ? NaN : Number(wallet.realizedPnl);
   const verified = Number.isFinite(realizedPnlTao) && missingPriceNetuids.length === 0;
@@ -148,7 +176,7 @@ async function inspectWallet(wallet, headers, now) {
     subnetCount: pricedPositions.length,
     subnets: pricedPositions.map(position => ({
       netuid: Number(position.netuid),
-      capitalTao: number(position.alpha_held) * number(position.price),
+      capitalTao: position.capitalTao,
       alphaHeld: number(position.alpha_held),
       priceTao: number(position.price),
     })).sort((a, b) => b.capitalTao - a.capitalTao),
