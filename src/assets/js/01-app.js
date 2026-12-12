@@ -1158,7 +1158,7 @@ function holderAddress(row){return String(chainVal(row,['coldkey','owner_coldkey
 function holderMetric(row,keys){const value=chainVal(row,keys);if(value===null||value==='')return null;const number=Number(value);return Number.isFinite(number)?number:null}
 function holderMetricText(value,digits=3){return value===null?'—':fmt(value,digits)}
 function holderActivitySide(event){
- const raw=String(chainVal(event,['direction','action','type','operation','event_type'])||'').toLowerCase().replace(/[\\s-]/g,'_');
+ const raw=String(chainVal(event,['direction','side','action','type','operation','event_type'])||'').toLowerCase().replace(/[\s-]/g,'_');
  if(['buy','stake','stake_added','stake_add','stakeadded','buy_alpha','alpha_buy'].includes(raw)||raw.includes('stakeadded'))return 'buy';
  if(['sell','unstake','stake_removed','stake_remove','stakeremoved','sell_alpha','alpha_sell'].includes(raw)||raw.includes('stakeremoved'))return 'sell';
  return null; // Les transferts ne sont pas des achats/ventes.
@@ -1207,7 +1207,7 @@ async function loadRemainingSubnetHolders(id){
  ds.loading=true;ds.error=null;renderHolderPanel(id);
  try{
   while(!ds.complete&&ds.rows.length<100000&&Number(selected)===Number(id)){
-   await new Promise(resolve=>setTimeout(resolve,10000));
+   await new Promise(resolve=>setTimeout(resolve,6500));
    if(Number(selected)!==Number(id))break;
    const offset=ds.offset,path='/accounts/subnet-holders/'+encodeURIComponent(id)+'/?limit='+HOLDER_PAGE_SIZE+'&offset='+offset+'&order_by=rank&sort=asc';
    const raw=await tmcGet(path,300000),page=holderPageRows(raw);
