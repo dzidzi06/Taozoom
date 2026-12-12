@@ -1206,7 +1206,7 @@ async function loadRemainingSubnetHolders(id){
   while(!ds.complete&&ds.rows.length<100000&&Number(selected)===Number(id)){
    await new Promise(resolve=>setTimeout(resolve,6200));
    if(Number(selected)!==Number(id))break;
-   const offset=ds.offset,path='/accounts/subnet-holders/'+encodeURIComponent(id)+'/?limit='+HOLDER_PAGE_SIZE+'&offset='+offset+'&order_by=rank&sort=desc';
+   const offset=ds.offset,path='/accounts/subnet-holders/'+encodeURIComponent(id)+'/?limit='+HOLDER_PAGE_SIZE+'&offset='+offset+'&order_by=rank&sort=asc';
    const raw=await tmcGet(path,300000),page=holderPageRows(raw);
    const seen=new Set(ds.rows.map(row=>holderAddress(row).toLowerCase()));
    let added=0;for(const row of page){const address=holderAddress(row).toLowerCase();if(address&&!seen.has(address)){seen.add(address);ds.rows.push(row);added++}}
@@ -1286,7 +1286,7 @@ async function loadChainDetail(id){
   // Chargement initial limité pour éviter les appels redondants et lourds sur mobile.
   const tmcRequests=await Promise.allSettled([
     tmcGet('/subnets/neurons/'+q+'/',300000),
-    tmcGet('/accounts/subnet-holders/'+q+'/?limit=100&order_by=rank&sort=desc')
+    tmcGet('/accounts/subnet-holders/'+q+'/?limit=100&order_by=rank&sort=asc')
   ]);
   const extraRequests=await Promise.allSettled([
     get('/bittensor/subnets/'+q+'/conviction'),
@@ -1365,7 +1365,7 @@ async function loadChainDetail(id){
   const validatorStakeTotal=rankedValidators.reduce((a,b)=>a+b,0);
   const concentration=count=>validatorStakeTotal>0?rankedValidators.slice(0,count).reduce((a,b)=>a+b,0)/validatorStakeTotal*100:null;
   const stats='<div class="detail"><span class="klabel">UID récupérés</span><strong>'+fmt(neurons.length)+'</strong></div><div class="detail"><span class="klabel">Miners enregistrés</span><strong>'+fmt(miners.length)+'</strong></div><div class="detail"><span class="klabel">Miners rémunérés</span><strong>'+fmt(rewardedMiners)+'</strong><div class="small">Émission Alpha positive au dernier epoch · uniquement les lignes avec émission publiée</div></div><div class="detail"><span class="klabel">Validators</span><strong>'+fmt(validatorRows.length)+'</strong></div><div class="detail"><span class="klabel">Détenteurs listés</span><strong>'+fmt(holders.length)+'</strong></div><div class="detail"><span class="klabel">Stake Alpha observé</span><strong>'+(alphaTotal?fmt(alphaTotal,1)+' α'+alphaTaoLabel(alphaTotal):'—')+'</strong></div><div class="detail"><span class="klabel">Stake validators Top 5</span><strong>'+(concentration(5)===null?'—':fmt(concentration(5),1)+'%')+'</strong></div><div class="detail"><span class="klabel">Stake validators Top 10</span><strong>'+(concentration(10)===null?'—':fmt(concentration(10),1)+'%')+'</strong></div>';
-  const tmcPaths=['/subnets/neurons/'+q+'/','/accounts/subnet-holders/'+q+'/?limit=100&order_by=rank&sort=desc'];
+  const tmcPaths=['/subnets/neurons/'+q+'/','/accounts/subnet-holders/'+q+'/?limit=100&order_by=rank&sort=asc'];
   const tmcStates=tmcPaths.map(path=>tmcMeta.get(path)).filter(Boolean);
   const tmcAgeSeconds=tmcStates.length?Math.max(...tmcStates.map(meta=>Math.max(0,(Number(meta.ageMs)||0)+(Date.now()-(meta.fetchedAt||Date.now())))/1000)):null;
   const tmcStale=tmcStates.some(meta=>meta.fallback||meta.cacheStatus==='STALE')||(tmcAgeSeconds!==null&&tmcAgeSeconds>300);
