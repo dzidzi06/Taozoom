@@ -3,6 +3,9 @@
   "functions": {
     "api/smart-money.js": {
       "maxDuration": 60
+    },
+    "api/smart-money-cache.js": {
+      "maxDuration": 60
     }
   }
 }
