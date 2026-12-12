@@ -113,14 +113,14 @@ create index if not exists taozoom_root_funds_cache_expiry_idx
   on public.taozoom_root_funds_cache (expires_at);
 
 create table if not exists public.taozoom_root_cache_locks (
-  netuid integer primary key check (netuid between 1 and 131),
+  netuid integer primary key check (netuid between 1 and 65535),
   locked_until timestamptz not null,
   updated_at timestamptz not null default now()
 );
 
 create table if not exists public.taozoom_root_funds_history (
   id bigint generated always as identity primary key,
-  netuid integer not null check (netuid between 1 and 131),
+  netuid integer not null check (netuid between 1 and 65535),
   captured_at timestamptz not null,
   total_realizable_tao_rao numeric(40,0),
   total_spot_tao_rao numeric(40,0),
