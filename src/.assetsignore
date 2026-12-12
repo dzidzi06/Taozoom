@@ -1,0 +1,8 @@
+# Vercel serverless functions must never be published as static assets.
+api/
+vercel.json
+
+# Never publish local credentials or generated development files.
+.env
+.env.*
+*.map
