@@ -107,23 +107,8 @@ export function compactHealthRow(row) {
   return { ...row, value: compact };
 }
 
-async function chainSnapshotApi(request, env) {
-  if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { allow: "GET" });
-  const hyperdrive = env.NEON_READ || env.HYPERDRIVE;
-  if (!hyperdrive?.connectionString) return json({ error: "database_not_configured" }, 503);
-
-  const client = new Client({
-    connectionString: hyperdrive.connectionString,
-    connectionTimeoutMillis: 5000,
-    query_timeout: 10000,
-    statement_timeout: 10000,
-  });
-  try {
-    await client.connect();
-    // One bounded SQL statement returns the five datasets used by the dashboard.
-    // Keeping the bundle in one statement reduces Hyperdrive statement usage.
-    const result = await client.query(`
-      WITH
+export const CHAIN_SNAPSHOT_SQL = `
+WITH
       prices AS (
         SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) AS rows FROM (
           SELECT payload, captured_at, block_number, block_hash, provider_count
@@ -167,7 +152,24 @@ async function chainSnapshotApi(request, env) {
       SELECT prices.rows AS prices, dynamic.rows AS dynamic, weights.rows AS weights,
         block_emission.rows AS "blockEmission", tao_usd.rows AS "taoUsd"
       FROM prices, dynamic, weights, block_emission, tao_usd
-    `);
+`;
+
+async function chainSnapshotApi(request, env) {
+  if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { allow: "GET" });
+  const hyperdrive = env.NEON_READ || env.HYPERDRIVE;
+  if (!hyperdrive?.connectionString) return json({ error: "database_not_configured" }, 503);
+
+  const client = new Client({
+    connectionString: hyperdrive.connectionString,
+    connectionTimeoutMillis: 5000,
+    query_timeout: 10000,
+    statement_timeout: 10000,
+  });
+  try {
+    await client.connect();
+    // One bounded SQL statement returns the five datasets used by the dashboard.
+    // Keeping the bundle in one statement reduces Hyperdrive statement usage.
+    const result = await client.query(CHAIN_SNAPSHOT_SQL);;
     const body = result.rows[0] || { prices: [], dynamic: [], weights: [], blockEmission: [], taoUsd: [] };
     return json(
       body,
