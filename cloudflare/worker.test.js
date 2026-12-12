@@ -28,6 +28,13 @@ test("health endpoint reports isolated preview without database or collectors", 
   assert.equal(body.productionAccess, "blocked-by-csp");
 });
 
+test("database health fails closed until Hyperdrive is configured", async () => {
+  const response = await worker.fetch(new Request("https://preview.test/api/db-health"), env);
+  const body = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(body.error, "database_not_configured");
+});
+
 test("unported API routes fail closed and never proxy to production", async () => {
   const response = await worker.fetch(new Request("https://preview.test/api/data"), env);
   const body = await response.json();
