@@ -1171,11 +1171,11 @@ function holderCursor(raw){
  return null;
 }
 function holderRenderActivityCell(item,side,complete){
- if(!item)return complete?'—':'Vérification…';
+ if(!item)return complete?'—':'Non vérifié';
  const count=side==='buy'?item.buyCount:item.sellCount,known=side==='buy'?item.buyAlphaKnown:item.sellAlphaKnown,unknown=side==='buy'?item.buyAlphaUnknown:item.sellAlphaUnknown,alpha=side==='buy'?item.buyAlpha:item.sellAlpha,tao=side==='buy'?item.buyTao:item.sellTao;
- if(!count)return '—';
+ if(!count)return complete?'—':'Non vérifié';
  const amount=known?fmt(alpha,4)+' α'+(unknown?' + '+unknown+' op. sans montant α':''):unknown?'α non publié':'montant indisponible';
- return count+' op. · '+amount+(tao>0?' · '+fmt(tao,4)+' τ':'');
+ return (complete?'':'≥ ')+count+' op. · '+amount+(tao>0?' · '+fmt(tao,4)+' τ':'');
 }
 function renderHolderPanel(id){
  const box=$('chainpanel'),ds=holderDatasetCache.get(Number(id));if(!box||!ds)return;
