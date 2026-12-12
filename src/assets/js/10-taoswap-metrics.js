@@ -138,7 +138,7 @@ function setUpdated(message){const el=$('tz-metrics-updated');if(el)el.textConte
 async function load(){
  const seq=++requestNo,period=activePeriod,saved=readCache(period),previousText=$('tz-metrics-updated')?.textContent||'';
  window.__tzMetricsCentralAges={};window.__tzMetricsCentralStale=false;
- $('tz-metrics-error').style.display='none';setUpdated('Chargement des données Taoswap…');
+ $('tz-metrics-error').style.display='none';setUpdated('Chargement des données historiques…');
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
  try{
   const w=dateWindow(period);
