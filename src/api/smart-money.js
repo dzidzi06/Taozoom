@@ -196,6 +196,18 @@ async function inspectWallet(wallet, headers, now) {
     };
   }
 
+  // Le classement Backprop peut laisser realizedPnl vide ("-") alors que
+  // /positions fournit le PnL réalisé détaillé par subnet. Le sommer ici évite
+  // d'écarter prématurément des traders dont le PnL existe bien sur la chaîne.
+  const realizedPnlRows = positions.filter(position =>
+    Number(position.netuid) > 0 &&
+    position.realized_pnl_tao != null &&
+    Number.isFinite(Number(position.realized_pnl_tao))
+  );
+  const positionsRealizedPnlTao = realizedPnlRows.length
+    ? realizedPnlRows.reduce((sum, position) => sum + Number(position.realized_pnl_tao), 0)
+    : NaN;
+
   const alphaPositions = positions.filter(position =>
     number(position.netuid) > 0 && number(position.alpha_held) > 0
   );
@@ -229,7 +241,11 @@ async function inspectWallet(wallet, headers, now) {
   const alphaCapitalTao = pricedPositions.reduce((sum, position) => sum + position.capitalTao, 0);
   const tx = summarizeTransactions(transactions, now);
   const mevCheck = detectFastProfitableRoundTrips(tx.items);
-  const realizedPnlTao = wallet.realizedPnl == null ? NaN : Number(wallet.realizedPnl);
+  const leaderboardPnl = wallet.realizedPnl == null || wallet.realizedPnl === "" || wallet.realizedPnl === "-"
+    ? NaN : Number(wallet.realizedPnl);
+  const realizedPnlTao = Number.isFinite(positionsRealizedPnlTao)
+    ? positionsRealizedPnlTao
+    : leaderboardPnl;
   const verified = Number.isFinite(realizedPnlTao) && missingPriceNetuids.length === 0;
 
   const criteria = {
@@ -340,9 +356,13 @@ module.exports = async function handler(req, res) {
     // Le classement peut contenir des traders sans PnL réalisé renseigné.
     // Les écarter avant les appels individuels évite de consommer inutilement le quota API.
     const pnlQualifiedCandidates = candidates.filter(wallet => {
-      if (wallet?.realizedPnl == null || wallet.realizedPnl === "") return false;
-      const pnl = Number(wallet.realizedPnl);
-      return Number.isFinite(pnl) && pnl >= MIN_REALIZED_PNL;
+      const rawPnl = wallet?.realizedPnl;
+      // Valeur connue sous le seuil : rejet sans appel individuel.
+      // Valeur absente / "-" : vérifier /positions, qui expose le PnL réalisé
+      // par subnet et peut contenir une donnée manquante dans le leaderboard.
+      if (rawPnl == null || rawPnl === "" || rawPnl === "-") return true;
+      const pnl = Number(rawPnl);
+      return !Number.isFinite(pnl) || pnl >= MIN_REALIZED_PNL;
     });
     const pnlRejectedCount = candidates.length - pnlQualifiedCandidates.length;
     const screened = await mapLimit(pnlQualifiedCandidates, 5, wallet => inspectWallet(wallet, headers, now));
