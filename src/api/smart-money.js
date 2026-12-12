@@ -58,7 +58,6 @@ function detectFastProfitableRoundTrips(items) {
     if (kind === "buy") {
       buys.push({
         time,
-        alphaAmount: number(event.alpha_amount),
         taoPerAlpha: number(event.tao_amount) / number(event.alpha_amount),
         remainingAlpha: number(event.alpha_amount),
       });
@@ -66,27 +65,41 @@ function detectFastProfitableRoundTrips(items) {
     }
 
     let remainingToMatch = number(event.alpha_amount);
-    const sellPrice = number(event.tao_amount) / number(event.alpha_amount);
+    let matchedCostTao = 0;
+    let matchedAlpha = 0;
     for (const buy of buys) {
       if (remainingToMatch <= 1e-12) break;
       if (buy.remainingAlpha <= 1e-12) continue;
       const elapsed = time - buy.time;
       if (elapsed < 0 || elapsed > 5 * 60 * 1000) continue;
-      const matchedAlpha = Math.min(remainingToMatch, buy.remainingAlpha);
-      if (sellPrice > buy.taoPerAlpha * 1.000001) {
+      const quantity = Math.min(remainingToMatch, buy.remainingAlpha);
+      matchedAlpha += quantity;
+      matchedCostTao += quantity * buy.taoPerAlpha;
+      buy.remainingAlpha -= quantity;
+      remainingToMatch -= quantity;
+    }
+
+    // Ne classer que si toute la quantité revendue est couverte par des achats
+    // du même subnet effectués dans les cinq minutes précédentes.
+    if (remainingToMatch <= 1e-9 && matchedAlpha > 0) {
+      const sellProceedsTao = number(event.tao_amount);
+      if (sellProceedsTao > matchedCostTao * 1.000001) {
+        const firstBuy = buys.find(buy => buy.time <= time && time - buy.time <= 5 * 60 * 1000);
+        const latestMatchedBuyTime = Math.max(...buys
+          .filter(buy => buy.time <= time && time - buy.time <= 5 * 60 * 1000)
+          .map(buy => buy.time));
         return {
           detected: true,
           netuid,
-          buyTime: new Date(buy.time).toISOString(),
+          buyTime: new Date(firstBuy?.time || latestMatchedBuyTime).toISOString(),
           sellTime: new Date(time).toISOString(),
-          delaySeconds: Math.round(elapsed / 1000),
-          buyPriceTao: buy.taoPerAlpha,
-          sellPriceTao: sellPrice,
+          delaySeconds: Math.round((time - latestMatchedBuyTime) / 1000),
+          buyCostTao: matchedCostTao,
+          sellProceedsTao,
           matchedAlpha,
+          profitTao: sellProceedsTao - matchedCostTao,
         };
       }
-      buy.remainingAlpha -= matchedAlpha;
-      remainingToMatch -= matchedAlpha;
     }
   }
   return { detected: false };
