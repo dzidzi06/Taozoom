@@ -286,7 +286,7 @@ async function discoverOnchainWallets(req, res) {
   }
   const candidates = [...activity.values()].sort((a, b) => b.volumeTao - a.volumeTao).slice(0, 500);
   if (!candidates.length) {
-    res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=900, stale-if-error=86400");
+    res.setHeader("Cache-Control", "public, s-maxage=1800, stale-while-revalidate=86400, stale-if-error=604800");
     return res.status(200).json({ wallets: [], scannedTrades: tradesResult.body.data.length, candidateCount: 0, nextCursor: tradesResult.body.meta?.page?.next_cursor || null, checkedAt: new Date(now).toISOString() });
   }
 
@@ -337,7 +337,7 @@ async function discoverOnchainWallets(req, res) {
   }).filter(wallet => wallet.alphaCapitalTao >= 50 && wallet.subnetCount >= 2)
     .sort((a, b) => b.volumeTao7d - a.volumeTao7d);
 
-  res.setHeader("Cache-Control", req.query?.refresh === "1" ? "no-store" : "public, s-maxage=300, stale-while-revalidate=900, stale-if-error=86400");
+  res.setHeader("Cache-Control", req.query?.refresh === "1" ? "no-store" : "public, s-maxage=1800, stale-while-revalidate=86400, stale-if-error=604800");
   res.setHeader("Vary", "Accept-Encoding");
   return res.status(200).json({
     wallets,
@@ -404,7 +404,7 @@ async function discoverStakingWallets(req, res) {
     realizedPnlStatus: "not_verified",
   }));
   const total = number(result.body.meta?.page?.total_count);
-  res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=900, stale-if-error=86400");
+  res.setHeader("Cache-Control", "public, s-maxage=1800, stale-while-revalidate=86400, stale-if-error=604800");
   res.setHeader("Vary", "Accept-Encoding");
   return res.status(200).json({
     sort, offset, limit, total, returned: rows.length, rows,
@@ -484,7 +484,7 @@ module.exports = async function handler(req, res) {
       note: "Capital Alpha calculé au prix spot, Root exclu. Les flux sont affichés uniquement lorsque la couverture de transactions est complète sur la période.",
     };
 
-    res.setHeader("Cache-Control", req.query?.refresh === "1" ? "no-store" : "public, s-maxage=900, stale-while-revalidate=1800, stale-if-error=86400");
+    res.setHeader("Cache-Control", req.query?.refresh === "1" ? "no-store" : "public, s-maxage=21600, stale-while-revalidate=86400, stale-if-error=604800");
     res.setHeader("Vary", "Accept-Encoding");
     return res.status(200).json(result);
   } catch (error) {
