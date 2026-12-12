@@ -1,3 +1,5 @@
+import { Client } from "pg";
+
 const json = (body, status = 200, extraHeaders = {}) =>
   new Response(JSON.stringify(body), {
     status,
@@ -32,9 +34,9 @@ async function servePreviewAsset(request, env) {
   headers.set("x-frame-options", "DENY");
   headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
   if ((headers.get("content-type") || "").toLowerCase().includes("text/html")) {
-    // The existing frontend still contains production Supabase URLs. This CSP
-    // deliberately blocks browser connections to every external API/database
-    // until the preview API has been migrated and explicitly allowlisted.
+    // Existing frontend modules still contain production Supabase URLs.
+    // Block browser-side connections to every external API/database until
+    // routes have been ported and deliberately allowlisted.
     headers.set("content-security-policy", PREVIEW_CSP);
     headers.set("cache-control", "no-store");
   }
@@ -43,6 +45,34 @@ async function servePreviewAsset(request, env) {
     statusText: response.statusText,
     headers,
   });
+}
+
+async function databaseHealth(env) {
+  if (!env.HYPERDRIVE?.connectionString) {
+    return json({
+      ok: false,
+      error: "database_not_configured",
+      message: "Hyperdrive Neon n'est pas encore connecté.",
+    }, 503);
+  }
+
+  const client = new Client({
+    connectionString: env.HYPERDRIVE.connectionString,
+    connectionTimeoutMillis: 5000,
+    query_timeout: 5000,
+    statement_timeout: 5000,
+  });
+
+  try {
+    await client.connect();
+    await client.query("SELECT 1");
+    return json({ ok: true, database: "connected", provider: "neon-via-hyperdrive" });
+  } catch {
+    // Do not leak database hostnames, usernames, or connection details.
+    return json({ ok: false, error: "database_unavailable" }, 503);
+  } finally {
+    try { await client.end(); } catch { /* connection already closed */ }
+  }
 }
 
 export default {
@@ -58,6 +88,10 @@ export default {
         collectors: "disabled",
         productionAccess: "blocked-by-csp",
       });
+    }
+
+    if (url.pathname === "/api/db-health") {
+      return databaseHealth(env);
     }
 
     // Fail closed until each API route has been ported and contract-tested.
