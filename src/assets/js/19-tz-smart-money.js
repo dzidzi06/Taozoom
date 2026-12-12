@@ -98,7 +98,7 @@
       const n24 = row.d24?.netBuyTao;
       const n7d = row.d7?.netBuyTao;
       return '<tr><td>SN' + row.netuid + '</td><td class="' + (n24 > 0 ? "pos" : n24 < 0 ? "neg" : "") + '">' + tao(n24) + '</td><td class="' + (n7d > 0 ? "pos" : n7d < 0 ? "neg" : "") + '">' + tao(n7d) + '</td><td>' + fmt(row.d24?.buyers,0) + '</td><td>' + fmt(row.d24?.sellers,0) + '</td><td><span class="tz-sm-signal ' + s.cls + '">' + s.label + '</span></td></tr>';
-    }).join("") : '<tr><td colspan="6" class="muted">Les flux seront affichés lorsque la couverture des transactions sera complète.</td></tr>';
+    }).join("") : '<tr><td colspan="6" class="muted">' + (state.wallets.size ? "Les flux seront affichés lorsque la couverture des transactions sera complète." : "Aucun portefeuille qualifié pour calculer les flux. La recherche doit identifier des traders répondant à tous les critères.") + '</td></tr>';
   }
 
   function renderWallets() {
@@ -117,7 +117,7 @@
         '<td class="' + (wallet.netBuy7d > 0 ? "pos" : wallet.netBuy7d < 0 ? "neg" : "") + '">' + tao(wallet.netBuy7d) + '</td>' +
         '<td><span class="tz-sm-signal ' + s.cls + '">' + s.label + '</span></td>' +
       '</tr>';
-    }).join("") : '<tr><td colspan="9" class="muted">Aucun portefeuille qualifié dans les lots déjà examinés.</td></tr>';
+    }).join("") : '<tr><td colspan="9" class="muted">' + (state.scanned ? "Aucun portefeuille ne passe encore les critères stricts parmi les " + fmt(state.scanned,0) + " candidats examinés." : "La recherche des portefeuilles qualifiés n’a pas encore commencé.") + '</td></tr>';
     document.querySelectorAll(".tz-sm-wallet-row").forEach(row => row.addEventListener("click", () => showDetail(row.dataset.address)));
   }
 
@@ -166,7 +166,7 @@
       renderWallets();
       const last = state.checkedAt ? date(state.checkedAt) : "—";
       const reasons = state.rejectionBreakdown;
-      const reasonText = reasons ? " · PnL insuffisant " + reasons.pnlBelow200 + " · capital insuffisant " + reasons.capitalBelow50 + " · moins de 2 subnets " + reasons.fewerThan2Subnets + " · activité/MEV/historique à contrôler " + (reasons.recentActivityMissing + reasons.mevOrHistoryIncomplete) : "";
+      const reasonText = reasons ? " · PnL insuffisant " + reasons.pnlBelow200 + " · capital insuffisant " + reasons.capitalBelow50 + " · moins de 2 subnets " + reasons.fewerThan2Subnets + " · seuils préalables non atteints " + reasons.preliminaryThresholdsFailed + " · historique indisponible " + reasons.historyUnavailable + " · activité récente absente " + reasons.recentActivityMissing + " · contrôle MEV/historique incomplet " + reasons.mevOrHistoryIncomplete : "";
       updateStatus(state.scanned + " / 10 000 examinés · " + state.wallets.size + " qualifiés · " + state.rejected + " écartés · " + state.unverified + " non vérifiés · " + state.mevBots + " bots MEV exclus" + reasonText + " · mise à jour " + last);
     } catch (error) {
       updateStatus("Impossible de charger ce lot : " + error.message, "error");
