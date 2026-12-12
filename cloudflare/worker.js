@@ -154,6 +154,65 @@ WITH
       FROM prices, dynamic, weights, block_emission, tao_usd
 `;
 
+export const ROOT_BASKET_SQL = `
+  WITH root_basket AS (
+    SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) AS rows FROM (
+      SELECT payload, captured_at, block_number, provider_count
+      FROM public.taozoom_chain_snapshots
+      WHERE dataset = 'root_baskets' AND netuid = -1 AND provider_count >= 2
+      ORDER BY captured_at DESC LIMIT 1
+    ) t
+  ),
+  root_basket_flows AS (
+    SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) AS rows FROM (
+      SELECT payload, captured_at, block_number, provider_count
+      FROM public.taozoom_chain_snapshots
+      WHERE dataset = 'root_basket_flows' AND netuid = -1 AND provider_count >= 2
+      ORDER BY captured_at DESC LIMIT 1
+    ) t
+  )
+  SELECT root_basket.rows AS root_basket, root_basket_flows.rows AS root_basket_flows
+  FROM root_basket, root_basket_flows
+`;
+
+async function rootBasketApi(request, env) {
+  if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { allow: "GET" });
+  const hyperdrive = env.NEON_READ || env.HYPERDRIVE;
+  if (!hyperdrive?.connectionString) return json({ error: "database_not_configured" }, 503);
+
+  const client = new Client({
+    connectionString: hyperdrive.connectionString,
+    connectionTimeoutMillis: 5000,
+    query_timeout: 10000,
+    statement_timeout: 10000,
+  });
+  try {
+    await client.connect();
+    const result = await client.query(ROOT_BASKET_SQL);
+    const row = result.rows[0] || {};
+    const rootBasket = Array.isArray(row.root_basket) ? row.root_basket[0] || null : null;
+    const rootBasketFlows = Array.isArray(row.root_basket_flows) ? row.root_basket_flows[0] || null : null;
+    if (!Array.isArray(rootBasket?.payload?.validators)) {
+      return json({ error: "Root Basket snapshot unavailable" }, 503);
+    }
+    if (!Array.isArray(rootBasketFlows?.payload?.alpha_positions)) {
+      return json({ error: "Root Basket flow snapshot unavailable" }, 503);
+    }
+    return json(
+      { rootBasket, rootBasketFlows },
+      200,
+      {
+        "cache-control": "public, s-maxage=600, stale-while-revalidate=1800, stale-if-error=86400",
+        "vary": "Accept-Encoding",
+      },
+    );
+  } catch {
+    return json({ error: "Root Basket snapshot unavailable" }, 503);
+  } finally {
+    try { await client.end(); } catch { /* connection already closed */ }
+  }
+}
+
 async function chainSnapshotApi(request, env) {
   if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { allow: "GET" });
   const hyperdrive = env.NEON_READ || env.HYPERDRIVE;
@@ -327,6 +386,10 @@ export default {
 
     if (url.pathname === "/api/chain-snapshot") {
       return chainSnapshotApi(request, env);
+    }
+
+    if (url.pathname === "/api/root-basket") {
+      return rootBasketApi(request, env);
     }
 
     // Fail closed until each API route has been ported and contract-tested.
