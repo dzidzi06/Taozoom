@@ -39,10 +39,10 @@ The production frontend is a static application in src/, with browser modules un
 ## Migration progress
 
 - Neon preview project is provisioned in the European region; the 16-table schema, 2 views, 5 SQL functions and least-privilege NOLOGIN groups are installed and verified.
-- Cloudflare Worker now contains six read-only Neon routes: `GET /api/health`, `GET /api/chain-metadata`, `GET /api/chain-snapshot`, `GET /api/root-basket`, `GET /api/root-basket-history` and `GET /api/subnet-detail`.
-- Health preserves the compact investor-facing payload fields; chain metadata validates `spec_version`; chain snapshots are returned in one bounded SQL statement to reduce Hyperdrive usage; Root Basket requires both verified snapshots (`provider_count >= 2`); history enforces a 30-day bounded window; subnet detail validates `netuid` and preserves the existing nullable response.
+- Cloudflare Worker now contains seven read-only Neon routes: `GET /api/health`, `GET /api/chain-metadata`, `GET /api/chain-snapshot`, `GET /api/root-basket`, `GET /api/root-basket-history`, `GET /api/subnet-detail` and `GET /api/economics`.
+- Health preserves the compact investor-facing payload fields; chain metadata validates `spec_version`; chain snapshots are returned in one bounded SQL statement to reduce Hyperdrive usage; Root Basket requires both verified snapshots (`provider_count >= 2`); history enforces a 30-day bounded window; subnet detail validates `netuid` and preserves the existing nullable response; economics combines verified chain snapshots and the three health indicators in one bounded SQL statement while retaining the existing response fields.
 - These routes are code-migrated but not yet live: Cloudflare Hyperdrive bindings are still required, and the health collector/data backfill has not been enabled. Until then, each database route fails closed with HTTP 503.
-- GitHub Actions validates the Worker, PostgreSQL schema, health/metadata/snapshot/Root Basket/history/subnet-detail SQL contracts and Wrangler dry-run. No Cloudflare deployment or production cutover has occurred.
+- GitHub Actions validates the Worker, PostgreSQL schema, health/metadata/snapshot/Root Basket/history/subnet-detail/economics SQL contracts and Wrangler dry-run. No Cloudflare deployment or production cutover has occurred.
 
 ## Recommended migration order
 
