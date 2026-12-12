@@ -166,7 +166,7 @@
       renderFlows();
       renderWallets();
       const last = state.checkedAt ? date(state.checkedAt) : "—";
-      updateStatus(state.scanned + " / 2 000 examinés · " + state.wallets.size + " qualifiés · " + state.rejected + " écartés · " + state.unverified + " non vérifiés · mise à jour " + last);
+      updateStatus(state.scanned + " / 10 000 examinés · " + state.wallets.size + " qualifiés · " + state.rejected + " écartés · " + state.unverified + " non vérifiés · mise à jour " + last);
     } catch (error) {
       updateStatus("Impossible de charger ce lot : " + error.message, "error");
     } finally {
@@ -245,7 +245,7 @@
 
   function init() {
     $("tz-sm-load-next")?.addEventListener("click", () => {
-      if (state.hasMore && state.page < 100) loadPage(state.page + 1);
+      if (state.hasMore && state.page < 500) loadPage(state.page + 1);
     });
     $("tz-sm-refresh")?.addEventListener("click", () => loadPage(1, true));
     $("tz-sm-discovery-refresh")?.addEventListener("click", () => loadDiscovery(true));
