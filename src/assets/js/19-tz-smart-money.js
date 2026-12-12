@@ -195,7 +195,9 @@
     let lastProgressPage = 0;
     let batchFailed = false;
     try {
-      if (forceRefresh && state.page !== 0) {
+      if (forceRefresh) {
+        // Toujours bypasser le cache, y compris au premier lancement
+        // lorsque state.page vaut encore zéro.
         const ok = await loadPage(1, true);
         if (!ok) return;
         completed += 1;
