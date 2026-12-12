@@ -111,7 +111,7 @@ async function chainMetadataApi(request, env) {
   const url = new URL(request.url);
   if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { allow: "GET" });
   const rawVersion = url.searchParams.get("spec_version") || "";
-  if (!/^\\d{1,6}$/.test(rawVersion)) return json({ error: "Invalid spec_version" }, 400);
+  if (!/^\d{1,6}$/.test(rawVersion)) return json({ error: "Invalid spec_version" }, 400);
   const version = Number(rawVersion);
   if (!Number.isSafeInteger(version) || version < 1 || version > 999999) {
     return json({ error: "Invalid spec_version" }, 400);
