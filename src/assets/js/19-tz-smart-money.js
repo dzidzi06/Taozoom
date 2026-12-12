@@ -72,7 +72,7 @@
     const capital = wallets.reduce((sum, wallet) => sum + (Number(wallet.alphaCapitalTao) || 0), 0);
     const net24 = wallets.filter(w => w.netBuy24h != null).reduce((sum,w)=>sum+Number(w.netBuy24h),0);
     const complete24 = wallets.filter(w => w.coverage24hComplete).length;
-    $("tz-sm-kpi-scanned").textContent = fmt(state.scanned, 0) + " / 200";
+    $("tz-sm-kpi-scanned").textContent = fmt(state.scanned, 0) + " / 2 000";
     $("tz-sm-kpi-eligible").textContent = fmt(wallets.length, 0);
     $("tz-sm-kpi-capital").textContent = tao(capital);
     $("tz-sm-kpi-netflow").textContent = complete24 ? tao(net24) : "—";
@@ -166,14 +166,14 @@
       renderFlows();
       renderWallets();
       const last = state.checkedAt ? date(state.checkedAt) : "—";
-      updateStatus(state.scanned + " / 200 examinés · " + state.wallets.size + " qualifiés · " + state.rejected + " écartés · " + state.unverified + " non vérifiés · mise à jour " + last);
+      updateStatus(state.scanned + " / 2 000 examinés · " + state.wallets.size + " qualifiés · " + state.rejected + " écartés · " + state.unverified + " non vérifiés · mise à jour " + last);
     } catch (error) {
       updateStatus("Impossible de charger ce lot : " + error.message, "error");
     } finally {
       state.loading = false;
       if (nextButton) {
         nextButton.disabled = !state.hasMore;
-        nextButton.textContent = state.hasMore ? "Charger les 20 suivants" : "Top 200 examinés";
+        nextButton.textContent = state.hasMore ? "Charger les 20 suivants" : "Top 2 000 examinés";
       }
       if (refreshButton) refreshButton.disabled = false;
     }
@@ -181,7 +181,7 @@
 
   function init() {
     $("tz-sm-load-next")?.addEventListener("click", () => {
-      if (state.hasMore && state.page < 10) loadPage(state.page + 1);
+      if (state.hasMore && state.page < 100) loadPage(state.page + 1);
     });
     $("tz-sm-refresh")?.addEventListener("click", () => loadPage(1, true));
     if ($("tz-sm-kpi-scanned")) {
