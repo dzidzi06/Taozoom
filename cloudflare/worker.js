@@ -111,7 +111,7 @@ async function healthApi(request, env) {
   const url = new URL(request.url);
   if (request.method !== "GET") return json({ error: "Méthode non autorisée" }, 405, { allow: "GET" });
   const rawNetuid = url.searchParams.get("netuid") || "";
-  if (rawNetuid && !/^\d{1,3}$/.test(rawNetuid).test(rawNetuid)) {
+  if (rawNetuid && !/^\d{1,3}$/.test(rawNetuid)) {
     return json({ error: "netuid invalide" }, 400);
   }
   const netuid = rawNetuid ? Number(rawNetuid) : null;
