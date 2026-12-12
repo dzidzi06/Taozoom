@@ -149,13 +149,6 @@
       const response = await fetch(url, { headers:{ Accept:"application/json" } });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Erreur API " + response.status);
-      if (page === 1 && forceRefresh) {
-        state.wallets.clear();
-        state.scanned = 0;
-        state.rejected = 0;
-        state.unverified = 0;
-        state.detailAddress = null;
-      }
       for (const wallet of data.eligibleWallets || []) state.wallets.set(wallet.address, wallet);
       state.scanned = Math.max(state.scanned, Number(data.candidatesScannedTotal) || page * 20);
       state.rejected += (Number(data.rejectedCount) || 0) + (Number(data.pnlRejectedCount) || 0);
@@ -196,9 +189,18 @@
     let batchFailed = false;
     try {
       if (forceRefresh) {
-        // Toujours bypasser le cache, y compris au premier lancement
-        // lorsque state.page vaut encore zéro.
-        const ok = await loadPage(1, true);
+        // Repartir du début sans contourner le cache CDN partagé :
+        // le même scan ne doit pas refaire les appels Backprop à chaque clic.
+        state.wallets.clear();
+        state.scanned = 0;
+        state.rejected = 0;
+        state.unverified = 0;
+        state.detailAddress = null;
+        state.page = 0;
+        state.hasMore = true;
+        renderKpis();
+        renderWallets();
+        const ok = await loadPage(1, false);
         if (!ok) return;
         completed += 1;
       }
@@ -269,7 +271,7 @@
     try {
       const params = new URLSearchParams({ source:"discovery" });
       if (discovery.cursor && !refresh) params.set("cursor", discovery.cursor);
-      if (refresh) params.set("refresh","1");
+      // Le bouton réinitialise l’affichage mais réutilise le cache partagé CDN.
       const response = await fetch("/api/smart-money?" + params.toString(), { headers:{ Accept:"application/json" } });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Erreur API " + response.status);
