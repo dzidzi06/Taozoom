@@ -182,70 +182,51 @@
   }
 
   let batchLoading = false;
-  async function loadNext200(forceRefresh = false) {
+  async function loadNext200() {
     if (batchLoading || state.loading) return;
     batchLoading = true;
     const button = $("tz-sm-load-next");
     const refresh = $("tz-sm-refresh");
-    const targetWallets = 200;
-    if (button) { button.disabled = true; button.textContent = "Recherche de 200 wallets qualifiés…"; }
+    if (button) { button.disabled = true; button.textContent = "Audit automatique en cours de cycle"; }
     if (refresh) refresh.disabled = true;
-    let completed = 0;
-    let lastProgressPage = 0;
-    let batchFailed = false;
+    state.loading = true;
+    updateStatus("Lecture du cache Smart Money Supabase…");
     try {
-      if (forceRefresh) {
-        // Repartir du début sans contourner le cache CDN partagé :
-        // le même scan ne doit pas refaire les appels Backprop à chaque clic.
-        state.wallets.clear();
-        state.scanned = 0;
-        state.rejected = 0;
-        state.unverified = 0;
-        state.mevBots = 0;
-        state.detailAddress = null;
-        state.page = 0;
-        state.hasMore = true;
-        renderKpis();
-        renderWallets();
-        const ok = await loadPage(1, false);
-        if (!ok) return;
-        completed += 1;
-      }
-      while (state.wallets.size < targetWallets && state.hasMore && state.page < 2000) {
-        const firstPage = state.page + 1;
-        const lastPage = Math.min(2000, firstPage + 9);
-        for (let page = firstPage; page <= lastPage; page++) {
-          if (!state.hasMore || state.wallets.size >= targetWallets) break;
-          const ok = await loadPage(page, false);
-          if (!ok) { batchFailed = true; break; }
-          completed += 1;
-        }
-        if (batchFailed || state.page === lastProgressPage) break;
-        lastProgressPage = state.page;
-        updateStatus("Objectif : 200 wallets qualifiés · " + state.wallets.size + " / 200 trouvés · " + state.scanned + " / 10 000 candidats examinés.");
-        if (!state.hasMore || state.page >= 2000 || state.wallets.size >= targetWallets) break;
-        if (batchFailed || completed === 0) break;
-      }
-      if (state.wallets.size >= targetWallets) {
-        updateStatus("Objectif atteint : " + state.wallets.size + " wallets qualifiés · " + state.scanned + " candidats examinés.");
-      } else if (!state.hasMore || state.page >= 500) {
-        updateStatus("Classement épuisé : " + state.wallets.size + " / 200 wallets qualifiés après " + state.scanned + " candidats examinés. Aucun critère n'a été assoupli.");
-      } else {
-        updateStatus("Recherche interrompue : " + state.wallets.size + " / 200 qualifiés · " + state.scanned + " candidats examinés. Vous pouvez relancer la recherche.");
-      }
+      const response = await fetch("/api/smart-money-cache", { headers:{ Accept:"application/json" }, cache:"no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Erreur API " + response.status);
+      state.wallets.clear();
+      for (const wallet of data.eligibleWallets || []) state.wallets.set(wallet.address, wallet);
+      state.scanned = Number(data.candidatesScannedTotal) || 0;
+      state.rejected = Number(data.rejectedCount) || 0;
+      state.unverified = Number(data.unverifiedCount) || 0;
+      state.mevBots = 0;
+      state.page = 1;
+      state.hasMore = false;
+      state.checkedAt = data.checkedAt || null;
+      state.rejectionBreakdown = null;
+      renderKpis();
+      renderFlows();
+      renderWallets();
+      const lastRun = data.state?.lastRunAt ? date(data.state.lastRunAt) : "en attente du premier audit";
+      const auditErrors = Number(data.state?.lastAuditTransientErrors) || 0;
+      updateStatus("Cache Supabase · " + state.wallets.size + " / 200 wallets qualifiés · " +
+        state.scanned + " candidats examinés · dernier audit " + lastRun +
+        (auditErrors ? " · " + auditErrors + " contrôles temporairement indisponibles" : "") +
+        " · aucune recherche Backprop au chargement de la page.");
+    } catch (error) {
+      updateStatus("Impossible de lire le cache Smart Money : " + error.message, "error");
     } finally {
+      state.loading = false;
       batchLoading = false;
-      if (button) {
-        button.disabled = !state.hasMore || state.wallets.size >= targetWallets;
-        button.textContent = state.wallets.size >= targetWallets ? "Objectif de 200 atteint" : state.hasMore ? "Continuer la recherche vers 200 wallets" : "Classement épuisé";
-      }
+      if (button) { button.disabled = true; button.textContent = "Audit automatique — cache persistant"; }
       if (refresh) refresh.disabled = false;
     }
   }
 
   function init() {
-    $("tz-sm-load-next")?.addEventListener("click", () => loadNext200(false));
-    $("tz-sm-refresh")?.addEventListener("click", () => loadNext200(true));
+    $("tz-sm-load-next")?.addEventListener("click", () => loadNext200());
+    $("tz-sm-refresh")?.addEventListener("click", () => loadNext200());
     if ($("tz-sm-kpi-scanned")) {
       $("tz-sm-kpi-scanned").textContent = "—";
       $("tz-sm-kpi-eligible").textContent = "—";
@@ -255,7 +236,7 @@
       $("tz-sm-kpi-unverified").textContent = "—";
     }
     window.tzLoadSmartMoney = () => {
-      if (state.page === 0 && !state.loading) loadNext200(false);
+      if (state.page === 0 && !state.loading) loadNext200();
     };
   }
 
