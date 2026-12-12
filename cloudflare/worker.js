@@ -154,6 +154,51 @@ WITH
       FROM prices, dynamic, weights, block_emission, tao_usd
 `;
 
+export const SUBNET_DETAIL_SQL = `
+  SELECT payload, captured_at, last_attempt_at, last_success_at, last_error, source
+  FROM public.taozoom_subnet_details
+  WHERE netuid = $1
+  ORDER BY captured_at DESC
+  LIMIT 1
+`;
+
+async function subnetDetailApi(request, env) {
+  const url = new URL(request.url);
+  if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { allow: "GET" });
+  const rawNetuid = url.searchParams.get("netuid") || "";
+  if (!/^\\d{1,3}$/.test(rawNetuid) || Number(rawNetuid) > 999) {
+    return json({ error: "Invalid netuid" }, 400);
+  }
+  const hyperdrive = env.NEON_READ || env.HYPERDRIVE;
+  if (!hyperdrive?.connectionString) return json({ error: "database_not_configured" }, 503);
+
+  const client = new Client({
+    connectionString: hyperdrive.connectionString,
+    connectionTimeoutMillis: 5000,
+    query_timeout: 7000,
+    statement_timeout: 7000,
+  });
+  try {
+    await client.connect();
+    const result = await client.query(SUBNET_DETAIL_SQL, [Number(rawNetuid)]);
+    const row = result.rows[0] || null;
+    if (!row || !row.payload || typeof row.payload !== "object" || Array.isArray(row.payload)) {
+      return json(null, 200, {
+        "cache-control": "public, s-maxage=60, stale-while-revalidate=120, stale-if-error=86400",
+      });
+    }
+    return json(row, 200, {
+      "cache-control": "public, s-maxage=300, stale-while-revalidate=900, stale-if-error=86400",
+      "x-taozoom-data-source": "neon-subnet-detail",
+      "x-taozoom-snapshot-at": row.captured_at || row.last_success_at || "",
+    });
+  } catch {
+    return json({ error: "Subnet detail snapshot unavailable" }, 503);
+  } finally {
+    try { await client.end(); } catch { /* connection already closed */ }
+  }
+}
+
 export const ROOT_BASKET_HISTORY_SQL = `
   SELECT payload, captured_at, block_number, provider_count
   FROM public.taozoom_chain_snapshots
@@ -461,6 +506,10 @@ export default {
 
     if (url.pathname === "/api/root-basket-history") {
       return rootBasketHistoryApi(request, env);
+    }
+
+    if (url.pathname === "/api/subnet-detail") {
+      return subnetDetailApi(request, env);
     }
 
     // Fail closed until each API route has been ported and contract-tested.
