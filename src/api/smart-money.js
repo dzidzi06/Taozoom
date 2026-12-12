@@ -179,20 +179,17 @@ async function inspectWallet(wallet, headers, now) {
     return { verified: false, address: "", reason: "Adresse invalide" };
   }
 
-  const [positionsResponse, transactionsResponse] = await Promise.all([
-    getJson(BACKPROP_API + "/wallets/" + address + "/positions", headers),
-    getJson(BACKPROP_API + "/wallets/" + address + "/transactions?limit=100", headers),
-  ]);
-
+  // Première étape peu coûteuse : une seule lecture des positions par trader.
+  // Les transactions ne sont chargées que si PnL, capital et diversification
+  // peuvent satisfaire les seuils de qualification.
+  const positionsResponse = await getJson(BACKPROP_API + "/wallets/" + address + "/positions", headers);
   const positions = positionsResponse.body;
-  const transactions = transactionsResponse.body;
-  if (positionsResponse.status !== 200 || !Array.isArray(positions) ||
-      transactionsResponse.status !== 200 || !Array.isArray(transactions?.items)) {
+  if (positionsResponse.status !== 200 || !Array.isArray(positions)) {
     return {
       verified: false,
       address,
-      reason: "Données de positions ou transactions indisponibles",
-      apiStatus: { positions: positionsResponse.status, transactions: transactionsResponse.status },
+      reason: "Données de positions indisponibles",
+      apiStatus: { positions: positionsResponse.status },
     };
   }
 
@@ -239,19 +236,52 @@ async function inspectWallet(wallet, headers, now) {
       capitalTao: position.capitalTao,
     }));
   const alphaCapitalTao = pricedPositions.reduce((sum, position) => sum + position.capitalTao, 0);
-  const tx = summarizeTransactions(transactions, now);
-  const mevCheck = detectFastProfitableRoundTrips(tx.items);
   const leaderboardPnl = wallet.realizedPnl == null || wallet.realizedPnl === "" || wallet.realizedPnl === "-"
     ? NaN : Number(wallet.realizedPnl);
   const realizedPnlTao = Number.isFinite(positionsRealizedPnlTao)
     ? positionsRealizedPnlTao
     : leaderboardPnl;
   const verified = Number.isFinite(realizedPnlTao) && missingPriceNetuids.length === 0;
-
-  const criteria = {
+  const preliminaryCriteria = {
     realizedPnl: realizedPnlTao >= MIN_REALIZED_PNL,
     alphaCapital: alphaCapitalTao >= MIN_ALPHA_TAO,
     subnetCount: pricedPositions.length >= MIN_SUBNETS,
+  };
+
+  // Écarter tôt les candidats qui ne peuvent pas être qualifiés : cela évite
+  // un second appel API pour leurs transactions et permet d'examiner davantage
+  // d'adresses dans le quota gratuit.
+  if (!verified || !Object.values(preliminaryCriteria).every(Boolean)) {
+    return {
+      verified,
+      address,
+      rank: wallet.realizedPnlRank == null ? null : number(wallet.realizedPnlRank),
+      realizedPnlTao,
+      alphaCapitalTao,
+      subnetCount: pricedPositions.length,
+      eligible: false,
+      criteria: { ...preliminaryCriteria, recentActivity: false, notMevBot: false },
+      missingPriceNetuids,
+      reason: !verified ? "PnL ou prix de position non vérifiable" : "Seuil PnL, capital Alpha ou nombre de subnets non atteint",
+    };
+  }
+
+  const transactionsResponse = await getJson(
+    BACKPROP_API + "/wallets/" + address + "/transactions?limit=100", headers
+  );
+  if (transactionsResponse.status !== 200 || !Array.isArray(transactionsResponse.body?.items)) {
+    return {
+      verified: false,
+      address,
+      reason: "Données de transactions indisponibles",
+      apiStatus: { positions: positionsResponse.status, transactions: transactionsResponse.status },
+    };
+  }
+  const tx = summarizeTransactions(transactionsResponse.body, now);
+  const mevCheck = detectFastProfitableRoundTrips(tx.items);
+
+  const criteria = {
+    ...preliminaryCriteria,
     recentActivity: tx.activityCount7d > 0,
     notMevBot: !mevCheck.detected && mevCheck.complete && tx.coverage7dComplete,
   };
@@ -355,17 +385,12 @@ module.exports = async function handler(req, res) {
 
     // Le classement peut contenir des traders sans PnL réalisé renseigné.
     // Les écarter avant les appels individuels évite de consommer inutilement le quota API.
-    const pnlQualifiedCandidates = candidates.filter(wallet => {
-      const rawPnl = wallet?.realizedPnl;
-      // Valeur connue sous le seuil : rejet sans appel individuel.
-      // Valeur absente / "-" : vérifier /positions, qui expose le PnL réalisé
-      // par subnet et peut contenir une donnée manquante dans le leaderboard.
-      if (rawPnl == null || rawPnl === "" || rawPnl === "-") return true;
-      const pnl = Number(rawPnl);
-      return !Number.isFinite(pnl) || pnl >= MIN_REALIZED_PNL;
-    });
-    const pnlRejectedCount = candidates.length - pnlQualifiedCandidates.length;
-    const screened = await mapLimit(pnlQualifiedCandidates, 5, wallet => inspectWallet(wallet, headers, now));
+    // Ne pas se limiter au champ realizedPnl du classement : il est parfois
+    // absent. Chaque trader est vérifié via son PnL réalisé par subnet dans
+    // /positions, puis seuls les candidats prometteurs déclenchent /transactions.
+    const pnlQualifiedCandidates = candidates;
+    const pnlRejectedCount = 0;
+    const screened = await mapLimit(pnlQualifiedCandidates, 2, wallet => inspectWallet(wallet, headers, now));
     const eligibleWallets = screened.filter(wallet => wallet?.eligible);
     const mevBotCount = screened.filter(wallet => wallet?.mevBot).length;
     const mevReviewPendingCount = screened.filter(wallet => wallet?.mevReviewPending).length;
