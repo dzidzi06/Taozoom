@@ -36,6 +36,13 @@ The production frontend is a static application in src/, with browser modules un
 - taozoom-surface-health: GitHub/X/API surface health.
 - taozoom-taoswap-proxy: TaoSwap proxy.
 
+## Migration progress
+
+- Neon preview project is provisioned in the European region; the 16-table schema, 2 views, 5 SQL functions and least-privilege NOLOGIN groups are installed and verified.
+- Cloudflare Worker now contains a first read-only `GET /api/health` implementation backed by `public.taozoom_health_current`. It validates `netuid`, preserves the existing compact health payload fields, and fails closed if Hyperdrive is absent or Neon is unavailable.
+- The health route is code-migrated but not yet live: Cloudflare Hyperdrive bindings are still required, and the health collector/data backfill has not been enabled.
+- GitHub Actions validates the Worker, PostgreSQL schema, health payload compaction and Wrangler dry-run. No Cloudflare deployment or production cutover has occurred.
+
 ## Recommended migration order
 
 1. Read-only API first: chain metadata, chain snapshot, health, Root Basket, Root Basket history and subnet detail. These are bounded reads and are the safest routes to validate against the current site.
