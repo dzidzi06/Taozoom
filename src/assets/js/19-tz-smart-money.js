@@ -193,6 +193,7 @@
     if (refresh) refresh.disabled = true;
     let completed = 0;
     let lastProgressPage = 0;
+    let batchFailed = false;
     try {
       if (forceRefresh && state.page !== 0) {
         const ok = await loadPage(1, true);
@@ -205,14 +206,14 @@
         for (let page = firstPage; page <= lastPage; page++) {
           if (!state.hasMore || state.wallets.size >= targetWallets) break;
           const ok = await loadPage(page, false);
-          if (!ok) break;
+          if (!ok) { batchFailed = true; break; }
           completed += 1;
         }
-        if (state.page === lastProgressPage) break;
+        if (batchFailed || state.page === lastProgressPage) break;
         lastProgressPage = state.page;
         updateStatus("Objectif : 200 wallets qualifiés · " + state.wallets.size + " / 200 trouvés · " + state.scanned + " / 10 000 candidats examinés.");
         if (!state.hasMore || state.page >= 500 || state.wallets.size >= targetWallets) break;
-        if (completed === 0) break;
+        if (batchFailed || completed === 0) break;
       }
       if (state.wallets.size >= targetWallets) {
         updateStatus("Objectif atteint : " + state.wallets.size + " wallets qualifiés · " + state.scanned + " candidats examinés.");
