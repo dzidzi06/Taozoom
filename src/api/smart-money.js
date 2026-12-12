@@ -173,6 +173,62 @@ function summarizeTransactions(body, now) {
   };
 }
 
+async function fetchRecentTradeHistory(address, headers, now) {
+  const cutoff7d = now - ACTIVE_DAYS * 86400000;
+  const items = [];
+  const seen = new Set();
+  let cursor = null;
+  let complete = false;
+  let pagesFetched = 0;
+  const maxPages = 10;
+
+  // Backprop permet de filtrer côté serveur sur kind=trade (buy + sell).
+  // On parcourt les pages jusqu'à couvrir 7 jours, sans gaspiller les lignes
+  // sur les frais, transferts et opérations sans rapport avec le trading Alpha.
+  while (pagesFetched < maxPages) {
+    const query = new URLSearchParams({ limit: "100", kind: "trade" });
+    if (cursor) query.set("cursor", cursor);
+    const response = await getJson(
+      BACKPROP_API + "/wallets/" + address + "/transactions?" + query.toString(),
+      headers
+    );
+    if (response.status !== 200 || !Array.isArray(response.body?.items)) {
+      return { ok: false, items, next: cursor, pagesFetched, errorStatus: response.status };
+    }
+
+    const pageItems = response.body.items;
+    for (const event of pageItems) {
+      const key = event.id || [
+        event.block, event.kind, event.netuid, event.tao_amount,
+        event.alpha_amount, event.time
+      ].join(":");
+      if (!seen.has(key)) {
+        seen.add(key);
+        items.push(event);
+      }
+    }
+    pagesFetched += 1;
+
+    const times = pageItems.map(event => Date.parse(event.time || "")).filter(Number.isFinite);
+    const oldestTime = times.length ? Math.min(...times) : NaN;
+    const next = response.body.next ?? null;
+    if (!next || (Number.isFinite(oldestTime) && oldestTime < cutoff7d)) {
+      complete = true;
+      cursor = null;
+      break;
+    }
+    cursor = String(next);
+  }
+
+  return {
+    ok: true,
+    items,
+    next: complete ? null : cursor,
+    pagesFetched,
+    complete,
+  };
+}
+
 async function inspectWallet(wallet, headers, now) {
   const address = String(wallet?.address || "");
   if (!/^5[1-9A-HJ-NP-Za-km-z]{47}$/.test(address)) {
@@ -266,18 +322,19 @@ async function inspectWallet(wallet, headers, now) {
     };
   }
 
-  const transactionsResponse = await getJson(
-    BACKPROP_API + "/wallets/" + address + "/transactions?limit=100", headers
-  );
-  if (transactionsResponse.status !== 200 || !Array.isArray(transactionsResponse.body?.items)) {
+  const tradeHistory = await fetchRecentTradeHistory(address, headers, now);
+  if (!tradeHistory.ok) {
     return {
       verified: false,
       address,
-      reason: "Données de transactions indisponibles",
-      apiStatus: { positions: positionsResponse.status, transactions: transactionsResponse.status },
+      reason: "Historique d'achats et ventes indisponible",
+      apiStatus: { positions: positionsResponse.status, transactions: tradeHistory.errorStatus },
     };
   }
-  const tx = summarizeTransactions(transactionsResponse.body, now);
+  const tx = summarizeTransactions({
+    items: tradeHistory.items,
+    next: tradeHistory.next,
+  }, now);
   const mevCheck = detectFastProfitableRoundTrips(tx.items);
 
   const criteria = {
@@ -330,6 +387,7 @@ async function inspectWallet(wallet, headers, now) {
     eligible: verified && Object.values(criteria).every(Boolean),
     missingPriceNetuids,
     txHasMore: Boolean(tx.next),
+    tradeHistoryPages: tradeHistory.pagesFetched,
   };
 }
 
