@@ -107,6 +107,50 @@ export function compactHealthRow(row) {
   return { ...row, value: compact };
 }
 
+async function chainMetadataApi(request, env) {
+  const url = new URL(request.url);
+  if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { allow: "GET" });
+  const rawVersion = url.searchParams.get("spec_version") || "";
+  if (!/^\\d{1,6}$/.test(rawVersion)) return json({ error: "Invalid spec_version" }, 400);
+  const version = Number(rawVersion);
+  if (!Number.isSafeInteger(version) || version < 1 || version > 999999) {
+    return json({ error: "Invalid spec_version" }, 400);
+  }
+
+  const hyperdrive = env.NEON_READ || env.HYPERDRIVE;
+  if (!hyperdrive?.connectionString) return json({ ok: false, error: "database_not_configured" }, 503);
+
+  const client = new Client({
+    connectionString: hyperdrive.connectionString,
+    connectionTimeoutMillis: 5000,
+    query_timeout: 8000,
+    statement_timeout: 8000,
+  });
+  try {
+    await client.connect();
+    const result = await client.query(
+      "SELECT payload->>'metadata_hex' AS metadata_hex FROM public.taozoom_chain_snapshots WHERE dataset = 'chain_events' AND payload->>'spec_version' = $1 AND payload->>'metadata_hex' IS NOT NULL ORDER BY block_number DESC LIMIT 1",
+      [String(version)],
+    );
+    const metadataHex = result.rows[0]?.metadata_hex;
+    if (typeof metadataHex !== "string" || !/^0x[0-9a-f]+$/i.test(metadataHex)) {
+      return json({ error: "Runtime metadata not found" }, 404);
+    }
+    return json(
+      { spec_version: version, metadata_hex: metadataHex },
+      200,
+      {
+        "cache-control": "public, s-maxage=86400, stale-while-revalidate=604800, stale-if-error=604800",
+        "x-taozoom-metadata-version": String(version),
+      },
+    );
+  } catch {
+    return json({ error: "Runtime metadata source unavailable" }, 503);
+  } finally {
+    try { await client.end(); } catch { /* connection already closed */ }
+  }
+}
+
 async function healthApi(request, env) {
   const url = new URL(request.url);
   if (request.method !== "GET") return json({ error: "Méthode non autorisée" }, 405, { allow: "GET" });
@@ -196,6 +240,10 @@ export default {
 
     if (url.pathname === "/api/health") {
       return healthApi(request, env);
+    }
+
+    if (url.pathname === "/api/chain-metadata") {
+      return chainMetadataApi(request, env);
     }
 
     // Fail closed until each API route has been ported and contract-tested.
