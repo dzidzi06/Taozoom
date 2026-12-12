@@ -1,7 +1,7 @@
 const BACKPROP_WEB = "https://backprop.finance/api";
 const BACKPROP_API = "https://api.backprop.finance/api";
-const PAGE_SIZE = 20;
-const MAX_PAGE = 500;
+const PAGE_SIZE = 5;
+const MAX_PAGE = 2000;
 const MIN_REALIZED_PNL = 200;
 const MIN_ALPHA_TAO = 50;
 const MIN_SUBNETS = 2;
@@ -15,7 +15,7 @@ function number(value) {
 async function getJson(url, headers = {}) {
   const response = await fetch(url, {
     headers: { Accept: "application/json", ...headers },
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(5000),
   });
   const raw = await response.text();
   let body = null;
@@ -238,7 +238,9 @@ async function inspectWallet(wallet, headers, now) {
   // Les transactions ne sont chargées que si PnL, capital et diversification
   // peuvent satisfaire les seuils de qualification.
   const positionsResponse = await getJson(BACKPROP_API + "/wallets/" + address + "/positions", headers);
-  const positions = positionsResponse.body;
+  const positionsPayload = positionsResponse.body;
+  const positions = Array.isArray(positionsPayload) ? positionsPayload
+    : positionsPayload?.positions ?? positionsPayload?.data?.positions ?? positionsPayload?.data ?? positionsPayload?.body?.positions;
   if (positionsResponse.status !== 200 || !Array.isArray(positions)) {
     return {
       verified: false,
@@ -419,7 +421,7 @@ module.exports = async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
   const page = Math.floor(Number(req.query?.page || 1));
   if (!Number.isInteger(page) || page < 1 || page > MAX_PAGE) {
-    return res.status(400).json({ error: "Page invalide. Les 10 000 premiers portefeuilles sont répartis sur 500 pages." });
+    return res.status(400).json({ error: "Page invalide. Les 10 000 premiers portefeuilles sont répartis sur 2 000 pages." });
   }
 
   const apiKey = process.env.BACKPROP_API_KEY || "";
@@ -434,7 +436,10 @@ module.exports = async function handler(req, res) {
     const leaderboardResponse = await getJson(
       BACKPROP_WEB + "/leaderboards?roles=trader&sortBy=realized&limit=" + PAGE_SIZE + "&page=" + page
     );
-    const candidates = leaderboardResponse.body?.body?.leaderboards;
+    const candidates = leaderboardResponse.body?.body?.leaderboards
+      ?? leaderboardResponse.body?.leaderboards
+      ?? leaderboardResponse.body?.data?.leaderboards
+      ?? leaderboardResponse.body?.body?.data?.leaderboards;
     if (leaderboardResponse.status !== 200 || !Array.isArray(candidates)) {
       res.setHeader("Cache-Control", "no-store");
       return res.status(502).json({ error: "Classement PnL réalisé indisponible.", upstreamStatus: leaderboardResponse.status });
@@ -447,7 +452,7 @@ module.exports = async function handler(req, res) {
     // /positions, puis seuls les candidats prometteurs déclenchent /transactions.
     const pnlQualifiedCandidates = candidates;
     const pnlRejectedCount = 0;
-    const screened = await mapLimit(pnlQualifiedCandidates, 2, wallet => inspectWallet(wallet, headers, now));
+    const screened = await mapLimit(pnlQualifiedCandidates, 4, wallet => inspectWallet(wallet, headers, now));
     const eligibleWallets = screened.filter(wallet => wallet?.eligible);
     const mevBotCount = screened.filter(wallet => wallet?.mevBot).length;
     const mevReviewPendingCount = screened.filter(wallet => wallet?.mevReviewPending).length;
