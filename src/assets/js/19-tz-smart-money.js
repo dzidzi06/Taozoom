@@ -236,123 +236,9 @@
     }
   }
 
-  const discovery = { cursor: null, loading: false, seen: new Set(), pages: 0, scannedTrades: 0, candidates: 0 };
-  function renderDiscovery(rows) {
-    const body = $("tz-sm-discovery-rows");
-    if (!body) return;
-    if (!rows.length && discovery.pages === 0) {
-      body.innerHTML = '<tr><td colspan="7" class="muted">Aucun wallet vérifié dans ce lot de transactions.</td></tr>';
-      return;
-    }
-    const fresh = rows.filter(row => !discovery.seen.has(row.address));
-    for (const row of fresh) discovery.seen.add(row.address);
-    if (!fresh.length && discovery.pages === 0) {
-      body.innerHTML = '<tr><td colspan="7" class="muted">Aucun wallet ne dépasse actuellement les seuils de capital et de diversification.</td></tr>';
-      return;
-    }
-    if (discovery.pages === 0) body.innerHTML = "";
-    body.insertAdjacentHTML("beforeend", fresh.map(wallet =>
-      '<tr data-address="' + esc(wallet.address) + '">' +
-      '<td><b>' + esc(short(wallet.address)) + '</b><div class="small"><a href="' + esc(wallet.profileUrl) + '" target="_blank" rel="noopener noreferrer">Profil Backprop ↗</a></div></td>' +
-      '<td>' + tao(wallet.volumeTao7d) + '</td><td>' + fmt(wallet.tradeCount7d,0) + '</td>' +
-      '<td>' + tao(wallet.alphaCapitalTao) + '</td><td>' + fmt(wallet.subnetCount,0) + '</td>' +
-      '<td>' + esc(wallet.subnets.slice(0,4).map(x => "SN" + x.netuid).join(" · ")) + '</td>' +
-      '<td><span class="tz-sm-signal partial">À vérifier</span></td></tr>'
-    ).join(""));
-  }
-  async function loadDiscovery(refresh = false) {
-    if (discovery.loading) return;
-    discovery.loading = true;
-    const next = $("tz-sm-discovery-next"), refreshButton = $("tz-sm-discovery-refresh");
-    if (next) next.disabled = true;
-    if (refreshButton) refreshButton.disabled = true;
-    const status = $("tz-sm-discovery-status");
-    if (status) status.textContent = "Lecture des transactions récentes et vérification groupée des positions…";
-    try {
-      const params = new URLSearchParams({ source:"discovery" });
-      if (discovery.cursor && !refresh) params.set("cursor", discovery.cursor);
-      // Le bouton réinitialise l’affichage mais réutilise le cache partagé CDN.
-      const response = await fetch("/api/smart-money?" + params.toString(), { headers:{ Accept:"application/json" } });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Erreur API " + response.status);
-      if (refresh) {
-        discovery.cursor = null;
-        discovery.pages = 0;
-        discovery.seen.clear();
-        discovery.scannedTrades = 0;
-        discovery.candidates = 0;
-        $("tz-sm-discovery-rows").innerHTML = "";
-      }
-      renderDiscovery(data.wallets || []);
-      discovery.pages++;
-      discovery.scannedTrades += Number(data.scannedTrades) || 0;
-      discovery.candidates += Number(data.candidateCount) || 0;
-      discovery.cursor = data.nextCursor || null;
-      const count = (data.wallets || []).length;
-      if (status) status.textContent = discovery.seen.size + " wallets uniques découverts · " + discovery.scannedTrades + " transactions analysées sur " + discovery.pages + " pages · " + discovery.candidates + " adresses candidates vérifiées · +" + count + " dans ce lot · " + date(data.checkedAt);
-    } catch (error) {
-      if (status) { status.textContent = "Découverte indisponible : " + error.message; status.className = "tz-sm-status error"; }
-    } finally {
-      discovery.loading = false;
-      if (next) { next.disabled = !discovery.cursor; next.textContent = discovery.cursor ? "Analyser les 1 000 transactions suivantes" : "Fin des transactions disponibles"; }
-      if (refreshButton) refreshButton.disabled = false;
-    }
-  }
-
-
-  const staking = { sort: "stake", offset: 0, loading: false, rows: new Map(), total: 0, checkedAt: null, hasMore: false };
-  function renderStaking() {
-    const body = $("tz-sm-staking-rows");
-    if (!body) return;
-    const rows = [...staking.rows.values()];
-    body.innerHTML = rows.length ? rows.slice(-1000).map(row =>
-      '<tr><td>' + fmt(row.rank,0) + '</td><td><b>' + esc(short(row.address)) + '</b><div class="small"><a href="' + esc(row.profileUrl) + '" target="_blank" rel="noopener noreferrer">Profil portefeuille ↗</a></div></td>' +
-      '<td>' + tao(row.stakeTao) + '</td><td>' + tao(row.rewards30dTao) + '</td><td>' + tao(row.appreciation30dTao) + '</td>' +
-      '<td>' + fmt(row.subnets,0) + '</td><td>' + fmt(row.positions,0) + (row.unpricedPositions ? ' <span class="small">(' + fmt(row.unpricedPositions,0) + ' non valorisées)</span>' : '') + '</td><td><span class="tz-sm-signal partial">À vérifier</span></td></tr>'
-    ).join("") : '<tr><td colspan="8" class="muted">Aucune adresse chargée pour ce classement.</td></tr>';
-    const status = $("tz-sm-staking-status");
-    if (status) status.textContent = fmt(rows.length,0) + " adresses uniques chargées · " + fmt(staking.total,0) + " dans le classement · " + (staking.checkedAt ? date(staking.checkedAt) : "en attente") + (rows.length > 1000 ? " · 1 000 dernières affichées" : "");
-    const next = $("tz-sm-staking-next");
-    if (next) { next.disabled = staking.loading || !staking.hasMore; next.textContent = staking.hasMore ? "Charger les 500 adresses suivantes" : "Fin du classement"; }
-    document.querySelectorAll("[data-tz-sm-staking-sort]").forEach(button => {
-      button.classList.toggle("active", button.dataset.tzSmStakingSort === staking.sort);
-    });
-  }
-  async function loadStaking(reset = false) {
-    if (staking.loading) return;
-    if (reset) { staking.offset = 0; staking.rows.clear(); staking.total = 0; }
-    staking.loading = true;
-    renderStaking();
-    const status = $("tz-sm-staking-status");
-    if (status) status.textContent = "Chargement de 500 adresses du classement…";
-    try {
-      const params = new URLSearchParams({ source:"staking", sort:staking.sort, offset:String(staking.offset) });
-      const response = await fetch("/api/smart-money?" + params.toString(), { headers:{ Accept:"application/json" } });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Erreur API " + response.status);
-      for (const row of data.rows || []) staking.rows.set(row.address, row);
-      staking.total = Number(data.total) || staking.total;
-      staking.checkedAt = data.checkedAt || null;
-      staking.hasMore = Boolean(data.hasMore);
-      staking.offset = data.nextOffset == null ? staking.offset : data.nextOffset;
-    } catch (error) {
-      if (status) { status.textContent = "Classement indisponible : " + error.message; status.className = "tz-sm-status error"; }
-    } finally {
-      staking.loading = false;
-      renderStaking();
-    }
-  }
-
   function init() {
     $("tz-sm-load-next")?.addEventListener("click", () => loadNext200(false));
     $("tz-sm-refresh")?.addEventListener("click", () => loadNext200(true));
-    $("tz-sm-discovery-refresh")?.addEventListener("click", () => loadDiscovery(true));
-    $("tz-sm-discovery-next")?.addEventListener("click", () => loadDiscovery(false));
-    $("tz-sm-staking-next")?.addEventListener("click", () => loadStaking(false));
-    document.querySelectorAll("[data-tz-sm-staking-sort]").forEach(button => button.addEventListener("click", () => {
-      const sort = button.dataset.tzSmStakingSort;
-      if (sort && sort !== staking.sort) { staking.sort = sort; loadStaking(true); }
-    }));
     if ($("tz-sm-kpi-scanned")) {
       $("tz-sm-kpi-scanned").textContent = "—";
       $("tz-sm-kpi-eligible").textContent = "—";
@@ -363,8 +249,6 @@
     }
     window.tzLoadSmartMoney = () => {
       if (state.page === 0 && !state.loading) loadNext200(false);
-      if (discovery.pages === 0 && !discovery.loading) loadDiscovery(true);
-      if (staking.rows.size === 0 && !staking.loading) loadStaking(true);
     };
   }
 
