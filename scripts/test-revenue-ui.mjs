@@ -27,7 +27,7 @@ async function fetchMock(url,options={}){
  if(path.startsWith('bittensor-ai/subnets?'))return{ok:true,status:200,json:async()=>({data:directory,meta:{tao_usd:'150',at:{height:9710000,time:'2026-12-13T10:00:00Z'}}})};
  if(path.startsWith('taoswap/v1/gamma/')){
   const netuid=Number(new URLSearchParams(path.split('?')[1]).get('netuid'));
-  return{ok:true,status:200,json:async()=>({results:[
+  return{ok:true,status:200,json:async()=>({results:netuid===132?[]:[
    {id:'mint-'+netuid,kind:'mint',timestamp:new Date().toISOString(),tao_rao:'3000000000'},
    {id:'spend-'+netuid,kind:'spend',timestamp:new Date().toISOString(),tao_rao:null}
   ],pagination:{has_next:false}})};
@@ -46,8 +46,8 @@ assert.match(root.innerHTML,/TaoPill/);
 assert.doesNotMatch(root.innerHTML,/Part owner distribuée|Dividendes validators|Émissions participants/);
 assert.equal(window.tzRevenueDiagnostics.rows,3);
 assert.equal(window.tzRevenueDiagnostics.companyReported,2);
-assert.equal(window.tzRevenueDiagnostics.onchainComplete,2);
-assert.equal(window.tzRevenueDiagnostics.phase,'partial');
+assert.equal(window.tzRevenueDiagnostics.onchainComplete,3);
+assert.equal(window.tzRevenueDiagnostics.phase,'ready');
 assert.equal(calls.filter(x=>x.path.startsWith('bittensor-ai/subnets?')).length,1);
 assert.equal(calls.filter(x=>x.path.startsWith('taoswap/v1/gamma/')).length,3,'Gamma history is checked even when the subnet currently has Gamma disabled');
 assert.match(getElementById('tz-revenue-rows').innerHTML,/Non publié/);
@@ -55,7 +55,7 @@ assert.match(getElementById('tz-revenue-rows').innerHTML,/Achats owner dans le p
 assert.match(getElementById('tz-revenue-company-chart').innerHTML,/SN51/);
 assert.match(getElementById('tz-revenue-onchain-chart').innerHTML,/SN51/);
 assert.match(getElementById('tr-company-total').textContent,/2 subnets documentés/);
-assert.match(getElementById('tr-onchain-total').textContent,/2\/3/);
+assert.match(getElementById('tr-onchain-total').textContent,/3\/3/);
 
 const sortHandler=getElementById('tz-revenue-sort').listeners.change[0];
 sortHandler({target:{value:'company'}});
