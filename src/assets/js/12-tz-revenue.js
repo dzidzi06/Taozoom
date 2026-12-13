@@ -23,7 +23,7 @@ function activePeriod(){return PERIODS.find(p=>p.id===period)||PERIODS[2]}
 function parseNumber(row,metric){const value=row?.[metric.field];if(value===null||value===undefined||value==='')return null;const n=Number(value);if(!Number.isFinite(n))return null;return metric.raw?n:rao(n)}
 function fmtValue(value,unit){if(value===null||!Number.isFinite(value))return '—';return fmt(value,unit==='τ / α'?8:4)+' '+unit}
 function readCache(netuid){
- try{const item=JSON.parse(localStorage.getItem(CACHE_PREFIX+netuid)||'null');if(item&&Array.isArray(item.data)&&Date.now()-Number(item.savedAt)<CACHE_TTL)return item;}catch(e){}
+ try{const item=JSON.parse(localStorage.getItem(CACHE_PREFIX+netuid)||'null');if(item&&Array.isArray(item.data)&&item.to===lastClosedDay()&&Date.now()-Number(item.savedAt)<CACHE_TTL)return item;}catch(e){}
  return null;
 }
 function writeCache(netuid,item){try{localStorage.setItem(CACHE_PREFIX+netuid,JSON.stringify({...item,savedAt:Date.now()}));}catch(e){}}
@@ -46,7 +46,7 @@ async function loadDirectory(){
  const response=await fetch('/api/data?path='+encodeURIComponent('bittensor-ai/subnets?include=meta'),{headers:{accept:'application/json'},signal:AbortSignal.timeout(20000)});
  if(!response.ok)throw new Error('Répertoire des subnets HTTP '+response.status);
  const payload=await response.json();if(!Array.isArray(payload?.data))throw new Error('Réponse du répertoire invalide');
- const seen=new Set();subnets=payload.data.filter(r=>{const id=Number(r?.netuid);if(!Number.isInteger(id)||id<1||id>131||r.is_current_life===false||seen.has(id))return false;seen.add(id);return true;}).sort((a,b)=>Number(a.netuid)-Number(b.netuid));
+ const seen=new Set();subnets=payload.data.filter(r=>{const id=Number(r?.netuid);if(!Number.isInteger(id)||id<1||id>999||r.is_current_life===false||seen.has(id))return false;seen.add(id);return true;}).sort((a,b)=>Number(a.netuid)-Number(b.netuid));
  const select=$('tz-revenue-subnet');if(!select) return;
  select.innerHTML=subnets.map(r=>'<option value="'+Number(r.netuid)+'">SN'+Number(r.netuid)+' · '+esc(subnetName(r))+'</option>').join('');
  if(!subnets.length)throw new Error('Aucun subnet exploitable dans le répertoire');
@@ -71,7 +71,7 @@ function drawChart(metric,points){
  const width=720,height=190,left=58,right=12,top=14,bottom=32,plotW=width-left-right,plotH=height-top-bottom;
  let min=Math.min(...valid.map(p=>p.y)),max=Math.max(...valid.map(p=>p.y));if(min===max){const pad=Math.abs(min)*.08||1;min-=pad;max+=pad;}else{const pad=(max-min)*.12;min-=pad;max+=pad;}
  const x=i=>left+(valid.length===1?plotW/2:(i/(Math.max(1,points.length-1)))*plotW),y=v=>top+(max-v)/(max-min)*plotH;
- const d=valid.map((p,i)=>(i?'L':'M')+x(p.x).toFixed(1)+' '+y(p.y).toFixed(1)).join(' ');
+ let d='',active=false;points.forEach((point,i)=>{const value=parseNumber(point,metric);if(value===null){active=false;return;}d+=(active?'L':'M')+x(i).toFixed(1)+' '+y(value).toFixed(1)+' ';active=true;});
  const grid=[0,1,2,3].map(i=>{const gy=top+i*plotH/3,gv=max-i*(max-min)/3;return '<line x1="'+left+'" y1="'+gy.toFixed(1)+'" x2="'+(width-right)+'" y2="'+gy.toFixed(1)+'" class="tz-revenue-gridline"/><text x="'+(left-8)+'" y="'+(gy+4).toFixed(1)+'" text-anchor="end" class="tz-revenue-axis">'+fmt(gv,metric.unit==='τ / α'?6:2)+'</text>';}).join('');
  const labels=[0,Math.floor((points.length-1)/2),points.length-1].filter((v,i,a)=>a.indexOf(v)===i&&points[v]).map(i=>'<text x="'+x(i).toFixed(1)+'" y="'+(height-8)+'" text-anchor="'+(i===0?'start':i===points.length-1?'end':'middle')+'" class="tz-revenue-axis">'+esc(points[i].day.slice(5))+'</text>').join('');
  const dots=valid.map(p=>'<circle cx="'+x(p.x).toFixed(1)+'" cy="'+y(p.y).toFixed(1)+'" r="3" fill="'+metric.color+'"><title>'+esc(p.day)+' · '+fmtValue(p.y,metric.unit)+'</title></circle>').join('');
