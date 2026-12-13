@@ -4,7 +4,6 @@ module.exports = async function handler(req,res){
  // Vercel peut transmettre le paramètre path encore percent-encodé : normaliser avant le routage.
  for(let i=0;i<3;i++){try{const decoded=decodeURIComponent(raw);if(decoded===raw)break;raw=decoded}catch(_){break}}
  while(raw.startsWith('/'))raw=raw.slice(1);
- if(req.query&&req.query.debug==='1')return res.status(200).json({queryPath:req.query.path,normalizedPath:raw,queryKeys:Object.keys(req.query||{})});
  let upstream,authHeaders={accept:'application/json'},cacheHeader='s-maxage=20, stale-while-revalidate=60, stale-if-error=604800',keySlot=0;
  try{
   if(raw.startsWith('bittensor-ai/')){
@@ -29,11 +28,10 @@ module.exports = async function handler(req,res){
   }else if(raw.startsWith('taomarketcap/')){
    const route=raw.slice('taomarketcap/'.length);
    const parsed=new URL('https://api.taomarketcap.com/public/v1/'+route);
-   const parts=parsed.pathname.split('/').filter(Boolean);
+   const parts=parsed.pathname.slice('/public/v1/'.length).split('/').filter(Boolean);
     const isTable=parts.length===2&&parts[0]==='subnets'&&parts[1]==='table';
    const isNeurons=parts.length===3&&parts[0]==='subnets'&&parts[1]==='neurons'&&/^\d+$/.test(parts[2]);
    const isHolders=parts.length===3&&parts[0]==='accounts'&&parts[1]==='subnet-holders'&&/^\d+$/.test(parts[2]);
-   if(req.query&&req.query.debug==='2')return res.status(200).json({route,pathname:parsed.pathname,parts,isTable,isNeurons,isHolders,query:Object.fromEntries(parsed.searchParams.entries())});
    if(!isTable&&!isNeurons&&!isHolders){res.status(404).json({error:'Not found'});return;}
    if((isTable||isNeurons)&&parsed.searchParams.size){res.status(400).json({error:'Invalid neurons query'});return;}
    if(isHolders){
@@ -42,7 +40,6 @@ module.exports = async function handler(req,res){
     for(const key of parsed.searchParams.keys())if(!['limit','offset','order_by','sort'].includes(key)){res.status(400).json({error:'Invalid holders query parameter'});return;}
    }
    upstream=parsed;
-   res.setHeader('X-TaoZoom-Proxy-Route','taomarketcap');
    cacheHeader=isTable?'s-maxage=900, stale-while-revalidate=1800, stale-if-error=604800':'s-maxage=300, stale-while-revalidate=1800, stale-if-error=604800';
 }else if(raw.startsWith('taoswap/')){
    const route=raw.slice('taoswap/'.length);
@@ -204,7 +201,6 @@ module.exports = async function handler(req,res){
    return;
   }
   const body=await response.text();
-  res.setHeader('X-TaoZoom-Upstream-Status',String(response.status));
   res.setHeader('Content-Type',response.headers.get('content-type')||'application/json');
   res.setHeader('Cache-Control',response.ok?cacheHeader:'no-store');
   for(const name of ['retry-after','x-ratelimit-limit','x-ratelimit-remaining','x-ratelimit-reset','ratelimit']){const value=response.headers.get(name);if(value)res.setHeader(name,value);}
