@@ -1,18 +1,20 @@
 # Module Revenue — TaoZoom
 
-Dernière mise à jour : 4 décembre 2026  
-Branche de référence : `health-candidate`
+Dernière mise à jour : 13 décembre 2026  
+Branche de travail : `smart-money-probe`
 
 ## Objectif
 
 Présenter, subnet par subnet, les éléments économiques observables sans confondre émissions, revenus de l'équipe, achats de tokens, dividendes et flux des pools. Une donnée absente ou insuffisamment couverte reste indisponible : elle n'est jamais remplacée par zéro.
 
-## Périodes proposées dans l'interface
+## Périodes et graphiques en place
 
-- **1 J** : dernier jour UTC clôturé disponible. Ce n'est pas une fenêtre glissante de 24 heures.
-- **7 J**, **30 J**, **90 J** et **1 AN** : agrégation des journées UTC clôturées correspondantes.
-- La source historique Bittensor.ai expose au maximum 367 jours. L'interface limite donc l'historique à un an.
-- Si le nombre de jours ou les champs nécessaires sont incomplets, la valeur de la période est affichée comme indisponible plutôt que comme somme partielle.
+- **1 J**, **7 J**, **30 J**, **90 J**, **1 AN** : séries quotidiennes sur les journées UTC clôturées. 1 J désigne le dernier jour clôturé, pas une fenêtre glissante.
+- Le dashboard charge l'historique sur 365 jours pour le subnet sélectionné, puis filtre localement la période. Changer de période ne déclenche pas un nouvel appel API.
+- Un seul appel historique est effectué lors du choix d'un subnet, puis le résultat est conservé 4 heures dans le cache navigateur. Le cache est invalidé après le changement de journée UTC.
+- Les graphiques distinguent : part owner valorisée en TAO spot, dividendes validators en TAO spot, TAO recyclé par inscriptions, émissions participants en Alpha et prix Alpha de clôture en TAO.
+- Le total d'une série n'est consolidé que si chaque journée attendue et chaque valeur requise sont disponibles. Les jours ou champs nuls restent des lacunes, jamais des zéros.
+- La couverture est comparée à la durée de vie du subnet (life_first_day) afin de ne pas pénaliser les subnets plus récents.
 
 ## Données et définitions
 
@@ -31,14 +33,13 @@ Présenter, subnet par subnet, les éléments économiques observables sans conf
 ## Architecture technique
 
 - Interface : `src/index.html`.
-- Logique d'agrégation et d'affichage : `src/assets/js/12-tz-revenue.js`.
+- Logique de sélection, de cache, de contrôle de couverture et de graphiques : `src/assets/js/12-tz-revenue.js`.
 - Proxy serveur : `src/api/data.js`, route autorisée `/subnets/{netuid}/revenue`.
-- Paramètres autorisés : `from_day` et `to_day`, au format date validé.
-- Historique quotidien récupéré par subnet, puis agrégé localement selon la période sélectionnée.
-- Concurrence des chargements Gamma limitée à quatre workers, avec un espacement global de 320 ms entre les appels.
-- Cache navigateur : clé `tz-revenue-history-v2`, durée de vie de quatre heures.
-- Cache CDN de la route revenue : `s-maxage=14400`, avec `stale-while-revalidate=1800`.
-- Les clés API restent côté serveur ; aucune clé réelle ne doit être ajoutée au dépôt.
+- Paramètres : `from_day` et `to_day`, au format date validé.
+- Le navigateur récupère 365 journées pour un seul subnet sélectionné ; les périodes sont calculées localement.
+- Cache navigateur par netuid : `tz-revenue-daily-v1:{netuid}`, durée de 4 heures et invalidation au changement de journée UTC.
+- Le proxy conserve le cache CDN de 4 heures sur l'historique Revenue.
+- Aucun scan Gamma global n'est lancé par le nouveau module Revenue ; aucune clé API n'est exposée au navigateur.
 
 ## Contrôles de qualité
 
