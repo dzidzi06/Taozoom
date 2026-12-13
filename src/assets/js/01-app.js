@@ -1161,7 +1161,7 @@ function holderPageInfo(raw){
   }
   for(const key of ['data','pagination','meta','_links'])if(source[key]&&typeof source[key]==='object')queue.push(source[key]);
  }
- if(typeof next==='string'){const match=next.match(/[?&]offset=(\\d+)/);if(match)nextOffset=Number(match[1])}
+ if(typeof next==='string'){const match=next.match(/[?&]offset=(\d+)/);if(match)nextOffset=Number(match[1])}
  return {count,next,nextOffset};
 }
 function holderNext(raw){return holderPageInfo(raw).next}
