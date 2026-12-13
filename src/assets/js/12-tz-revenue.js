@@ -92,12 +92,9 @@ async function fetchGammaSubnet(netuid,force=false){
 }
 async function loadGamma(force=false){
  gammaByNetuid=force?{}:readGammaCache();
- for(const r of rows){
-  const id=String(r.netuid);
-  if(r.gamma_enabled===false)gammaByNetuid[id]={paidTao:null,complete:false,error:'Gamma désactivé au relevé ; fenêtre historique non vérifiée',savedAt:Date.now()};
-  else if(r.gamma_enabled!==true)gammaByNetuid[id]={paidTao:null,complete:false,error:'Statut Gamma non publié',savedAt:Date.now()};
- }
- const pending=rows.filter(r=>r.gamma_enabled===true&&!cacheFresh(gammaByNetuid[String(r.netuid)]));
+ // Interroger chaque subnet : un Gamma désactivé n'est considéré nul que si l'API
+ // confirme une page vide et une pagination terminée sur la fenêtre historique.
+ const pending=rows.filter(r=>!cacheFresh(gammaByNetuid[String(r.netuid)]));
  let next=0,done=0,failed=0;
  const workers=Array.from({length:4},async()=>{
   while(next<pending.length){
