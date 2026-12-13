@@ -131,7 +131,7 @@ function renderBars(kind){
  if(kind==='company')items=items.filter(x=>x.company).sort((a,b)=>b.company.annualizedUsd-a.company.annualizedUsd).slice(0,10);
  else items=items.filter(x=>x.chain.ownerComplete&&x.chain.ownerAnnualizedUsd!==null).sort((a,b)=>b.chain.ownerAnnualizedUsd-a.chain.ownerAnnualizedUsd).slice(0,10);
  if(!items.length){host.innerHTML='<span class="tz-muted">Aucune donnée complète publiée pour ce graphique.</span>';return;}
- const max=Math.max(...items.map(x=>kind==='company'?x.company.annualizedUsd:x.chain.annualizedUsd),1);
+ const max=Math.max(...items.map(x=>kind==='company'?x.company.annualizedUsd:x.chain.ownerAnnualizedUsd),1);
  const color=kind==='company'?'#55a9ff':'#43d5a2';
  host.innerHTML=items.map(x=>{
   const value=kind==='company'?x.company.annualizedUsd:x.chain.ownerAnnualizedUsd;
