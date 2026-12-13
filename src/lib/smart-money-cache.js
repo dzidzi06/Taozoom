@@ -3,7 +3,8 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || "https://pathzbfbsgztwgdhkvxp.
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen";
 const TARGET_WALLETS = 200;
 const AUDIT_BATCH = 25;
-const SCAN_PAGE_SIZE = 5;
+const SCAN_PAGE_SIZE = 25;
+const MAX_SCAN_PAGE = 400;
 
 const inspectWallet = require("../api/smart-money").inspectWallet;
 
@@ -149,8 +150,8 @@ async function scheduledRun(req, res) {
             added++;
           }
         }
-        scanPage++;
-        if (candidates.length < SCAN_PAGE_SIZE) scanExhausted = true;
+        if (candidates.length < SCAN_PAGE_SIZE || scanPage >= MAX_SCAN_PAGE) scanExhausted = true;
+        scanPage = Math.min(MAX_SCAN_PAGE + 1, scanPage + 1);
       }
     }
 
@@ -220,7 +221,7 @@ module.exports = async function handler(req, res) {
     const { wallets, state, stateUpdatedAt } = await readCache();
     const flows24h = aggregate(wallets, "flows24h", "coverage24hComplete");
     const flows7d = aggregate(wallets, "flows7d", "coverage7dComplete");
-    const scanned = Math.max(0, (Number(state.scanPage) || 1) - 1) * SCAN_PAGE_SIZE;
+    const scanned = Math.min(10000, Math.max(0, (Number(state.scanPage) || 1) - 1) * SCAN_PAGE_SIZE);
     return json(res, 200, {
       source: "supabase-cache",
       page: 1,
