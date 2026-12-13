@@ -2,7 +2,7 @@ const BACKPROP_WEB = "https://backprop.finance/api";
 const SUPABASE_URL = (process.env.SUPABASE_URL || "https://pathzbfbsgztwgdhkvxp.supabase.co").replace(/\/$/, "");
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen";
 const TARGET_WALLETS = 200;
-const AUDIT_BATCH = 9;
+const AUDIT_BATCH = 3;
 const SCAN_PAGE_SIZE = 30;
 const MAX_SCAN_PAGE = 334;
 
@@ -101,9 +101,8 @@ async function scheduledRun(req, res) {
     const currentAddresses = new Set((currentCountRows || []).map(row => row.address));
     const currentCount = currentAddresses.size;
 
-    const auditResults = await mapLimit(cachedRows || [], 4, row => inspectWallet({
+    const auditResults = await mapLimit(cachedRows || [], 10, row => inspectWallet({
       address: row.address,
-      realizedPnl: row.payload?.realizedPnlTao ?? row.realized_pnl_tao, // Use the last verified cumulative leaderboard PnL only when positions omit that field.
       realizedPnlRank: row.rank,
     }, headers, now));
 
@@ -132,7 +131,7 @@ async function scheduledRun(req, res) {
     let scanPage = Math.max(1, Number(state.scanPage) || 1);
     let scanExhausted = Boolean(state.scanExhausted);
     let scannedCandidatesTotal = state.scannedCandidatesTotal == null
-      ? Math.max(0, (scanPage - 1) * 25)
+      ? Math.max(0, (scanPage - 1) * SCAN_PAGE_SIZE)
       : Math.max(0, Number(state.scannedCandidatesTotal) || 0);
 
     if (currentCount - removals.length + added < TARGET_WALLETS && !scanExhausted) {
@@ -148,7 +147,7 @@ async function scheduledRun(req, res) {
       if (leaderboard.ok && Array.isArray(candidates)) {
         scannedCandidates = candidates.length;
         scannedCandidatesTotal = Math.min(10000, scannedCandidatesTotal + scannedCandidates);
-        const screened = await mapLimit(candidates, 4, wallet => inspectWallet(wallet, headers, now));
+        const screened = await mapLimit(candidates, 10, wallet => inspectWallet(wallet, headers, now));
         scanRejected = screened.filter(wallet => wallet?.verified && !wallet?.eligible).length;
         scanUnverified = screened.filter(wallet => !wallet?.verified).length;
         scanBreakdown = {
