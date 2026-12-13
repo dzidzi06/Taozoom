@@ -1252,3 +1252,33 @@ body[data-theme="light"] #tz-revenue .tz-revenue-kpi strong{color:#172437!import
 .tz-holder-pagination button:disabled{opacity:.4;cursor:not-allowed}
 .tz-holder-method{padding:10px 0 2px}
 @media(max-width:700px){.tz-holder-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.tz-holder-tools{align-items:stretch}.tz-holder-tools input{flex-basis:100%}.tz-holder-pagination{gap:7px}.tz-holder-pagination span{width:100%;text-align:center;order:-1}}
+
+
+/* Revenue daily history charts */
+.tz-revenue-select-label{font-size:10px;font-weight:800;color:var(--muted,#91a2b9)}
+#tz-revenue-subnet{min-width:220px;max-width:360px;background:#0a1421;border:1px solid #2a3d55;border-radius:8px;padding:9px;color:#e8eef8;font:inherit}
+.tz-revenue-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:0 0 12px}
+.tz-revenue-summary>div{min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:#0d1726}
+.tz-revenue-summary small{display:block;color:#91a2b9;font-size:9px;font-weight:800;letter-spacing:.7px;margin-bottom:6px}
+.tz-revenue-summary strong{display:block;color:#e8eef8;font-size:12px;overflow-wrap:anywhere}
+.tz-revenue-good{color:#43d5a2!important}.tz-revenue-warning{color:#e4b85e!important}
+.tz-revenue-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tz-revenue-chart-card{min-width:0}
+.tz-revenue-chart-card .tz-revenue-panel-head{align-items:flex-start}
+.tz-revenue-chart-card .tz-revenue-panel-head h3{font-size:13px}
+.tz-revenue-chart-card .tz-revenue-panel-head p{max-width:440px}
+.tz-revenue-chart-total{font-size:12px;white-space:nowrap;color:#e8eef8;text-align:right}
+.tz-revenue-chart{width:100%;min-height:190px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.tz-revenue-chart svg{display:block;width:100%;height:auto;max-height:210px}
+.tz-revenue-gridline{stroke:#2b3c52;stroke-width:1;stroke-dasharray:3 4}
+.tz-revenue-axis{fill:#91a2b9;font-size:10px}
+.tz-revenue-chart-foot{margin-top:5px;color:#91a2b9;font-size:9px}
+.tz-revenue-periods button{min-width:46px}
+body[data-theme="light"] #tz-revenue-subnet{background:#fff!important;color:#172437!important;border-color:#cbd5e1!important}
+body[data-theme="light"] .tz-revenue-summary>div{background:#f7f9fc!important;border-color:#dce3ed!important}
+body[data-theme="light"] .tz-revenue-summary strong,body[data-theme="light"] .tz-revenue-chart-total{color:#172437!important}
+body[data-theme="light"] .tz-revenue-summary small,body[data-theme="light"] .tz-revenue-chart-foot{color:#58677c!important}
+body[data-theme="light"] .tz-revenue-gridline{stroke:#dce3ed}
+body[data-theme="light"] .tz-revenue-axis{fill:#58677c}
+@media(max-width:850px){.tz-revenue-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.tz-revenue-chart-grid{grid-template-columns:1fr}#tz-revenue-subnet{min-width:100%;max-width:none;width:100%}.tz-revenue-select-label{width:100%}.tz-revenue-chart-total{white-space:normal;font-size:10px}.tz-revenue-chart{min-height:170px}}
