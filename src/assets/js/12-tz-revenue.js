@@ -136,7 +136,7 @@ function renderBars(kind){
  host.innerHTML=items.map(x=>{
   const value=kind==='company'?x.company.annualizedUsd:x.chain.ownerAnnualizedUsd;
   const pct=Math.max(1,Math.min(100,value/max*100));
-  return '<div class="tz-revenue-bar-row" style="display:grid;grid-template-columns:72px minmax(0,1fr) 92px;gap:8px;align-items:center;margin:10px 0"><span style="font-size:12px">SN'+Number(x.r.netuid)+'</span><span style="height:10px;background:var(--line,rgba(128,128,128,.18));border-radius:8px;overflow:hidden"><span style="display:block;width:'+pct.toFixed(2)+'%;height:100%;background:'+color+';border-radius:8px"></span></span><strong style="font-size:12px;text-align:right">'+fmtUsd(value)+'</strong></div>';
+  return '<div class="tz-revenue-bar-row"><span class="tz-revenue-bar-name">SN'+Number(x.r.netuid)+'</span><span style="height:10px;background:var(--line,rgba(128,128,128,.18));border-radius:8px;overflow:hidden"><span style="display:block;width:'+pct.toFixed(2)+'%;height:100%;background:'+color+';border-radius:8px"></span></span><strong style="font-size:12px;text-align:right">'+fmtUsd(value)+'</strong></div>';
  }).join('');
 }
 function render(){
