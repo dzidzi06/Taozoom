@@ -49,7 +49,7 @@ assert.equal(window.tzRevenueDiagnostics.companyReported,2);
 assert.equal(window.tzRevenueDiagnostics.onchainComplete,2);
 assert.equal(window.tzRevenueDiagnostics.phase,'partial');
 assert.equal(calls.filter(x=>x.path.startsWith('bittensor-ai/subnets?')).length,1);
-assert.equal(calls.filter(x=>x.path.startsWith('taoswap/v1/gamma/')).length,2);
+assert.equal(calls.filter(x=>x.path.startsWith('taoswap/v1/gamma/')).length,3,'Gamma history is checked even when the subnet currently has Gamma disabled');
 assert.match(getElementById('tz-revenue-rows').innerHTML,/Non publié/);
 assert.match(getElementById('tz-revenue-rows').innerHTML,/Achats owner dans le pool/);
 assert.match(getElementById('tz-revenue-company-chart').innerHTML,/SN51/);
