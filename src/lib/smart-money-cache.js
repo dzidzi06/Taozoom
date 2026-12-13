@@ -142,6 +142,18 @@ async function scheduledRun(req, res) {
       if (leaderboard.ok && Array.isArray(candidates)) {
         scannedCandidates = candidates.length;
         const screened = await mapLimit(candidates, 4, wallet => inspectWallet(wallet, headers, now));
+        const scanRejected = screened.filter(wallet => wallet?.verified && !wallet?.eligible).length;
+        const scanUnverified = screened.filter(wallet => !wallet?.verified).length;
+        const scanBreakdown = {
+          pnlBelow200: screened.filter(wallet => wallet?.verified && wallet?.criteria?.realizedPnl === false).length,
+          capitalBelow50: screened.filter(wallet => wallet?.verified && wallet?.criteria?.alphaCapital === false).length,
+          fewerThan2Subnets: screened.filter(wallet => wallet?.verified && wallet?.criteria?.subnetCount === false).length,
+          preliminaryThresholdsFailed: screened.filter(wallet => wallet?.verified && wallet?.tradeHistoryPages == null && wallet?.eligible === false).length,
+          recentActivityMissing: screened.filter(wallet => wallet?.tradeHistoryPages != null && wallet?.criteria?.recentActivity === false).length,
+          mevOrHistoryIncomplete: screened.filter(wallet => wallet?.tradeHistoryPages != null && wallet?.criteria?.notMevBot === false).length,
+          historyUnavailable: screened.filter(wallet => wallet?.reason === "Historique d'achats et ventes indisponible").length,
+          unverified: scanUnverified,
+        };
         const known = new Set(currentAddresses);
         for (const result of screened) {
           if (result?.eligible && !known.has(result.address) && currentCount - removals.length + added < TARGET_WALLETS) {
@@ -167,6 +179,13 @@ async function scheduledRun(req, res) {
       lastAuditTransientErrors: transientErrors,
       lastScanCandidates: scannedCandidates,
       lastScanAdded: added,
+      lastScanRejected: scannedCandidates ? scanRejected : Number(state.lastScanRejected) || 0,
+      lastScanUnverified: scannedCandidates ? scanUnverified : Number(state.lastScanUnverified) || 0,
+      totalRejected: (Number(state.totalRejected) || 0) + (scannedCandidates ? scanRejected : 0),
+      totalUnverified: (Number(state.totalUnverified) || 0) + (scannedCandidates ? scanUnverified : 0),
+      rejectionBreakdown: scannedCandidates
+        ? Object.fromEntries(Object.entries(scanBreakdown).map(([key, value]) => [key, (Number(state.rejectionBreakdown?.[key]) || 0) + value]))
+        : (state.rejectionBreakdown || {}),
     };
     const rpc = await supabase("/rest/v1/rpc/smart_money_write_cache", {
       method: "POST",
@@ -192,6 +211,9 @@ async function scheduledRun(req, res) {
           transientErrors,
           scannedCandidates,
           added,
+          rejected: scannedCandidates ? scanRejected : 0,
+          unverified: scannedCandidates ? scanUnverified : 0,
+          rejectionBreakdown: scannedCandidates ? scanBreakdown : {},
           scanPage,
         },
       }),
@@ -205,6 +227,8 @@ async function scheduledRun(req, res) {
       transientErrors,
       scannedCandidates,
       added,
+      rejected: scannedCandidates ? scanRejected : 0,
+      unverified: scannedCandidates ? scanUnverified : 0,
       scanPage,
       database: rpc,
       checkedAt: new Date(now).toISOString(),
@@ -230,9 +254,9 @@ module.exports = async function handler(req, res) {
       candidatesScanned: scanned,
       candidatesScannedTotal: scanned,
       eligibleCount: wallets.length,
-      rejectedCount: 0,
-      unverifiedCount: 0,
-      rejectionBreakdown: null,
+      rejectedCount: Number(state.totalRejected) || 0,
+      unverifiedCount: Number(state.totalUnverified) || 0,
+      rejectionBreakdown: state.rejectionBreakdown || null,
       eligibleWallets: wallets,
       flows24h,
       flows7d,
