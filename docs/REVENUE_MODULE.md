@@ -12,7 +12,7 @@ Présenter, subnet par subnet, les éléments économiques observables sans conf
 - **1 J**, **7 J**, **30 J**, **90 J**, **1 AN** : séries quotidiennes sur les journées UTC clôturées. 1 J désigne le dernier jour clôturé, pas une fenêtre glissante.
 - Le dashboard charge l'historique sur 365 jours pour le subnet sélectionné, puis filtre localement la période. Changer de période ne déclenche pas un nouvel appel API.
 - Un seul appel historique est effectué lors du choix d'un subnet, puis le résultat est conservé 4 heures dans le cache navigateur. Le cache est invalidé après le changement de journée UTC.
-- Les graphiques distinguent : part owner valorisée en TAO spot, dividendes validators en TAO spot, TAO recyclé par inscriptions, émissions participants en Alpha et prix Alpha de clôture en TAO.
+- Les graphiques distinguent : quantité Alpha attribuée à l’owner, valorisation spot de cette part en TAO, dividendes validators en TAO spot, TAO recyclé par inscriptions, émissions participants en Alpha et prix Alpha de clôture en TAO.
 - Le total d'une série n'est consolidé que si chaque journée attendue et chaque valeur requise sont disponibles. Les jours ou champs nuls restent des lacunes, jamais des zéros.
 - La couverture est comparée à la durée de vie du subnet (life_first_day) afin de ne pas pénaliser les subnets plus récents.
 
