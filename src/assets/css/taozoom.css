@@ -1282,3 +1282,38 @@ body[data-theme="light"] .tz-revenue-gridline{stroke:#dce3ed}
 body[data-theme="light"] .tz-revenue-axis{fill:#58677c}
 @media(max-width:850px){.tz-revenue-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.tz-revenue-chart-grid{grid-template-columns:1fr}#tz-revenue-subnet{min-width:100%;max-width:none;width:100%}.tz-revenue-select-label{width:100%}.tz-revenue-chart-total{white-space:normal;font-size:10px}.tz-revenue-chart{min-height:170px}}
+
+
+/* Revenue charts: aligned columns and true single-column layout on phones. */
+#tz-revenue .tz-revenue-grid{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  align-items:stretch!important;
+  gap:12px!important;
+}
+#tz-revenue .tz-revenue-panel{min-width:0!important;width:100%;box-sizing:border-box}
+#tz-revenue .tz-revenue-bars{display:flex;flex-direction:column;gap:2px;width:100%;min-width:0}
+#tz-revenue .tz-revenue-bar-row{
+  display:grid!important;
+  grid-template-columns:64px minmax(0,1fr) minmax(82px,auto)!important;
+  align-items:center!important;
+  column-gap:9px!important;
+  width:100%!important;
+  min-width:0!important;
+  margin:7px 0!important;
+}
+#tz-revenue .tz-revenue-bar-name{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#tz-revenue .tz-revenue-bar-row>span:nth-child(2){display:block;min-width:0;width:100%;height:10px}
+#tz-revenue .tz-revenue-bar-row>span:nth-child(2)>span{max-width:100%}
+#tz-revenue .tz-revenue-bar-value{
+  display:block;min-width:0;text-align:right!important;white-space:nowrap;
+  font-size:12px;font-variant-numeric:tabular-nums;
+}
+@media(max-width:700px){
+  #tz-revenue .tz-revenue-grid{grid-template-columns:minmax(0,1fr)!important}
+  #tz-revenue .tz-revenue-panel{grid-column:1!important}
+}
+@media(max-width:360px){
+  #tz-revenue .tz-revenue-bar-row{grid-template-columns:52px minmax(0,1fr) 76px!important;column-gap:6px!important}
+  #tz-revenue .tz-revenue-bar-name,#tz-revenue .tz-revenue-bar-value{font-size:10px}
+}
