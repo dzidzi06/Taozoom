@@ -103,7 +103,7 @@ async function scheduledRun(req, res) {
 
     const auditResults = await mapLimit(cachedRows || [], 4, row => inspectWallet({
       address: row.address,
-      realizedPnl: null, // Recalculate from current position data; never trust a stale cached PnL during an audit.
+      realizedPnl: row.payload?.realizedPnlTao ?? row.realized_pnl_tao, // Use the last verified cumulative leaderboard PnL only when positions omit that field.
       realizedPnlRank: row.rank,
     }, headers, now));
 
