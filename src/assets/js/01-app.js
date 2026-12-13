@@ -1208,7 +1208,7 @@ function holderDataset(id,raw,initialRows){
  holderDatasetCache.set(key,ds);return ds;
 }
 function holderAddress(row){return String(chainVal(row,['coldkey','owner_coldkey','cold_key','address','account'])||'')}
-function holderMetric(row,keys){for(const key of keys){const value=chainVal(row,[key]);if(value===null||value==='')continue;const number=Number(value);if(!Number.isFinite(number))return null;return /pnl/i.test(key)?number/1e9:number}return null}
+function holderMetric(row,keys){for(const key of keys){const value=chainVal(row,[key]);if(value===null||value==='')continue;const number=Number(value);if(!Number.isFinite(number))return null;return /pnl/i.test(key)||/_rao$/i.test(key)?number/1e9:number}return null}
 function holderMetricText(value,digits=3){return value===null?'—':fmt(value,digits)}
 function holderActivitySide(event){
  const raw=String(deepValue(event,['direction','side','action','type','operation','event_type','trade_type','event','kind'])||'').toLowerCase().replace(/([a-z])([A-Z])/g,'$1_$2').replace(/[\s-]/g,'_');
