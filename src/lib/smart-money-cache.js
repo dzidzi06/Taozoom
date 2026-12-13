@@ -2,9 +2,9 @@ const BACKPROP_WEB = "https://backprop.finance/api";
 const SUPABASE_URL = (process.env.SUPABASE_URL || "https://pathzbfbsgztwgdhkvxp.supabase.co").replace(/\/$/, "");
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen";
 const TARGET_WALLETS = 200;
-const AUDIT_BATCH = 25;
-const SCAN_PAGE_SIZE = 25;
-const MAX_SCAN_PAGE = 400;
+const AUDIT_BATCH = 9;
+const SCAN_PAGE_SIZE = 30;
+const MAX_SCAN_PAGE = 334;
 
 const inspectWallet = require("../api/smart-money").inspectWallet;
 
@@ -131,6 +131,9 @@ async function scheduledRun(req, res) {
     let scanBreakdown = {};
     let scanPage = Math.max(1, Number(state.scanPage) || 1);
     let scanExhausted = Boolean(state.scanExhausted);
+    let scannedCandidatesTotal = state.scannedCandidatesTotal == null
+      ? Math.max(0, (scanPage - 1) * 25)
+      : Math.max(0, Number(state.scannedCandidatesTotal) || 0);
 
     if (currentCount - removals.length + added < TARGET_WALLETS && !scanExhausted) {
       const leaderboard = await fetch(
@@ -144,6 +147,7 @@ async function scheduledRun(req, res) {
         ?? leaderboardBody?.body?.data?.leaderboards;
       if (leaderboard.ok && Array.isArray(candidates)) {
         scannedCandidates = candidates.length;
+        scannedCandidatesTotal = Math.min(10000, scannedCandidatesTotal + scannedCandidates);
         const screened = await mapLimit(candidates, 4, wallet => inspectWallet(wallet, headers, now));
         scanRejected = screened.filter(wallet => wallet?.verified && !wallet?.eligible).length;
         scanUnverified = screened.filter(wallet => !wallet?.verified).length;
@@ -174,6 +178,7 @@ async function scheduledRun(req, res) {
       ...state,
       scanPage,
       scanExhausted,
+      scannedCandidatesTotal,
       targetWallets: TARGET_WALLETS,
       lastRunAt: new Date(now).toISOString(),
       lastAuditCount: (cachedRows || []).length,
@@ -249,7 +254,9 @@ module.exports = async function handler(req, res) {
     const { wallets, state, stateUpdatedAt } = await readCache();
     const flows24h = aggregate(wallets, "flows24h", "coverage24hComplete");
     const flows7d = aggregate(wallets, "flows7d", "coverage7dComplete");
-    const scanned = Math.min(10000, Math.max(0, (Number(state.scanPage) || 1) - 1) * SCAN_PAGE_SIZE);
+    const scanned = state.scannedCandidatesTotal == null
+      ? Math.min(10000, Math.max(0, (Number(state.scanPage) || 1) - 1) * 25)
+      : Math.min(10000, Math.max(0, Number(state.scannedCandidatesTotal) || 0));
     return json(res, 200, {
       source: "supabase-cache",
       page: 1,
