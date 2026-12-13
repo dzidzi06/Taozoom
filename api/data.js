@@ -3,6 +3,7 @@ module.exports = async function handler(req,res){
  let raw=String((req.query&&req.query.path)||'');
  // Normalize a still-percent-encoded Vercel query value before route matching.
  try{raw=decodeURIComponent(raw)}catch(_){}
+ console.log('[taozoom-data-proxy-path]',JSON.stringify(req.query&&req.query.path),raw);
  while(raw.startsWith('/'))raw=raw.slice(1);
  let upstream,authHeaders={accept:'application/json'},cacheHeader='s-maxage=20, stale-while-revalidate=60, stale-if-error=604800',keySlot=0;
  try{
