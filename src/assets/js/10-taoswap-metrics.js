@@ -71,7 +71,8 @@ function coverageMessage(period,bounds){
 function readCache(period){try{return JSON.parse(localStorage.getItem(CACHE_PREFIX+period)||'null')}catch(e){return null}}
 function saveCache(period,value){try{localStorage.setItem(CACHE_PREFIX+period,JSON.stringify(value))}catch(e){}}
 async function getJSON(path,params,signal){
- const isThirtyDayHistory=path==='network-metrics/history/'&&params?.resolution==='hour'&&Date.parse(params?.date_from||'')>=Date.now()-30*86400000;
+ const requestedSpan=Date.parse(params?.date_to||'')-Date.parse(params?.date_from||'');
+ const isThirtyDayHistory=path==='network-metrics/history/'&&params?.resolution==='hour'&&requestedSpan>7*86400000&&Date.parse(params?.date_from||'')>=Date.now()-30*86400000;
  const dataset=isThirtyDayHistory?'taoswap_network_history_30d':null;
  const requestParams={...(params||{})};
  if(isThirtyDayHistory){
