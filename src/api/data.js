@@ -88,7 +88,13 @@ module.exports = async function handler(req,res){
   if(raw==='taoswap/network-metrics'||raw==='taoswap/network-metrics/') return {dataset:'taoswap_network_metrics',freshSeconds:30*60,cacheSeconds:300};
   // This 30-day history is refreshed daily and is about 815 KB. A six-hour
   // shared cache avoids repeatedly transferring the same large payload.
-  if(raw.startsWith('taoswap/network-metrics/history/')) return {dataset:'taoswap_network_history_30d',freshSeconds:26*60*60,cacheSeconds:6*60*60};
+  if(raw.startsWith('taoswap/network-metrics/history/')){
+   const requested=new URL('https://api.taoswap.org/'+raw.slice('taoswap/'.length));
+   const requestedFrom=Date.parse(requested.searchParams.get('date_from')||'');
+   // The durable snapshot contains only 30 days. Longer requests must reach TaoSwap.
+   if(Number.isFinite(requestedFrom)&&requestedFrom<Date.now()-30*86400000)return null;
+   return {dataset:'taoswap_network_history_30d',freshSeconds:26*60*60,cacheSeconds:6*60*60};
+  }
   return null;
  })();
  let durableSnapshot=null;
