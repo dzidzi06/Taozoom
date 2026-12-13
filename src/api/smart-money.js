@@ -241,6 +241,22 @@ async function inspectWallet(wallet, headers, now) {
   const positionsPayload = positionsResponse.body;
   const positions = Array.isArray(positionsPayload) ? positionsPayload
     : positionsPayload?.positions ?? positionsPayload?.data?.positions ?? positionsPayload?.data ?? positionsPayload?.body?.positions;
+  const sourceDiagnostics = {
+    leaderboardKeys: Object.keys(wallet || {}),
+    leaderboardRealizedPnl: wallet?.realizedPnl ?? null,
+    leaderboardAlphaBalance: wallet?.alphaBalance ?? wallet?.alpha_balance ?? null,
+    positionsPayloadKeys: positionsPayload && typeof positionsPayload === "object" && !Array.isArray(positionsPayload) ? Object.keys(positionsPayload) : [],
+    positionsTotals: positionsPayload?.totals ?? positionsPayload?.data?.totals ?? null,
+    positionSamples: Array.isArray(positions) ? positions.slice(0, 3).map(position => ({
+      keys: Object.keys(position || {}),
+      netuid: position?.netuid ?? null,
+      alpha_held: position?.alpha_held ?? null,
+      price: position?.price ?? null,
+      realized_pnl_tao: position?.realized_pnl_tao ?? null,
+      realized_pnl: position?.realized_pnl ?? null,
+      value_tao: position?.value_tao ?? null,
+    })) : [],
+  };
   if (positionsResponse.status !== 200 || !Array.isArray(positions)) {
     return {
       verified: false,
@@ -319,6 +335,7 @@ async function inspectWallet(wallet, headers, now) {
       eligible: false,
       criteria: { ...preliminaryCriteria, recentActivity: false, notMevBot: false },
       missingPriceNetuids,
+      sourceDiagnostics,
       reason: !verified ? "PnL ou prix de position non vérifiable" : "Seuil PnL, capital Alpha ou nombre de subnets non atteint",
     };
   }
@@ -480,6 +497,7 @@ module.exports = async function handler(req, res) {
       criteria: wallet?.criteria || null,
       reason: wallet?.reason || null,
       missingPriceNetuids: wallet?.missingPriceNetuids || [],
+      sourceDiagnostics: wallet?.sourceDiagnostics || null,
       apiStatus: wallet?.apiStatus || null,
     }));
     const flows24h = aggregateFlows(eligibleWallets, "flows24h", "coverage24hComplete");
