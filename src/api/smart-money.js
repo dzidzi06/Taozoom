@@ -533,7 +533,7 @@ module.exports = async function handler(req, res) {
         activeWithinDays: ACTIVE_DAYS,
         mevBotRule: "Achat puis revente du même subnet dans les 5 minutes avec bénéfice TAO calculé sur quantité Alpha appariée. Les adresses dont les transactions ou la couverture 7 jours sont incomplètes restent non qualifiées.",
       },
-      note: "Capital Alpha calculé au prix spot, Root exclu. Les flux sont affichés uniquement lorsque la couverture de transactions est complète sur la période.",
+      note: "PnL réalisé TAO validé uniquement depuis positions.realized_pnl_tao ; le PnL brut du classement Backprop n’est pas converti. Capital Alpha au prix spot, Root exclu. Flux affichés uniquement avec une couverture de transactions complète.",
     };
 
     res.setHeader("Cache-Control", req.query?.refresh === "1" ? "no-store" : "public, s-maxage=21600, stale-while-revalidate=86400, stale-if-error=604800");
