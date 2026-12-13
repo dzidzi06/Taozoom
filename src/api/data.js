@@ -2,7 +2,7 @@ const keyCooldownUntil = new Map();
 module.exports = async function handler(req,res){
  let raw=String((req.query&&req.query.path)||'');
  // Vercel peut transmettre le paramètre path encore percent-encodé : normaliser avant le routage.
- try{raw=decodeURIComponent(raw)}catch(_){}
+ for(let i=0;i<3;i++){try{const decoded=decodeURIComponent(raw);if(decoded===raw)break;raw=decoded}catch(_){break}}
  while(raw.startsWith('/'))raw=raw.slice(1);
  let upstream,authHeaders={accept:'application/json'},cacheHeader='s-maxage=20, stale-while-revalidate=60, stale-if-error=604800',keySlot=0;
  try{
