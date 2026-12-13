@@ -1142,7 +1142,7 @@ function chainTable(rows,type){
   return '<div class="small">Top '+Math.min(rows.length,30)+' / '+rows.length+' lignes, triées par stake disponible. Stake Alpha et valeur spot en TAO sont séparés.</div><div class="chain-table-wrap"><table class="chain-table"><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>';
 }
 function renderOwnerQuick(id,s){const box=$('ownerquick');if(!box)return;const o=s?.owner||{},cold=chainVal(o,['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']),hot=chainVal(o,['owner_hotkey','subnet_owner_hotkey','hotkey']),name=chainVal(o,['name','identity_name'])||'Owner du subnet';const epoch=emissionAlphaMetric(o,'emission_alpha'),daily=emissionAlphaMetric(o,'daily_alpha'),spot=epoch===null?null:alphaToTao(epoch,id),dailySpot=daily===null?null:alphaToTao(daily,id),alpha=chainStakeAlpha(o),root=chainStakeTao(o);const item=(k,v)=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+esc(v===null||v===undefined?'Non publié':String(v))+'</strong></div>';box.innerHTML='<div class="sectionhead"><h3>Owner identifié · '+esc(name)+'</h3><span class="tag">Metagraph on-chain</span></div><div class="owner-quick-grid">'+item('Coldkey',cold?shortAddr(cold):null)+item('Hotkey',hot?shortAddr(hot):null)+item('Émission / epoch',epoch===null?null:fmt(epoch,4)+' α · '+(spot===null?'TAO indisponible':fmt(spot,6)+' τ'))+item('Émission / jour',daily===null?null:fmt(daily,4)+' α · '+(dailySpot===null?'TAO indisponible':fmt(dailySpot,6)+' τ'))+item('Stake Alpha',alpha===null?null:fmt(alpha,2)+' α')+item('Stake Root',root===null?null:fmt(root,2)+' τ')+'</div><div class="small">Source : rôle owner du metagraph. Les équivalents TAO sont des conversions au prix spot, pas des revenus encaissés.</div>'}
-const holderDatasetCache=new Map(),HOLDER_PAGE_SIZE=20,HOLDER_DISPLAY_PAGE_SIZE=20;
+const holderDatasetCache=new Map(),HOLDER_PAGE_SIZE=50,HOLDER_DISPLAY_PAGE_SIZE=50;
 function holderPageRows(raw){return chainRows(raw,['holders','accounts','items','results'])}
 function holderPageInfo(raw){
  const queue=[raw],seen=new Set();let count=null,next=null,nextOffset=null;
@@ -1275,7 +1275,7 @@ function renderHolderPanel(id){
   if(target<=maxPage)ds.page=target;
   renderHolderPanel(id);
  }));
- box.querySelector('[data-holder-retry]')?.addEventListener('click',()=>{ds.error=null;loadRemainingSubnetHolders(id)});
+
 }
 async function loadRemainingSubnetHolders(id){
  const ds=holderDatasetCache.get(Number(id));if(!ds||ds.loading||ds.complete)return;
@@ -1324,7 +1324,7 @@ function openHolderTab(id){
  const ds=holderDataset(id,s.holderRaw,s.holders||[]);
  renderHolderPanel(id);
  if(!ds.activityLoaded&&!ds.activityLoading)loadSubnetHolderActivity(id);
- if(!ds.complete&&!ds.loading)loadRemainingSubnetHolders(id);
+ // Charger les pages suivantes uniquement à la demande : pas de balayage automatique des milliers de holders.
 }
 function showChainTab(id,tab='holders'){
  const s=chainState[id];if(!s)return;
