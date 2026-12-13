@@ -1145,30 +1145,47 @@ function renderOwnerQuick(id,s){const box=$('ownerquick');if(!box)return;const o
 const holderDatasetCache=new Map(),HOLDER_PAGE_SIZE=20,HOLDER_DISPLAY_PAGE_SIZE=20;
 function holderPageRows(raw){return chainRows(raw,['holders','accounts','items','results'])}
 function holderPageInfo(raw){
- const sources=[raw,raw?.data,raw?.pagination,raw?.data?.pagination,raw?.meta?.page,raw?.data?.meta?.page].filter(Boolean);
- let count=null,next=null;
- for(const source of sources){
-  if(count===null){const value=source.count??source.total??source.total_count??source.pagination?.total??source.pagination?.count;if(value!==undefined&&value!==null&&Number.isFinite(Number(value)))count=Number(value)}
-  if(next===null){const value=source.next??source.next_cursor??source._links?.next?.href??source._links?.next??source.pagination?.next_cursor;if(value!==undefined&&value!==null&&value!==false&&value!=='')next=value}
+ const queue=[raw],seen=new Set();let count=null,next=null,nextOffset=null;
+ while(queue.length){
+  const source=queue.shift();
+  if(!source||typeof source!=='object'||seen.has(source))continue;
+  seen.add(source);
+  if(Array.isArray(source)){for(const value of source)if(value&&typeof value==='object')queue.push(value);continue}
+  if(count===null){
+   const value=source.count??source.total??source.total_count??source.totalCount??source.pagination?.total??source.pagination?.count;
+   if(value!==undefined&&value!==null&&Number.isFinite(Number(value)))count=Number(value);
+  }
+  if(next===null){
+   const value=source.next??source.next_cursor??source._links?.next?.href??source._links?.next??source.pagination?.next_cursor;
+   if(value!==undefined&&value!==null&&value!==false&&value!=='')next=value;
+  }
+  for(const key of ['data','pagination','meta','_links'])if(source[key]&&typeof source[key]==='object')queue.push(source[key]);
  }
- return {count,next};
+ if(typeof next==='string'){const match=next.match(/[?&]offset=(\\d+)/);if(match)nextOffset=Number(match[1])}
+ return {count,next,nextOffset};
 }
 function holderNext(raw){return holderPageInfo(raw).next}
 async function fetchNextHolderPage(id,ds){
  if(ds.pageFetchPromise)return ds.pageFetchPromise;
+ if(!ds.hasNext||ds.complete)return 0;
  ds.pageFetchLoading=true;renderHolderPanel(id);
  ds.pageFetchPromise=(async()=>{
-  const offset=Number(ds.offset)||0,path='/accounts/subnet-holders/'+encodeURIComponent(id)+'/?limit='+HOLDER_PAGE_SIZE+'&offset='+offset+'&order_by=rank&sort=asc';
+  const offset=Number(ds.nextOffset??ds.offset)||0,path='/accounts/subnet-holders/'+encodeURIComponent(id)+'/?limit='+HOLDER_PAGE_SIZE+'&offset='+offset+'&order_by=rank&sort=asc';
   const raw=await tmcGet(path,0),page=holderPageRows(raw),seen=new Set(ds.rows.map(row=>holderAddress(row).toLowerCase()));
   let added=0;
   for(const row of page){const address=holderAddress(row).toLowerCase();if(address&&!seen.has(address)){seen.add(address);ds.rows.push(row);added++}}
-  const info=holderPageInfo(raw);
-  ds.offset=offset+page.length;
+  const info=holderPageInfo(raw),sequentialOffset=offset+page.length;
+  ds.offset=sequentialOffset;
+  ds.nextOffset=info.nextOffset!==null&&info.nextOffset>offset?info.nextOffset:sequentialOffset;
   if(info.count!==null)ds.total=info.count;
-  ds.hasNext=!!info.next||(info.count!==null?ds.rows.length<info.count:page.length>=HOLDER_PAGE_SIZE);
+  ds.next=info.next;
+  ds.hasNext=info.next!==null||(info.count!==null?ds.nextOffset<info.count:page.length>=HOLDER_PAGE_SIZE);
   if(!page.length){ds.hasNext=false;ds.complete=true}
-  else if(!added){ds.hasNext=false;ds.error='La source a renvoyé des détenteurs déjà chargés pour cet offset ; pagination suspendue pour éviter les doublons.'}
-  else if(!ds.hasNext)ds.complete=true;
+  else if(!added){
+   ds.duplicatePages=(Number(ds.duplicatePages)||0)+1;
+   if(ds.duplicatePages>=2){ds.hasNext=false;ds.error='La source renvoie plusieurs fois les mêmes détenteurs malgré le changement d’offset. Pagination arrêtée pour éviter une boucle.'}
+  }else ds.duplicatePages=0;
+  if(!ds.hasNext)ds.complete=true;
   return added;
  })();
  try{return await ds.pageFetchPromise}
@@ -1177,10 +1194,12 @@ async function fetchNextHolderPage(id,ds){
 }
 function holderDataset(id,raw,initialRows){
  const key=Number(id);let ds=holderDatasetCache.get(key);if(ds)return ds;
- const rows=Array.isArray(initialRows)?initialRows:holderPageRows(raw),info=holderPageInfo(raw),count=info.count,hasNext=!!info.next;
+ const rows=Array.isArray(initialRows)?initialRows:holderPageRows(raw),info=holderPageInfo(raw),count=info.count,hasNext=info.next!==null;
  const byKey=new Map();for(const row of rows){const address=holderAddress(row);if(address)byKey.set(address.toLowerCase(),row)}
  const clean=[...byKey.values()];
- ds={rows:clean,total:count,offset:raw?rows.length:0,hasNext:!!hasNext||clean.length>=HOLDER_PAGE_SIZE,complete:raw?(!hasNext&&clean.length<HOLDER_PAGE_SIZE&&(count===null||clean.length>=count)):false,loading:false,page:0,search:'',activity:new Map(),activityLoaded:false,activityLoading:false,activityComplete:false,activityError:null,activityPages:0,activityCount:0,activityAt:null};
+ const initialOffset=info.nextOffset!==null&&info.nextOffset>0?info.nextOffset:rows.length;
+ const moreAvailable=hasNext||(count!==null?initialOffset<count:clean.length>=HOLDER_PAGE_SIZE);
+ ds={rows:clean,total:count,offset:initialOffset,nextOffset:initialOffset,next:info.next,hasNext:moreAvailable,complete:raw?(!moreAvailable):false,loading:false,page:0,search:'',activity:new Map(),activityLoaded:false,activityLoading:false,activityComplete:false,activityError:null,activityPages:0,activityCount:0,activityAt:null,duplicatePages:0};
  if(!raw) ds.error='Source complète en attente ; les détenteurs seront rechargés depuis le début.'
  holderDatasetCache.set(key,ds);return ds;
 }
@@ -1226,7 +1245,7 @@ function renderHolderPanel(id){
  const pages=Math.max(1,Math.ceil(filtered.length/HOLDER_DISPLAY_PAGE_SIZE));ds.page=Math.max(0,Math.min(ds.page,pages-1));
  const visible=filtered.slice(ds.page*HOLDER_DISPLAY_PAGE_SIZE,(ds.page+1)*HOLDER_DISPLAY_PAGE_SIZE),activity=ds.activity;
  const buys=[...activity.values()].reduce((n,x)=>n+x.buyCount,0),sells=[...activity.values()].reduce((n,x)=>n+x.sellCount,0);
- const status=ds.error?'<span class="neg">'+esc(ds.error)+'</span>':(ds.loading||ds.pageFetchLoading)?'Collecte complète des détenteurs : '+fmt(ds.rows.length,0)+(ds.total!==null?' / '+fmt(ds.total,0):'')+' · pagination progressive (limite de débit de la source).':ds.complete?'Liste complète chargée · '+fmt(ds.rows.length,0)+' détenteurs.':'Liste partielle · '+fmt(ds.rows.length,0)+' détenteurs chargés.';
+ const status=ds.error?'<span class="neg">'+esc(ds.error)+'</span>':(ds.loading||ds.pageFetchLoading)?'Chargement des détenteurs : '+fmt(ds.rows.length,0)+(ds.total!==null?' / '+fmt(ds.total,0):'')+' · pagination en cours.':ds.complete?'Liste complète chargée · '+fmt(ds.rows.length,0)+' détenteurs.':'Liste partielle · '+fmt(ds.rows.length,0)+' détenteurs chargés.';
  const pct=x=>loadedBalance>0?(ds.complete?fmt(x.balance/loadedBalance*100,4)+'%':'≈'+fmt(x.balance/loadedBalance*100,4)+'%*'):'—';
  const rows=visible.map(x=>{
   const a=activity.get(x.address.toLowerCase()),net=a&&a.buyAlphaUnknown===0&&a.sellAlphaUnknown===0?a.buyAlpha-a.sellAlpha:null;
@@ -1237,14 +1256,20 @@ function renderHolderPanel(id){
  }).join('');
  const totalText=ds.complete?fmt(totalBalance,2)+' α · total complet':fmt(loadedBalance,2)+' α · échantillon en cours';
  const activityText=ds.activityLoading?'Lecture des achats et ventes on-chain sur les dernières 24 h…':ds.activityComplete?ds.activityCount+' opérations · '+buys+' achats · '+sells+' ventes · données complètes sur 24 h':ds.activityError?'Activité 24 h partielle : '+esc(ds.activityError):ds.activityLoaded?'Activité 24 h partielle · '+ds.activityCount+' opérations':'Préparation de la lecture des mouvements 24 h…';
- box.innerHTML='<div class="tz-holder-head"><div class="tz-holder-kpis"><div class="detail"><span class="klabel">Détenteurs chargés</span><strong>'+fmt(ds.rows.length,0)+(ds.total!==null?' / '+fmt(ds.total,0):'')+'</strong></div><div class="detail"><span class="klabel">Supply détenue par les holders</span><strong>'+totalText+'</strong></div><div class="detail"><span class="klabel">Achats 24 h</span><strong class="pos">'+(ds.activityComplete?fmt(buys,0):ds.activityLoaded?'≥ '+fmt(buys,0):'…')+'</strong></div><div class="detail"><span class="klabel">Ventes 24 h</span><strong class="neg">'+(ds.activityComplete?fmt(sells,0):ds.activityLoaded?'≥ '+fmt(sells,0):'…')+'</strong></div></div><div class="tz-holder-status">'+status+'<br>'+activityText+'</div></div><div class="tz-holder-tools"><input id="tz-holder-search" type="search" value="'+esc(ds.search)+'" placeholder="Rechercher une coldkey…"><span class="small">Classement par solde Alpha · 20 holders par page · fenêtre glissante 24 h</span>'+(ds.error&&!ds.loading?'<button class="btn" type="button" data-holder-retry>Reprendre la collecte</button>':'')+'</div><div class="chain-table-wrap"><table class="chain-table tz-holder-table"><thead><tr><th>Rang</th><th>Détenteur / coldkey</th><th>Solde Alpha</th><th>% supply détenue</th><th>Stake (API)</th><th>Valeur spot TAO</th><th>PnL réalisé*</th><th>PnL latent*</th><th>Achats 24 h</th><th>Ventes 24 h</th><th>Flux net Alpha</th><th>Activité</th></tr></thead><tbody>'+(rows||'<tr><td colspan="12" class="muted">Aucun détenteur exploitable dans les données reçues.</td></tr>')+'</tbody></table></div><div class="tz-holder-pagination"><button class="btn" type="button" data-holder-page="-1" '+(ds.page===0?'disabled':'')+'>← Précédent</button><span>Page '+(ds.page+1)+' / '+pages+' · '+fmt(filtered.length,0)+' détenteurs affichés</span><button class="btn" type="button" data-holder-page="1" '+(ds.page>=pages-1&&!ds.hasNext?'disabled':'')+'>Suivant →</button></div><div class="tz-holder-method">Le % affiché avec ≈* est provisoire : part du solde Alpha dans les détenteurs déjà chargés. Il devient exact sur la distribution des détenteurs lorsque la pagination est terminée ; il ne représente pas la supply maximale émise ni les Alpha présents dans le pool. Les colonnes Stake, PnL réalisé et PnL latent sont reprises des champs publiés par TaoMarketCap ; les PnL sont affichés dans l’unité fournie par la source (sans conversion supposée). Les transferts ne sont pas assimilés à des achats ou ventes. Les achats/ventes sont attribués à la coldkey source des événements on-chain.</div>';
+ box.innerHTML='<div class="tz-holder-head"><div class="tz-holder-kpis"><div class="detail"><span class="klabel">Détenteurs chargés</span><strong>'+fmt(ds.rows.length,0)+(ds.total!==null?' / '+fmt(ds.total,0):'')+'</strong></div><div class="detail"><span class="klabel">Supply détenue par les holders</span><strong>'+totalText+'</strong></div><div class="detail"><span class="klabel">Achats 24 h</span><strong class="pos">'+(ds.activityComplete?fmt(buys,0):ds.activityLoaded?'≥ '+fmt(buys,0):'…')+'</strong></div><div class="detail"><span class="klabel">Ventes 24 h</span><strong class="neg">'+(ds.activityComplete?fmt(sells,0):ds.activityLoaded?'≥ '+fmt(sells,0):'…')+'</strong></div></div><div class="tz-holder-status">'+status+'<br>'+activityText+'</div></div><div class="tz-holder-tools"><input id="tz-holder-search" type="search" value="'+esc(ds.search)+'" placeholder="Rechercher une coldkey…"><span class="small">Classement par solde Alpha · 20 holders par page · fenêtre glissante 24 h</span>'+(ds.error&&!ds.loading?'<button class="btn" type="button" data-holder-retry>Reprendre la collecte</button>':'')+'</div><div class="chain-table-wrap"><table class="chain-table tz-holder-table"><thead><tr><th>Rang</th><th>Détenteur / coldkey</th><th>Solde Alpha</th><th>% supply détenue</th><th>Stake (API)</th><th>Valeur spot TAO</th><th>PnL réalisé*</th><th>PnL latent*</th><th>Achats 24 h</th><th>Ventes 24 h</th><th>Flux net Alpha</th><th>Activité</th></tr></thead><tbody>'+(rows||'<tr><td colspan="12" class="muted">Aucun détenteur exploitable dans les données reçues.</td></tr>')+'</tbody></table></div><div class="tz-holder-pagination"><button class="btn" type="button" data-holder-page="-1" '+(ds.page===0||ds.pageFetchLoading?'disabled':'')+'>← Précédent</button><span>Page '+(ds.page+1)+' / '+pages+(ds.hasNext?' +':'')+' · '+fmt(filtered.length,0)+' détenteurs chargés</span><button class="btn" type="button" data-holder-page="1" '+(ds.page>=pages-1&&!ds.hasNext||ds.pageFetchLoading?'disabled':'')+'>'+(ds.pageFetchLoading?'Chargement…':'Suivant →')+'</button></div><div class="tz-holder-method">Le % affiché avec ≈* est provisoire : part du solde Alpha dans les détenteurs déjà chargés. Il devient exact sur la distribution des détenteurs lorsque la pagination est terminée ; il ne représente pas la supply maximale émise ni les Alpha présents dans le pool. Les colonnes Stake, PnL réalisé et PnL latent sont reprises des champs publiés par TaoMarketCap ; les PnL sont affichés dans l’unité fournie par la source (sans conversion supposée). Les transferts ne sont pas assimilés à des achats ou ventes. Les achats/ventes sont attribués à la coldkey source des événements on-chain.</div>';
  const searchInput=$('tz-holder-search');if(searchInput)searchInput.oninput=()=>{const value=searchInput.value,position=value.length;ds.search=value;ds.page=0;renderHolderPanel(id);const next=$('tz-holder-search');if(next){next.focus();next.setSelectionRange(position,position)}};
  box.querySelectorAll('[data-holder-page]').forEach(button=>button.addEventListener('click',async()=>{
+  if(ds.pageFetchLoading)return;
   const delta=Number(button.dataset.holderPage),target=ds.page+delta;
   if(target<0)return;
   const needed=(target+1)*HOLDER_DISPLAY_PAGE_SIZE;
-  if(delta>0&&needed>ds.rows.length&&ds.hasNext){
-   try{await fetchNextHolderPage(id,ds)}catch(error){}
+  if(delta>0){
+   try{
+    while(needed>ds.rows.length&&ds.hasNext&&!ds.pageFetchLoading){
+     const before=ds.rows.length,added=await fetchNextHolderPage(id,ds);
+     if(!added||ds.rows.length<=before)break;
+    }
+   }catch(error){ds.error='Pagination impossible : '+String(error?.message||error)}
   }
   const maxPage=Math.max(0,Math.ceil(ds.rows.length/HOLDER_DISPLAY_PAGE_SIZE)-1);
   if(target<=maxPage)ds.page=target;
@@ -1317,7 +1342,7 @@ async function loadChainDetail(id){
   // Chargement initial limité pour éviter les appels redondants et lourds sur mobile.
   const tmcRequests=await Promise.allSettled([
     tmcGet('/subnets/neurons/'+q+'/',300000),
-    tmcGet('/accounts/subnet-holders/'+q+'/?limit=100&order_by=rank&sort=asc')
+    tmcGet('/accounts/subnet-holders/'+q+'/?limit='+HOLDER_PAGE_SIZE+'&offset=0&order_by=rank&sort=asc')
   ]);
   const extraRequests=await Promise.allSettled([
     get('/bittensor/subnets/'+q+'/conviction'),
