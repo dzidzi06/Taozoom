@@ -4,11 +4,5 @@
     "api/smart-money.js": {
       "maxDuration": 60
     }
-  },
-  "crons": [
-    {
-      "path": "/api/smart-money?mode=scheduled",
-      "schedule": "0 6 * * *"
-    }
-  ]
+  }
 }
