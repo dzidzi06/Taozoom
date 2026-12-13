@@ -204,14 +204,22 @@
       state.page = 1;
       state.hasMore = false;
       state.checkedAt = data.checkedAt || null;
-      state.rejectionBreakdown = null;
+      state.rejectionBreakdown = data.rejectionBreakdown || null;
       renderKpis();
       renderFlows();
       renderWallets();
       const lastRun = data.state?.lastRunAt ? date(data.state.lastRunAt) : "en attente du premier cycle";
       const auditErrors = Number(data.state?.lastAuditTransientErrors) || 0;
+      const reasons = state.rejectionBreakdown;
+      const reasonText = reasons
+        ? " · rejets vérifiés : PnL " + (Number(reasons.pnlBelow200) || 0) +
+          " · capital " + (Number(reasons.capitalBelow50) || 0) +
+          " · diversification " + (Number(reasons.fewerThan2Subnets) || 0) +
+          " · activité " + (Number(reasons.recentActivityMissing) || 0) +
+          " · MEV/historique " + (Number(reasons.mevOrHistoryIncomplete) || 0)
+        : "";
       updateStatus("Cache Supabase · " + state.wallets.size + " / 200 wallets qualifiés · " +
-        state.scanned + " candidats examinés · dernier cycle " + lastRun +
+        state.scanned + " candidats examinés · dernier cycle " + lastRun + reasonText +
         (auditErrors ? " · " + auditErrors + " contrôles temporairement indisponibles" : "") +
         " · aucune recherche Backprop au chargement de la page.");
     } catch (error) {
