@@ -3,6 +3,10 @@
 do $$
 declare
   existing_job_id bigint;
+  retention_command text := $job$
+    delete from public.taozoom_chain_snapshots
+    where captured_at < now() - interval '7 days';
+  $job$;
 begin
   select jobid into existing_job_id
   from cron.job
@@ -13,15 +17,13 @@ begin
     perform cron.schedule(
       'taozoom-chain-snapshot-retention',
       '37 3 * * *',
-      $$delete from public.taozoom_chain_snapshots
-        where captured_at < now() - interval '7 days';$$
+      retention_command
     );
   else
     perform cron.alter_job(
       job_id := existing_job_id,
       schedule := '37 3 * * *',
-      command := $$delete from public.taozoom_chain_snapshots
-        where captured_at < now() - interval '7 days';$$
+      command := retention_command
     );
   end if;
 end $$;
