@@ -97,7 +97,8 @@ async function scheduledRun(req, res) {
     ]);
     const state = Array.isArray(stateRows) && stateRows[0] ? stateRows[0].payload || {} : {};
     const currentCountRows = await supabase("/rest/v1/smart_money_wallets?select=address&limit=250");
-    const currentCount = Array.isArray(currentCountRows) ? currentCountRows.length : 0;
+    const currentAddresses = new Set((currentCountRows || []).map(row => row.address));
+    const currentCount = currentAddresses.size;
 
     const auditResults = await mapLimit(cachedRows || [], 4, row => inspectWallet({
       address: row.address,
@@ -127,7 +128,7 @@ async function scheduledRun(req, res) {
     let scanPage = Math.max(1, Number(state.scanPage) || 1);
     let scanExhausted = Boolean(state.scanExhausted);
 
-    if (currentCount - removals.length + updates.length < TARGET_WALLETS && !scanExhausted) {
+    if (currentCount - removals.length + added < TARGET_WALLETS && !scanExhausted) {
       const leaderboard = await fetch(
         BACKPROP_WEB + "/leaderboards?roles=trader&sortBy=realized&limit=" + SCAN_PAGE_SIZE + "&page=" + scanPage,
         { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(5000) }
@@ -140,7 +141,7 @@ async function scheduledRun(req, res) {
       if (leaderboard.ok && Array.isArray(candidates)) {
         scannedCandidates = candidates.length;
         const screened = await mapLimit(candidates, 4, wallet => inspectWallet(wallet, headers, now));
-        const known = new Set((cachedRows || []).map(row => row.address));
+        const known = new Set(currentAddresses);
         for (const result of screened) {
           if (result?.eligible && !known.has(result.address)) {
             updates.push({ ...result, auditedAt: new Date(now).toISOString() });
