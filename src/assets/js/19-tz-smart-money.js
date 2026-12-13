@@ -208,10 +208,10 @@
       renderKpis();
       renderFlows();
       renderWallets();
-      const lastRun = data.state?.lastRunAt ? date(data.state.lastRunAt) : "en attente du premier audit";
+      const lastRun = data.state?.lastRunAt ? date(data.state.lastRunAt) : "en attente du premier cycle";
       const auditErrors = Number(data.state?.lastAuditTransientErrors) || 0;
       updateStatus("Cache Supabase · " + state.wallets.size + " / 200 wallets qualifiés · " +
-        state.scanned + " candidats examinés · dernier audit " + lastRun +
+        state.scanned + " candidats examinés · dernier cycle " + lastRun +
         (auditErrors ? " · " + auditErrors + " contrôles temporairement indisponibles" : "") +
         " · aucune recherche Backprop au chargement de la page.");
     } catch (error) {
