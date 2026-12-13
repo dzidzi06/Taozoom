@@ -33,6 +33,7 @@ module.exports = async function handler(req,res){
     const isTable=parts.length===2&&parts[0]==='subnets'&&parts[1]==='table';
    const isNeurons=parts.length===3&&parts[0]==='subnets'&&parts[1]==='neurons'&&/^\d+$/.test(parts[2]);
    const isHolders=parts.length===3&&parts[0]==='accounts'&&parts[1]==='subnet-holders'&&/^\d+$/.test(parts[2]);
+   if(req.query&&req.query.debug==='2')return res.status(200).json({route,pathname:parsed.pathname,parts,isTable,isNeurons,isHolders,query:Object.fromEntries(parsed.searchParams.entries())});
    if(!isTable&&!isNeurons&&!isHolders){res.status(404).json({error:'Not found'});return;}
    if((isTable||isNeurons)&&parsed.searchParams.size){res.status(400).json({error:'Invalid neurons query'});return;}
    if(isHolders){
