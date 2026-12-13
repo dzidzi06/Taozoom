@@ -192,7 +192,7 @@
     state.loading = true;
     updateStatus("Lecture du cache Smart Money Supabase…");
     try {
-      const response = await fetch("/api/smart-money-cache", { headers:{ Accept:"application/json" }, cache:"no-store" });
+      const response = await fetch("/api/smart-money", { headers:{ Accept:"application/json" }, cache:"no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Erreur API " + response.status);
       state.wallets.clear();
