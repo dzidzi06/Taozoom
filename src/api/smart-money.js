@@ -261,13 +261,6 @@ async function inspectWallet(wallet, headers, now) {
   const positionsRealizedPnlTao = realizedPnlRows.length
     ? realizedPnlRows.reduce((sum, position) => sum + Number(position.realized_pnl_tao), 0)
     : NaN;
-  const positionSample = positions.slice(0, 4).map(position => ({
-    fields: Object.keys(position),
-    netuid: position.netuid ?? null,
-    alpha_held: position.alpha_held ?? null,
-    price: position.price ?? null,
-    realized_pnl_tao: position.realized_pnl_tao ?? null,
-  }));
 
   const alphaPositions = positions.filter(position =>
     number(position.netuid) > 0 && number(position.alpha_held) > 0
@@ -326,7 +319,6 @@ async function inspectWallet(wallet, headers, now) {
       eligible: false,
       criteria: { ...preliminaryCriteria, recentActivity: false, notMevBot: false },
       missingPriceNetuids,
-      positionSample,
       reason: !verified ? "PnL ou prix de position non vérifiable" : "Seuil PnL, capital Alpha ou nombre de subnets non atteint",
     };
   }
@@ -395,7 +387,6 @@ async function inspectWallet(wallet, headers, now) {
     mevEvidence: mevCheck.detected ? mevCheck : null,
     eligible: verified && Object.values(criteria).every(Boolean),
     missingPriceNetuids,
-    positionSample,
     txHasMore: Boolean(tx.next),
     tradeHistoryPages: tradeHistory.pagesFetched,
   };
@@ -489,7 +480,6 @@ module.exports = async function handler(req, res) {
       criteria: wallet?.criteria || null,
       reason: wallet?.reason || null,
       missingPriceNetuids: wallet?.missingPriceNetuids || [],
-      positionSample: wallet?.positionSample || [],
       apiStatus: wallet?.apiStatus || null,
     }));
     const flows24h = aggregateFlows(eligibleWallets, "flows24h", "coverage24hComplete");
