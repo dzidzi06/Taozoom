@@ -29,11 +29,11 @@ function shell(){
  root.innerHTML=
  '<div class="top tz-revenue-head"><div><div class="eyebrow">ÉCONOMIE BITTENSOR / REVENUS RÉELS</div><h2>Revenue — revenus des subnets</h2><p>Deux mesures distinctes : le chiffre d’affaires commercial déclaré hors blockchain et la valeur observée sur la blockchain. Elles ne sont jamais additionnées.</p></div></div>'+
  '<div class="tz-revenue-toolbar"><span class="tz-revenue-tag">Fenêtre : 30 derniers jours · rythme annualisé × 365 / 30</span><button class="btn" id="tz-revenue-refresh" type="button">↻ Actualiser</button><span id="tz-revenue-updated" class="tz-muted">En attente des sources…</span></div>'+
- '<div class="tz-revenue-kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+
+ '<div class="tz-revenue-kpis">'+
  '<article class="tz-revenue-kpi tz-revenue-kpi--external"><div class="tz-revenue-kpi-label"><i>01</i><small>HORS BLOCKCHAIN</small></div><h3>Chiffre d’affaires commercial</h3><strong id="tr-company-total">—</strong><span id="tr-company-coverage">Ventes clients publiées par les équipes et reprises par TaoPill.</span><footer>VENTES · CONTRATS · SERVICES</footer></article>'+
  '<article class="tz-revenue-kpi tz-revenue-kpi--chain"><div class="tz-revenue-kpi-label"><i>02</i><small>SUR LA BLOCKCHAIN</small></div><h3>Flux on-chain identifiés</h3><strong id="tr-onchain-total">—</strong><span id="tr-onchain-coverage">Achats Alpha de l’owner et buybacks visibles immédiatement ; Gamma est vérifié séparément.</span><footer>ACHATS OWNER + BUYBACKS + GAMMA</footer></article>'+
  '</div>'+
- '<div class="tz-revenue-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+
+ '<div class="tz-revenue-grid">'+
  '<article class="tz-revenue-panel"><div class="tz-revenue-panel-head"><div><h3>Hors blockchain · CA annualisé</h3><p>Top subnets ayant publié un chiffre commercial sur les 30 derniers jours.</p></div></div><div id="tz-revenue-company-chart" class="tz-revenue-bars"><span class="tz-muted">Chargement…</span></div></article>'+
  '<article class="tz-revenue-panel"><div class="tz-revenue-panel-head"><div><h3>Sur la blockchain · achats owner et buybacks</h3><p>Achats Alpha dans le pool et buybacks add_stake_burn observés sur 30 jours, annualisés en USD. Gamma est détaillé séparément dans le tableau.</p></div></div><div id="tz-revenue-onchain-chart" class="tz-revenue-bars"><span class="tz-muted">Chargement…</span></div></article>'+
  '</div>'+
