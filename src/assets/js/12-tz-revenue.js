@@ -8,11 +8,12 @@ const PERIODS=[{id:'1d',label:'1 J',days:1},{id:'7d',label:'7 J',days:7},{id:'30
 const CACHE_PREFIX='tz-revenue-daily-v1:',CACHE_TTL=4*60*60*1000;
 let subnets=[],selectedNetuid=null,period='30d',historyCache=new Map(),history=null,meta=null,loading=false,requestToken=0;
 const metrics=[
- {key:'owner',title:'Part attribuée à l’owner',unit:'τ',field:'owner_cut_spot_tao_rao',desc:'Part protocolaire valorisée au spot du jour. Ce n’est pas le chiffre d’affaires commercial.',color:'#55a9ff'},
+ {key:'ownerAlpha',title:'Part owner distribuée',unit:'α',field:'owner_cut_alpha_rao',desc:'Quantité d’Alpha attribuée à l’owner par le protocole. Ce n’est pas du chiffre d’affaires commercial.',color:'#55a9ff'},
+ {key:'owner',title:'Valeur spot de la part owner',unit:'τ',field:'owner_cut_spot_tao_rao',desc:'Valorisation quotidienne de la part owner au cours spot du jour. Séparée de la quantité Alpha.',color:'#6db9ff'},
  {key:'validators',title:'Dividendes validators',unit:'τ',field:'owner_validator_dividends_spot_tao_rao',desc:'Dividendes versés au validateur associé à l’owner. Séparés de la part owner.',color:'#43d5a2'},
  {key:'recycled',title:'TAO recyclé par inscriptions',unit:'τ',field:'recycled_registration_tao_rao',desc:'TAO recyclé par les inscriptions. Ce n’est pas un revenu de l’équipe.',color:'#c0a3ff'},
  {key:'emissions',title:'Émissions participants',unit:'α',field:'participant_emission_alpha_rao',desc:'Émissions Alpha quotidiennes des participants. Distribution de tokens, pas chiffre d’affaires.',color:'#e4b85e'},
- {key:'price',title:'Prix Alpha de clôture',unit:'τ / α',field:'close_price_tao',raw:true,desc:'Prix de clôture journalier du token Alpha en TAO.',color:'#8ca8c8'}
+ {key:'price',title:'Prix Alpha de clôture',unit:'τ / α',field:'close_price_tao',raw:true,aggregate:'last',desc:'Prix de clôture journalier du token Alpha en TAO.',color:'#8ca8c8'}
 ];
 function utcDay(date){return date.toISOString().slice(0,10)}
 function shiftDay(day,delta){const d=new Date(day+'T00:00:00.000Z');d.setUTCDate(d.getUTCDate()+delta);return utcDay(d)}
@@ -90,10 +91,10 @@ function renderHistory(){
  if(summary)summary.innerHTML='<div><small>SUBNET</small><strong>SN'+selectedNetuid+' · '+esc(subnet?subnetName(subnet):'Subnet '+selectedNetuid)+'</strong></div><div><small>PÉRIODE</small><strong>'+p.label+' · '+from+' → '+to+'</strong></div><div><small>COUVERTURE</small><strong class="'+(complete?'tz-revenue-good':'tz-revenue-warning')+'">'+receivedDays+' / '+expected+' jours'+(complete?' · complète':' · partielle')+'</strong></div><div><small>DERNIÈRE JOURNÉE SOURCE</small><strong>'+esc(selected.length?selected[selected.length-1].day:'—')+'</strong></div>';
  for(const metric of metrics){
   const values=selected.map(r=>parseNumber(r,metric)).filter(v=>v!==null);
-  const total=values.length===receivedDays&&complete?values.reduce((s,v)=>s+v,0):null;
+  const total=values.length===receivedDays&&complete?(metric.aggregate==='last'?(values.length?values[values.length-1]:null):values.reduce((s,v)=>s+v,0)):null;
   const totalEl=$('tz-revenue-total-'+metric.key),foot=$('tz-revenue-foot-'+metric.key);
-  if(totalEl)totalEl.textContent=total===null?'Couverture incomplète':fmtValue(total,metric.unit);
-  if(foot)foot.textContent=values.length+' / '+expected+' jours avec valeur · '+(total===null?'total non consolidé':'total de la période');
+  if(totalEl)totalEl.textContent=total===null?'Couverture incomplète':(metric.aggregate==='last'?'Dernière clôture : ':'Total période : ')+fmtValue(total,metric.unit);
+  if(foot)foot.textContent=values.length+' / '+expected+' jours avec valeur · '+(total===null?'donnée non consolidée':metric.aggregate==='last'?'cours de clôture':'total de la période');
   drawChart(metric,selected);
  }
  const status=$('tz-revenue-status');
@@ -120,10 +121,13 @@ async function selectSubnet(netuid,force=false){
   if(token===requestToken){loading=false;if(refresh){refresh.disabled=false;refresh.textContent='↻ Actualiser';}}
  }
 }
+let loadPromise=null;
 async function load(){
+ if(loadPromise)return loadPromise;
  shell();const status=$('tz-revenue-status');
- try{await loadDirectory();if(selectedNetuid)await selectSubnet(selectedNetuid);}
- catch(error){if(status)status.textContent='Initialisation Revenue impossible : '+String(error?.message||error);window.tzRevenueDiagnostics={phase:'error',error:String(error?.message||error)};}
+ const task=(async()=>{try{await loadDirectory();if(selectedNetuid)await selectSubnet(selectedNetuid);}
+ catch(error){if(status)status.textContent='Initialisation Revenue impossible : '+String(error?.message||error);window.tzRevenueDiagnostics={phase:'error',error:String(error?.message||error)};}})();
+ loadPromise=task;try{return await task;}finally{loadPromise=null;}
 }
 window.tzLoadRevenue=()=>history?Promise.resolve(renderHistory()):load();
 window.tzRevenueDiagnostics={phase:'waiting'};
