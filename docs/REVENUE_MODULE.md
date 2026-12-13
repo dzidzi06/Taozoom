@@ -33,7 +33,7 @@ Trois composantes distinctes :
 - Buybacks owner via burn : owner_buyback_burn_30d_tao_rao, TAO engagé dans les appels add_stake_burn signés par la clé froide owner.
 - Gamma payé en TAO : somme des événements Gamma mint de la fenêtre dont tao_rao est connu et positif. Les émissions Gamma et les mints issus d'une mise en jeu ne sont pas ajoutés au montant payé en TAO.
 
-Les trois postes sont distincts et détaillés. Le total on-chain n'est calculé que lorsque les deux mesures owner et la fenêtre Gamma sont entièrement disponibles. Un champ null, une fenêtre incomplète ou une erreur API ne deviennent jamais zéro. Lorsque Gamma est désactivé au relevé, l'historique de la fenêtre n'est pas supposé nul : la ligne reste partielle.
+Les trois postes sont distincts et détaillés. Le total on-chain n'est calculé que lorsque les deux mesures owner et la fenêtre Gamma sont entièrement disponibles. Un champ null, une fenêtre incomplète ou une erreur API ne deviennent jamais zéro. Chaque subnet est interrogé dans l'API Gamma, même si Gamma est désactivé au relevé. Un montant nul n'est retenu que si l'API confirme une page vide et une pagination terminée ; une erreur ou une pagination incomplète reste partielle.
 
 Le total 30 jours est annualisé par × 365 / 30 pour faciliter la comparaison avec le rythme annualisé de TaoPill. La conversion USD utilise meta.tao_usd du snapshot Bittensor.ai. La valeur annualisée est un rythme calculé, pas un revenu annuel réalisé.
 
