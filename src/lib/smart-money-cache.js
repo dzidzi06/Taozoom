@@ -102,7 +102,7 @@ async function scheduledRun(req, res) {
 
     const auditResults = await mapLimit(cachedRows || [], 4, row => inspectWallet({
       address: row.address,
-      realizedPnl: row.payload?.realizedPnlTao ?? row.realized_pnl_tao,
+      realizedPnl: null, // Recalculate from current position data; never trust a stale cached PnL during an audit.
       realizedPnlRank: row.rank,
     }, headers, now));
 
@@ -143,7 +143,7 @@ async function scheduledRun(req, res) {
         const screened = await mapLimit(candidates, 4, wallet => inspectWallet(wallet, headers, now));
         const known = new Set(currentAddresses);
         for (const result of screened) {
-          if (result?.eligible && !known.has(result.address)) {
+          if (result?.eligible && !known.has(result.address) && currentCount - removals.length + added < TARGET_WALLETS) {
             updates.push({ ...result, auditedAt: new Date(now).toISOString() });
             known.add(result.address);
             added++;
@@ -251,7 +251,7 @@ module.exports = async function handler(req, res) {
         activeWithinDays: 7,
       },
       note: "Cache Supabase persistant. Les visites ne déclenchent aucun scan Backprop.",
-    }, "public, s-maxage=300, stale-while-revalidate=900, stale-if-error=604800");
+    }, "public, s-maxage=60, stale-while-revalidate=120, stale-if-error=86400");
   } catch (error) {
     return json(res, 502, { error: "Smart Money cache unavailable", detail: error?.name || "fetch_error" });
   }
