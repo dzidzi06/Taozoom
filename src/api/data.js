@@ -4,6 +4,7 @@ module.exports = async function handler(req,res){
  // Vercel peut transmettre le paramètre path encore percent-encodé : normaliser avant le routage.
  for(let i=0;i<3;i++){try{const decoded=decodeURIComponent(raw);if(decoded===raw)break;raw=decoded}catch(_){break}}
  while(raw.startsWith('/'))raw=raw.slice(1);
+ if(req.query&&req.query.debug==='1')return res.status(200).json({queryPath:req.query.path,normalizedPath:raw,queryKeys:Object.keys(req.query||{})});
  let upstream,authHeaders={accept:'application/json'},cacheHeader='s-maxage=20, stale-while-revalidate=60, stale-if-error=604800',keySlot=0;
  try{
   if(raw.startsWith('bittensor-ai/')){
