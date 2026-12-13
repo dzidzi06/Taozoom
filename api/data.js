@@ -1,6 +1,8 @@
 const keyCooldownUntil = new Map();
 module.exports = async function handler(req,res){
  let raw=String((req.query&&req.query.path)||'');
+ // Normalize a still-percent-encoded Vercel query value before route matching.
+ try{raw=decodeURIComponent(raw)}catch(_){}
  while(raw.startsWith('/'))raw=raw.slice(1);
  let upstream,authHeaders={accept:'application/json'},cacheHeader='s-maxage=20, stale-while-revalidate=60, stale-if-error=604800',keySlot=0;
  try{
@@ -23,7 +25,23 @@ module.exports = async function handler(req,res){
    const includes=parsed.searchParams.get('include')?.split(',')||[];
    const hasBuyback=includes.includes('buyback'),hasEmission=includes.includes('emission');
    cacheHeader=(isFunds||isRevenue||hasBuyback||hasEmission)?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':'s-maxage=1800, stale-while-revalidate=300, stale-if-error=604800';
-  }else if(raw.startsWith('taoswap/')){
+  }else if(raw.startsWith('taomarketcap/')){
+   const route=raw.slice('taomarketcap/'.length);
+   const parsed=new URL('https://api.taomarketcap.com/public/v1/'+route);
+   const parts=parsed.pathname.split('/').filter(Boolean);
+    const isTable=parts.length===2&&parts[0]==='subnets'&&parts[1]==='table';
+   const isNeurons=parts.length===3&&parts[0]==='subnets'&&parts[1]==='neurons'&&/^\d+$/.test(parts[2]);
+   const isHolders=parts.length===3&&parts[0]==='accounts'&&parts[1]==='subnet-holders'&&/^\d+$/.test(parts[2]);
+   if(!isTable&&!isNeurons&&!isHolders){res.status(404).json({error:'Not found'});return;}
+   if((isTable||isNeurons)&&parsed.searchParams.size){res.status(400).json({error:'Invalid neurons query'});return;}
+   if(isHolders){
+    const limit=parsed.searchParams.get('limit'),offset=parsed.searchParams.get('offset'),orderBy=parsed.searchParams.get('order_by'),sort=parsed.searchParams.get('sort');
+    if(limit&&(!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>100)||offset&&(!/^\d+$/.test(offset)||Number(offset)>100000)||orderBy&&orderBy!=='rank'||sort&&!['asc','desc'].includes(sort)){res.status(400).json({error:'Invalid holders query'});return;}
+    for(const key of parsed.searchParams.keys())if(!['limit','offset','order_by','sort'].includes(key)){res.status(400).json({error:'Invalid holders query parameter'});return;}
+   }
+   upstream=parsed;
+   cacheHeader=isTable?'s-maxage=900, stale-while-revalidate=1800, stale-if-error=604800':'s-maxage=300, stale-while-revalidate=1800, stale-if-error=604800';
+}else if(raw.startsWith('taoswap/')){
    const route=raw.slice('taoswap/'.length);
    const parsed=new URL('https://api.taoswap.org/'+route);
    const parts=parsed.pathname.split('/').filter(Boolean);
