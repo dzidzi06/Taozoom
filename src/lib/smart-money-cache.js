@@ -186,6 +186,7 @@ async function scheduledRun(req, res) {
       lastScanUnverified: scannedCandidates ? scanUnverified : Number(state.lastScanUnverified) || 0,
       totalRejected: (Number(state.totalRejected) || 0) + (scannedCandidates ? scanRejected : 0),
       totalUnverified: (Number(state.totalUnverified) || 0) + (scannedCandidates ? scanUnverified : 0),
+      diagnosticsStartedAt: state.diagnosticsStartedAt || (scannedCandidates ? new Date(now).toISOString() : null),
       rejectionBreakdown: scannedCandidates
         ? Object.fromEntries(Object.entries(scanBreakdown).map(([key, value]) => [key, (Number(state.rejectionBreakdown?.[key]) || 0) + value]))
         : (state.rejectionBreakdown || {}),
@@ -271,6 +272,7 @@ module.exports = async function handler(req, res) {
         lastRunAt: state.lastRunAt || null,
         lastAuditCount: Number(state.lastAuditCount) || 0,
         lastAuditTransientErrors: Number(state.lastAuditTransientErrors) || 0,
+        diagnosticsStartedAt: state.diagnosticsStartedAt || null,
       },
       criteria: {
         realizedPnlTao: 200,
