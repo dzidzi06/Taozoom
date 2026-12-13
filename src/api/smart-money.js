@@ -244,6 +244,9 @@ async function inspectWallet(wallet, headers, now) {
   const sourceDiagnostics = {
     leaderboardKeys: Object.keys(wallet || {}),
     leaderboardRealizedPnl: wallet?.realizedPnl ?? null,
+    leaderboardRealizedPnlUsd: wallet?.realizedPnlUsd ?? null,
+    leaderboardUnrealizedPnl: wallet?.unrealizedPnl ?? null,
+    leaderboardUnrealizedPnlUsd: wallet?.unrealizedPnlUsd ?? null,
     leaderboardAlphaBalance: wallet?.alphaBalance ?? wallet?.alpha_balance ?? null,
     positionsPayloadKeys: positionsPayload && typeof positionsPayload === "object" && !Array.isArray(positionsPayload) ? Object.keys(positionsPayload) : [],
     positionsTotals: positionsPayload?.totals ?? positionsPayload?.data?.totals ?? null,
@@ -309,12 +312,12 @@ async function inspectWallet(wallet, headers, now) {
       capitalTao: position.capitalTao,
     }));
   const alphaCapitalTao = pricedPositions.reduce((sum, position) => sum + position.capitalTao, 0);
-  const leaderboardPnl = wallet.realizedPnl == null || wallet.realizedPnl === "" || wallet.realizedPnl === "-"
-    ? NaN : Number(wallet.realizedPnl);
-  const realizedPnlTao = Number.isFinite(positionsRealizedPnlTao)
-    ? positionsRealizedPnlTao
-    : leaderboardPnl;
-  const verified = Number.isFinite(realizedPnlTao) && missingPriceNetuids.length === 0;
+  // Ne jamais convertir implicitement le PnL du classement en TAO :
+  // son unité n'est pas documentée et les valeurs brutes observées divergent
+  // fortement du PnL TAO des positions. Seul realized_pnl_tao est accepté.
+  const realizedPnlTao = positionsRealizedPnlTao;
+  const pnlSourceVerified = realizedPnlRows.length > 0 && Number.isFinite(realizedPnlTao);
+  const verified = pnlSourceVerified && missingPriceNetuids.length === 0;
   const preliminaryCriteria = {
     realizedPnl: realizedPnlTao >= MIN_REALIZED_PNL,
     alphaCapital: alphaCapitalTao >= MIN_ALPHA_TAO,
