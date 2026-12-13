@@ -91,7 +91,10 @@ module.exports = async function handler(req,res){
   if(raw.startsWith('taoswap/network-metrics/history/')){
    const requested=new URL('https://api.taoswap.org/'+raw.slice('taoswap/'.length));
    const requestedFrom=Date.parse(requested.searchParams.get('date_from')||'');
-   // The durable snapshot contains only 30 days. Longer requests must reach TaoSwap.
+   const requestedTo=Date.parse(requested.searchParams.get('date_to')||'');
+   const span=requestedTo-requestedFrom;
+   // Short windows need live hourly data; the durable snapshot is daily and only spans 30 days.
+   if(Number.isFinite(span)&&span<=7*86400000)return null;
    if(Number.isFinite(requestedFrom)&&requestedFrom<Date.now()-30*86400000)return null;
    return {dataset:'taoswap_network_history_30d',freshSeconds:26*60*60,cacheSeconds:6*60*60};
   }
