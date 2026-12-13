@@ -209,6 +209,7 @@
       renderFlows();
       renderWallets();
       const lastRun = data.state?.lastRunAt ? date(data.state.lastRunAt) : "en attente du premier cycle";
+      const diagnosticsSince = data.state?.diagnosticsStartedAt ? date(data.state.diagnosticsStartedAt) : null;
       const auditErrors = Number(data.state?.lastAuditTransientErrors) || 0;
       const reasons = state.rejectionBreakdown;
       const reasonText = reasons
@@ -219,7 +220,8 @@
           " · MEV/historique " + (Number(reasons.mevOrHistoryIncomplete) || 0)
         : "";
       updateStatus("Cache Supabase · " + state.wallets.size + " / 200 wallets qualifiés · " +
-        state.scanned + " candidats examinés · dernier cycle " + lastRun + reasonText +
+        state.scanned + " candidats examinés · dernier cycle " + lastRun +
+        (diagnosticsSince ? " · suivi détaillé des rejets depuis " + diagnosticsSince : " · suivi détaillé des rejets au prochain cycle") + reasonText +
         (auditErrors ? " · " + auditErrors + " contrôles temporairement indisponibles" : "") +
         " · aucune recherche Backprop au chargement de la page.");
     } catch (error) {
