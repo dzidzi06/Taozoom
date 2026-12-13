@@ -7,7 +7,7 @@ const compact=(v)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':ne
 const colors={blue:'#79b8ff',green:'#55d6a0',violet:'#b69cff',gold:'#e7b45b',cyan:'#54d5df'};
 const charts={};
 let activePeriod='1d',requestNo=0,chartLoadPromise=null;
-const CACHE_PREFIX='tz-metrics-snapshot-v2:';
+const CACHE_PREFIX='tz-metrics-snapshot-v3:';
 async function ensureChart(){
  if(window.Chart)return window.Chart;
  if(chartLoadPromise)return chartLoadPromise;
@@ -41,9 +41,32 @@ function dateWindow(period){
  if(period==='1d')return{from:new Date(now.getTime()-day).toISOString(),to,resolution:'hour'};
  if(period==='7d')return{from:new Date(now.getTime()-7*day).toISOString(),to,resolution:'hour'};
  if(period==='30d')return{from:new Date(now.getTime()-30*day).toISOString(),to,resolution:'hour'};
- if(period==='90d')return{from:new Date(now.getTime()-90*day).toISOString(),to,resolution:'hour'};
- if(period==='1y')return{from:new Date(now.getTime()-365*day).toISOString(),to,resolution:'4h'};
+ if(period==='90d')return{from:new Date(now.getTime()-90*day).toISOString(),to,resolution:'4h'};
+ if(period==='1y')return{from:new Date(now.getTime()-365*day).toISOString(),to,resolution:'day'};
  return{from:'2025-02-13T00:00:00Z',to,resolution:'day'};
+}
+function periodBounds(period,history){
+ const w=dateWindow(period),times=(Array.isArray(history?.results)?history.results:[]).map(row=>Date.parse(row.time)).filter(t=>Number.isFinite(t)&&t<=Date.now()+60000);
+ if(!times.length)return{from:Date.parse(w.from),to:Date.parse(w.to),availableFrom:null,availableTo:null};
+ const availableFrom=Math.min(...times),availableTo=Math.max(...times);
+ const duration=period==='4h'?4*3600000:period==='1d'?86400000:period==='7d'?7*86400000:period==='30d'?30*86400000:period==='90d'?90*86400000:period==='1y'?365*86400000:null;
+ return{from:duration===null?availableFrom:availableTo-duration,to:availableTo,availableFrom,availableTo};
+}
+function filterPeriodRows(history,period){
+ const bounds=periodBounds(period,history);
+ const rows=(Array.isArray(history?.results)?history.results:[]).filter(row=>{const t=Date.parse(row.time);return Number.isFinite(t)&&t>=bounds.from&&t<=bounds.to});
+ return{rows,bounds};
+}
+function coverageMessage(period,bounds){
+ if(bounds.availableFrom===null)return '';
+ const expected=period==='all'?null:period==='4h'?4*3600000:period==='1d'?86400000:period==='7d'?7*86400000:period==='30d'?30*86400000:period==='90d'?90*86400000:365*86400000;
+ const covered=bounds.availableTo-bounds.availableFrom;
+ if(expected!==null&&covered<expected-Math.max(2*3600000,expected*.05)){
+  const days=Math.max(0,Math.floor(covered/86400000));
+  return ' · historique disponible : '+(days?days+' j':'moins de 1 j')+' (période demandée '+period.toUpperCase()+')';
+ }
+ if(period==='all'&&bounds.availableFrom>Date.parse('2025-02-13T00:00:00Z')+86400000)return ' · historique complet non fourni par la source';
+ return '';
 }
 function readCache(period){try{return JSON.parse(localStorage.getItem(CACHE_PREFIX+period)||'null')}catch(e){return null}}
 function saveCache(period,value){try{localStorage.setItem(CACHE_PREFIX+period,JSON.stringify(value))}catch(e){}}
@@ -144,10 +167,7 @@ async function load(){
   const w=dateWindow(period);
   const history=await getJSON('network-metrics/history/',{date_from:w.from,date_to:w.to,resolution:w.resolution},controller.signal);
   if(seq!==requestNo)return;
-  const from=Date.parse(w.from),to=Date.parse(w.to);
-  const rows=(Array.isArray(history.results)?history.results:[]).filter(row=>{
-   const t=Date.parse(row.time);return Number.isFinite(t)&&t>=from&&t<=to;
-  });
+  const {rows,bounds}=filterPeriodRows(history,period);
   if(!rows.length)throw Error('Aucun snapshot exploitable pour cette période');
   saveCache(period,{savedAt:Date.now(),history,from:w.from,to:w.to,resolution:w.resolution});
   await ensureChart();
@@ -160,22 +180,21 @@ async function load(){
    setUpdated('Instantané central de secours · '+rows.length+' points · '+ageLabel);
   }else if(age!==null){
    const ageLabel=age<3600000?Math.max(1,Math.round(age/60000))+' min':Math.floor(age/3600000)+' h '+Math.floor((age%3600000)/60000)+' min';
-   setUpdated('Données réseau · '+rows.length+' points · snapshot central '+ageLabel);
+   setUpdated('Données réseau · '+rows.length+' points · snapshot central '+ageLabel+coverageMessage(period,bounds));
   }else{
-   setUpdated('Données réseau · '+rows.length+' points · résolution '+w.resolution+' · '+new Date().toLocaleTimeString('fr-FR'));
+   setUpdated('Données réseau · '+rows.length+' points · résolution '+w.resolution+' · '+new Date().toLocaleTimeString('fr-FR')+coverageMessage(period,bounds));
   }
  }catch(error){
   if(seq!==requestNo)return;
   if(saved&&Array.isArray(saved.history?.results)){
-   const from=Date.parse(saved.from),to=Date.parse(saved.to);
-   const rows=saved.history.results.filter(row=>{const t=Date.parse(row.time);return Number.isFinite(t)&&t>=from&&t<=to});
+   const {rows,bounds}=filterPeriodRows(saved.history,period);
    if(rows.length){
     try{await ensureChart();if(seq!==requestNo)return;drawAll(rows);removeFallback()}
     catch(chartError){showError('Graphiques indisponibles avec le cache : '+chartError.message)}
     const age=Math.max(0,Date.now()-(Number(saved.savedAt)||Date.now())),minutes=Math.floor(age/60000);
     const ageLabel=minutes<60?minutes+' min':Math.floor(minutes/60)+' h '+(minutes%60)+' min';
     showError('Le fournisseur historique est temporairement indisponible ('+(error.name==='AbortError'?'délai dépassé':error.message)+'). Dernières données locales affichées, datant de '+ageLabel+'.');
-    setUpdated('Cache local de secours · '+rows.length+' points · '+ageLabel+' de retard');
+    setUpdated('Cache local de secours · '+rows.length+' points · '+ageLabel+' de retard'+coverageMessage(period,bounds));
     return;
    }
   }
