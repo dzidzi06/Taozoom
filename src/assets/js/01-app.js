@@ -1100,10 +1100,14 @@ function ownerTradeCards(trades,ownerKey){
 }
 function chainRatio(n,keys){const v=chainNum(n,keys);return v===null?null:v*100}
 function holderAlphaBalance(n){
- const direct=chainVal(n,['balance','total_alpha','total_alpha_balance','balance_alpha_rao','alpha_balance_rao','amount_alpha_rao','stake_alpha_rao','total_alpha_rao']);
- if(direct===null)return null;
- const v=Number(direct);if(!Number.isFinite(v))return null;
- return ['balance','total_alpha','total_alpha_balance'].includes(['balance','total_alpha','total_alpha_balance','balance_alpha_rao','alpha_balance_rao','amount_alpha_rao','stake_alpha_rao','total_alpha_rao'].find(k=>chainVal(n,[k])!==null))?v:v/1e9;
+ const keys=['balance','total_alpha','total_alpha_balance','balance_alpha_rao','alpha_balance_rao','amount_alpha_rao','stake_alpha_rao','total_alpha_rao'];
+ for(const key of keys){
+  const raw=chainVal(n,[key]);if(raw===null||raw==='')continue;
+  const value=Number(raw);if(!Number.isFinite(value))return null;
+  // TaoMarketCap publishes total_alpha in Rao (1e9 Rao = 1 Alpha).
+  return key.endsWith('_rao')||key==='total_alpha'||key==='total_alpha_balance'?value/1e9:value;
+ }
+ return null;
 }
 function holderConcentration(rows,owner){
  const ranked=rows.map(n=>({n,b:holderAlphaBalance(n),cold:chainVal(n,['coldkey','owner_coldkey','cold_key','address','account'])})).filter(x=>x.b!==null&&x.b>=0).sort((a,b)=>b.b-a.b);
@@ -1204,7 +1208,7 @@ function holderDataset(id,raw,initialRows){
  holderDatasetCache.set(key,ds);return ds;
 }
 function holderAddress(row){return String(chainVal(row,['coldkey','owner_coldkey','cold_key','address','account'])||'')}
-function holderMetric(row,keys){const value=chainVal(row,keys);if(value===null||value==='')return null;const number=Number(value);return Number.isFinite(number)?number:null}
+function holderMetric(row,keys){for(const key of keys){const value=chainVal(row,[key]);if(value===null||value==='')continue;const number=Number(value);if(!Number.isFinite(number))return null;return /pnl/i.test(key)?number/1e9:number}return null}
 function holderMetricText(value,digits=3){return value===null?'—':fmt(value,digits)}
 function holderActivitySide(event){
  const raw=String(deepValue(event,['direction','side','action','type','operation','event_type','trade_type','event','kind'])||'').toLowerCase().replace(/([a-z])([A-Z])/g,'$1_$2').replace(/[\s-]/g,'_');
@@ -1246,7 +1250,7 @@ function renderHolderPanel(id){
  const visible=filtered.slice(ds.page*HOLDER_DISPLAY_PAGE_SIZE,(ds.page+1)*HOLDER_DISPLAY_PAGE_SIZE),activity=ds.activity;
  const buys=[...activity.values()].reduce((n,x)=>n+x.buyCount,0),sells=[...activity.values()].reduce((n,x)=>n+x.sellCount,0);
  const status=ds.error?'<span class="neg">'+esc(ds.error)+'</span>':(ds.loading||ds.pageFetchLoading)?'Chargement des détenteurs : '+fmt(ds.rows.length,0)+(ds.total!==null?' / '+fmt(ds.total,0):'')+' · pagination en cours.':ds.complete?'Liste complète chargée · '+fmt(ds.rows.length,0)+' détenteurs.':'Liste partielle · '+fmt(ds.rows.length,0)+' détenteurs chargés.';
- const pct=x=>loadedBalance>0?(ds.complete?fmt(x.balance/loadedBalance*100,4)+'%':'≈'+fmt(x.balance/loadedBalance*100,4)+'%*'):'—';
+ const pct=x=>{const direct=holderMetric(x.row,['percentage','supply_percentage','percent_supply']);return direct!==null&&direct>=0?fmt(direct,4)+'%':'—'};
  const rows=visible.map(x=>{
   const a=activity.get(x.address.toLowerCase()),net=a&&a.buyAlphaUnknown===0&&a.sellAlphaUnknown===0?a.buyAlpha-a.sellAlpha:null;
   const rank=chainVal(x.row,['rank','position'])??(x.index+1);
@@ -1254,7 +1258,8 @@ function renderHolderPanel(id){
   const stake=holderMetric(x.row,['stake','stake_alpha','alpha_stake','staked_alpha']),realized=holderMetric(x.row,['realized_pnl','realised_pnl','realizedPnl']),unrealized=holderMetric(x.row,['unrealized_pnl','unrealised_pnl','unrealizedPnl']),spot=alphaToTao(x.balance,id);
   return '<tr><td>'+esc(rank)+'</td><td class="addr" title="'+esc(x.address)+'">'+esc(shortAddr(x.address))+'</td><td>'+fmt(x.balance,4)+' α</td><td>'+pct(x)+'</td><td>'+(stake===null?'—':fmt(stake,4))+'</td><td>'+(spot===null?'—':fmt(spot,6)+' τ')+'</td><td class="'+(realized===null?'':realized>=0?'pos':'neg')+'">'+holderMetricText(realized,3)+'</td><td class="'+(unrealized===null?'':unrealized>=0?'pos':'neg')+'">'+holderMetricText(unrealized,3)+'</td><td class="pos">'+holderRenderActivityCell(a,'buy',ds.activityComplete)+'</td><td class="neg">'+holderRenderActivityCell(a,'sell',ds.activityComplete)+'</td><td class="'+(net===null?'':net>=0?'pos':'neg')+'">'+(net===null?'—':(net>0?'+':'')+fmt(net,4)+' α')+'</td><td>'+(movement|| (ds.activityComplete?'Aucun':'—'))+'</td></tr>';
  }).join('');
- const totalText=ds.complete?fmt(totalBalance,2)+' α · total complet':fmt(loadedBalance,2)+' α · échantillon en cours';
+ const coveredSupply=valid.reduce((sum,x)=>sum+Math.max(0,holderMetric(x.row,['percentage','supply_percentage','percent_supply'])||0),0);
+ const totalText=fmt(loadedBalance,2)+' α · '+(coveredSupply>0?fmt(coveredSupply,2)+' % de supply couverte':'part de supply indisponible')+(ds.complete?' · liste complète':' · couverture partielle');
  const activityText=ds.activityLoading?'Lecture des achats et ventes on-chain sur les dernières 24 h…':ds.activityComplete?ds.activityCount+' opérations · '+buys+' achats · '+sells+' ventes · données complètes sur 24 h':ds.activityError?'Activité 24 h partielle : '+esc(ds.activityError):ds.activityLoaded?'Activité 24 h partielle · '+ds.activityCount+' opérations':'Préparation de la lecture des mouvements 24 h…';
  box.innerHTML='<div class="tz-holder-head"><div class="tz-holder-kpis"><div class="detail"><span class="klabel">Détenteurs chargés</span><strong>'+fmt(ds.rows.length,0)+(ds.total!==null?' / '+fmt(ds.total,0):'')+'</strong></div><div class="detail"><span class="klabel">Supply détenue par les holders</span><strong>'+totalText+'</strong></div><div class="detail"><span class="klabel">Achats 24 h</span><strong class="pos">'+(ds.activityComplete?fmt(buys,0):ds.activityLoaded?'≥ '+fmt(buys,0):'…')+'</strong></div><div class="detail"><span class="klabel">Ventes 24 h</span><strong class="neg">'+(ds.activityComplete?fmt(sells,0):ds.activityLoaded?'≥ '+fmt(sells,0):'…')+'</strong></div></div><div class="tz-holder-status">'+status+'<br>'+activityText+'</div></div><div class="tz-holder-tools"><input id="tz-holder-search" type="search" value="'+esc(ds.search)+'" placeholder="Rechercher une coldkey…"><span class="small">Classement par solde Alpha · 50 holders par page · fenêtre glissante 24 h</span>'+(ds.error&&!ds.loading?'<button class="btn" type="button" data-holder-retry>Reprendre la collecte</button>':'')+'</div><div class="chain-table-wrap"><table class="chain-table tz-holder-table"><thead><tr><th>Rang</th><th>Détenteur / coldkey</th><th>Solde Alpha</th><th>% supply détenue</th><th>Stake (API)</th><th>Valeur spot TAO</th><th>PnL réalisé*</th><th>PnL latent*</th><th>Achats 24 h</th><th>Ventes 24 h</th><th>Flux net Alpha</th><th>Activité</th></tr></thead><tbody>'+(rows||'<tr><td colspan="12" class="muted">Aucun détenteur exploitable dans les données reçues.</td></tr>')+'</tbody></table></div><div class="tz-holder-pagination"><button class="btn" type="button" data-holder-page="-1" '+(ds.page===0||ds.pageFetchLoading?'disabled':'')+'>← Précédent</button><span>Page '+(ds.page+1)+' / '+pages+(ds.hasNext?' +':'')+' · '+fmt(filtered.length,0)+' détenteurs chargés</span><button class="btn" type="button" data-holder-page="1" '+(ds.page>=pages-1&&!ds.hasNext||ds.pageFetchLoading?'disabled':'')+'>'+(ds.pageFetchLoading?'Chargement…':'Suivant →')+'</button></div><div class="tz-holder-method">Le % affiché avec ≈* est provisoire : part du solde Alpha dans les détenteurs déjà chargés. Il devient exact sur la distribution des détenteurs lorsque la pagination est terminée ; il ne représente pas la supply maximale émise ni les Alpha présents dans le pool. Les colonnes Stake, PnL réalisé et PnL latent sont reprises des champs publiés par TaoMarketCap ; les PnL sont affichés dans l’unité fournie par la source (sans conversion supposée). Les transferts ne sont pas assimilés à des achats ou ventes. Les achats/ventes sont attribués à la coldkey source des événements on-chain.</div>';
  const searchInput=$('tz-holder-search');if(searchInput)searchInput.oninput=()=>{const value=searchInput.value,position=value.length;ds.search=value;ds.page=0;renderHolderPanel(id);const next=$('tz-holder-search');if(next){next.focus();next.setSelectionRange(position,position)}};
