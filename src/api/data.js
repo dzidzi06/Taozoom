@@ -41,6 +41,7 @@ module.exports = async function handler(req,res){
     for(const key of parsed.searchParams.keys())if(!['limit','offset','order_by','sort'].includes(key)){res.status(400).json({error:'Invalid holders query parameter'});return;}
    }
    upstream=parsed;
+   res.setHeader('X-TaoZoom-Proxy-Route','taomarketcap');
    cacheHeader=isTable?'s-maxage=900, stale-while-revalidate=1800, stale-if-error=604800':'s-maxage=300, stale-while-revalidate=1800, stale-if-error=604800';
 }else if(raw.startsWith('taoswap/')){
    const route=raw.slice('taoswap/'.length);
@@ -202,6 +203,7 @@ module.exports = async function handler(req,res){
    return;
   }
   const body=await response.text();
+  res.setHeader('X-TaoZoom-Upstream-Status',String(response.status));
   res.setHeader('Content-Type',response.headers.get('content-type')||'application/json');
   res.setHeader('Cache-Control',response.ok?cacheHeader:'no-store');
   for(const name of ['retry-after','x-ratelimit-limit','x-ratelimit-remaining','x-ratelimit-reset','ratelimit']){const value=response.headers.get(name);if(value)res.setHeader(name,value);}
