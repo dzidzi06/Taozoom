@@ -126,6 +126,9 @@ async function scheduledRun(req, res) {
 
     let scannedCandidates = 0;
     let added = 0;
+    let scanRejected = 0;
+    let scanUnverified = 0;
+    let scanBreakdown = {};
     let scanPage = Math.max(1, Number(state.scanPage) || 1);
     let scanExhausted = Boolean(state.scanExhausted);
 
@@ -142,9 +145,9 @@ async function scheduledRun(req, res) {
       if (leaderboard.ok && Array.isArray(candidates)) {
         scannedCandidates = candidates.length;
         const screened = await mapLimit(candidates, 4, wallet => inspectWallet(wallet, headers, now));
-        const scanRejected = screened.filter(wallet => wallet?.verified && !wallet?.eligible).length;
-        const scanUnverified = screened.filter(wallet => !wallet?.verified).length;
-        const scanBreakdown = {
+        scanRejected = screened.filter(wallet => wallet?.verified && !wallet?.eligible).length;
+        scanUnverified = screened.filter(wallet => !wallet?.verified).length;
+        scanBreakdown = {
           pnlBelow200: screened.filter(wallet => wallet?.verified && wallet?.criteria?.realizedPnl === false).length,
           capitalBelow50: screened.filter(wallet => wallet?.verified && wallet?.criteria?.alphaCapital === false).length,
           fewerThan2Subnets: screened.filter(wallet => wallet?.verified && wallet?.criteria?.subnetCount === false).length,
