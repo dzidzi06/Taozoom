@@ -3,7 +3,7 @@ const API='/api/data';let all=[],pools=[],emissions=[],volumes=new Map(),chart=n
 const $=id=>document.getElementById(id);
 const currencyMode=(()=>{try{return localStorage.getItem('taozoom:currency')==='usd'?'usd':'tao'}catch(_){return 'tao'}})();
 window.__tzCurrencyMode=currencyMode;window.__tzTaoUsd=null;
-window.tzFormatTao=(value,decimals=2)=>{const n=Number(value);if(value===null||value===undefined||value===''||!Number.isFinite(n))return '—';const mode=window.__tzCurrencyMode||'tao',rate=Number(window.__tzTaoUsd);if(mode==='usd'){if(!(rate>0))return '—';return '$'+(n*rate).toLocaleString('fr-FR',{maximumFractionDigits:Math.min(4,Math.max(2,decimals))})}return n.toLocaleString('fr-FR',{maximumFractionDigits:decimals})+' τ'};
+window.tzFormatTao=(value,decimals=2)=>{const n=Number(value);if(value===null||value===undefined||value===''||!Number.isFinite(n))return '—';const mode=window.__tzCurrencyMode||'tao',rate=Number(window.__tzTaoUsd);if(mode==='usd'){if(!(rate>0))return '—';return '$'+(n*rate).toLocaleString('fr-FR',{maximumFractionDigits:Math.max(0,decimals)})}return n.toLocaleString('fr-FR',{maximumFractionDigits:decimals})+' τ'};
 window.tzFormatAlphaPrice=(value,decimals=6)=>window.tzFormatTao(value,decimals);
 const fmt=(v,d=3)=>v!==null&&v!==undefined&&Number.isFinite(Number(v))?Number(v).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';const signed=(v,d=2)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':(Number(v)>0?'+':'')+fmt(v,d);const money=v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))?'$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:2}):'—';const rao=v=>v===null||v===undefined?null:Number(v)/1e9;
 const pick=(o,keys)=>{for(const k of keys){if(o&&o[k]!==undefined&&o[k]!==null)return o[k]}return null};
@@ -577,7 +577,7 @@ async function loadEconomics(id){
   const subnetPrice=Number((all||[]).find(x=>Number(x.netuid)===Number(id))?.price);
   const pairedMetric=(value,unit)=>{
    if(value===null||value===undefined||value===''||!Number.isFinite(Number(value)))return 'Non publié';
-   const n=Number(value),primary=unit.includes('τ')?window.tzFormatTao(n,0):fmt(n,4)+unit;
+   const n=Number(value),primary=unit.includes('τ')?window.tzFormatTao(n,0):fmt(n,0)+unit;
    if(!(subnetPrice>0))return primary+' · équivalent indisponible';
    if(unit.includes('α'))return primary+' · ≈ '+window.tzFormatAlphaPrice(n*subnetPrice,0);
    if(unit.includes('τ'))return primary+' · ≈ '+fmt(n/subnetPrice,0)+' α (dTAO)';
