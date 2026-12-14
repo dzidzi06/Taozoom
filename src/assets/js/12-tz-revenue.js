@@ -39,7 +39,7 @@ function shell(){
  '<article class="tz-revenue-panel"><div class="tz-revenue-panel-head"><div><h3>Sur la blockchain · achats owner et buybacks</h3><p>Achats Alpha dans le pool et buybacks add_stake_burn observés sur 30 jours, annualisés en USD. Gamma est détaillé séparément dans le tableau.</p></div></div><div id="tz-revenue-onchain-chart" class="tz-revenue-bars"><span class="tz-muted">Chargement…</span></div></article>'+
  '</div>'+
  '<article class="tz-revenue-panel tz-revenue-wide"><div class="tz-revenue-panel-head"><div><h3>Gamma · origine et utilisation des crédits</h3><p>Montants cumulés publiés par subnet : création avec TAO, depuis le staking ou via émission, crédits dépensés et crédits encore disponibles. Ce ne sont pas des revenus encaissés par le propriétaire.</p></div><span class="tz-revenue-tag">Données agrégées · cache 4 h</span></div><div id="tz-revenue-gamma-origin-chart" class="tz-revenue-bars"><span class="tz-muted">Chargement des statistiques Gamma…</span></div></article>'+
- '<article class="tz-revenue-panel tz-revenue-wide"><div class="tz-revenue-panel-head"><div><h3>Gamma payé avec TAO · 30 jours</h3><p>TAO réellement payé lors des créations Gamma avec achat et burn d’Alpha. Les créations depuis le staking et les émissions d’un autre subnet sont exclues.</p></div><span class="tz-revenue-tag">TAO payé · séparé des buybacks</span></div><div id="tz-revenue-gamma-chart" class="tz-revenue-bars"><span class="tz-muted">Vérification des événements Gamma…</span></div></article>'+
+ '<article class="tz-revenue-panel tz-revenue-wide"><div class="tz-revenue-panel-head"><div><h3>Gamma payé avec TAO · cumul</h3><p>TAO réellement payé par les minters lors des créations Gamma avec TAO, sur la vie du subnet. Les créations depuis le staking et les émissions ne paient pas de TAO.</p></div><span class="tz-revenue-tag">TAO payé · séparé des buybacks</span></div><div id="tz-revenue-gamma-chart" class="tz-revenue-bars"><span class="tz-muted">Chargement des statistiques cumulées Gamma…</span></div></article>'+
  '<article class="tz-revenue-panel tz-revenue-wide"><div class="tz-revenue-panel-head"><div><h3>Comparaison de tous les subnets</h3><p>Montant observé sur 30 jours et rythme annualisé. Les valeurs absentes restent « Non publié » ou « Données partielles ».</p></div><span class="tz-revenue-tag">USD annualisés · détail en TAO</span></div>'+
  '<div class="tz-revenue-filters"><input id="tz-revenue-search" type="search" placeholder="Rechercher un subnet…"><select id="tz-revenue-sort"><option value="onchain">On-chain ↓</option><option value="company">Hors blockchain ↓</option><option value="name">Nom A → Z</option></select></div>'+
  '<div class="tz-revenue-table-wrap"><table class="tz-revenue-table" style="min-width:820px"><thead><tr><th>Subnet</th><th class="tz-col-external">① CA hors blockchain</th><th class="tz-col-chain">② Flux on-chain</th><th>Détail et couverture</th></tr></thead><tbody id="tz-revenue-rows"><tr><td colspan="4">Chargement des données…</td></tr></tbody></table></div></article>'+
@@ -57,7 +57,7 @@ function readGammaCache(){
 function saveGammaCache(){try{localStorage.setItem(CACHE_KEY,JSON.stringify({savedAt:Date.now(),byNetuid:gammaByNetuid}));}catch(e){}}
 function cacheFresh(item){
  if(!item||!Number.isFinite(Number(item.savedAt)))return false;
- const ttl=item.complete?GAMMA_TTL:GAMMA_INCOMPLETE_TTL,age=Date.now()-Number(item.savedAt);
+ const ttl=item.summaryComplete?GAMMA_TTL:GAMMA_INCOMPLETE_TTL,age=Date.now()-Number(item.summarySavedAt||item.savedAt);
  return age>=0&&age<ttl;
 }
 async function gammaPace(){
@@ -65,55 +65,36 @@ async function gammaPace(){
  requestQueue=next.catch(()=>{});await next;
 }
 async function fetchGammaSubnet(netuid,force=false){
- const now=Date.now(),from=now-WINDOW_MS;let cursor=null,complete=false,malformed=false,oldestTs=Infinity,paidTao=0,eventCount=0,pages=0;
- let summary=null;
- try{
-  const summaryPath='bittensor-ai/subnets/'+encodeURIComponent(netuid)+'/gamma';
-  const summaryResponse=await fetch('/api/data?path='+encodeURIComponent(summaryPath),{headers:{accept:'application/json'},cache:force?'no-store':'default',signal:AbortSignal.timeout(12000)});
-  if(summaryResponse.ok){const envelope=await summaryResponse.json();summary=envelope?.data&&typeof envelope.data==='object'?envelope.data:envelope;}
- }catch(e){summary=null;}
- while(pages<GAMMA_MAX_PAGES){
-  const params=new URLSearchParams({kind:'minted',limit:String(GAMMA_PAGE_SIZE)});if(cursor)params.set('cursor',cursor);
-  const path='bittensor-ai/subnets/'+encodeURIComponent(netuid)+'/gamma/activity?'+params.toString();
-  await gammaPace();
-  const response=await fetch('/api/data?path='+encodeURIComponent(path),{headers:{accept:'application/json'},cache:force?'no-store':'default',signal:AbortSignal.timeout(18000)});
-  if(!response.ok)throw new Error('Gamma SN'+netuid+' HTTP '+response.status);
-  const payload=await response.json();
-  if(!payload||!Array.isArray(payload.data)||!payload.meta||!payload.meta.page)throw new Error('Réponse Gamma invalide pour SN'+netuid);
-  if(!payload.data.length){complete=!payload.meta.page.next_cursor;break;}
-  let olderThanWindow=false;
-  for(const ev of payload.data){
-   const ts=Date.parse(ev.block_time||'');
-   if(!Number.isFinite(ts)){malformed=true;continue;}
-   oldestTs=Math.min(oldestTs,ts);
-   if(ts<from){olderThanWindow=true;continue;}
-   if(ts>now)continue;
-   if(ev.mint_source==='tao'){
-    if(ev.paid_tao_rao===null||ev.paid_tao_rao===undefined||ev.paid_tao_rao===''){malformed=true;continue;}
-    const amount=Number(ev.paid_tao_rao);if(!Number.isFinite(amount)||amount<0){malformed=true;continue;}
-    paidTao+=amount/1e9;if(amount>0)eventCount++;
-   }else if(ev.mint_source!=='stake'){malformed=true;}
-  }
-  if(olderThanWindow){complete=true;break;}
-  cursor=payload.meta.page.next_cursor||null;
-  if(!cursor){complete=true;break;}
-  pages++;
- }
- return {paidTao,complete:complete&&!malformed,summary,summaryComplete:!!summary&&summary.minted_gamma_rao!==undefined,oldestTs:Number.isFinite(oldestTs)?oldestTs:null,pages:Math.max(1,pages),eventCount,savedAt:Date.now()};
+ const summaryPath='bittensor-ai/subnets/'+encodeURIComponent(netuid)+'/gamma';
+ const response=await fetch('/api/data?path='+encodeURIComponent(summaryPath),{
+  headers:{accept:'application/json'},cache:force?'no-store':'default',signal:AbortSignal.timeout(15000)
+ });
+ if(!response.ok)throw new Error('Gamma SN'+netuid+' HTTP '+response.status);
+ const envelope=await response.json();
+ const root=envelope?.data&&typeof envelope.data==='object'?envelope.data:envelope;
+ // L'API place les agrégats dans data.current_life / data.lifetime,
+ // et non directement dans data.
+ const summary=root?.current_life??root?.lifetime??root;
+ const summaryComplete=!!summary&&typeof summary==='object'&&summary.minted_gamma_rao!==undefined;
+ if(!summaryComplete)throw new Error('Statistiques cumulées Gamma absentes pour SN'+netuid);
+ const paidTao=summary.paid_tao_rao===null||summary.paid_tao_rao===undefined?null:Number(summary.paid_tao_rao)/1e9;
+ return {summary,summaryComplete,paidTao:Number.isFinite(paidTao)?paidTao:null,complete:true,savedAt:Date.now(),summarySavedAt:Date.now()};
 }
 async function loadGamma(force=false){
  gammaByNetuid=force?{}:readGammaCache();
- // Interroger chaque subnet : un Gamma désactivé n'est considéré nul que si l'API
- // confirme une page vide et une pagination terminée sur la fenêtre historique.
  const pending=rows.filter(r=>!cacheFresh(gammaByNetuid[String(r.netuid)]));
  let next=0,done=0,failed=0;
  const workers=Array.from({length:4},async()=>{
   while(next<pending.length){
    const item=pending[next++],id=String(item.netuid);
    try{gammaByNetuid[id]=await fetchGammaSubnet(Number(id),force);render();}
-   catch(e){failed++;gammaByNetuid[id]={paidTao:null,complete:false,error:e.message,savedAt:Date.now()};}
+   catch(e){
+    failed++;
+    const previous=gammaByNetuid[id];
+    gammaByNetuid[id]={...(previous||{}),summary:previous?.summary||null,summaryComplete:!!previous?.summaryComplete,paidTao:previous?.paidTao??null,complete:!!previous?.summaryComplete,error:e.message,savedAt:Date.now()};
+   }
    done++;
-   const status=$('tz-revenue-updated');if(status)status.textContent='Lecture Gamma : '+done+'/'+pending.length+' subnets · '+failed+' erreur(s)';
+   const status=$('tz-revenue-updated');if(status)status.textContent='Statistiques Gamma : '+done+'/'+pending.length+' subnets · '+failed+' erreur(s)';
   }
  });
  await Promise.all(workers);saveGammaCache();
@@ -123,10 +104,10 @@ function onchainFor(r){
  const burnBuyback=rao(r.owner_buyback_burn_30d_tao_rao);
  const gamma=gammaByNetuid[String(r.netuid)];
  const ownerComplete=poolBuys!==null&&burnBuyback!==null;
- const gammaComplete=!!gamma?.complete&&Number.isFinite(Number(gamma.paidTao));
+ const gammaComplete=!!gamma?.summaryComplete&&Number.isFinite(Number(gamma.paidTao));
  const ownerTotal=ownerComplete?poolBuys+burnBuyback:null;
  const paid=gammaComplete?Number(gamma.paidTao):null;
- return {complete:ownerComplete&&gammaComplete,ownerComplete,gammaComplete,poolBuys,burnBuyback,gamma:paid??gamma?.paidTao??null,ownerTotal,total:ownerComplete&&gammaComplete?ownerTotal+paid:null,gammaError:!gammaComplete?(gamma?.error||'Historique Gamma en cours de vérification'):null,error:!ownerComplete?'Couverture des achats owner incomplète':!gammaComplete?(gamma?.error||'Historique Gamma en cours de vérification'):null};
+ return {complete:ownerComplete,ownerComplete,gammaComplete,poolBuys,burnBuyback,gamma:paid??null,ownerTotal,total:ownerTotal,gammaError:!gammaComplete?(gamma?.error||'Statistiques Gamma non disponibles'):null,error:!ownerComplete?'Couverture des achats owner incomplète':null};
 }
 function annualizedOnchain(r){
  const v=onchainFor(r);
@@ -176,7 +157,7 @@ function render(){
  const chainRows=rows.map(r=>annualizedOnchain(r)).filter(x=>x.ownerComplete&&x.ownerAnnualizedTao!==null);
  const gammaRows=rows.map(r=>annualizedOnchain(r)).filter(x=>x.gammaComplete);
  const ownerTotalTao=chainRows.reduce((sum,x)=>sum+x.ownerAnnualizedTao,0);
- const gammaTotal30d=gammaRows.reduce((sum,x)=>sum+x.gamma,0);
+ const gammaPaidTotal=gammaRows.reduce((sum,x)=>sum+x.gamma,0);
  const companyTotalEl=$('tr-company-total'),companyCoverage=$('tr-company-coverage');
  if(companyTotalEl)companyTotalEl.textContent=companyEntries.length+' subnets documentés';
  if(companyCoverage)companyCoverage.textContent='Chiffres publiés dans TaoPill · '+SOURCE_DATE+' · non audités · couverture partielle du réseau.';
@@ -184,7 +165,7 @@ function render(){
  if(onchainTotalEl)onchainTotalEl.textContent=fmtTao(ownerTotalTao)+'/an';
  if(onchainCoverage)onchainCoverage.textContent='Achats owner + buybacks annualisés · données disponibles sur '+chainRows.length+'/'+rows.length+' subnets.';
  const gammaTotalEl=$('tr-gamma-total');
- if(gammaTotalEl)gammaTotalEl.textContent='Gamma payé avec TAO : '+(gammaRows.length?fmtTao(gammaTotal30d):'Non publié')+' sur 30 jours · '+gammaRows.length+'/'+rows.length+' subnets vérifiés.';
+ if(gammaTotalEl)gammaTotalEl.textContent='Gamma payé avec TAO : '+(gammaRows.length?fmtTao(gammaPaidTotal):'Non publié')+' cumulés · '+gammaRows.length+'/'+rows.length+' subnets vérifiés.';
  const summaries=rows.map(r=>gammaByNetuid[String(r.netuid)]).filter(x=>x?.summaryComplete).map(x=>x.summary);
  const sumField=k=>summaries.reduce((sum,s)=>sum+(s[k]!==null&&s[k]!==undefined&&s[k]!==''&&Number.isFinite(Number(s[k]))?Number(s[k])/1e9:0),0);
  const gammaMintedEl=$('tr-gamma-minted'),gammaCoverageEl=$('tr-gamma-coverage'),gammaBreakdownEl=$('tr-gamma-breakdown');
@@ -218,7 +199,7 @@ function renderGammaOriginBars(){
 function renderGammaBars(){
  const host=$('tz-revenue-gamma-chart');if(!host)return;
  const items=rows.map(r=>({r,chain:annualizedOnchain(r)})).filter(x=>x.chain.gammaComplete&&Number.isFinite(x.chain.gamma)&&x.chain.gamma>0).sort((a,b)=>b.chain.gamma-a.chain.gamma).slice(0,15);
- if(!items.length){host.innerHTML='<span class="tz-muted">Aucun paiement Gamma avec TAO confirmé sur les 30 derniers jours. Les données non vérifiées ne sont pas assimilées à zéro.</span>';return;}
+ if(!items.length){host.innerHTML='<span class="tz-muted">Aucun paiement Gamma avec TAO confirmé dans les statistiques cumulées. Les données non vérifiées ne sont pas assimilées à zéro.</span>';return;}
  const max=Math.max(...items.map(x=>x.chain.gamma),1);
  host.innerHTML=items.map(x=>{
   const value=x.chain.gamma,pct=Math.max(1,Math.min(100,value/max*100));
