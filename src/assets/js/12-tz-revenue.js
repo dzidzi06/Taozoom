@@ -176,7 +176,7 @@ function render(){
  if(onchainTotalEl)onchainTotalEl.textContent=fmtTao(ownerTotalTao)+'/an';
  if(onchainCoverage)onchainCoverage.textContent='Achats owner + buybacks annualisés · données disponibles sur '+chainRows.length+'/'+rows.length+' subnets.';
  const gammaTotalEl=$('tr-gamma-total');
- if(gammaTotalEl)gammaTotalEl.textContent='Gamma payé avec TAO : '+fmtTao(gammaTotal30d)+' sur 30 jours · '+gammaRows.length+'/'+rows.length+' subnets vérifiés.';
+ if(gammaTotalEl)gammaTotalEl.textContent='Gamma payé avec TAO : '+(gammaRows.length?fmtTao(gammaTotal30d):'Non publié')+' sur 30 jours · '+gammaRows.length+'/'+rows.length+' subnets vérifiés.';
  renderBars('company');renderBars('onchain');renderGammaBars();
  const status=$('tz-revenue-status');
  if(status)status.textContent='Répertoire : '+rows.length+' subnets · CA hors chaîne publié : '+companyEntries.length+' · achats owner/buybacks disponibles : '+chainRows.length+'/'+rows.length+' · Gamma payé avec TAO vérifié : '+gammaRows.length+'/'+rows.length+'. Bloc Bittensor : '+(directoryMeta?.at?.height??'—')+' · '+(directoryMeta?.at?.time??'—')+' · TAO/USD : '+(taoUsd===null?'indisponible':fmtUsd(taoUsd))+'. Cache Gamma : 4 h ; données manquantes non remplacées par zéro.';
