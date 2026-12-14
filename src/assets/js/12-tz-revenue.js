@@ -15,7 +15,7 @@ const COMPANY_REVENUE={
   93:{annualizedUsd:134000,kind:'Déclaré par l’équipe'},
   33:{annualizedUsd:89000,kind:'Déclaré par l’équipe'}
 };
-const CACHE_KEY='tz-revenue-gamma-v6';
+const CACHE_KEY='tz-revenue-gamma-v7';
 const GAMMA_TTL=4*60*60*1000;
 const GAMMA_INCOMPLETE_TTL=15*60*1000;
 const WINDOW_MS=30*24*60*60*1000;
@@ -32,11 +32,13 @@ function shell(){
  '<div class="tz-revenue-kpis">'+
  '<article class="tz-revenue-kpi tz-revenue-kpi--external"><div class="tz-revenue-kpi-label"><i>01</i><small>HORS BLOCKCHAIN</small></div><h3>Chiffre d’affaires commercial</h3><strong id="tr-company-total">—</strong><span id="tr-company-coverage">Ventes clients publiées par les équipes et reprises par TaoPill.</span><footer>VENTES · CONTRATS · SERVICES</footer></article>'+
  '<article class="tz-revenue-kpi tz-revenue-kpi--chain"><div class="tz-revenue-kpi-label"><i>02</i><small>SUR LA BLOCKCHAIN</small></div><h3>Flux owner et buybacks</h3><strong id="tr-onchain-total">—</strong><span id="tr-onchain-coverage">Achats Alpha de l’owner et buybacks observés sur 30 jours.</span><small id="tr-gamma-total" class="tz-revenue-kpi-sub">Gamma payé avec TAO : vérification en cours…</small><footer>ACHATS OWNER + BUYBACKS · GAMMA SÉPARÉ</footer></article>'+
+ '<article class="tz-revenue-kpi tz-revenue-kpi--gamma"><div class="tz-revenue-kpi-label"><i>03</i><small>GAMMA</small></div><h3>Crédits de service</h3><strong id="tr-gamma-minted">—</strong><span id="tr-gamma-coverage">Émissions Gamma agrégées · chargement du cache partagé.</span><small id="tr-gamma-breakdown" class="tz-revenue-kpi-sub">TAO · staking · émissions · dépenses</small><footer>CRÉDITS ÉMIS · UTILISÉS · RESTANTS</footer></article>'+
  '</div>'+
  '<div class="tz-revenue-grid">'+
  '<article class="tz-revenue-panel"><div class="tz-revenue-panel-head"><div><h3>Hors blockchain · CA annualisé</h3><p>Top subnets ayant publié un chiffre commercial sur les 30 derniers jours.</p></div></div><div id="tz-revenue-company-chart" class="tz-revenue-bars"><span class="tz-muted">Chargement…</span></div></article>'+
  '<article class="tz-revenue-panel"><div class="tz-revenue-panel-head"><div><h3>Sur la blockchain · achats owner et buybacks</h3><p>Achats Alpha dans le pool et buybacks add_stake_burn observés sur 30 jours, annualisés en USD. Gamma est détaillé séparément dans le tableau.</p></div></div><div id="tz-revenue-onchain-chart" class="tz-revenue-bars"><span class="tz-muted">Chargement…</span></div></article>'+
  '</div>'+
+ '<article class="tz-revenue-panel tz-revenue-wide"><div class="tz-revenue-panel-head"><div><h3>Gamma · origine et utilisation des crédits</h3><p>Montants cumulés publiés par subnet : création avec TAO, depuis le staking ou via émission, crédits dépensés et crédits encore disponibles. Ce ne sont pas des revenus encaissés par le propriétaire.</p></div><span class="tz-revenue-tag">Données agrégées · cache 4 h</span></div><div id="tz-revenue-gamma-origin-chart" class="tz-revenue-bars"><span class="tz-muted">Chargement des statistiques Gamma…</span></div></article>'+
  '<article class="tz-revenue-panel tz-revenue-wide"><div class="tz-revenue-panel-head"><div><h3>Gamma payé avec TAO · 30 jours</h3><p>TAO réellement payé lors des créations Gamma avec achat et burn d’Alpha. Les créations depuis le staking et les émissions d’un autre subnet sont exclues.</p></div><span class="tz-revenue-tag">TAO payé · séparé des buybacks</span></div><div id="tz-revenue-gamma-chart" class="tz-revenue-bars"><span class="tz-muted">Vérification des événements Gamma…</span></div></article>'+
  '<article class="tz-revenue-panel tz-revenue-wide"><div class="tz-revenue-panel-head"><div><h3>Comparaison de tous les subnets</h3><p>Montant observé sur 30 jours et rythme annualisé. Les valeurs absentes restent « Non publié » ou « Données partielles ».</p></div><span class="tz-revenue-tag">USD annualisés · détail en TAO</span></div>'+
  '<div class="tz-revenue-filters"><input id="tz-revenue-search" type="search" placeholder="Rechercher un subnet…"><select id="tz-revenue-sort"><option value="onchain">On-chain ↓</option><option value="company">Hors blockchain ↓</option><option value="name">Nom A → Z</option></select></div>'+
@@ -64,6 +66,12 @@ async function gammaPace(){
 }
 async function fetchGammaSubnet(netuid,force=false){
  const now=Date.now(),from=now-WINDOW_MS;let cursor=null,complete=false,malformed=false,oldestTs=Infinity,paidTao=0,eventCount=0,pages=0;
+ let summary=null;
+ try{
+  const summaryPath='bittensor-ai/subnets/'+encodeURIComponent(netuid)+'/gamma';
+  const summaryResponse=await fetch('/api/data?path='+encodeURIComponent(summaryPath),{headers:{accept:'application/json'},cache:force?'no-store':'default',signal:AbortSignal.timeout(12000)});
+  if(summaryResponse.ok){const envelope=await summaryResponse.json();summary=envelope?.data&&typeof envelope.data==='object'?envelope.data:envelope;}
+ }catch(e){summary=null;}
  while(pages<GAMMA_MAX_PAGES){
   const params=new URLSearchParams({kind:'minted',limit:String(GAMMA_PAGE_SIZE)});if(cursor)params.set('cursor',cursor);
   const path='bittensor-ai/subnets/'+encodeURIComponent(netuid)+'/gamma/activity?'+params.toString();
@@ -91,7 +99,7 @@ async function fetchGammaSubnet(netuid,force=false){
   if(!cursor){complete=true;break;}
   pages++;
  }
- return {paidTao,complete:complete&&!malformed,oldestTs:Number.isFinite(oldestTs)?oldestTs:null,pages:Math.max(1,pages),eventCount,savedAt:Date.now()};
+ return {paidTao,complete:complete&&!malformed,summary,summaryComplete:!!summary&&summary.minted_gamma_rao!==undefined,oldestTs:Number.isFinite(oldestTs)?oldestTs:null,pages:Math.max(1,pages),eventCount,savedAt:Date.now()};
 }
 async function loadGamma(force=false){
  gammaByNetuid=force?{}:readGammaCache();
@@ -177,11 +185,35 @@ function render(){
  if(onchainCoverage)onchainCoverage.textContent='Achats owner + buybacks annualisés · données disponibles sur '+chainRows.length+'/'+rows.length+' subnets.';
  const gammaTotalEl=$('tr-gamma-total');
  if(gammaTotalEl)gammaTotalEl.textContent='Gamma payé avec TAO : '+(gammaRows.length?fmtTao(gammaTotal30d):'Non publié')+' sur 30 jours · '+gammaRows.length+'/'+rows.length+' subnets vérifiés.';
- renderBars('company');renderBars('onchain');renderGammaBars();
+ const summaries=rows.map(r=>gammaByNetuid[String(r.netuid)]?.summary).filter(s=>s&&s.minted_gamma_rao!==undefined);
+ const sumField=k=>summaries.reduce((sum,s)=>sum+(Number.isFinite(Number(s[k]))?Number(s[k])/1e9:0),0);
+ const gammaMintedEl=$('tr-gamma-minted'),gammaCoverageEl=$('tr-gamma-coverage'),gammaBreakdownEl=$('tr-gamma-breakdown');
+ if(gammaMintedEl)gammaMintedEl.textContent=summaries.length?fmt(sumField('minted_gamma_rao'),2)+' γ':'Non publié';
+ if(gammaCoverageEl)gammaCoverageEl.textContent='Statistiques cumulées confirmées sur '+summaries.length+'/'+rows.length+' subnets · cache navigateur 4 h + cache partagé API.';
+ if(gammaBreakdownEl)gammaBreakdownEl.textContent=summaries.length?'TAO : '+fmt(sumField('minted_from_tao_gamma_rao'),2)+' γ · staking : '+fmt(sumField('minted_from_stake_gamma_rao'),2)+' γ · émissions : '+fmt(sumField('minted_from_emission_gamma_rao'),2)+' γ · dépensés : '+fmt(sumField('spent_gamma_rao'),2)+' γ':'Origine et utilisation non publiées';
+ renderBars('company');renderBars('onchain');renderGammaBars();renderGammaOriginBars();
  const status=$('tz-revenue-status');
  if(status)status.textContent='Répertoire : '+rows.length+' subnets · CA hors chaîne publié : '+companyEntries.length+' · achats owner/buybacks disponibles : '+chainRows.length+'/'+rows.length+' · Gamma payé avec TAO vérifié : '+gammaRows.length+'/'+rows.length+'. Bloc Bittensor : '+(directoryMeta?.at?.height??'—')+' · '+(directoryMeta?.at?.time??'—')+' · TAO/USD : '+(taoUsd===null?'indisponible':fmtUsd(taoUsd))+'. Cache Gamma : 4 h ; données manquantes non remplacées par zéro.';
  const updated=$('tz-revenue-updated');if(updated)updated.textContent='Sources chargées · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
  window.tzRevenueDiagnostics={phase:gammaRows.length===rows.length?'ready':'partial',loaded,loading,rows:rows.length,companyReported:companyEntries.length,ownerCoverage:chainRows.length,gammaComplete:gammaRows.length,gammaCached:Object.keys(gammaByNetuid).length,taoUsd,companyDataDate:SOURCE_DATE};
+}
+function renderGammaOriginBars(){
+ const host=$('tz-revenue-gamma-origin-chart');if(!host)return;
+ const items=rows.map(r=>({r,s:gammaByNetuid[String(r.netuid)]?.summary})).filter(x=>x.s&&x.s.minted_gamma_rao!==undefined);
+ if(!items.length){host.innerHTML='<span class="tz-muted">Statistiques Gamma non disponibles dans le cache pour le moment.</span>';return;}
+ const totals=[
+  {label:'Créés avec TAO',key:'minted_from_tao_gamma_rao',color:'#55a9ff'},
+  {label:'Créés depuis le staking',key:'minted_from_stake_gamma_rao',color:'#43d5a2'},
+  {label:'Créés via émissions',key:'minted_from_emission_gamma_rao',color:'#c49bff'},
+  {label:'Crédits dépensés',key:'spent_gamma_rao',color:'#e4b45c'},
+  {label:'Crédits restants',key:'outstanding_gamma_rao',color:'#7e9ab8'}
+ ];
+ host.innerHTML=totals.map(t=>{
+  const value=items.reduce((sum,x)=>sum+(Number.isFinite(Number(x.s[t.key]))?Number(x.s[t.key])/1e9:0),0);
+  const max=Math.max(...totals.map(v=>items.reduce((sum,x)=>sum+(Number.isFinite(Number(x.s[v.key]))?Number(x.s[v.key])/1e9:0),0)),1);
+  const pct=Math.max(1,Math.min(100,value/max*100));
+  return '<div class="tz-revenue-bar-row"><span class="tz-revenue-bar-name">'+t.label+'</span><span style="height:10px;background:var(--line,rgba(128,128,128,.18));border-radius:8px;overflow:hidden"><span style="display:block;width:'+pct.toFixed(2)+'%;height:100%;background:'+t.color+';border-radius:8px"></span></span><strong style="font-size:12px;text-align:right">'+fmt(value,2)+' γ</strong></div>';
+ }).join('');
 }
 function renderGammaBars(){
  const host=$('tz-revenue-gamma-chart');if(!host)return;
