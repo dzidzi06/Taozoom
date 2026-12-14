@@ -32,7 +32,7 @@ module.exports = async function handler(req,res){
    upstream=parsed;
    const includes=parsed.searchParams.get('include')?.split(',')||[];
    const hasBuyback=includes.includes('buyback'),hasEmission=includes.includes('emission');
-   cacheHeader=isGammaActivity?'s-maxage=300, stale-while-revalidate=900, stale-if-error=604800':isGammaSummary?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':(isFunds||isRevenue||hasBuyback||hasEmission)?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':'s-maxage=1800, stale-while-revalidate=300, stale-if-error=604800';
+   cacheHeader=isGammaActivity?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':isGammaSummary?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':(isFunds||isRevenue||hasBuyback||hasEmission)?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':'s-maxage=1800, stale-while-revalidate=300, stale-if-error=604800';
   }else if(raw.startsWith('taomarketcap/')){
    const route=raw.slice('taomarketcap/'.length);
    const parsed=new URL('https://api.taomarketcap.com/public/v1/'+route);
