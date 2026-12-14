@@ -5,6 +5,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';
 const rao=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v)/1e9:null);
 const fmtTao=v=>v===null||v===undefined?'Non publié':(window.tzFormatTao?window.tzFormatTao(v,2):fmt(v,2)+' τ');
+const fmtGamma=v=>v===null||v===undefined||v===''?'Non publié':fmt(Number(v)/1e9,2)+' γ';
 const fmtUsd=v=>v===null||v===undefined||!Number.isFinite(Number(v))?'Non publié':new Intl.NumberFormat('fr-FR',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2}).format(v);
 const SOURCE_DATE='12 décembre 2026';
 const COMPANY_REVENUE={
@@ -150,7 +151,7 @@ function render(){
    ?'<small class="tz-revenue-gamma-line">Gamma payé avec TAO : <b>'+fmtTao(chain.gamma)+'</b> · cumul sur la vie actuelle du subnet</small>'
    :'<small class="tz-revenue-gamma-line">Gamma payé avec TAO : '+(chain.gammaError?esc(chain.gammaError):'vérification en cours')+'</small>';
   const gs=gammaByNetuid[String(r.netuid)]?.summary;
-  const gammaDetail=gs?('Gamma créé : '+fmt(rao(gs.minted_gamma_rao),2)+' γ · TAO : '+fmt(rao(gs.minted_from_tao_gamma_rao),2)+' γ · staking : '+fmt(rao(gs.minted_from_stake_gamma_rao),2)+' γ · émissions : '+fmt(rao(gs.minted_from_emission_gamma_rao),2)+' γ · dépensé : '+fmt(rao(gs.spent_gamma_rao),2)+' γ · restant : '+fmt(rao(gs.outstanding_gamma_rao),2)+' γ.'):'Statistiques Gamma non publiées.';
+  const gammaDetail=gs?('Gamma créé : '+fmtGamma(gs.minted_gamma_rao)+' · TAO : '+fmtGamma(gs.minted_from_tao_gamma_rao)+' · staking : '+fmtGamma(gs.minted_from_stake_gamma_rao)+' · émissions : '+fmtGamma(gs.minted_from_emission_gamma_rao)+' · dépensé : '+fmtGamma(gs.spent_gamma_rao)+' · restant : '+fmtGamma(gs.outstanding_gamma_rao)+'.'):'Statistiques Gamma non publiées.';
   const detail='Achats owner dans le pool : '+fmtTao(chain.poolBuys)+' · Buybacks owner add_stake_burn : '+fmtTao(chain.burnBuyback)+'. '+(chain.gammaComplete?'TAO payé pour les créations Gamma : '+fmtTao(chain.gamma)+' cumulés sur la vie actuelle.':'Montant payé Gamma non confirmé.')+' '+gammaDetail;
   const companySource=company?'<a href="https://taopill.ai/" target="_blank" rel="noopener noreferrer">TaoPill · données au '+SOURCE_DATE+'</a>':'Hors chaîne : Non communiqué';
   return '<tr><td><b>'+esc(rowName(r))+'</b><small>SN'+id+'</small></td><td>'+companyHtml+'</td><td>'+ownerHtml+gammaHtml+'</td><td><small>'+detail+'</small><small>'+companySource+'</small></td></tr>';
