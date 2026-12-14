@@ -579,8 +579,8 @@ async function loadEconomics(id){
    if(value===null||value===undefined||value===''||!Number.isFinite(Number(value)))return 'Non publié';
    const n=Number(value),primary=unit.includes('τ')?window.tzFormatTao(n,4):fmt(n,4)+unit;
    if(!(subnetPrice>0))return primary+' · équivalent indisponible';
-   if(unit.includes('α'))return primary+' · ≈ '+window.tzFormatAlphaPrice(n*subnetPrice,6);
-   if(unit.includes('τ'))return primary+' · ≈ '+fmt(n/subnetPrice,4)+' α (dTAO)';
+   if(unit.includes('α'))return primary+' · ≈ '+window.tzFormatAlphaPrice(n*subnetPrice,0);
+   if(unit.includes('τ'))return primary+' · ≈ '+fmt(n/subnetPrice,0)+' α (dTAO)';
    return primary;
   };
   const chainBurnRow=readSubnetHealth(id).burn||null;
@@ -590,7 +590,7 @@ async function loadEconomics(id){
   const chainVerified=chainBurnRow?.at?new Date(chainBurnRow.at).toLocaleString('fr-FR'):'Horodatage non disponible';
   const chainMissing=Array.isArray(chainBurn.missing_fields)&&chainBurn.missing_fields.length?' · Champs absents : '+chainBurn.missing_fields.join(', '):'';
   const chainFallback=chainBurn.fallback_metrics||null;
-  const chainFallbackNote=chainFallback?'<div class="small" style="margin-top:7px">Mesure complémentaire non reconstruite par l’indexeur autonome : burn '+(chainFallback.alpha_burn_30d===null||chainFallback.alpha_burn_30d===undefined?'non publié':fmt(chainFallback.alpha_burn_30d,4)+' α')+' · buybacks '+(chainFallback.buybacks_30d===null||chainFallback.buybacks_30d===undefined?'non publiés':window.tzFormatTao(chainFallback.buybacks_30d,4))+'. Ces chiffres ne remplacent pas les champs on-chain détaillés.</div>':'';
+  const chainFallbackNote=chainFallback?'<div class="small" style="margin-top:7px">Mesure complémentaire non reconstruite par l’indexeur autonome : burn '+(chainFallback.alpha_burn_30d===null||chainFallback.alpha_burn_30d===undefined?'non publié':fmt(chainFallback.alpha_burn_30d,0)+' α')+' · buybacks '+(chainFallback.buybacks_30d===null||chainFallback.buybacks_30d===undefined?'non publiés':window.tzFormatTao(chainFallback.buybacks_30d,0))+'. Ces chiffres ne remplacent pas les champs on-chain détaillés.</div>':'';
   const chainSource='Mesure complémentaire ; burn et buyback ne sont pas encore reconstruits par l’indexeur autonome';
   const chainBurnCards=card('Burn réseau · Alpha détruits',chainMetric(chainBurn.alpha_burn_30d,' α'),'Burn Alpha 30 jours, hors buyback owner')+
    card('Buyback owner · '+(window.__tzCurrencyMode==='usd'?'USD':'TAO'),chainMetric(chainBurn.buybacks_30d,' τ'),'Montant TAO déclaré par le champ owner_buyback_burn')+
