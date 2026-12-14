@@ -1317,3 +1317,24 @@ body[data-theme="light"] .tz-revenue-axis{fill:#58677c}
   #tz-revenue .tz-revenue-bar-row{grid-template-columns:52px minmax(0,1fr) 76px!important;column-gap:6px!important}
   #tz-revenue .tz-revenue-bar-name,#tz-revenue .tz-revenue-bar-value{font-size:10px}
 }
+
+
+/* TaoZoom health status colors: driven by the explicit API status attribute. */
+body .health-icons .health-dot[data-status="good"],
+body .health-icons .health-dot[data-status="green"] {
+ background:#123a30!important;border:1px solid #48e0a7!important;color:#48e0a7!important;box-shadow:0 0 0 1px #48e0a755,0 2px 8px #0007!important;
+}
+body .health-icons .health-dot[data-status="warn"],
+body .health-icons .health-dot[data-status="yellow"] {
+ background:#423719!important;border:1px solid #ffd05c!important;color:#ffd05c!important;box-shadow:0 0 0 1px #ffd05c55,0 2px 8px #0007!important;
+}
+body .health-icons .health-dot[data-status="bad"],
+body .health-icons .health-dot[data-status="red"] {
+ background:#421f2a!important;border:1px solid #ff7186!important;color:#ff7186!important;box-shadow:0 0 0 1px #ff718655,0 2px 8px #0007!important;
+}
+body .health-icons .health-dot[data-status="unknown"] {
+ background:#303943!important;border:1px solid #788493!important;color:#c5cdd6!important;
+}
+body .health-icons .health-dot[data-health$="-works"][data-status="good"] {background:#123a30!important;border-color:#48e0a7!important;color:#48e0a7!important}
+body .health-icons .health-dot[data-health$="-works"][data-status="warn"] {background:#423719!important;border-color:#ffd05c!important;color:#ffd05c!important}
+body .health-icons .health-dot[data-health$="-works"][data-status="bad"] {background:#421f2a!important;border-color:#ff7186!important;color:#ff7186!important}
