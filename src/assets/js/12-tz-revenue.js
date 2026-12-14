@@ -185,8 +185,8 @@ function render(){
  if(onchainCoverage)onchainCoverage.textContent='Achats owner + buybacks annualisés · données disponibles sur '+chainRows.length+'/'+rows.length+' subnets.';
  const gammaTotalEl=$('tr-gamma-total');
  if(gammaTotalEl)gammaTotalEl.textContent='Gamma payé avec TAO : '+(gammaRows.length?fmtTao(gammaTotal30d):'Non publié')+' sur 30 jours · '+gammaRows.length+'/'+rows.length+' subnets vérifiés.';
- const summaries=rows.map(r=>gammaByNetuid[String(r.netuid)]?.summary).filter(s=>s&&s.minted_gamma_rao!==undefined);
- const sumField=k=>summaries.reduce((sum,s)=>sum+(Number.isFinite(Number(s[k]))?Number(s[k])/1e9:0),0);
+ const summaries=rows.map(r=>gammaByNetuid[String(r.netuid)]).filter(x=>x?.summaryComplete).map(x=>x.summary);
+ const sumField=k=>summaries.reduce((sum,s)=>sum+(s[k]!==null&&s[k]!==undefined&&s[k]!==''&&Number.isFinite(Number(s[k]))?Number(s[k])/1e9:0),0);
  const gammaMintedEl=$('tr-gamma-minted'),gammaCoverageEl=$('tr-gamma-coverage'),gammaBreakdownEl=$('tr-gamma-breakdown');
  if(gammaMintedEl)gammaMintedEl.textContent=summaries.length?fmt(sumField('minted_gamma_rao'),2)+' γ':'Non publié';
  if(gammaCoverageEl)gammaCoverageEl.textContent='Statistiques cumulées confirmées sur '+summaries.length+'/'+rows.length+' subnets · cache navigateur 4 h + cache partagé API.';
@@ -199,7 +199,7 @@ function render(){
 }
 function renderGammaOriginBars(){
  const host=$('tz-revenue-gamma-origin-chart');if(!host)return;
- const items=rows.map(r=>({r,s:gammaByNetuid[String(r.netuid)]?.summary})).filter(x=>x.s&&x.s.minted_gamma_rao!==undefined);
+ const items=rows.map(r=>({r,s:gammaByNetuid[String(r.netuid)]?.summary})).filter(x=>x.r&&gammaByNetuid[String(x.r.netuid)]?.summaryComplete&&x.s?.minted_gamma_rao!==null&&x.s?.minted_gamma_rao!==undefined);
  if(!items.length){host.innerHTML='<span class="tz-muted">Statistiques Gamma non disponibles dans le cache pour le moment.</span>';return;}
  const totals=[
   {label:'Créés avec TAO',key:'minted_from_tao_gamma_rao',color:'#55a9ff'},
@@ -209,7 +209,7 @@ function renderGammaOriginBars(){
   {label:'Crédits restants',key:'outstanding_gamma_rao',color:'#7e9ab8'}
  ];
  host.innerHTML=totals.map(t=>{
-  const value=items.reduce((sum,x)=>sum+(Number.isFinite(Number(x.s[t.key]))?Number(x.s[t.key])/1e9:0),0);
+  const value=items.reduce((sum,x)=>sum+(x.s[t.key]!==null&&x.s[t.key]!==undefined&&x.s[t.key]!==''&&Number.isFinite(Number(x.s[t.key]))?Number(x.s[t.key])/1e9:0),0);
   const max=Math.max(...totals.map(v=>items.reduce((sum,x)=>sum+(Number.isFinite(Number(x.s[v.key]))?Number(x.s[v.key])/1e9:0),0)),1);
   const pct=Math.max(1,Math.min(100,value/max*100));
   return '<div class="tz-revenue-bar-row"><span class="tz-revenue-bar-name">'+t.label+'</span><span style="height:10px;background:var(--line,rgba(128,128,128,.18));border-radius:8px;overflow:hidden"><span style="display:block;width:'+pct.toFixed(2)+'%;height:100%;background:'+t.color+';border-radius:8px"></span></span><strong style="font-size:12px;text-align:right">'+fmt(value,2)+' γ</strong></div>';
