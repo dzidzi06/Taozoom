@@ -1348,3 +1348,15 @@ body .health-icons .health-dot[data-health$="-works"][data-status="red"] {backgr
 
 /* Revenue: explicit Gamma payment line, separated from owner flows */
 .tz-revenue-kpi-sub{display:block;margin-top:8px;padding-top:8px;border-top:1px solid var(--line,#26384e);font-size:10px;line-height:1.45;color:#c49bff}.tz-revenue-gamma-line{display:block!important;margin-top:7px;padding-top:6px;border-top:1px dashed var(--line,#344b67);color:#c49bff!important;white-space:normal!important;line-height:1.5}.tz-revenue-gamma-line b{color:#e0d1ff}
+
+/* Revenue: third Gamma section */
+#tz-revenue .tz-revenue-kpi--gamma{border:1px solid #7657a5;background:linear-gradient(145deg,#241a38,#151d2b);box-shadow:inset 4px 0 #b88be8}
+#tz-revenue .tz-revenue-kpi--gamma .tz-revenue-kpi-label i{background:#5a3b83;color:#e3c9ff}
+#tz-revenue .tz-revenue-kpi--gamma .tz-revenue-kpi-label small{color:#d2b0ff}
+#tz-revenue .tz-revenue-kpi--gamma h3{color:#f0e5ff}
+#tz-revenue .tz-revenue-kpi--gamma footer{color:#d2b0ff}
+body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma{background:linear-gradient(145deg,#f3eaff,#fff)!important;border-color:#c3a5e5!important;box-shadow:inset 4px 0 #9562c4}
+body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma h3,
+body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma strong{color:#302044!important}
+body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma .tz-revenue-kpi-label small,
+body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma footer{color:#70429a!important}
