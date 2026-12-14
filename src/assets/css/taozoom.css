@@ -1335,6 +1335,9 @@ body .health-icons .health-dot[data-status="red"] {
 body .health-icons .health-dot[data-status="unknown"] {
  background:#303943!important;border:1px solid #788493!important;color:#c5cdd6!important;
 }
-body .health-icons .health-dot[data-health$="-works"][data-status="good"] {background:#123a30!important;border-color:#48e0a7!important;color:#48e0a7!important}
-body .health-icons .health-dot[data-health$="-works"][data-status="warn"] {background:#423719!important;border-color:#ffd05c!important;color:#ffd05c!important}
-body .health-icons .health-dot[data-health$="-works"][data-status="bad"] {background:#421f2a!important;border-color:#ff7186!important;color:#ff7186!important}
+body .health-icons .health-dot[data-health$="-works"][data-status="good"],
+body .health-icons .health-dot[data-health$="-works"][data-status="green"] {background:#123a30!important;background-image:none!important;border:1px solid #48e0a7!important;border-color:#48e0a7!important;color:#48e0a7!important;opacity:1!important;filter:none!important}
+body .health-icons .health-dot[data-health$="-works"][data-status="warn"],
+body .health-icons .health-dot[data-health$="-works"][data-status="yellow"] {background:#423719!important;background-image:none!important;border:1px solid #ffd05c!important;border-color:#ffd05c!important;color:#ffd05c!important;opacity:1!important;filter:none!important}
+body .health-icons .health-dot[data-health$="-works"][data-status="bad"],
+body .health-icons .health-dot[data-health$="-works"][data-status="red"] {background:#421f2a!important;background-image:none!important;border:1px solid #ff7186!important;border-color:#ff7186!important;color:#ff7186!important;opacity:1!important;filter:none!important}
