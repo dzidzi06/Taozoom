@@ -527,7 +527,22 @@ function healthDisplayStatus(key,item,raw){
  return ({green:"good",yellow:"warn",red:"bad",good:"good",warn:"warn",bad:"bad",unknown:"warn"})[raw]||"unknown";
 }
 const SUBNET_WORKS={
- 92:{status:"green",detail:"REAX : réalisation majeure signalée — modèle classé n°1 sur Hugging Face. Résultat concret mis en avant dans le suivi TaoZoom."}
+ 92:{status:"green",detail:"REAX · SN92 : REAX 1.4 publié et classé n°1 sur le Hugging Face Decision Index (score rapporté : 74,8). Benchmark public daté du 4 décembre 2026."},
+ 23:{status:"green",detail:"Trishool · SN23 : HaloGuard 2.0 publié en open-weight avec résultats de benchmark publics (macro-F1 rapporté : 83,6 sur six benchmarks). Produit et modèle accessibles."},
+ 44:{status:"green",detail:"Score / Manako · SN44 : cas d’usage de vision IA présenté en environnement industriel avec Cémoi et PwC à VivaTech 2026. Déploiement présenté publiquement ; revenus non publiés."},
+ 66:{status:"green",detail:"Conjectures · SN66 : résultat technique TorchLean publié, accélération d’inférence rapportée jusqu’à 137× avec preuve d’équivalence Lean sur la tâche évaluée."},
+ 85:{status:"green",detail:"Vidaio · SN85 : benchmark comparatif publié sur la compression vidéo et produit Studio/API présenté comme disponible. Résultats à lire dans le périmètre du test publié par le projet."},
+ 4:{status:"green",detail:"Targon · SN4 : SDK v4 publié, réunissant le cloud de calcul et les outils développeurs. Produit logiciel concret accessible."},
+ 51:{status:"yellow",detail:"Lium · SN51 : facturations GPU d’octobre 2026 rapportées à 2,32 M$ par TAO Daily. Indicateur d’usage commercial rapporté, pas un chiffre audité."},
+ 53:{status:"yellow",detail:"Engy · SN53 : volumes d’inférence et intégrations multi-subnets rapportés. Activité produit identifiée, mais revenus et adoption indépendamment vérifiés non publiés."},
+ 60:{status:"yellow",detail:"Bitsec · SN60 : test de détection de vulnérabilités et commercialisation de Sentios rapportés. Résultat sur code client non public, donc preuve externe limitée."},
+ 64:{status:"yellow",detail:"Chutes · SN64 : partenariat Alibaba Cloud et intégration de modèles/API rapportés. Portée commerciale et exécution à confirmer."},
+ 75:{status:"yellow",detail:"Hippius · SN75 : évolution vers l’infrastructure Arion, blockchain propre et calcul confidentiel annoncés. Développements à suivre, adoption industrielle non établie ici."},
+ 80:{status:"yellow",detail:"OpenRoboto · SN80 : accord rémunéré annoncé pour collecter 50 000 heures de données robotiques. Objectif contractuel annoncé, livraison complète non démontrée."},
+ 91:{status:"yellow",detail:"Cascade · SN91 : benchmark de prévision proche de Salesforce Moirai 2.0 rapporté et produits/API présentés. Résultat à reproduire indépendamment."},
+ 99:{status:"yellow",detail:"Axonry · SN99 : résultat de benchmark et classement Hugging Face rapportés pour un modèle compact. Résultat public à confirmer par reproduction indépendante."},
+ 116:{status:"yellow",detail:"Carbon · SN116 : lancement mainnet et première compétition de physique IA annoncés. Jalon technique réel, adoption commerciale encore non démontrée."},
+ 127:{status:"yellow",detail:"Zils · SN127 : modèle z3-mini rapporté dans le top 10 de JevBench. Classement public daté, susceptible d’évoluer."}
 };
 function healthDot(id,key,glyph){
  if(key==="works"){
