@@ -16,14 +16,14 @@ const COMPANY_REVENUE={
   93:{annualizedUsd:134000,kind:'Déclaré par l’équipe'},
   33:{annualizedUsd:89000,kind:'Déclaré par l’équipe'}
 };
-const CACHE_KEY='tz-revenue-gamma-v7';
+const CACHE_KEY='tz-revenue-gamma-network-v1';
 const GAMMA_TTL=4*60*60*1000;
 const GAMMA_INCOMPLETE_TTL=15*60*1000;
 const WINDOW_MS=30*24*60*60*1000;
 const ANNUAL_FACTOR=365/30;
 const GAMMA_PAGE_SIZE=100;
 const GAMMA_MAX_PAGES=40;
-let rows=[],gammaByNetuid={},taoUsd=null,loaded=false,loading=false,loadPromise=null;
+let rows=[],gammaNetwork=null,taoUsd=null,loaded=false,loading=false,loadPromise=null;
 let requestQueue=Promise.resolve(),lastGammaRequest=0,sortMode='onchain',searchValue='',directoryMeta=null;
 function shell(){
  const root=$('tz-revenue');if(!root)return;
@@ -51,64 +51,20 @@ function shell(){
  $('tz-revenue-sort')?.addEventListener('change',e=>{sortMode=e.target.value||'onchain';render();});
 }
 function rowName(r){return r.meta?.name||r.name||r.identity?.name||r.subnet_name||('Subnet '+r.netuid);}
-function readGammaCache(){
- try{const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');if(c&&c.byNetuid&&typeof c.byNetuid==='object')return c.byNetuid;}catch(e){}
- return {};
-}
-function saveGammaCache(){try{localStorage.setItem(CACHE_KEY,JSON.stringify({savedAt:Date.now(),byNetuid:gammaByNetuid}));}catch(e){}}
-function cacheFresh(item){
- if(!item||!Number.isFinite(Number(item.savedAt)))return false;
- const ttl=item.summaryComplete?GAMMA_TTL:GAMMA_INCOMPLETE_TTL,age=Date.now()-Number(item.summarySavedAt||item.savedAt);
- return age>=0&&age<ttl;
-}
-async function gammaPace(){
- const next=requestQueue.then(async()=>{const wait=Math.max(0,260-(Date.now()-lastGammaRequest));if(wait)await new Promise(resolve=>setTimeout(resolve,wait));lastGammaRequest=Date.now();});
- requestQueue=next.catch(()=>{});await next;
-}
-async function fetchGammaSubnet(netuid,force=false){
- const summaryPath='bittensor-ai/subnets/'+encodeURIComponent(netuid)+'/gamma';
- const response=await fetch('/api/data?path='+encodeURIComponent(summaryPath),{
-  headers:{accept:'application/json'},cache:force?'no-store':'default',signal:AbortSignal.timeout(15000)
- });
- if(!response.ok)throw new Error('Gamma SN'+netuid+' HTTP '+response.status);
- const envelope=await response.json();
- const root=envelope?.data&&typeof envelope.data==='object'?envelope.data:envelope;
- // L'API place les agrégats dans data.current_life / data.lifetime,
- // et non directement dans data.
- const summary=root?.current_life??root?.lifetime??root;
- const summaryComplete=!!summary&&typeof summary==='object'&&summary.minted_gamma_rao!==undefined;
- if(!summaryComplete)throw new Error('Statistiques cumulées Gamma absentes pour SN'+netuid);
- const paidTao=summary.paid_tao_rao===null||summary.paid_tao_rao===undefined?null:Number(summary.paid_tao_rao)/1e9;
- return {summary,summaryComplete,paidTao:Number.isFinite(paidTao)?paidTao:null,complete:true,savedAt:Date.now(),summarySavedAt:Date.now()};
-}
+function readGammaCache(){try{const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');return c&&c.data&&c.savedAt?c:null;}catch(e){return null;}}
+function saveGammaCache(){try{if(gammaNetwork)localStorage.setItem(CACHE_KEY,JSON.stringify({savedAt:Date.now(),data:gammaNetwork}));}catch(e){}}
 async function loadGamma(force=false){
- gammaByNetuid=force?{}:readGammaCache();
- const pending=rows.filter(r=>!cacheFresh(gammaByNetuid[String(r.netuid)]));
- let next=0,done=0,failed=0;
- const workers=Array.from({length:4},async()=>{
-  while(next<pending.length){
-   const item=pending[next++],id=String(item.netuid);
-   try{gammaByNetuid[id]=await fetchGammaSubnet(Number(id),force);render();}
-   catch(e){
-    failed++;
-    const previous=gammaByNetuid[id];
-    gammaByNetuid[id]={...(previous||{}),summary:previous?.summary||null,summaryComplete:!!previous?.summaryComplete,paidTao:previous?.paidTao??null,complete:!!previous?.summaryComplete,error:e.message,savedAt:Date.now()};
-   }
-   done++;
-   const status=$('tz-revenue-updated');if(status)status.textContent='Statistiques Gamma : '+done+'/'+pending.length+' subnets · '+failed+' erreur(s)';
-  }
- });
- await Promise.all(workers);saveGammaCache();
+ if(!force){const cached=readGammaCache();if(cached&&Date.now()-Number(cached.savedAt)<GAMMA_TTL){gammaNetwork=cached.data;return;}}
+ const path='bittensor-ai/gamma?days=30',response=await fetch('/api/data?path='+encodeURIComponent(path),{headers:{accept:'application/json'},cache:force?'no-store':'default',signal:AbortSignal.timeout(20000)});
+ if(!response.ok)throw new Error('Gamma réseau HTTP '+response.status);
+ const envelope=await response.json(),data=envelope?.data&&typeof envelope.data==='object'?envelope.data:envelope;
+ if(!data?.totals||!Array.isArray(data.daily))throw new Error('Format Gamma réseau invalide : totals/daily absents');
+ gammaNetwork={totals:data.totals,daily:data.daily,meta:envelope.meta||data.meta||null};saveGammaCache();
 }
 function onchainFor(r){
- const poolBuys=rao(r.owner_pool_buys_30d_tao_rao);
- const burnBuyback=rao(r.owner_buyback_burn_30d_tao_rao);
- const gamma=gammaByNetuid[String(r.netuid)];
- const ownerComplete=poolBuys!==null&&burnBuyback!==null;
- const gammaComplete=!!gamma?.summaryComplete&&Number.isFinite(Number(gamma.paidTao));
- const ownerTotal=ownerComplete?poolBuys+burnBuyback:null;
- const paid=gammaComplete?Number(gamma.paidTao):null;
- return {complete:ownerComplete,ownerComplete,gammaComplete,poolBuys,burnBuyback,gamma:paid??null,ownerTotal,total:ownerTotal,gammaError:!gammaComplete?(gamma?.error||'Statistiques Gamma non disponibles'):null,error:!ownerComplete?'Couverture des achats owner incomplète':null};
+ const poolBuys=rao(r.owner_pool_buys_30d_tao_rao),burnBuyback=rao(r.owner_buyback_burn_30d_tao_rao);
+ const ownerComplete=poolBuys!==null&&burnBuyback!==null,ownerTotal=ownerComplete?poolBuys+burnBuyback:null;
+ return {complete:ownerComplete,ownerComplete,gammaComplete:false,poolBuys,burnBuyback,gamma:null,ownerTotal,total:ownerTotal,gammaError:'Voir les statistiques Gamma agrégées du réseau',error:!ownerComplete?'Couverture des achats owner incomplète':null};
 }
 function annualizedOnchain(r){
  const v=onchainFor(r);
@@ -134,80 +90,44 @@ function renderBars(kind){
 }
 function render(){
  const body=$('tz-revenue-rows');if(!body)return;
- const q=searchValue.trim().toLowerCase();
- const shown=rows.filter(r=>(rowName(r)+' SN'+r.netuid).toLowerCase().includes(q));
- shown.sort((a,b)=>{
-  if(sortMode==='name')return rowName(a).localeCompare(rowName(b),'fr');
-  if(sortMode==='company')return (companyValue(b)?.annualizedUsd??-1)-(companyValue(a)?.annualizedUsd??-1);
-  return (annualizedOnchain(b).annualizedUsd??-1)-(annualizedOnchain(a).annualizedUsd??-1);
- });
+ const q=searchValue.trim().toLowerCase(),shown=rows.filter(r=>(rowName(r)+' SN'+r.netuid).toLowerCase().includes(q));
+ shown.sort((a,b)=>sortMode==='name'?rowName(a).localeCompare(rowName(b),'fr'):sortMode==='company'?(companyValue(b)?.annualizedUsd??-1)-(companyValue(a)?.annualizedUsd??-1):(annualizedOnchain(b).annualizedUsd??-1)-(annualizedOnchain(a).annualizedUsd??-1));
  body.innerHTML=shown.length?shown.map(r=>{
   const id=Number(r.netuid),company=companyValue(r),chain=annualizedOnchain(r);
   const companyHtml=company?'<strong>'+fmtUsd(company.annualizedUsd)+'/an</strong><small>≈ '+fmtUsd(company.annualizedUsd/ANNUAL_FACTOR)+' sur 30 jours</small><small>'+company.kind+' · TaoPill</small>':'<strong>Non publié</strong><small>Aucun chiffre commercial retenu dans la source</small>';
-  const ownerHtml=chain.ownerComplete
-   ?'<strong>'+(chain.ownerAnnualizedUsd===null?fmtTao(chain.ownerAnnualizedTao)+'/an':fmtUsd(chain.ownerAnnualizedUsd)+'/an')+'</strong><small>Achats pool : '+fmtTao(chain.poolBuys)+' · Buybacks : '+fmtTao(chain.burnBuyback)+'</small>'
-   :'<strong>Achats owner indisponibles</strong><small>Achats pool : '+fmtTao(chain.poolBuys)+' · Buybacks : '+fmtTao(chain.burnBuyback)+'</small>';
-  const gammaHtml=chain.gammaComplete
-   ?'<small class="tz-revenue-gamma-line">Gamma payé avec TAO : <b>'+fmtTao(chain.gamma)+'</b> · cumul sur la vie actuelle du subnet</small>'
-   :'<small class="tz-revenue-gamma-line">Gamma payé avec TAO : '+(chain.gammaError?esc(chain.gammaError):'vérification en cours')+'</small>';
-  const gs=gammaByNetuid[String(r.netuid)]?.summary;
-  const gammaDetail=gs?('Gamma créé : '+fmtGamma(gs.minted_gamma_rao)+' · TAO : '+fmtGamma(gs.minted_from_tao_gamma_rao)+' · staking : '+fmtGamma(gs.minted_from_stake_gamma_rao)+' · émissions : '+fmtGamma(gs.minted_from_emission_gamma_rao)+' · dépensé : '+fmtGamma(gs.spent_gamma_rao)+' · restant : '+fmtGamma(gs.outstanding_gamma_rao)+'.'):'Statistiques Gamma non publiées.';
-  const detail='Achats owner dans le pool : '+fmtTao(chain.poolBuys)+' · Buybacks owner add_stake_burn : '+fmtTao(chain.burnBuyback)+'. '+(chain.gammaComplete?'TAO payé pour les créations Gamma : '+fmtTao(chain.gamma)+' cumulés sur la vie actuelle.':'Montant payé Gamma non confirmé.')+' '+gammaDetail;
-  const companySource=company?'<a href="https://taopill.ai/" target="_blank" rel="noopener noreferrer">TaoPill · données au '+SOURCE_DATE+'</a>':'Hors chaîne : Non communiqué';
-  return '<tr><td><b>'+esc(rowName(r))+'</b><small>SN'+id+'</small></td><td>'+companyHtml+'</td><td>'+ownerHtml+gammaHtml+'</td><td><small>'+detail+'</small><small>'+companySource+'</small></td></tr>';
+  const ownerHtml=chain.ownerComplete?'<strong>'+(chain.ownerAnnualizedUsd===null?fmtTao(chain.ownerAnnualizedTao)+'/an':fmtUsd(chain.ownerAnnualizedUsd)+'/an')+'</strong><small>Achats pool : '+fmtTao(chain.poolBuys)+' · Buybacks : '+fmtTao(chain.burnBuyback)+'</small>':'<strong>Achats owner indisponibles</strong><small>Achats pool : '+fmtTao(chain.poolBuys)+' · Buybacks : '+fmtTao(chain.burnBuyback)+'</small>';
+  const detail='Achats owner dans le pool : '+fmtTao(chain.poolBuys)+' · Buybacks owner add_stake_burn : '+fmtTao(chain.burnBuyback)+'. Les statistiques Gamma sont regroupées dans la partie ③.';
+  const source=company?'<a href="https://taopill.ai/" target="_blank" rel="noopener noreferrer">TaoPill · données au '+SOURCE_DATE+'</a>':'Hors chaîne : Non communiqué';
+  return '<tr><td><b>'+esc(rowName(r))+'</b><small>SN'+id+'</small></td><td>'+companyHtml+'</td><td>'+ownerHtml+'<small class="tz-revenue-gamma-line">Gamma : consulter la partie ③ · agrégat réseau</small></td><td><small>'+detail+'</small><small>'+source+'</small></td></tr>';
  }).join(''):'<tr><td colspan="4">Aucun subnet ne correspond à cette recherche.</td></tr>';
- const companyEntries=rows.filter(r=>companyValue(r));
- const chainRows=rows.map(r=>annualizedOnchain(r)).filter(x=>x.ownerComplete&&x.ownerAnnualizedTao!==null);
- const gammaRows=rows.map(r=>annualizedOnchain(r)).filter(x=>x.gammaComplete);
- const ownerTotalTao=chainRows.reduce((sum,x)=>sum+x.ownerAnnualizedTao,0);
- const gammaPaidTotal=gammaRows.reduce((sum,x)=>sum+x.gamma,0);
- const companyTotalEl=$('tr-company-total'),companyCoverage=$('tr-company-coverage');
- if(companyTotalEl)companyTotalEl.textContent=companyEntries.length+' subnets documentés';
- if(companyCoverage)companyCoverage.textContent='Chiffres publiés dans TaoPill · '+SOURCE_DATE+' · non audités · couverture partielle du réseau.';
- const onchainTotalEl=$('tr-onchain-total'),onchainCoverage=$('tr-onchain-coverage');
- if(onchainTotalEl)onchainTotalEl.textContent=fmtTao(ownerTotalTao)+'/an';
- if(onchainCoverage)onchainCoverage.textContent='Achats owner + buybacks annualisés · données disponibles sur '+chainRows.length+'/'+rows.length+' subnets.';
- const gammaTotalEl=$('tr-gamma-total');
- if(gammaTotalEl)gammaTotalEl.textContent='Gamma payé avec TAO : '+(gammaRows.length?fmtTao(gammaPaidTotal):'Non publié')+' cumulés · '+gammaRows.length+'/'+rows.length+' subnets vérifiés.';
- const summaries=rows.map(r=>gammaByNetuid[String(r.netuid)]).filter(x=>x?.summaryComplete).map(x=>x.summary);
- const sumField=k=>summaries.reduce((sum,s)=>sum+(s[k]!==null&&s[k]!==undefined&&s[k]!==''&&Number.isFinite(Number(s[k]))?Number(s[k])/1e9:0),0);
- const gammaMintedEl=$('tr-gamma-minted'),gammaCoverageEl=$('tr-gamma-coverage'),gammaBreakdownEl=$('tr-gamma-breakdown');
- if(gammaMintedEl)gammaMintedEl.textContent=summaries.length?fmt(sumField('minted_gamma_rao'),2)+' γ':'Non publié';
- if(gammaCoverageEl)gammaCoverageEl.textContent='Statistiques cumulées confirmées sur '+summaries.length+'/'+rows.length+' subnets · cache navigateur 4 h + cache partagé API.';
- if(gammaBreakdownEl)gammaBreakdownEl.textContent=summaries.length?'TAO : '+fmt(sumField('minted_from_tao_gamma_rao'),2)+' γ · staking : '+fmt(sumField('minted_from_stake_gamma_rao'),2)+' γ · émissions : '+fmt(sumField('minted_from_emission_gamma_rao'),2)+' γ · dépensés : '+fmt(sumField('spent_gamma_rao'),2)+' γ':'Origine et utilisation non publiées';
+ const companyEntries=rows.filter(r=>companyValue(r)),chainRows=rows.map(r=>annualizedOnchain(r)).filter(x=>x.ownerComplete&&x.ownerAnnualizedTao!==null);
+ const ownerTotalTao=chainRows.reduce((sum,x)=>sum+x.ownerAnnualizedTao,0),t=gammaNetwork?.totals||null;
+ const val=k=>t&&t[k]!==null&&t[k]!==undefined&&t[k]!==''&&Number.isFinite(Number(t[k]))?Number(t[k])/1e9:null;
+ if($('tr-company-total'))$('tr-company-total').textContent=companyEntries.length+' subnets documentés';
+ if($('tr-company-coverage'))$('tr-company-coverage').textContent='Chiffres publiés dans TaoPill · '+SOURCE_DATE+' · non audités · couverture partielle du réseau.';
+ if($('tr-onchain-total'))$('tr-onchain-total').textContent=fmtTao(ownerTotalTao)+'/an';
+ if($('tr-onchain-coverage'))$('tr-onchain-coverage').textContent='Achats owner + buybacks annualisés · données disponibles sur '+chainRows.length+'/'+rows.length+' subnets.';
+ if($('tr-gamma-total'))$('tr-gamma-total').textContent='Gamma payé avec TAO · réseau : '+(val('paid_tao_rao')===null?'Non publié':fmtTao(val('paid_tao_rao')))+' · cumul historique.';
+ if($('tr-gamma-minted'))$('tr-gamma-minted').textContent=val('minted_gamma_rao')===null?'Non publié':fmt(val('minted_gamma_rao'),2)+' γ';
+ if($('tr-gamma-coverage'))$('tr-gamma-coverage').textContent=t?'Réseau entier · '+(t.mint_count??'—')+' créations · cache 4 h.':'Statistiques Gamma réseau indisponibles.';
+ if($('tr-gamma-breakdown'))$('tr-gamma-breakdown').textContent=t?'TAO : '+fmt(val('minted_from_tao_gamma_rao'),2)+' γ · staking : '+fmt(val('minted_from_stake_gamma_rao'),2)+' γ · émissions : '+fmt(val('minted_from_emission_gamma_rao'),2)+' γ · dépensés : '+fmt(val('spent_gamma_rao'),2)+' γ · TAO payé : '+(val('paid_tao_rao')===null?'Non publié':fmtTao(val('paid_tao_rao'))):'Origine et utilisation non publiées';
  renderBars('company');renderBars('onchain');renderGammaBars();renderGammaOriginBars();
- const status=$('tz-revenue-status');
- if(status)status.textContent='Répertoire : '+rows.length+' subnets · CA hors chaîne publié : '+companyEntries.length+' · achats owner/buybacks disponibles : '+chainRows.length+'/'+rows.length+' · Gamma payé avec TAO vérifié : '+gammaRows.length+'/'+rows.length+'. Bloc Bittensor : '+(directoryMeta?.at?.height??'—')+' · '+(directoryMeta?.at?.time??'—')+' · TAO/USD : '+(taoUsd===null?'indisponible':fmtUsd(taoUsd))+'. Cache Gamma : 4 h ; données manquantes non remplacées par zéro.';
+ const status=$('tz-revenue-status');if(status)status.textContent='Répertoire : '+rows.length+' subnets · CA hors chaîne publié : '+companyEntries.length+' · achats owner/buybacks disponibles : '+chainRows.length+'/'+rows.length+' · Gamma réseau : '+(t?'agrégat reçu':'indisponible')+'. Bloc Bittensor : '+(directoryMeta?.at?.height??'—')+' · '+(directoryMeta?.at?.time??'—')+' · TAO/USD : '+(taoUsd===null?'indisponible':fmtUsd(taoUsd))+'. Cache Gamma : 4 h.';
  const updated=$('tz-revenue-updated');if(updated)updated.textContent='Sources chargées · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
- window.tzRevenueDiagnostics={phase:gammaRows.length===rows.length?'ready':'partial',loaded,loading,rows:rows.length,companyReported:companyEntries.length,ownerCoverage:chainRows.length,gammaComplete:gammaRows.length,gammaCached:Object.keys(gammaByNetuid).length,taoUsd,companyDataDate:SOURCE_DATE};
+ window.tzRevenueDiagnostics={phase:t?'ready':'partial',loaded,loading,rows:rows.length,companyReported:companyEntries.length,ownerCoverage:chainRows.length,gammaNetwork:!!t,taoUsd,companyDataDate:SOURCE_DATE};
 }
 function renderGammaOriginBars(){
- const host=$('tz-revenue-gamma-origin-chart');if(!host)return;
- const items=rows.map(r=>({r,s:gammaByNetuid[String(r.netuid)]?.summary})).filter(x=>x.r&&gammaByNetuid[String(x.r.netuid)]?.summaryComplete&&x.s?.minted_gamma_rao!==null&&x.s?.minted_gamma_rao!==undefined);
- if(!items.length){host.innerHTML='<span class="tz-muted">Statistiques Gamma non disponibles dans le cache pour le moment.</span>';return;}
- const totals=[
-  {label:'Créés avec TAO',key:'minted_from_tao_gamma_rao',color:'#55a9ff'},
-  {label:'Créés depuis le staking',key:'minted_from_stake_gamma_rao',color:'#43d5a2'},
-  {label:'Créés via émissions',key:'minted_from_emission_gamma_rao',color:'#c49bff'},
-  {label:'Crédits dépensés',key:'spent_gamma_rao',color:'#e4b45c'},
-  {label:'Crédits restants',key:'outstanding_gamma_rao',color:'#7e9ab8'}
- ];
- host.innerHTML=totals.map(t=>{
-  const value=items.reduce((sum,x)=>sum+(x.s[t.key]!==null&&x.s[t.key]!==undefined&&x.s[t.key]!==''&&Number.isFinite(Number(x.s[t.key]))?Number(x.s[t.key])/1e9:0),0);
-  const max=Math.max(...totals.map(v=>items.reduce((sum,x)=>sum+(Number.isFinite(Number(x.s[v.key]))?Number(x.s[v.key])/1e9:0),0)),1);
-  const pct=Math.max(1,Math.min(100,value/max*100));
-  return '<div class="tz-revenue-bar-row"><span class="tz-revenue-bar-name">'+t.label+'</span><span style="height:10px;background:var(--line,rgba(128,128,128,.18));border-radius:8px;overflow:hidden"><span style="display:block;width:'+pct.toFixed(2)+'%;height:100%;background:'+t.color+';border-radius:8px"></span></span><strong style="font-size:12px;text-align:right">'+fmt(value,2)+' γ</strong></div>';
- }).join('');
+ const host=$('tz-revenue-gamma-origin-chart');if(!host)return;const t=gammaNetwork?.totals;
+ if(!t){host.innerHTML='<span class="tz-muted">Statistiques Gamma réseau non disponibles.</span>';return;}
+ const items=[{label:'Créés avec TAO',key:'minted_from_tao_gamma_rao',color:'#55a9ff'},{label:'Créés depuis le staking',key:'minted_from_stake_gamma_rao',color:'#43d5a2'},{label:'Créés via émissions',key:'minted_from_emission_gamma_rao',color:'#c49bff'},{label:'Crédits dépensés',key:'spent_gamma_rao',color:'#e4b45c'},{label:'Crédits restants',key:'outstanding_gamma_rao',color:'#7e9ab8'}];
+ const vals=items.map(x=>t[x.key]===null||t[x.key]===undefined?null:Number(t[x.key])/1e9),max=Math.max(1,...vals.filter(v=>v!==null));
+ host.innerHTML=items.map((x,i)=>{const v=vals[i],pct=v===null?0:Math.max(1,Math.min(100,v/max*100));return '<div class="tz-revenue-bar-row"><span class="tz-revenue-bar-name">'+x.label+'</span><span style="height:10px;background:var(--line,rgba(128,128,128,.18));border-radius:8px;overflow:hidden"><span style="display:block;width:'+pct.toFixed(2)+'%;height:100%;background:'+x.color+';border-radius:8px"></span></span><strong style="font-size:12px;text-align:right">'+(v===null?'Non publié':fmt(v,2)+' γ')+'</strong></div>';}).join('');
 }
 function renderGammaBars(){
- const host=$('tz-revenue-gamma-chart');if(!host)return;
- const items=rows.map(r=>({r,chain:annualizedOnchain(r)})).filter(x=>x.chain.gammaComplete&&Number.isFinite(x.chain.gamma)&&x.chain.gamma>0).sort((a,b)=>b.chain.gamma-a.chain.gamma).slice(0,15);
- if(!items.length){host.innerHTML='<span class="tz-muted">Aucun paiement Gamma avec TAO confirmé dans les statistiques cumulées. Les données non vérifiées ne sont pas assimilées à zéro.</span>';return;}
- const max=Math.max(...items.map(x=>x.chain.gamma),1);
- host.innerHTML=items.map(x=>{
-  const value=x.chain.gamma,pct=Math.max(1,Math.min(100,value/max*100));
-  return '<div class="tz-revenue-bar-row"><span class="tz-revenue-bar-name">SN'+Number(x.r.netuid)+'</span><span style="height:10px;background:var(--line,rgba(128,128,128,.18));border-radius:8px;overflow:hidden"><span style="display:block;width:'+pct.toFixed(2)+'%;height:100%;background:#c49bff;border-radius:8px"></span></span><strong style="font-size:12px;text-align:right">'+fmtTao(value)+'</strong></div>';
- }).join('');
+ const host=$('tz-revenue-gamma-chart');if(!host)return;const daily=Array.isArray(gammaNetwork?.daily)?gammaNetwork.daily:[];
+ if(!daily.length){host.innerHTML='<span class="tz-muted">Historique quotidien Gamma non publié pour les 30 jours demandés.</span>';return;}
+ const recent=daily.slice(-14),max=Math.max(1,...recent.map(x=>x.minted_gamma_rao===null||x.minted_gamma_rao===undefined?0:Number(x.minted_gamma_rao)/1e9));
+ host.innerHTML=recent.map(x=>{const v=x.minted_gamma_rao===null||x.minted_gamma_rao===undefined?null:Number(x.minted_gamma_rao)/1e9,pct=v===null?0:Math.max(1,Math.min(100,v/max*100));return '<div class="tz-revenue-bar-row"><span class="tz-revenue-bar-name">'+esc(x.day||'—')+'</span><span style="height:10px;background:var(--line,rgba(128,128,128,.18));border-radius:8px;overflow:hidden"><span style="display:block;width:'+pct.toFixed(2)+'%;height:100%;background:#c49bff;border-radius:8px"></span></span><strong style="font-size:12px;text-align:right">'+(v===null?'Non publié':fmt(v,2)+' γ')+'</strong></div>';}).join('');
 }
 async function load(force=false){
  if(loadPromise)return loadPromise;
@@ -240,7 +160,7 @@ async function load(force=false){
    if(!Number.isFinite(taoUsd)||taoUsd<=0)taoUsd=null;
    if(taoUsd===null&&price?.ok){try{const p=await price.json(),v=Number(p.price_usd);if(Number.isFinite(v)&&v>0)taoUsd=v;}catch(e){}}
    loaded=true;render();
-   await loadGamma(force);render();
+   try{await loadGamma(force);}catch(gammaError){gammaNetwork=null;const gammaStatus=$('tz-revenue-updated');if(gammaStatus)gammaStatus.textContent='Gamma réseau indisponible : '+gammaError.message;}render();
   }catch(e){
    if(body)body.innerHTML='<tr><td colspan="4">Impossible de charger les sources on-chain : '+esc(e.message)+'. Les données commerciales publiées restent affichées séparément si elles sont disponibles.</td></tr>';
    if(status)status.textContent='Erreur Revenue : '+e.message;
