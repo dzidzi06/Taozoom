@@ -15,7 +15,7 @@ const COMPANY_REVENUE={
   93:{annualizedUsd:134000,kind:'Déclaré par l’équipe'},
   33:{annualizedUsd:89000,kind:'Déclaré par l’équipe'}
 };
-const CACHE_KEY='tz-revenue-gamma-v5';
+const CACHE_KEY='tz-revenue-gamma-v6';
 const GAMMA_TTL=4*60*60*1000;
 const GAMMA_INCOMPLETE_TTL=15*60*1000;
 const WINDOW_MS=30*24*60*60*1000;
