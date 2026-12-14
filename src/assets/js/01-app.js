@@ -1109,9 +1109,10 @@ function renderConviction(conv,econ){
   const ownerLockRatio=Number.isFinite(Number(lockHealth.owner_locked_ratio_pct))?Number(lockHealth.owner_locked_ratio_pct):null;
   const ownerLocked=Number.isFinite(Number(lockHealth.owner_locked_alpha))?Number(lockHealth.owner_locked_alpha):null;
   const ownerTotal=Number.isFinite(Number(lockHealth.owner_total_alpha))?Number(lockHealth.owner_total_alpha):null;
-  const alphaLockRatio=locked!==null&&unlocked!==null&&locked+unlocked>0?locked/(locked+unlocked)*100:null;
+  const alphaLockBase=unlocked!==null?locked+unlocked:total;
+  const alphaLockRatio=locked!==null&&alphaLockBase!==null&&alphaLockBase>0?locked/alphaLockBase*100:null;
   const lockRatio=ownerLockRatio!==null?fmt(ownerLockRatio,1)+'%':alphaLockRatio!==null?fmt(alphaLockRatio,1)+'%':'—';
-  const lockRatioTitle=ownerLockRatio!==null?'Ratio owner fourni par la source santé':alphaLockRatio!==null?'Calculé : Alpha verrouillée ÷ (Alpha verrouillée + Alpha déverrouillée)':'Données de verrouillage insuffisantes';
+  const lockRatioTitle=ownerLockRatio!==null?'Ratio owner fourni par la source santé':alphaLockRatio!==null?(unlocked!==null?'Calculé : Alpha verrouillée ÷ (Alpha verrouillée + Alpha déverrouillée)':'Calculé : Alpha verrouillée ÷ conviction totale'):'Données de verrouillage insuffisantes';
   const lockAmount=ownerLocked!==null?fmt(ownerLocked,0)+' α':'—';
   const ownerAmount=ownerTotal!==null?fmt(ownerTotal,0)+' α':'—';
   const items=[['Alpha verrouillée',locked===null?'—':fmt(locked,0)+' α'+alphaTaoLabel(locked)],['Alpha déverrouillée',unlocked===null?'—':fmt(unlocked,0)+' α'+alphaTaoLabel(unlocked)],['Alpha verrouillée / Alpha totale',lockRatio],['Conviction totale',total===null?'—':fmt(total,0)+' α'+alphaTaoLabel(total)],['Conviction owner',owner===null?'—':fmt(owner,0)+' α'+alphaTaoLabel(owner)],['Auto-lock owner',lockAuto],['Mode du lock owner',lockMode],['Lock / Alpha owner',ownerLockRatio===null?'—':fmt(ownerLockRatio,1)+'%'],['Montant verrouillé owner',lockAmount],['Alpha totale owner',ownerAmount],['Concentration leader',leader===null?'—':fmt(leader,1)+'%'],['Market cap',market===null?'—':money(market)],['TAO dans le pool',taoPool===null?'—':fmt(taoPool,0)+' τ']];
