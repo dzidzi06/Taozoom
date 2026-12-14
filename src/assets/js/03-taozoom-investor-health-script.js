@@ -9,7 +9,7 @@
  ['Mineurs','Nombre de clés froides distinctes rémunérées, pas le nombre brut de lignes de mineurs.','Vert : plus de 100 clés froides. Jaune : de 20 à 99. Rouge : moins de 20.'],
  ['Destruction / rachat','Destruction d’Alpha sur le réseau et rachats du propriétaire mesurés séparément. Les achats bruts du pool sont affichés à part.','Vert : destruction d’Alpha et rachats du propriétaire actifs. Jaune : un seul est actif. Rouge : les deux sont mesurés à zéro. Un achat dans le pool ne compte pas comme une destruction. Bleu : données indisponibles.'],
 
- ['Économie du propriétaire','Vérifie la part prévue par le protocole pour le propriétaire et les émissions supplémentaires attribuées aux UID détenus par sa clé froide.','Vert : aucune émission supplémentaire détectée au-delà de la part prévue par le protocole. Rouge : le propriétaire reçoit aussi des émissions de la part destinée aux participants via ses UID. Jaune : couverture partielle récente. Bleu : données absentes ou trop anciennes.'],
+ ['Travaux','Évalue les réalisations concrètes du subnet : produit livré, classement vérifiable, technologie déployée ou résultat mesurable.','Vert : réalisation majeure confirmée. Jaune : développement en cours ou annonce crédible sans résultat majeur confirmé. Rouge : aucun travail significatif publiquement documenté ou projet peu pertinent. Une promesse seule ne vaut jamais un résultat.'],
 
  ];
  function mount(){
