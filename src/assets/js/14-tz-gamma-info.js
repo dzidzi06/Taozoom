@@ -54,14 +54,14 @@ function render(host,summary,activity){
   metric('Gamma restant dans les dépôts',fmt(amount(life.outstanding_gamma_rao))+' Γ','Solde agrégé des dépôts à la fin de la période')
  ];
  const lifetime=data.lifetime||{};
- const historical='<details class="tz-gamma-history"><summary>Voir le cumul historique de toutes les vies</summary><div class="tz-gamma-metrics">'+[
+ const historical=isCurrent?'<details class="tz-gamma-history"><summary>Voir le cumul historique de toutes les vies</summary><div class="tz-gamma-metrics">'+[
   metric('Gamma créé avec TAO',fmt(amount(lifetime.minted_from_tao_gamma_rao))+' Γ'),
   metric('Gamma créé depuis le staking',fmt(amount(lifetime.minted_from_stake_gamma_rao))+' Γ'),
   metric('Gamma reçu par émission',fmt(amount(lifetime.minted_from_emission_gamma_rao))+' Γ'),
   metric('Gamma dépensé',fmt(amount(lifetime.spent_gamma_rao))+' Γ'),
   metric('TAO payé',tao(amount(lifetime.paid_tao_rao))),
   metric('Alpha brûlé',fmt(amount(lifetime.burned_alpha_rao))+' α')
- ].join('')+'</div></details>';
+ ].join('')+'</div></details>':'';
  const events=Array.isArray(activity?.data)?activity.data:[];
  const eventRows=events.map(e=>'<tr><td>'+date(e.block_time)+'</td><td>'+esc(eventLabel(e))+'</td><td>'+eventDetails(e)+'</td></tr>').join('');
  host.innerHTML='<div class="tz-gamma-intro"><div><strong>'+lifeLabel+'</strong><span>Gamma est un crédit de service valorisé à 1 USD lors de sa création. Ce n’est ni un solde TAO ni un revenu automatiquement encaissé par le subnet.</span></div><button class="btn" id="tz-gamma-refresh" type="button">↻ Actualiser Gamma</button></div><div class="tz-gamma-metrics">'+metrics.join('')+'</div>'+historical+'<div class="tz-gamma-events"><div class="tz-gamma-events-head"><strong>Dernières opérations Gamma</strong><span>'+(events.length?events.length+' événements':'Aucun événement retourné')+'</span></div>'+(eventRows?'<div class="tz-gamma-table-wrap"><table><thead><tr><th>Date</th><th>Opération</th><th>Détail</th></tr></thead><tbody>'+eventRows+'</tbody></table></div>':'<div class="small">Aucun événement récent publié par la source.</div>')+'</div><div class="tz-gamma-foot">La valeur « Alpha brûlé » est une quantité de tokens ; la valeur TAO indicative d’un événement d’émission n’est pas un paiement reçu. Les dépenses Gamma brûlent des crédits : elles ne constituent pas une preuve de versement on-chain au fournisseur de service.</div>';
