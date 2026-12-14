@@ -118,7 +118,7 @@ function onchainFor(r){
  const gammaComplete=!!gamma?.complete&&Number.isFinite(Number(gamma.paidTao));
  const ownerTotal=ownerComplete?poolBuys+burnBuyback:null;
  const paid=gammaComplete?Number(gamma.paidTao):null;
- return {complete:ownerComplete&&gammaComplete,ownerComplete,gammaComplete,poolBuys,burnBuyback,gamma:paid??gamma?.paidTao??null,ownerTotal,total:ownerComplete&&gammaComplete?ownerTotal+paid:null,error:!ownerComplete?'Couverture des achats owner incomplète':!gammaComplete?(gamma?.error||'Historique Gamma en cours de vérification'):null};
+ return {complete:ownerComplete&&gammaComplete,ownerComplete,gammaComplete,poolBuys,burnBuyback,gamma:paid??gamma?.paidTao??null,ownerTotal,total:ownerComplete&&gammaComplete?ownerTotal+paid:null,gammaError:!gammaComplete?(gamma?.error||'Historique Gamma en cours de vérification'):null,error:!ownerComplete?'Couverture des achats owner incomplète':!gammaComplete?(gamma?.error||'Historique Gamma en cours de vérification'):null};
 }
 function annualizedOnchain(r){
  const v=onchainFor(r);
@@ -159,7 +159,7 @@ function render(){
    :'<strong>Achats owner indisponibles</strong><small>Achats pool : '+fmtTao(chain.poolBuys)+' · Buybacks : '+fmtTao(chain.burnBuyback)+'</small>';
   const gammaHtml=chain.gammaComplete
    ?'<small class="tz-revenue-gamma-line">Gamma payé avec TAO : <b>'+fmtTao(chain.gamma)+'</b> sur 30 jours · rythme annualisé '+fmtTao(chain.gamma*ANNUAL_FACTOR)+'/an</small>'
-   :'<small class="tz-revenue-gamma-line">Gamma payé avec TAO : '+(chain.error?esc(chain.error):'vérification en cours')+'</small>';
+   :'<small class="tz-revenue-gamma-line">Gamma payé avec TAO : '+(chain.gammaError?esc(chain.gammaError):'vérification en cours')+'</small>';
   const detail='Achats owner dans le pool : '+fmtTao(chain.poolBuys)+' · Buybacks owner add_stake_burn : '+fmtTao(chain.burnBuyback)+'. '+(chain.gammaComplete?'TAO payé pour les créations Gamma : '+fmtTao(chain.gamma)+' sur 30 jours.':'Montant Gamma non confirmé ; aucune valeur n’est supposée nulle.');
   const companySource=company?'<a href="https://taopill.ai/" target="_blank" rel="noopener noreferrer">TaoPill · données au '+SOURCE_DATE+'</a>':'Hors chaîne : Non communiqué';
   return '<tr><td><b>'+esc(rowName(r))+'</b><small>SN'+id+'</small></td><td>'+companyHtml+'</td><td>'+ownerHtml+gammaHtml+'</td><td><small>'+detail+'</small><small>'+companySource+'</small></td></tr>';
