@@ -141,7 +141,7 @@ async function load(force=false){
   if(status)status.textContent='Chargement des revenus commerciaux et des flux on-chain…';
   if(body)body.innerHTML='<tr><td colspan="4">Lecture du répertoire des subnets…</td></tr>';
   try{
-   if(force){gammaByNetuid={};try{localStorage.removeItem(CACHE_KEY);}catch(e){}}
+   if(force){gammaNetwork=null;try{localStorage.removeItem(CACHE_KEY);}catch(e){}}
    const [directory,price]=await Promise.all([
     fetch('/api/data?path='+encodeURIComponent('bittensor-ai/subnets?include=buyback,meta'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(20000)}),
     fetch('/api/data?path='+encodeURIComponent('tao/price/latest'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(12000)}).catch(()=>null)
