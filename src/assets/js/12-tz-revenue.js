@@ -31,12 +31,13 @@ function shell(){
  '<div class="tz-revenue-toolbar"><span class="tz-revenue-tag">Fenêtre : 30 derniers jours · rythme annualisé × 365 / 30</span><button class="btn" id="tz-revenue-refresh" type="button">↻ Actualiser</button><span id="tz-revenue-updated" class="tz-muted">En attente des sources…</span></div>'+
  '<div class="tz-revenue-kpis">'+
  '<article class="tz-revenue-kpi tz-revenue-kpi--external"><div class="tz-revenue-kpi-label"><i>01</i><small>HORS BLOCKCHAIN</small></div><h3>Chiffre d’affaires commercial</h3><strong id="tr-company-total">—</strong><span id="tr-company-coverage">Ventes clients publiées par les équipes et reprises par TaoPill.</span><footer>VENTES · CONTRATS · SERVICES</footer></article>'+
- '<article class="tz-revenue-kpi tz-revenue-kpi--chain"><div class="tz-revenue-kpi-label"><i>02</i><small>SUR LA BLOCKCHAIN</small></div><h3>Flux on-chain identifiés</h3><strong id="tr-onchain-total">—</strong><span id="tr-onchain-coverage">Achats Alpha de l’owner et buybacks visibles immédiatement ; Gamma est vérifié séparément.</span><footer>ACHATS OWNER + BUYBACKS + GAMMA</footer></article>'+
+ '<article class="tz-revenue-kpi tz-revenue-kpi--chain"><div class="tz-revenue-kpi-label"><i>02</i><small>SUR LA BLOCKCHAIN</small></div><h3>Flux owner et buybacks</h3><strong id="tr-onchain-total">—</strong><span id="tr-onchain-coverage">Achats Alpha de l’owner et buybacks observés sur 30 jours.</span><small id="tr-gamma-total" class="tz-revenue-kpi-sub">Gamma payé avec TAO : vérification en cours…</small><footer>ACHATS OWNER + BUYBACKS · GAMMA SÉPARÉ</footer></article>'+
  '</div>'+
  '<div class="tz-revenue-grid">'+
  '<article class="tz-revenue-panel"><div class="tz-revenue-panel-head"><div><h3>Hors blockchain · CA annualisé</h3><p>Top subnets ayant publié un chiffre commercial sur les 30 derniers jours.</p></div></div><div id="tz-revenue-company-chart" class="tz-revenue-bars"><span class="tz-muted">Chargement…</span></div></article>'+
  '<article class="tz-revenue-panel"><div class="tz-revenue-panel-head"><div><h3>Sur la blockchain · achats owner et buybacks</h3><p>Achats Alpha dans le pool et buybacks add_stake_burn observés sur 30 jours, annualisés en USD. Gamma est détaillé séparément dans le tableau.</p></div></div><div id="tz-revenue-onchain-chart" class="tz-revenue-bars"><span class="tz-muted">Chargement…</span></div></article>'+
  '</div>'+
+ '<article class="tz-revenue-panel tz-revenue-wide"><div class="tz-revenue-panel-head"><div><h3>Gamma payé avec TAO · 30 jours</h3><p>TAO réellement payé lors des créations Gamma avec achat et burn d’Alpha. Les créations depuis le staking et les émissions d’un autre subnet sont exclues.</p></div><span class="tz-revenue-tag">TAO payé · séparé des buybacks</span></div><div id="tz-revenue-gamma-chart" class="tz-revenue-bars"><span class="tz-muted">Vérification des événements Gamma…</span></div></article>'+
  '<article class="tz-revenue-panel tz-revenue-wide"><div class="tz-revenue-panel-head"><div><h3>Comparaison de tous les subnets</h3><p>Montant observé sur 30 jours et rythme annualisé. Les valeurs absentes restent « Non publié » ou « Données partielles ».</p></div><span class="tz-revenue-tag">USD annualisés · détail en TAO</span></div>'+
  '<div class="tz-revenue-filters"><input id="tz-revenue-search" type="search" placeholder="Rechercher un subnet…"><select id="tz-revenue-sort"><option value="onchain">On-chain ↓</option><option value="company">Hors blockchain ↓</option><option value="name">Nom A → Z</option></select></div>'+
  '<div class="tz-revenue-table-wrap"><table class="tz-revenue-table" style="min-width:820px"><thead><tr><th>Subnet</th><th class="tz-col-external">① CA hors blockchain</th><th class="tz-col-chain">② Flux on-chain</th><th>Détail et couverture</th></tr></thead><tbody id="tz-revenue-rows"><tr><td colspan="4">Chargement des données…</td></tr></tbody></table></div></article>'+
@@ -153,32 +154,44 @@ function render(){
  body.innerHTML=shown.length?shown.map(r=>{
   const id=Number(r.netuid),company=companyValue(r),chain=annualizedOnchain(r);
   const companyHtml=company?'<strong>'+fmtUsd(company.annualizedUsd)+'/an</strong><small>≈ '+fmtUsd(company.annualizedUsd/ANNUAL_FACTOR)+' sur 30 jours</small><small>'+company.kind+' · TaoPill</small>':'<strong>Non publié</strong><small>Aucun chiffre commercial retenu dans la source</small>';
-  let chainHtml='',detail='';
-  if(chain.ownerComplete){
-   chainHtml='<strong>'+(chain.ownerAnnualizedUsd===null?fmtTao(chain.ownerAnnualizedTao)+'/an':fmtUsd(chain.ownerAnnualizedUsd)+'/an')+'</strong><small>Achats pool : '+fmtTao(chain.poolBuys)+' · Buybacks : '+fmtTao(chain.burnBuyback)+'</small><small>'+(chain.gammaComplete?'Gamma payé avec TAO : '+fmtTao(chain.gamma)+' · total on-chain complet : '+fmtTao(chain.total):'Gamma : '+(chain.gamma===null?'vérification en cours':fmtTao(chain.gamma)+' · historique incomplet'))+'</small>';
-   detail='Achats owner dans le pool : '+fmtTao(chain.poolBuys)+' · Buybacks owner add_stake_burn : '+fmtTao(chain.burnBuyback)+' · '+(chain.gammaComplete?'TAO payé pour les créations Gamma avec TAO : '+fmtTao(chain.gamma)+'. Les créations depuis le staking et par émission sont exclues.':'Gamma non encore confirmé ; aucun total global calculé.');
-  }else{
-   chainHtml='<strong>Achats owner indisponibles</strong><small>Achats pool : '+fmtTao(chain.poolBuys)+'</small><small>Buybacks : '+fmtTao(chain.burnBuyback)+'</small>';
-   detail='Couverture owner incomplète. Aucun total on-chain calculé.';
-  }
+  const ownerHtml=chain.ownerComplete
+   ?'<strong>'+(chain.ownerAnnualizedUsd===null?fmtTao(chain.ownerAnnualizedTao)+'/an':fmtUsd(chain.ownerAnnualizedUsd)+'/an')+'</strong><small>Achats pool : '+fmtTao(chain.poolBuys)+' · Buybacks : '+fmtTao(chain.burnBuyback)+'</small>'
+   :'<strong>Achats owner indisponibles</strong><small>Achats pool : '+fmtTao(chain.poolBuys)+' · Buybacks : '+fmtTao(chain.burnBuyback)+'</small>';
+  const gammaHtml=chain.gammaComplete
+   ?'<small class="tz-revenue-gamma-line">Gamma payé avec TAO : <b>'+fmtTao(chain.gamma)+'</b> sur 30 jours · rythme annualisé '+fmtTao(chain.gamma*ANNUAL_FACTOR)+'/an</small>'
+   :'<small class="tz-revenue-gamma-line">Gamma payé avec TAO : '+(chain.error?esc(chain.error):'vérification en cours')+'</small>';
+  const detail='Achats owner dans le pool : '+fmtTao(chain.poolBuys)+' · Buybacks owner add_stake_burn : '+fmtTao(chain.burnBuyback)+'. '+(chain.gammaComplete?'TAO payé pour les créations Gamma : '+fmtTao(chain.gamma)+' sur 30 jours.':'Montant Gamma non confirmé ; aucune valeur n’est supposée nulle.');
   const companySource=company?'<a href="https://taopill.ai/" target="_blank" rel="noopener noreferrer">TaoPill · données au '+SOURCE_DATE+'</a>':'Hors chaîne : Non communiqué';
-  return '<tr><td><b>'+esc(rowName(r))+'</b><small>SN'+id+'</small></td><td>'+companyHtml+'</td><td>'+chainHtml+'</td><td><small>'+detail+'</small><small>'+companySource+'</small></td></tr>';
+  return '<tr><td><b>'+esc(rowName(r))+'</b><small>SN'+id+'</small></td><td>'+companyHtml+'</td><td>'+ownerHtml+gammaHtml+'</td><td><small>'+detail+'</small><small>'+companySource+'</small></td></tr>';
  }).join(''):'<tr><td colspan="4">Aucun subnet ne correspond à cette recherche.</td></tr>';
  const companyEntries=rows.filter(r=>companyValue(r));
  const chainRows=rows.map(r=>annualizedOnchain(r)).filter(x=>x.ownerComplete&&x.ownerAnnualizedTao!==null);
- const completeChainRows=rows.map(r=>annualizedOnchain(r)).filter(x=>x.complete&&x.annualizedTao!==null);
+ const gammaRows=rows.map(r=>annualizedOnchain(r)).filter(x=>x.gammaComplete);
  const ownerTotalTao=chainRows.reduce((sum,x)=>sum+x.ownerAnnualizedTao,0);
+ const gammaTotal30d=gammaRows.reduce((sum,x)=>sum+x.gamma,0);
  const companyTotalEl=$('tr-company-total'),companyCoverage=$('tr-company-coverage');
  if(companyTotalEl)companyTotalEl.textContent=companyEntries.length+' subnets documentés';
  if(companyCoverage)companyCoverage.textContent='Chiffres publiés dans TaoPill · '+SOURCE_DATE+' · non audités · couverture partielle du réseau.';
  const onchainTotalEl=$('tr-onchain-total'),onchainCoverage=$('tr-onchain-coverage');
  if(onchainTotalEl)onchainTotalEl.textContent=fmtTao(ownerTotalTao)+'/an';
- if(onchainCoverage)onchainCoverage.textContent='Achats owner + buybacks disponibles sur '+chainRows.length+'/'+rows.length+' subnets. Gamma confirmé sur '+completeChainRows.length+'/'+rows.length+' ; les totaux complets restent séparés.';
- renderBars('company');renderBars('onchain');
+ if(onchainCoverage)onchainCoverage.textContent='Achats owner + buybacks annualisés · données disponibles sur '+chainRows.length+'/'+rows.length+' subnets.';
+ const gammaTotalEl=$('tr-gamma-total');
+ if(gammaTotalEl)gammaTotalEl.textContent='Gamma payé avec TAO : '+fmtTao(gammaTotal30d)+' sur 30 jours · '+gammaRows.length+'/'+rows.length+' subnets vérifiés.';
+ renderBars('company');renderBars('onchain');renderGammaBars();
  const status=$('tz-revenue-status');
- if(status)status.textContent='Répertoire : '+rows.length+' subnets · CA hors chaîne publié : '+companyEntries.length+' · achats owner/buybacks disponibles : '+chainRows.length+'/'+rows.length+' · Gamma complet : '+completeChainRows.length+'/'+rows.length+'. Bloc Bittensor : '+(directoryMeta?.at?.height??'—')+' · '+(directoryMeta?.at?.time??'—')+' · TAO/USD : '+(taoUsd===null?'indisponible':fmtUsd(taoUsd))+'. Cache Gamma : 4 h ; données manquantes non remplacées par zéro.';
+ if(status)status.textContent='Répertoire : '+rows.length+' subnets · CA hors chaîne publié : '+companyEntries.length+' · achats owner/buybacks disponibles : '+chainRows.length+'/'+rows.length+' · Gamma payé avec TAO vérifié : '+gammaRows.length+'/'+rows.length+'. Bloc Bittensor : '+(directoryMeta?.at?.height??'—')+' · '+(directoryMeta?.at?.time??'—')+' · TAO/USD : '+(taoUsd===null?'indisponible':fmtUsd(taoUsd))+'. Cache Gamma : 4 h ; données manquantes non remplacées par zéro.';
  const updated=$('tz-revenue-updated');if(updated)updated.textContent='Sources chargées · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
- window.tzRevenueDiagnostics={phase:completeChainRows.length===rows.length?'ready':'partial',loaded,loading,rows:rows.length,companyReported:companyEntries.length,ownerCoverage:chainRows.length,onchainComplete:completeChainRows.length,gammaEnabled:rows.filter(r=>r.gamma_enabled===true).length,gammaCached:Object.keys(gammaByNetuid).length,taoUsd,companyDataDate:SOURCE_DATE};
+ window.tzRevenueDiagnostics={phase:gammaRows.length===rows.length?'ready':'partial',loaded,loading,rows:rows.length,companyReported:companyEntries.length,ownerCoverage:chainRows.length,gammaComplete:gammaRows.length,gammaCached:Object.keys(gammaByNetuid).length,taoUsd,companyDataDate:SOURCE_DATE};
+}
+function renderGammaBars(){
+ const host=$('tz-revenue-gamma-chart');if(!host)return;
+ const items=rows.map(r=>({r,chain:annualizedOnchain(r)})).filter(x=>x.chain.gammaComplete&&Number.isFinite(x.chain.gamma)&&x.chain.gamma>0).sort((a,b)=>b.chain.gamma-a.chain.gamma).slice(0,15);
+ if(!items.length){host.innerHTML='<span class="tz-muted">Aucun paiement Gamma avec TAO confirmé sur les 30 derniers jours. Les données non vérifiées ne sont pas assimilées à zéro.</span>';return;}
+ const max=Math.max(...items.map(x=>x.chain.gamma),1);
+ host.innerHTML=items.map(x=>{
+  const value=x.chain.gamma,pct=Math.max(1,Math.min(100,value/max*100));
+  return '<div class="tz-revenue-bar-row"><span class="tz-revenue-bar-name">SN'+Number(x.r.netuid)+'</span><span style="height:10px;background:var(--line,rgba(128,128,128,.18));border-radius:8px;overflow:hidden"><span style="display:block;width:'+pct.toFixed(2)+'%;height:100%;background:#c49bff;border-radius:8px"></span></span><strong style="font-size:12px;text-align:right">'+fmtTao(value)+'</strong></div>';
+ }).join('');
 }
 async function load(force=false){
  if(loadPromise)return loadPromise;
