@@ -1386,7 +1386,7 @@ async function loadChainDetail(id){
     tmcGet('/accounts/subnet-holders/'+q+'/?limit='+HOLDER_PAGE_SIZE+'&offset=0&order_by=rank&sort=asc')
   ]);
   const extraRequests=await Promise.allSettled([
-    get('/taoswap/v2/subnets/'+q+'/'),
+    get('/bittensor/subnets/'+q+'/conviction'),
     get('/bittensor/subnets/'+q+'/economics?start='+encodeURIComponent(new Date(Date.now()-30*86400000).toISOString())+'&end='+encodeURIComponent(new Date().toISOString())),
     get('/subnets/'+q+'/metagraph'),
     get('/bittensor/subnets/'+q+'/trades?limit=20')
@@ -1439,7 +1439,7 @@ async function loadChainDetail(id){
   const convictionData=extraRequests[0].status==='fulfilled'?extraRequests[0].value:null;
   const economicsData=extraRequests[1].status==='fulfilled'?extraRequests[1].value:null;
   const convObj=convictionData?.data||convictionData||{};
-  const ownerConviction=alphaAmount(convObj,['owner_conviction_alpha_rao','owner_conviction_rao','owner_conviction_alpha','owner_conviction']);setSubnetHealth(id,'lock',ownerConviction===null?'unknown':ownerConviction>0?'good':'bad',ownerConviction===null?'Conviction owner non publiée':ownerConviction>0?fmt(ownerConviction,0)+' α de conviction owner':'Aucune conviction owner détectée');
+  // L'indicateur lock est alimenté par le relevé coldkey on-chain du collecteur ; ne pas l'écraser avec la conviction agrégée du hotkey.
   const econObj=economicsData?.data||economicsData||{};
   const ownerKey=chainVal(owner,['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);
   selectedOwnerKey=ownerKey?String(ownerKey):null;
