@@ -16,14 +16,14 @@ export function classifyOwnerLockHealth(input: {
     return { status: "red", ratioPct, detail: "Lock owner en mode décroissant · signal de sortie prioritaire" };
   }
   if (exceedsTotal) {
-    return { status: "red", ratioPct: null, detail: "Alpha verrouillée supérieure au Alpha totale owner · ratio non fiable" };
+    return { status: "red", ratioPct: null, detail: "Alpha verrouillée supérieure au solde Alpha total du coldkey owner · ratio non fiable" };
   }
   if (ratioPct !== null) {
     if (ratioPct > 50 && input.autoLock === true) {
-      return { status: "green", ratioPct, detail: "Auto-lock activé · Alpha verrouillée : " + ratioPct.toFixed(2) + "% du Alpha totale du coldkey owner" };
+      return { status: "green", ratioPct, detail: "Auto-lock activé · Alpha verrouillée : " + ratioPct.toFixed(2) + "% du solde Alpha total du coldkey owner" };
     }
-    if (ratioPct < 10) return { status: "red", ratioPct, detail: "Alpha verrouillée : " + ratioPct.toFixed(2) + "% du Alpha totale du coldkey owner" };
-    return { status: "yellow", ratioPct, detail: (input.autoLock === true ? "Auto-lock activé · " : "Auto-lock désactivé · ") + "Alpha verrouillée : " + ratioPct.toFixed(2) + "% du Alpha totale du coldkey owner" };
+    if (ratioPct < 10) return { status: "red", ratioPct, detail: "Alpha verrouillée : " + ratioPct.toFixed(2) + "% du solde Alpha total du coldkey owner" };
+    return { status: "yellow", ratioPct, detail: (input.autoLock === true ? "Auto-lock activé · " : "Auto-lock désactivé · ") + "Alpha verrouillée : " + ratioPct.toFixed(2) + "% du solde Alpha total du coldkey owner" };
   }
   return { status: "unknown", ratioPct: null, detail: "Données owner lock incomplètes · couleur non vérifiée" };
 }
