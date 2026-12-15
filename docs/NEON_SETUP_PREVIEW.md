@@ -79,3 +79,20 @@ Official references:
 - Cloudflare Hyperdrive + Neon: https://developers.cloudflare.com/workers/databases/third-party-integrations/neon/
 - Cloudflare Hyperdrive pricing: https://developers.cloudflare.com/hyperdrive/platform/pricing/
 - Workers limits: https://developers.cloudflare.com/workers/platform/limits/
+
+
+## 7. Deploy the isolated Cloudflare preview
+
+The repository includes a manual GitHub Actions workflow:
+`.github/workflows/cloudflare-preview-deploy.yml`.
+
+Before running it:
+
+1. In Cloudflare, create an API token with permission to edit Workers Scripts for this account. Do not use the global API key.
+2. In GitHub, open **Settings → Secrets and variables → Actions** for this repository.
+3. Add repository secrets named `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+4. In GitHub Actions, select **Deploy TaoZoom Cloudflare preview** and choose **Run workflow** on branch `cloudflare-neon-migration`.
+
+The workflow runs the Worker test suite before deploying. It deploys only the Worker named `taozoom-migration-preview` on its `workers.dev` preview address. It does not configure a custom domain, change the Vercel project, or connect to the production Supabase database.
+
+Until the two Hyperdrive bindings are configured, database-backed API routes intentionally return HTTP 503. The deployment is therefore a static/isolated preview, not yet a complete live TaoZoom migration. Add the real Hyperdrive IDs and required provider API secrets only after validating the preview configuration, then redeploy.
