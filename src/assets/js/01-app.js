@@ -557,16 +557,29 @@ const SUBNET_WORKS={
  116:{status:"yellow",detail:"Carbon · lancement mainnet et première compétition de physique IA ; adoption commerciale non démontrée."},
  127:{status:"yellow",detail:"Zils · z3-mini classé dans le top 10 de JevBench ; classement daté et évolutif."}
 };
+function healthLogo(key){
+ const paths={
+ github:'<path d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.76-.24.76-.54v-2.1c-3.1.67-3.76-1.32-3.76-1.32-.5-1.28-1.23-1.62-1.23-1.62-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 .1.75 2.01 3.2 1.53.1-.72.39-1.21.7-1.49-2.48-.28-5.09-1.24-5.09-5.52 0-1.22.44-2.21 1.15-2.99-.12-.28-.5-1.42.11-2.96 0 0 .94-.3 3.08 1.14a10.7 10.7 0 0 1 5.61 0c2.14-1.44 3.08-1.14 3.08-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.77 1.15 2.99 0 4.29-2.61 5.23-5.1 5.51.4.35.75 1.03.75 2.08v3.08c0 .3.2.65.77.54A11.2 11.2 0 0 0 12 .8Z"/>',
+ x:'<path d="M18.9 2H22l-6.78 7.75L23.2 22h-6.25l-4.9-7.4L5.57 22H2.44l7.25-8.28L1.8 2h6.4l4.43 6.76L18.9 2Zm-1.1 18h1.73L7.27 3.9H5.4L17.8 20Z"/>',
+ api:'<path d="m8 5-7 7 7 7 1.8-1.8L4.6 12l5.2-5.2L8 5Zm8 0-1.8 1.8 5.2 5.2-5.2 5.2L16 19l7-7-7-7Z"/>',
+ owner:'<path d="M12 12a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4Zm0 2c-4.5 0-8 2.3-8 5.2V21h16v-1.8c0-2.9-3.5-5.2-8-5.2Z"/>',
+ lock:'<path d="M6 10V7a6 6 0 0 1 12 0v3h1.5A1.5 1.5 0 0 1 21 11.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20.5v-9A1.5 1.5 0 0 1 4.5 10H6Zm2 0h8V7a4 4 0 0 0-8 0v3Zm4 4a2 2 0 0 0-1 3.73V19h2v-1.27A2 2 0 0 0 12 14Z"/>',
+ miners:'<path d="m3 5 18 5-1 3L2 8l1-3Zm5 5 2 1-4 9-2-1 4-9Zm7 2 2 1-4 8-2-1 4-8Z"/>',
+ burn:'<path d="M13.2 2.2c.5 3.4-1.3 4.8-2.8 6.5-1.4 1.6-2.3 3-2.3 5.2a4 4 0 0 0 8 0c0-1.3-.5-2.4-1.5-3.5.1 2-1 2.9-2 3.3.8-3.6-.4-7.7-3.1-11.5 1.6.4 2.7.4 3.7 0ZM12 22a7 7 0 0 1-7-7c0-2.5 1.1-4.6 3.2-7.1C7.8 13 9.3 15 11 16c.4-2.5 2.1-4 3.4-5.2C18 14 19 16 19 17a7 7 0 0 1-7 5Z"/>',
+ works:'<path d="m22.7 19.3-9.1-9.1a6 6 0 0 1-7.8-7.8l3.5 3.5 2.8-2.8-3.5-3.5a6 6 0 0 1 7.8 7.8l9.1 9.1a2 2 0 0 1-2.8 2.8ZM2 20.5 10.5 12l2.8 2.8-8.5 8.5a2 2 0 0 1-2.8-2.8Z"/>'
+ };
+ return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="currentColor"></g></svg>'.replace('<g fill="currentColor"></g>','<g fill="currentColor">'+(paths[key]||paths.api)+'</g>');
+}
 function healthDot(id,key,glyph){
  if(key==="works"){
   const work=SUBNET_WORKS[Number(id)]||{status:"red",detail:"Aucune réalisation suffisamment documentée dans l’onglet Réalisations. Rouge signifie absence de preuve publique retenue, pas preuve absolue d’inactivité."};
   const status=work.status==="green"?"good":work.status==="yellow"?"warn":"bad";
-  return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-works" data-status="'+status+'" data-freshness="curated" title="'+esc("Travaux : "+work.detail)+'">'+(HEALTH_GLYPHS.works||"🛠")+'</span>';
+  return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-works" data-status="'+status+'" data-freshness="curated" title="'+esc("Travaux : "+work.detail)+'">'+healthLogo("works")+'</span>';
  }
  const item=readSubnetHealth(id)[key],raw=item&&item.status?item.status:"unknown";
  const freshness=item?.freshness||"unverified";
  const status=healthDisplayStatus(key,item,raw);
- return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-'+key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc(healthTitle(key,item))+'">'+(HEALTH_GLYPHS[key]||glyph)+'</span>';
+ return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-'+key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc(healthTitle(key,item))+'">'+healthLogo(key)+'</span>';
 }
 function healthCell(id){return '<div class="health-icons">'+healthDot(id,"github","GH")+healthDot(id,"x","𝕏")+healthDot(id,"api","API")+healthDot(id,"owner","👑")+healthDot(id,"lock","🔒")+healthDot(id,"miners","⛏")+healthDot(id,"burn","💣")+healthDot(id,"works","🛠")+'</div>';}
 function subnetMark(x){const label=String(x.symbol||x.name||'α').replace(/[^A-Za-z0-9]/g,'').slice(0,2).toUpperCase()||'α';const hue=(Math.abs(Number(x.netuid)||0)*47+193)%360;const fallback='<span class="subnet-mark-fallback">'+esc(label)+'</span>';const logo=x.logoUrl||readSubnetHealth(x.netuid).logo?.value?.logo_url||subnetLogoUrl(x.raw);return '<span class="subnet-mark" style="--subnet-hue:'+hue+'" aria-label="Logo du subnet '+x.netuid+'" title="SN '+x.netuid+'">'+(logo?'<img class="subnet-logo-img" src="'+esc(logo)+'" alt="Logo SN '+x.netuid+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">':'')+fallback+'</span>'}
