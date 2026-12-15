@@ -1333,7 +1333,7 @@ body .health-icons .health-dot[data-status="red"] {
  background:#421f2a!important;border:1px solid #ff7186!important;color:#ff7186!important;box-shadow:0 0 0 1px #ff718655,0 2px 8px #0007!important;
 }
 body .health-icons .health-dot[data-status="unknown"] {
- background:#303943!important;border:1px solid #788493!important;color:#c5cdd6!important;
+ background:#102e49!important;border:1px solid #4f8dff!important;color:#d4e5ff!important;box-shadow:0 0 0 1px #4f8dff55,0 2px 8px #0007!important;opacity:1!important;filter:none!important;
 }
 body .health-icons .health-dot[data-health$="-works"][data-status="good"],
 body .health-icons .health-dot[data-health$="-works"][data-status="green"] {background:#123a30!important;background-image:none!important;border:1px solid #48e0a7!important;border-color:#48e0a7!important;color:#48e0a7!important;opacity:1!important;filter:none!important}
