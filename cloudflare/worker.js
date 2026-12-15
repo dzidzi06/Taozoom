@@ -482,7 +482,9 @@ async function providerDataApi(request, env) {
   if (resolved.auth === "bittensor") {
     const keys = [env.BITTENSOR_AI_API_KEY, env.BITTENSOR_AI_API_KEY_2, env.BITTENSOR_AI_API_KEY_3].filter(Boolean);
     if (!keys.length) return json({ error: "No Bittensor.ai API key is configured" }, 503);
-    const ordered = keys.map((key, index) => ({ key, index }))
+    const start = resolved.keySlot % keys.length;
+    const rotated = keys.map((_, index) => keys[(start + index) % keys.length]);
+    const ordered = rotated.map((key, index) => ({ key, index }))
       .sort((a, b) => Number((BITTENSOR_KEY_COOLDOWN.get(a.key) || 0) > Date.now()) - Number((BITTENSOR_KEY_COOLDOWN.get(b.key) || 0) > Date.now()));
     for (const item of ordered) {
       if ((BITTENSOR_KEY_COOLDOWN.get(item.key) || 0) > Date.now() && ordered.some(other => (BITTENSOR_KEY_COOLDOWN.get(other.key) || 0) <= Date.now())) continue;
