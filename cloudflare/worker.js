@@ -357,6 +357,189 @@ async function subnetDetailApi(request, env) {
   }
 }
 
+const BITTENSOR_KEY_COOLDOWN = new Map();
+
+export function resolveProviderTarget(rawPath) {
+  const raw = String(rawPath || "").trim();
+  if (!raw || raw.length > 2048 || raw.includes("\\") || /^(?:https?:)?\\/\\//i.test(raw)) {
+    return { error: "Invalid path" };
+  }
+  let parsed;
+  try {
+    parsed = new URL(raw.startsWith("/") ? raw : "/" + raw, "https://taozoom.local");
+  } catch {
+    return { error: "Invalid path" };
+  }
+  if (parsed.origin !== "https://taozoom.local" || parsed.username || parsed.password) {
+    return { error: "Invalid path" };
+  }
+  const route = parsed.pathname.replace(/^\\/+/, "");
+  const params = parsed.searchParams;
+  const only = (allowed) => [...params.keys()].every(key => allowed.includes(key));
+  const hasDigits = value => /^\\d+$/.test(value || "") && Number(value) > 0;
+  let target, auth = null, cache = "s-maxage=60, stale-while-revalidate=300, stale-if-error=604800", keySlot = 0;
+
+  if (route.startsWith("bittensor-ai/")) {
+    const p = route.slice("bittensor-ai/".length).split("/").filter(Boolean);
+    const isDirectory = p.length === 1 && p[0] === "subnets";
+    const isFunds = p.length === 3 && p[0] === "subnets" && hasDigits(p[1]) && p[2] === "funds";
+    const isRevenue = p.length === 3 && p[0] === "subnets" && hasDigits(p[1]) && p[2] === "revenue";
+    if (!isDirectory && !isFunds && !isRevenue) return { error: "Not found", status: 404 };
+    const allowed = isDirectory ? ["include", "sort", "order", "limit", "cursor"]
+      : isRevenue ? ["from_day", "to_day"] : ["sort"];
+    if (!only(allowed)) return { error: "Invalid query parameter", status: 400 };
+    if (isRevenue) {
+      for (const key of ["from_day", "to_day"]) {
+        const value = params.get(key);
+        if (value && !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return { error: "Invalid date parameter", status: 400 };
+      }
+    }
+    target = new URL("https://api.bittensor.ai/api/v2/" + p.join("/"));
+    keySlot = isFunds || isRevenue ? Number(p[1]) % 3 : 0;
+    cache = isFunds || isRevenue || ["buyback", "emission"].some(v => (params.get("include") || "").split(",").includes(v))
+      ? "s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800"
+      : "s-maxage=1800, stale-while-revalidate=300, stale-if-error=604800";
+    auth = "bittensor";
+  } else if (route.startsWith("taomarketcap/")) {
+    const p = route.slice("taomarketcap/".length).split("/").filter(Boolean);
+    const isTable = p.length === 2 && p[0] === "subnets" && p[1] === "table";
+    const isNeurons = p.length === 3 && p[0] === "subnets" && p[1] === "neurons" && hasDigits(p[2]);
+    const isHolders = p.length === 3 && p[0] === "accounts" && p[1] === "subnet-holders" && hasDigits(p[2]);
+    if (!isTable && !isNeurons && !isHolders) return { error: "Not found", status: 404 };
+    if ((isTable || isNeurons) && params.size) return { error: "Invalid neurons query", status: 400 };
+    if (isHolders) {
+      const limit = params.get("limit"), orderBy = params.get("order_by"), sort = params.get("sort");
+      if (limit && (!/^\\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > 100)
+        || orderBy && orderBy !== "rank" || sort && sort !== "desc" || !only(["limit", "order_by", "sort"])) {
+        return { error: "Invalid holders query", status: 400 };
+      }
+    }
+    target = new URL("https://api.taomarketcap.com/public/v1/" + p.join("/"));
+    cache = isTable ? "s-maxage=900, stale-while-revalidate=1800, stale-if-error=604800"
+      : "s-maxage=300, stale-while-revalidate=1800, stale-if-error=604800";
+  } else if (route.startsWith("taoswap/")) {
+    const p = route.slice("taoswap/".length).split("/").filter(Boolean);
+    const isList = p.length === 2 && p[0] === "v1" && p[1] === "beta-baskets";
+    const isSubnets = p.length === 3 && p[0] === "v1" && p[1] === "beta-baskets" && p[2] === "subnets";
+    const isSwaps = p.length === 4 && p[0] === "v1" && p[1] === "beta-baskets"
+      && /^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(p[2]) && p[3] === "swaps";
+    const isMetrics = p.length === 1 && p[0] === "network-metrics";
+    const isMetricsHistory = p.length === 2 && p[0] === "network-metrics" && p[1] === "history";
+    const isGamma = p.length === 2 && p[0] === "v1" && p[1] === "gamma";
+    const isGammaServices = p.length === 3 && p[0] === "v1" && p[1] === "gamma" && p[2] === "services";
+    const isSubnetDetails = p.length === 3 && p[0] === "v2" && p[1] === "subnets" && hasDigits(p[2]);
+    if (!isList && !isSubnets && !isSwaps && !isMetrics && !isMetricsHistory && !isGamma && !isGammaServices && !isSubnetDetails) {
+      return { error: "Not found", status: 404 };
+    }
+    if (isMetricsHistory && !only(["date_from", "date_to", "resolution"])) return { error: "Invalid query parameter", status: 400 };
+    if (isGamma) {
+      const netuid = params.get("netuid"), page = params.get("page"), size = params.get("page_size");
+      if (!hasDigits(netuid) || page && !hasDigits(page) || size && (!hasDigits(size) || Number(size) > 100)
+        || !only(["netuid", "page", "page_size"])) return { error: "Invalid Gamma query parameter", status: 400 };
+    }
+    if (isSubnetDetails) {
+      const omit = params.get("omit");
+      if (!only(["omit"]) || omit && omit !== "conviction,hyperparameters") {
+        return { error: "Invalid subnet detail query parameter", status: 400 };
+      }
+    }
+    target = new URL("https://api.taoswap.org/" + p.join("/"));
+    cache = isGamma || isGammaServices ? "s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800"
+      : isSubnetDetails ? "s-maxage=300, stale-while-revalidate=1800, stale-if-error=604800"
+      : isMetrics || isMetricsHistory ? "s-maxage=60, stale-while-revalidate=300, stale-if-error=604800"
+      : "s-maxage=300, stale-while-revalidate=1800, stale-if-error=604800";
+  } else {
+    const normalized = route.startsWith("data/v1/") ? route.slice(8) : route;
+    const p = normalized.split("/").filter(Boolean);
+    const isNetwork = p.length === 2 && (p[0] === "subnets" && p[1] === "latest"
+      || p[0] === "subnet-pools" && p[1] === "latest"
+      || p[0] === "subnet-emissions" && p[1] === "latest"
+      || p[0] === "tao" && p[1] === "price/latest");
+    const isSubnet = p[0] === "subnets" && hasDigits(p[1]) && (
+      p.length === 3 && p[2] === "metagraph"
+      || p.length === 4 && p[2] === "validators" && p[3] === "latest"
+      || p.length === 4 && p[2] === "holders" && p[3] === "top"
+    );
+    const isBittensor = p.length === 4 && p[0] === "bittensor" && p[1] === "subnets"
+      && hasDigits(p[2]) && ["trades", "trading-volume", "economics", "conviction", "prices"].includes(p[3]);
+    if (!isNetwork && !isSubnet && !isBittensor) return { error: "Not found", status: 404 };
+    target = new URL("https://api.tao.com/data/v1/" + normalized);
+    cache = isNetwork ? "s-maxage=60, stale-while-revalidate=14400, stale-if-error=604800"
+      : isSubnet ? "s-maxage=30, stale-while-revalidate=3600, stale-if-error=604800"
+      : "s-maxage=60, stale-while-revalidate=14400, stale-if-error=604800";
+  }
+  for (const [key, value] of params) target.searchParams.append(key, value);
+  return { target: target.toString(), auth, cache, keySlot };
+}
+
+async function providerDataApi(request, env) {
+  const url = new URL(request.url);
+  if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { allow: "GET" });
+  const resolved = resolveProviderTarget(url.searchParams.get("path"));
+  if (resolved.error) return json({ error: resolved.error }, resolved.status || 400);
+  const headers = { accept: "application/json" };
+  let response = null;
+  if (resolved.auth === "bittensor") {
+    const keys = [env.BITTENSOR_AI_API_KEY, env.BITTENSOR_AI_API_KEY_2, env.BITTENSOR_AI_API_KEY_3].filter(Boolean);
+    if (!keys.length) return json({ error: "No Bittensor.ai API key is configured" }, 503);
+    const ordered = keys.map((key, index) => ({ key, index }))
+      .sort((a, b) => Number((BITTENSOR_KEY_COOLDOWN.get(a.key) || 0) > Date.now()) - Number((BITTENSOR_KEY_COOLDOWN.get(b.key) || 0) > Date.now()));
+    for (const item of ordered) {
+      if ((BITTENSOR_KEY_COOLDOWN.get(item.key) || 0) > Date.now() && ordered.some(other => (BITTENSOR_KEY_COOLDOWN.get(other.key) || 0) <= Date.now())) continue;
+      try {
+        response = await fetch(resolved.target, {
+          headers: { ...headers, authorization: "Bearer " + item.key },
+          signal: AbortSignal.timeout(12000),
+        });
+      } catch {
+        BITTENSOR_KEY_COOLDOWN.set(item.key, Date.now() + 15000);
+        continue;
+      }
+      if (response.ok) {
+        BITTENSOR_KEY_COOLDOWN.delete(item.key);
+        break;
+      }
+      if ([401, 403].includes(response.status)) {
+        BITTENSOR_KEY_COOLDOWN.set(item.key, Date.now() + 10 * 60 * 1000);
+        continue;
+      }
+      if (response.status === 429) {
+        const retry = Number(response.headers.get("retry-after"));
+        BITTENSOR_KEY_COOLDOWN.set(item.key, Date.now() + Math.min(15 * 60 * 1000, Math.max(60 * 1000, Number.isFinite(retry) && retry > 0 ? retry * 1000 : 60 * 1000)));
+        continue;
+      }
+      if (response.status >= 500) {
+        BITTENSOR_KEY_COOLDOWN.set(item.key, Date.now() + 15000);
+        continue;
+      }
+      break;
+    }
+  } else {
+    try {
+      response = await fetch(resolved.target, { headers, signal: AbortSignal.timeout(12000) });
+    } catch {
+      return json({ error: "Upstream API unavailable", detail: "upstream timeout or network error" }, 502);
+    }
+  }
+  if (!response) return json({ error: "Upstream API unavailable" }, 502);
+  const contentType = response.headers.get("content-type") || "application/json";
+  const forwarded = {};
+  for (const name of ["retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset", "ratelimit"]) {
+    const value = response.headers.get(name);
+    if (value) forwarded[name] = value;
+  }
+  const cache = response.ok ? resolved.cache : "no-store";
+  return new Response(response.body, {
+    status: response.status,
+    headers: {
+      "content-type": contentType,
+      "cache-control": cache,
+      "x-content-type-options": "nosniff",
+      ...forwarded,
+    },
+  });
+}
+
 export function normalizeBittensorHotkey(value) {
   const address = String(value || "").trim();
   const hex = address.toLowerCase();
@@ -755,6 +938,10 @@ export default {
 
     if (url.pathname === "/api/economics") {
       return economicsApi(request, env);
+    }
+
+    if (url.pathname === "/api/data") {
+      return providerDataApi(request, env);
     }
 
     // Fail closed until each API route has been ported and contract-tested.
