@@ -303,7 +303,7 @@ test("database health fails closed until Hyperdrive is configured", async () => 
 });
 
 test("unported API routes fail closed and never proxy to production", async () => {
-  const response = await worker.fetch(new Request("https://preview.test/api/data"), env);
+  const response = await worker.fetch(new Request("https://preview.test/api/owner-events?netuid=134"), env);
   const body = await response.json();
   assert.equal(response.status, 503);
   assert.equal(body.error, "migration_api_not_implemented");
