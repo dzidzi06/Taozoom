@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import worker, { CHAIN_SNAPSHOT_SQL, ECONOMICS_SQL, ROOT_BASKET_HISTORY_SQL, ROOT_BASKET_SQL, SUBNET_DETAIL_SQL, compactHealthRow, normalizeBittensorHotkey } from "./worker.js";
+import worker, { CHAIN_SNAPSHOT_SQL, ECONOMICS_SQL, ROOT_BASKET_HISTORY_SQL, ROOT_BASKET_SQL, SUBNET_DETAIL_SQL, compactHealthRow, normalizeBittensorHotkey, resolveProviderTarget } from "./worker.js";
 
 const env = {
   ASSETS: {
@@ -186,6 +186,34 @@ test("subnet detail API validates netuid and fails closed without Neon", async (
   const body = await unavailable.json();
   assert.equal(unavailable.status, 503);
   assert.equal(body.error, "database_not_configured");
+});
+
+test("provider proxy accepts only explicit market-data routes", async () => {
+  const funds = resolveProviderTarget("bittensor-ai/subnets/134/funds?sort=alpha");
+  assert.equal(new URL(funds.target).hostname, "api.bittensor.ai");
+  assert.equal(new URL(funds.target).pathname, "/api/v2/subnets/134/funds");
+  assert.equal(funds.auth, "bittensor");
+
+  const taoPrice = resolveProviderTarget("data/v1/tao/price/latest");
+  assert.equal(new URL(taoPrice.target).hostname, "api.tao.com");
+  assert.equal(new URL(taoPrice.target).pathname, "/data/v1/tao/price/latest");
+
+  const subnetDetails = resolveProviderTarget("taoswap/v2/subnets/134?omit=conviction,hyperparameters");
+  assert.equal(new URL(subnetDetails.target).hostname, "api.taoswap.org");
+  assert.equal(subnetDetails.cache.includes("s-maxage=300"), true);
+
+  assert.equal(resolveProviderTarget("https://evil.example/steal").error, "Invalid path");
+  assert.equal(resolveProviderTarget("internal/../../secret").status, 404);
+  assert.equal(resolveProviderTarget("bittensor-ai/subnets/134/funds?redirect=https://evil.example").status, 400);
+});
+
+test("provider data API rejects unsupported routes and methods", async () => {
+  const invalid = await worker.fetch(new Request("https://preview.test/api/data?path=admin/secrets"), env);
+  assert.equal(invalid.status, 404);
+  const method = await worker.fetch(new Request("https://preview.test/api/data?path=taoswap/network-metrics", { method: "POST" }), env);
+  assert.equal(method.status, 405);
+  const missingKey = await worker.fetch(new Request("https://preview.test/api/data?path=bittensor-ai/subnets/134/funds"), env);
+  assert.equal(missingKey.status, 503);
 });
 
 test("Root Basket validator API validates hotkeys and fails closed without Neon", async () => {
