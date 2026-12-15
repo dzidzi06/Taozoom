@@ -164,6 +164,15 @@ async function load(){
  window.__tzMetricsCentralAges={};window.__tzMetricsCentralStale=false;
  $('tz-metrics-error').style.display='none';setUpdated('Chargement des données historiques…');
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
+ if(saved&&Array.isArray(saved.history?.results)&&saved.history.results.length){
+  const cached=filterPeriodRows(saved.history,period);
+  if(cached.rows.length){
+   const age=Math.max(0,Date.now()-(Number(saved.savedAt)||Date.now())),minutes=Math.floor(age/60000);
+   const ageLabel=minutes<60?minutes+' min':Math.floor(minutes/60)+' h '+(minutes%60)+' min';
+   setUpdated('Affichage immédiat du cache · actualisation en arrière-plan…');
+   ensureChart().then(()=>{if(seq!==requestNo)return;drawAll(cached.rows);removeFallback();setUpdated('Cache affiché · '+cached.rows.length+' points · '+ageLabel+' · actualisation en cours…')}).catch(()=>{});
+  }
+ }
  try{
   const w=dateWindow(period);
   const history=await getJSON('network-metrics/history/',{date_from:w.from,date_to:w.to,resolution:w.resolution},controller.signal);
