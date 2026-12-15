@@ -17,6 +17,7 @@ const COMPANY_REVENUE={
   33:{annualizedUsd:89000,kind:'Déclaré par l’équipe'}
 };
 const CACHE_KEY='tz-revenue-gamma-network-v1';
+const DIRECTORY_CACHE_KEY='tz-revenue-directory-v1';
 const GAMMA_TTL=4*60*60*1000;
 const GAMMA_INCOMPLETE_TTL=15*60*1000;
 const WINDOW_MS=30*24*60*60*1000;
@@ -53,6 +54,8 @@ function shell(){
 function rowName(r){return r.meta?.name||r.name||r.identity?.name||r.subnet_name||('Subnet '+r.netuid);}
 function readGammaCache(){try{const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');return c&&c.data&&c.savedAt?c:null;}catch(e){return null;}}
 function saveGammaCache(){try{if(gammaNetwork)localStorage.setItem(CACHE_KEY,JSON.stringify({savedAt:Date.now(),data:gammaNetwork}));}catch(e){}}
+function readDirectoryCache(){try{const c=JSON.parse(localStorage.getItem(DIRECTORY_CACHE_KEY)||'null');return c&&Array.isArray(c.data)&&c.savedAt?c:null;}catch(e){return null;}}
+function saveDirectoryCache(data){try{localStorage.setItem(DIRECTORY_CACHE_KEY,JSON.stringify({savedAt:Date.now(),data,taoUsd,directoryMeta}));}catch(e){}}
 async function loadGamma(force=false){
  if(!force){const cached=readGammaCache();if(cached&&Date.now()-Number(cached.savedAt)<GAMMA_TTL){gammaNetwork=cached.data;return;}}
  const path='bittensor-ai/gamma?days=30',response=await fetch('/api/data?path='+encodeURIComponent(path),{headers:{accept:'application/json'},cache:force?'no-store':'default',signal:AbortSignal.timeout(20000)});
@@ -131,6 +134,17 @@ function renderGammaBars(){
 }
 async function load(force=false){
  if(loadPromise)return loadPromise;
+ if(force){try{localStorage.removeItem(DIRECTORY_CACHE_KEY);localStorage.removeItem(CACHE_KEY);}catch(e){}}
+ else if(!loaded){
+  const saved=readDirectoryCache();
+  if(saved){
+   rows=saved.data.filter(r=>{const id=Number(r?.netuid);return Number.isInteger(id)&&id>0&&r.is_current_life!==false;}).sort((a,b)=>Number(a.netuid)-Number(b.netuid));
+   taoUsd=Number(saved.taoUsd);if(!Number.isFinite(taoUsd)||taoUsd<=0)taoUsd=null;
+   directoryMeta=saved.directoryMeta||null;loaded=rows.length>0;
+   const gamma=readGammaCache();if(gamma?.data)gammaNetwork=gamma.data;
+   if(loaded)render();
+  }
+ }
  loading=true;
  const refreshButton=$('tz-revenue-refresh'),updated=$('tz-revenue-updated');
  if(refreshButton){refreshButton.disabled=true;refreshButton.textContent='↻ Mise à jour…';}
@@ -141,7 +155,7 @@ async function load(force=false){
   if(status)status.textContent='Chargement des revenus commerciaux et des flux on-chain…';
   if(body)body.innerHTML='<tr><td colspan="4">Lecture du répertoire des subnets…</td></tr>';
   try{
-   if(force){gammaNetwork=null;try{localStorage.removeItem(CACHE_KEY);}catch(e){}}
+   if(force)gammaNetwork=null;
    const [directory,price]=await Promise.all([
     fetch('/api/data?path='+encodeURIComponent('bittensor-ai/subnets?include=buyback,meta'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(20000)}),
     fetch('/api/data?path='+encodeURIComponent('tao/price/latest'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(12000)}).catch(()=>null)
@@ -159,12 +173,18 @@ async function load(force=false){
    taoUsd=Number(directoryMeta?.tao_usd);
    if(!Number.isFinite(taoUsd)||taoUsd<=0)taoUsd=null;
    if(taoUsd===null&&price?.ok){try{const p=await price.json(),v=Number(p.price_usd);if(Number.isFinite(v)&&v>0)taoUsd=v;}catch(e){}}
-   loaded=true;render();
+   loaded=true;saveDirectoryCache(rows);render();
    try{await loadGamma(force);}catch(gammaError){gammaNetwork=null;const gammaStatus=$('tz-revenue-updated');if(gammaStatus)gammaStatus.textContent='Gamma réseau indisponible : '+gammaError.message;}render();
   }catch(e){
-   if(body)body.innerHTML='<tr><td colspan="4">Impossible de charger les sources on-chain : '+esc(e.message)+'. Les données commerciales publiées restent affichées séparément si elles sont disponibles.</td></tr>';
-   if(status)status.textContent='Erreur Revenue : '+e.message;
-   window.tzRevenueDiagnostics={phase:'error',loaded,loading:false,rows:rows.length,error:e.message};
+   if(rows.length){
+    render();
+    if(status)status.textContent='Sources momentanément lentes ou indisponibles · dernier répertoire en cache affiché · '+e.message;
+    window.tzRevenueDiagnostics={phase:'cached',loaded,loading:false,rows:rows.length,error:e.message};
+   }else{
+    if(body)body.innerHTML='<tr><td colspan="4">Impossible de charger les sources on-chain : '+esc(e.message)+'. Les données commerciales publiées restent affichées séparément si elles sont disponibles.</td></tr>';
+    if(status)status.textContent='Erreur Revenue : '+e.message;
+    window.tzRevenueDiagnostics={phase:'error',loaded,loading:false,rows:rows.length,error:e.message};
+   }
   }
  })();
  loadPromise=task;try{await task;}finally{
