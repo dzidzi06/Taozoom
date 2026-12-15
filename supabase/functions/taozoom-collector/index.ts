@@ -1105,7 +1105,7 @@ Deno.serve(async (req: Request) => {
       let cached = cachedRows?.[0] || null;
       const isVerifiedChainLock = (row: any) => {
         const value = row?.value || {};
-        return String(row?.source || "").includes("Subtensor") &&
+        return String(row?.source || "").includes("Bittensor.ai") &&
           typeof value.owner_cut_auto_lock_enabled === "boolean" &&
           value.locks_known === true &&
           typeof value.ratio_basis === "string" && value.ratio_basis.includes("coldkey owner") &&
