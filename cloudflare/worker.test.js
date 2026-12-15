@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import worker, { CHAIN_SNAPSHOT_SQL, ECONOMICS_SQL, ROOT_BASKET_HISTORY_SQL, ROOT_BASKET_SQL, SUBNET_DETAIL_SQL, compactHealthRow } from "./worker.js";
+import worker, { CHAIN_SNAPSHOT_SQL, ECONOMICS_SQL, ROOT_BASKET_HISTORY_SQL, ROOT_BASKET_SQL, SUBNET_DETAIL_SQL, compactHealthRow, normalizeBittensorHotkey } from "./worker.js";
 
 const env = {
   ASSETS: {
@@ -183,6 +183,19 @@ test("subnet detail API validates netuid and fails closed without Neon", async (
   const method = await worker.fetch(new Request("https://preview.test/api/subnet-detail?netuid=134", { method: "POST" }), env);
   assert.equal(method.status, 405);
   const unavailable = await worker.fetch(new Request("https://preview.test/api/subnet-detail?netuid=134"), env);
+  const body = await unavailable.json();
+  assert.equal(unavailable.status, 503);
+  assert.equal(body.error, "database_not_configured");
+});
+
+test("Root Basket validator API validates hotkeys and fails closed without Neon", async () => {
+  assert.equal(normalizeBittensorHotkey("0x" + "a".repeat(64)), "a".repeat(64));
+  assert.equal(normalizeBittensorHotkey("not-a-hotkey"), null);
+  const invalid = await worker.fetch(new Request("https://preview.test/api/root-basket-validator?hotkey=bad"), env);
+  assert.equal(invalid.status, 400);
+  const method = await worker.fetch(new Request("https://preview.test/api/root-basket-validator?hotkey=" + "a".repeat(64), { method: "POST" }), env);
+  assert.equal(method.status, 405);
+  const unavailable = await worker.fetch(new Request("https://preview.test/api/root-basket-validator?hotkey=" + "a".repeat(64)), env);
   const body = await unavailable.json();
   assert.equal(unavailable.status, 503);
   assert.equal(body.error, "database_not_configured");
