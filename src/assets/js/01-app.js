@@ -532,27 +532,34 @@ function healthDisplayStatus(key,item,raw){
  return ({green:"good",yellow:"warn",red:"bad",good:"good",warn:"warn",bad:"bad",unknown:"warn"})[raw]||"unknown";
 }
 const SUBNET_WORKS={
- 92:{status:"green",detail:"REAX · SN92 : REAX 1.4 publié et classé n°1 sur le Hugging Face Decision Index (score rapporté : 74,8). Benchmark public daté du 4 décembre 2026."},
- 23:{status:"green",detail:"Trishool · SN23 : HaloGuard 2.0 publié en open-weight avec résultats de benchmark publics (macro-F1 rapporté : 83,6 sur six benchmarks). Produit et modèle accessibles."},
- 44:{status:"green",detail:"Score / Manako · SN44 : cas d’usage de vision IA présenté en environnement industriel avec Cémoi et PwC à VivaTech 2026. Déploiement présenté publiquement ; revenus non publiés."},
- 66:{status:"green",detail:"Conjectures · SN66 : résultat technique TorchLean publié, accélération d’inférence rapportée jusqu’à 137× avec preuve d’équivalence Lean sur la tâche évaluée."},
- 85:{status:"green",detail:"Vidaio · SN85 : benchmark comparatif publié sur la compression vidéo et produit Studio/API présenté comme disponible. Résultats à lire dans le périmètre du test publié par le projet."},
- 4:{status:"green",detail:"Targon · SN4 : SDK v4 publié, réunissant le cloud de calcul et les outils développeurs. Produit logiciel concret accessible."},
- 51:{status:"yellow",detail:"Lium · SN51 : facturations GPU d’octobre 2026 rapportées à 2,32 M$ par TAO Daily. Indicateur d’usage commercial rapporté, pas un chiffre audité."},
- 53:{status:"yellow",detail:"Engy · SN53 : volumes d’inférence et intégrations multi-subnets rapportés. Activité produit identifiée, mais revenus et adoption indépendamment vérifiés non publiés."},
- 60:{status:"yellow",detail:"Bitsec · SN60 : test de détection de vulnérabilités et commercialisation de Sentios rapportés. Résultat sur code client non public, donc preuve externe limitée."},
- 64:{status:"yellow",detail:"Chutes · SN64 : partenariat Alibaba Cloud et intégration de modèles/API rapportés. Portée commerciale et exécution à confirmer."},
- 75:{status:"yellow",detail:"Hippius · SN75 : évolution vers l’infrastructure Arion, blockchain propre et calcul confidentiel annoncés. Développements à suivre, adoption industrielle non établie ici."},
- 80:{status:"yellow",detail:"OpenRoboto · SN80 : accord rémunéré annoncé pour collecter 50 000 heures de données robotiques. Objectif contractuel annoncé, livraison complète non démontrée."},
- 91:{status:"yellow",detail:"Cascade · SN91 : benchmark de prévision proche de Salesforce Moirai 2.0 rapporté et produits/API présentés. Résultat à reproduire indépendamment."},
- 99:{status:"yellow",detail:"Axonry · SN99 : résultat de benchmark et classement Hugging Face rapportés pour un modèle compact. Résultat public à confirmer par reproduction indépendante."},
- 116:{status:"yellow",detail:"Carbon · SN116 : lancement mainnet et première compétition de physique IA annoncés. Jalon technique réel, adoption commerciale encore non démontrée."},
- 127:{status:"yellow",detail:"Zils · SN127 : modèle z3-mini rapporté dans le top 10 de JevBench. Classement public daté, susceptible d’évoluer."}
+ 4:{status:"green",detail:"Targon · SDK v4 publié : cloud de calcul et outils développeurs accessibles."},
+ 9:{status:"yellow",detail:"IOTA · entraînement distribué et modèle IOTA Decide 4B rapportés ; performances et adoption à confirmer."},
+ 18:{status:"green",detail:"Zeus · benchmark public de prévision face aux références ECMWF publié ; produit professionnel également présenté."},
+ 23:{status:"green",detail:"Trishool · HaloGuard 2.0 publié en open-weight avec résultats sur six benchmarks."},
+ 25:{status:"yellow",detail:"UR · tableau de bord public et métriques d’usage réseau rapportées ; chiffres non assimilés à des clients payants."},
+ 41:{status:"yellow",detail:"Almanac · changement on-chain de répartition des allocations rapporté ; configuration à recontrôler."},
+ 44:{status:"green",detail:"Score / Manako · cas d’usage de vision IA présenté en environnement industriel avec Cémoi et PwC."},
+ 51:{status:"yellow",detail:"Lium · facturations GPU et activité commerciale rapportées ; chiffres non audités."},
+ 53:{status:"yellow",detail:"Engy · volumes d’inférence et intégrations multi-subnets rapportés ; revenus non vérifiés."},
+ 54:{status:"yellow",detail:"Yanez · traction commerciale et ARR estimé déclarés par le fondateur ; chiffres non audités."},
+ 60:{status:"yellow",detail:"Bitsec · résultats de test et commercialisation de Sentios rapportés ; preuve externe limitée."},
+ 61:{status:"yellow",detail:"RedTeam · intégrations bancaires en pipeline annoncées ; pipeline distinct de contrats signés."},
+ 64:{status:"yellow",detail:"Chutes · partenariats de lancement et intégrations de modèles annoncés ; portée commerciale à confirmer."},
+ 65:{status:"yellow",detail:"TPN · utilisateurs et exécutions payantes rapportés, avec compétition technique active."},
+ 66:{status:"green",detail:"Conjectures · résultat TorchLean publié, accélération d’inférence rapportée jusqu’à 137× avec preuve d’équivalence."},
+ 75:{status:"yellow",detail:"Hippius · évolution vers Arion et calcul confidentiel rapportée ; adoption industrielle non établie."},
+ 80:{status:"yellow",detail:"OpenRoboto · accord de collecte de données robotiques annoncé ; livraison complète non démontrée."},
+ 85:{status:"green",detail:"Vidaio · benchmark comparatif publié et produit Studio/API présenté comme disponible."},
+ 91:{status:"yellow",detail:"Cascade · benchmark et produits/API présentés ; résultat à reproduire indépendamment."},
+ 92:{status:"green",detail:"REAX · REAX 1.4 publié et classé premier sur le Hugging Face Decision Index."},
+ 93:{status:"yellow",detail:"Bitcast · activité d’inférence et modèle économique rapportés ; chiffres à vérifier au niveau du subnet."},
+ 99:{status:"yellow",detail:"Axonry · résultats de benchmark et classement rapportés ; reproduction indépendante à confirmer."},
+ 116:{status:"yellow",detail:"Carbon · lancement mainnet et première compétition de physique IA ; adoption commerciale non démontrée."},
+ 127:{status:"yellow",detail:"Zils · z3-mini classé dans le top 10 de JevBench ; classement daté et évolutif."}
 };
 function healthDot(id,key,glyph){
  if(key==="works"){
-  const registry=window.__tzRealizationWorkStatus||SUBNET_WORKS;
-  const work=registry[Number(id)]||{status:"red",detail:"Aucune réalisation suffisamment documentée dans l’onglet Réalisations. Rouge signifie absence de preuve publique retenue, pas preuve absolue d’inactivité."};
+  const work=SUBNET_WORKS[Number(id)]||{status:"red",detail:"Aucune réalisation suffisamment documentée dans l’onglet Réalisations. Rouge signifie absence de preuve publique retenue, pas preuve absolue d’inactivité."};
   const status=work.status==="green"?"good":work.status==="yellow"?"warn":"bad";
   return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-works" data-status="'+status+'" data-freshness="curated" title="'+esc("Travaux : "+work.detail)+'">'+(HEALTH_GLYPHS.works||"🛠")+'</span>';
  }
@@ -562,14 +569,6 @@ function healthDot(id,key,glyph){
  return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-'+key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc(healthTitle(key,item))+'">'+(HEALTH_GLYPHS[key]||glyph)+'</span>';
 }
 function healthCell(id){return '<div class="health-icons">'+healthDot(id,"github","GH")+healthDot(id,"x","𝕏")+healthDot(id,"api","API")+healthDot(id,"owner","👑")+healthDot(id,"lock","🔒")+healthDot(id,"miners","⛏")+healthDot(id,"burn","💣")+healthDot(id,"works","🛠")+'</div>';}
-window.addEventListener("tz-realizations-status-ready",()=>{
- document.querySelectorAll('.health-dot[data-health$="-works"]').forEach(el=>{
-  const id=Number(String(el.getAttribute("data-health")||"").split("-")[0]);
-  const work=(window.__tzRealizationWorkStatus||{})[id]||{status:"red",detail:"Aucune réalisation suffisamment documentée dans l’onglet Réalisations. Rouge signifie absence de preuve publique retenue, pas preuve absolue d’inactivité."};
-  const status=work.status==="green"?"good":work.status==="yellow"?"warn":"bad";
-  el.className="health-dot "+status;el.setAttribute("style",healthInlineStyle(status));el.setAttribute("data-status",status);el.setAttribute("data-freshness","curated");el.title="Travaux : "+work.detail;
- });
-});
 function subnetMark(x){const label=String(x.symbol||x.name||'α').replace(/[^A-Za-z0-9]/g,'').slice(0,2).toUpperCase()||'α';const hue=(Math.abs(Number(x.netuid)||0)*47+193)%360;const fallback='<span class="subnet-mark-fallback">'+esc(label)+'</span>';const logo=x.logoUrl||readSubnetHealth(x.netuid).logo?.value?.logo_url||subnetLogoUrl(x.raw);return '<span class="subnet-mark" style="--subnet-hue:'+hue+'" aria-label="Logo du subnet '+x.netuid+'" title="SN '+x.netuid+'">'+(logo?'<img class="subnet-logo-img" src="'+esc(logo)+'" alt="Logo SN '+x.netuid+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">':'')+fallback+'</span>'}
 function render(){all.forEach(x=>{const repo=readSubnetHealth(x.netuid).github?.value?.repository;if(repo)x.repo=repo});updateBreadth();const q=$('search').value.toLowerCase(),f=$('filter').value;let list=all.filter(x=>{const v=volumeData(x.netuid);return (String(x.netuid).includes(q)||x.name.toLowerCase().includes(q)||x.symbol.toLowerCase().includes(q))&&(f==='all'||(f==='up'?x.change24>0:f==='down'?x.change24<0:f==='inflow'?v.net>0:f==='outflow'?v.net<0:!!repoParts(x.repo)))});const order=$('sort')?.value||'netuid';list.sort((a,b)=>{if(order==='volume')return (volumeData(b.netuid).total??-Infinity)-(volumeData(a.netuid).total??-Infinity);if(order==='inflow')return (volumeData(b.netuid).net??-Infinity)-(volumeData(a.netuid).net??-Infinity);if(order==='outflow')return (volumeData(a.netuid).net??Infinity)-(volumeData(b.netuid).net??Infinity);if(order==='emission')return (emissionFields(emissionData(b.netuid)).tao??-Infinity)-(emissionFields(emissionData(a.netuid)).tao??-Infinity);if(order==='change')return (b.change24??-Infinity)-(a.change24??-Infinity);return a.netuid-b.netuid});$('count').textContent=list.length+' / '+all.length+' subnets';$('rows').innerHTML=list.map(x=>{const p=pools.find(p=>normPool(p)===x.netuid)||{},r=reserve(p),lp=numericValue(pick(p,['price_tao','alpha_price_tao','price'])),ownerHaircut=ownerHaircutCache.get(x.netuid),v=volumeData(x.netuid),em=emissionFields(emissionData(x.netuid)),gh=repoParts(x.repo)?'<a href="'+esc(x.repo)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">GitHub ↗</a>':'<span class="muted">—</span>';return '<tr data-id="'+x.netuid+'"><td><div class="subnet-identity">'+subnetMark(x)+'<span class="subnet-identity-copy"><span class="name">SN '+x.netuid+'</span><span class="ticker">'+esc(x.name)+' · '+esc(x.symbol)+'</span></span></div></td><td>'+healthCell(x.netuid)+'</td><td>'+window.tzFormatAlphaPrice(x.price,6)+'</td><td class="'+(x.change24>0?'pos':x.change24<0?'neg':'muted')+'">'+signed(x.change24)+'%</td><td class="'+(x.change7>0?'pos':x.change7<0?'neg':'muted')+'">'+signed(x.change7)+'%</td><td class="'+(x.change30>0?'pos':x.change30<0?'neg':'muted')+'">'+signed(x.change30)+'%</td><td>'+window.tzFormatTao(v.total,0)+'</td><td class="pos">'+window.tzFormatTao(v.buy,0)+'</td><td class="neg">'+window.tzFormatTao(v.sell,0)+'</td><td class="'+(v.net>0?'pos':v.net<0?'neg':'muted')+'">'+(window.__tzCurrencyMode==='usd'?window.tzFormatTao(v.net,0):signed(v.net,2))+'</td><td>'+window.tzFormatTao(em.tao,0)+'</td><td>'+ (em.share===null?'—':fmt(em.share*100,3)+'%')+'</td><td>'+window.tzFormatAlphaPrice(lp,6)+'</td><td class="muted" data-owner-haircut="'+x.netuid+'">'+(typeof ownerHaircut==='number'?fmt(ownerSellImpactPercent(p,ownerHaircut),2)+'%':ownerHaircut==='loading'?'Calcul…':'—')+'</td><td>'+(r!==null?window.tzFormatTao(r,0):'—')+'</td></tr>'}).join('')||'<tr><td colspan="15" class="muted">Aucun résultat.</td></tr>';document.querySelectorAll('tbody tr[data-id]').forEach(tr=>tr.addEventListener('click',()=>openDetail(Number(tr.dataset.id))));observeOwnerHaircuts()}
 $('search').addEventListener('input',render);$('filter').addEventListener('change',render);$('sort').addEventListener('change',render);$('refresh').onclick=load;
