@@ -8,7 +8,7 @@ on:
       - "cloudflare/**"
       - "src/.assetsignore"
       - "docs/**"
-      - ".github/workflows/cloudflare-preview-check.yml"
+      - ".github/workflows/**"
   pull_request:
     branches:
       - cloudflare-neon-migration
