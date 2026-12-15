@@ -20,7 +20,7 @@
    if(!rows.length)throw Error("Aucun subnet reçu");
    body.innerHTML=rows.map(x=>{
     const id=Number(x.netuid),name=String(x.name||x.subnet_name||("Subnet "+id)),symbol=String(x.token_symbol||x.symbol||"α");
-    const vol=x.volume_24h_tao??x.buy_volume_24h_tao!==undefined&&x.sell_volume_24h_tao!==undefined?Number(x.buy_volume_24h_tao||0)+Number(x.sell_volume_24h_tao||0):null;
+    const vol=x.volume_24h_tao!==undefined&&x.volume_24h_tao!==null?Number(x.volume_24h_tao):(x.buy_volume_24h_tao!==undefined&&x.sell_volume_24h_tao!==undefined?Number(x.buy_volume_24h_tao||0)+Number(x.sell_volume_24h_tao||0):null);
     const buy=x.buy_volume_24h_tao??null,sell=x.sell_volume_24h_tao??null;
     const net=buy!==null&&sell!==null?Number(buy)-Number(sell):null;
     const cell=(v,cls="")=>'<td class="'+cls+'">'+v+'</td>';
