@@ -317,12 +317,12 @@ async function load(){
     const failed=results.filter(x=>x.status==='rejected').length;
     const stale=apiStaleCount>0||failed>0||!sr||!pr||(!tr&&!chainUsdFresh);
     const ageLabel=apiStaleAgeMs<3600000?Math.max(1,Math.round(apiStaleAgeMs/60000))+' min':Math.round(apiStaleAgeMs/3600000)+' h';$('updated').textContent=(stale?' · CACHE '+ageLabel:' · '+new Date().toLocaleTimeString('fr-FR'));
-    const status=document.querySelector('header .status');if(status){status.style.color=stale?'#e7b45b':'var(--green)';status.firstChild.textContent=stale?'● MODE SECOURS ':'● LIVE DATA '}
+    const status=document.querySelector('header .status'),indicator=$('tz-live-indicator'),label=$('tz-live-label');if(status){const color=stale?'#e7b45b':'#55d6a0';status.style.color=color;if(indicator)indicator.style.color=color;if(label)label.textContent=stale?'DONNÉES DE SECOURS':'DONNÉES EN DIRECT'}
     if(failed&&previousCount===0)$('count').textContent='Données partielles · nouvelle tentative automatique';
   }catch(e){
     $('count').textContent=all.length?'Source indisponible · affichage des dernières données':'Connexion en attente · nouvelle tentative automatique';
     if(all.length){await loadVolumes();render()}
-    const status=document.querySelector('header .status');if(status){status.style.color='#e7b45b';status.firstChild.textContent='● MODE SECOURS '}
+    const status=document.querySelector('header .status'),indicator=$('tz-live-indicator'),label=$('tz-live-label');if(status){const color=all.length?'#e7b45b':'#ff7185';status.style.color=color;if(indicator)indicator.style.color=color;if(label)label.textContent=all.length?'DONNÉES EN CACHE':'DONNÉES INDISPONIBLES'}
   }finally{apiLoading=false}
 }
 async function loadVolumes(){volumes=new Map();let total=0,net=0,has=0;for(const x of all){const v={buy_volume_24h_tao:pick(x.raw,['buy_volume_24h_tao']),sell_volume_24h_tao:pick(x.raw,['sell_volume_24h_tao'])};volumes.set(x.netuid,v);const buy=metric(v,['buy_volume_24h_tao']),sell=metric(v,['sell_volume_24h_tao']);if(buy!==null&&sell!==null){total+=buy+sell;net+=buy-sell;has++}}$('volume24').textContent=has?window.tzFormatTao(total,0):'—';$('netflow24').textContent=has?(net>0?'+':'')+fmt(net,0)+' τ':'—';$('netflow24').className='kvalue '+(net>0?'pos':net<0?'neg':'')}
