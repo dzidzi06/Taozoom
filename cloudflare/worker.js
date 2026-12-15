@@ -357,7 +357,7 @@ async function subnetDetailApi(request, env) {
   }
 }
 
-function normalizeBittensorHotkey(value) {
+export function normalizeBittensorHotkey(value) {
   const address = String(value || "").trim();
   const hex = address.toLowerCase();
   if (/^0x[0-9a-f]{64}$/.test(hex)) return hex.slice(2);
