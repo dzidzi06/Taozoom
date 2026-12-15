@@ -359,29 +359,15 @@ async function readOwnerPositionsSnapshot(ownerColdkey: string, apiKeys: string[
   return await pending;
 }
 
-async function readOwnerLockChainState(netuid: number, apiKeys: string[] = [], ownerCache?: Map<string, Promise<any>>): Promise<any> {
-  const head = await rpcPost({ jsonrpc: "2.0", id: 1, method: "chain_getBlockHash", params: [] });
-  const blockHash = String(head.result || "");
-  if (!/^0x[0-9a-f]{64}$/i.test(blockHash)) throw new Error("Finney block hash absent");
-  const headerResponse = await rpcPost({ jsonrpc: "2.0", id: 2, method: "chain_getHeader", params: [blockHash] });
-  const block = BigInt(String(headerResponse.result?.number || "0x0"));
-  if (block <= 0n) throw new Error("Finney block number invalide");
-
-  const [hotkeyHex, coldkeyHex, autoLockHex] = await rpcStorageBatch([
-    subnetStorageKey("SubnetOwnerHotkey", netuid),
-    subnetStorageKey("SubnetOwner", netuid),
-    subnetStorageKey("OwnerCutAutoLockEnabled", netuid)
-  ], blockHash);
-  const hotkeyBytes = decodeAccountId(hotkeyHex, "SubnetOwnerHotkey");
-  const coldkeyBytes = decodeAccountId(coldkeyHex, "SubnetOwner");
-  const ownerColdkey = hexOf(coldkeyBytes);
-  const autoLock = autoLockHex ? bytesOfHex(autoLockHex)[0] === 1 : false;
-
-  // Conviction is a coldkey-level lock, not the aggregate HotkeyLock.
-  // Bittensor.ai returns the lock's decayed mass and the coldkey's total Alpha
-  // across every hotkey on this subnet at one indexed block.
-  const snapshot = await readOwnerPositionsSnapshot(ownerColdkey, apiKeys, ownerCache);
-  const lock = snapshot.locks.find((row: any) => Number(row?.netuid) === netuid) || null;
+function ownerLockStateFromAccount(netuid: number, ownerColdkey: string, ownerHotkey: string, autoLock: boolean, account: any, apiBlock: any, chainBlock: bigint): any {
+  if (account?.error) throw new Error("Compte owner non vérifié par Bittensor.ai: " + String(account.error).slice(0, 100));
+  const locksKnown = account?.locks_known ?? account?.locksKnown;
+  const locks = account?.subnet_locks ?? account?.locks;
+  const positions = Array.isArray(account?.positions) ? account.positions : [];
+  if (locksKnown !== true || !Array.isArray(locks)) {
+    throw new Error("Bittensor.ai ne confirme pas la couverture complète des locks owner");
+  }
+  const lock = locks.find((row: any) => Number(row?.netuid) === netuid) || null;
   let ownerTotalRao = 0n;
   let lockedRao = 0n;
   let decaying: boolean | null = null;
@@ -398,7 +384,7 @@ async function readOwnerLockChainState(netuid: number, apiKeys: string[] = [], o
     lockHotkey = typeof lock.hotkey === "string" ? lock.hotkey : null;
   } else {
     // No lock is a verified 0 only when the provider confirms locks_known.
-    for (const position of snapshot.positions) {
+    for (const position of positions) {
       if (Number(position?.netuid) !== netuid) continue;
       const raw = String(position?.alpha_rao ?? "");
       if (!/^[0-9]+$/.test(raw)) throw new Error("Position Alpha owner invalide");
@@ -406,31 +392,92 @@ async function readOwnerLockChainState(netuid: number, apiKeys: string[] = [], o
     }
   }
   if (lockedRao > ownerTotalRao) throw new Error("Lock owner supérieur au total Alpha du coldkey");
-
-  const ownerTotalAlpha = Number(ownerTotalRao) / 1e9;
-  const lockedAlpha = Number(lockedRao) / 1e9;
-  const apiBlock = snapshot.meta?.locks_as_of_height ?? snapshot.meta?.at?.height ?? null;
-  if (apiBlock === null || !Number.isFinite(Number(apiBlock))) throw new Error("Bloc de vérification des locks absent");
-
+  if (apiBlock === null || apiBlock === undefined || !Number.isFinite(Number(apiBlock))) {
+    throw new Error("Bloc de vérification des locks absent");
+  }
   return {
     ownerColdkey,
-    ownerHotkey: hexOf(hotkeyBytes),
+    ownerHotkey,
     autoLock,
     decaying,
-    lockedAlpha,
+    lockedAlpha: Number(lockedRao) / 1e9,
     lockedAlphaRao: lockedRao.toString(),
     perpetualLockedAlphaRao: lock?.perpetual ? lockedRao.toString() : "0",
     decayingLockedAlphaRao: lock?.perpetual ? "0" : lockedRao.toString(),
-    ownerTotalAlpha,
+    ownerTotalAlpha: Number(ownerTotalRao) / 1e9,
     ownerTotalAlphaRao: ownerTotalRao.toString(),
     ownerTotalAlphaBasis: "Total Alpha du coldkey owner sur le subnet, toutes positions/hotkeys confondues",
     lockHotkey,
     hotkeyBlock: String(apiBlock),
-    blockDelta: Number(block) - Number(apiBlock),
+    blockDelta: Number(chainBlock) - Number(apiBlock),
     lockEntries: lock ? 1 : 0,
     block: String(apiBlock),
     locksKnown: true
   };
+}
+
+async function readOwnerPositionsSnapshotsBatch(ownerColdkeys: string[], apiKeys: string[]): Promise<any> {
+  const unique = [...new Set(ownerColdkeys.map((value) => value.toLowerCase()))];
+  const accounts = new Map<string, any>();
+  let snapshotMeta: any = null;
+  let atHeight: number | null = null;
+  const failures: string[] = [];
+  for (let offset = 0; offset < unique.length; offset += 30) {
+    const chunk = unique.slice(offset, offset + 30);
+    const query = new URLSearchParams({ address: chunk.join(",") });
+    if (atHeight !== null) query.set("at", String(atHeight));
+    try {
+      const { data: payload } = await fetchBittensorWithKeyRotation(
+        "https://api.bittensor.ai/api/v2/accounts/positions?" + query.toString(),
+        apiKeys,
+        25000
+      );
+      const rows = Array.isArray(payload?.data) ? payload.data : [];
+      const meta = payload?.meta && typeof payload.meta === "object" ? payload.meta : {};
+      if (!snapshotMeta) {
+        snapshotMeta = meta;
+        const height = Number(meta.at?.height ?? meta.locks_as_of_height);
+        atHeight = Number.isSafeInteger(height) && height > 0 ? height : null;
+        if (atHeight === null) throw new Error("Bloc commun du batch positions absent");
+      }
+      if (rows.length !== chunk.length) throw new Error("Batch positions incomplet: " + rows.length + "/" + chunk.length);
+      for (const row of rows) {
+        const address = String(row?.address?.hex || row?.address?.ss58 || "").toLowerCase();
+        if (address) accounts.set(address, row);
+      }
+    } catch (error) {
+      failures.push("Batch owner " + (offset + 1) + "-" + (offset + chunk.length) + ": " + String(error).slice(0, 100));
+    }
+    if (offset + 30 < unique.length) await new Promise((resolve) => setTimeout(resolve, 1100));
+  }
+  return { accounts, meta: snapshotMeta, failures, atHeight };
+}
+
+async function readOwnerLockChainState(netuid: number, apiKeys: string[] = [], ownerCache?: Map<string, Promise<any>>): Promise<any> {
+  const head = await rpcPost({ jsonrpc: "2.0", id: 1, method: "chain_getBlockHash", params: [] });
+  const blockHash = String(head.result || "");
+  if (!/^0x[0-9a-f]{64}$/i.test(blockHash)) throw new Error("Finney block hash absent");
+  const headerResponse = await rpcPost({ jsonrpc: "2.0", id: 2, method: "chain_getHeader", params: [blockHash] });
+  const block = BigInt(String(headerResponse.result?.number || "0x0"));
+  if (block <= 0n) throw new Error("Finney block number invalide");
+
+  const [hotkeyHex, coldkeyHex, autoLockHex] = await rpcStorageBatch([
+    subnetStorageKey("SubnetOwnerHotkey", netuid),
+    subnetStorageKey("SubnetOwner", netuid),
+    subnetStorageKey("OwnerCutAutoLockEnabled", netuid)
+  ], blockHash);
+  const hotkeyBytes = decodeAccountId(hotkeyHex, "SubnetOwnerHotkey");
+  const coldkeyBytes = decodeAccountId(coldkeyHex, "SubnetOwner");
+  const ownerColdkey = hexOf(coldkeyBytes);
+  const ownerHotkey = hexOf(hotkeyBytes);
+  const autoLock = autoLockHex ? bytesOfHex(autoLockHex)[0] === 1 : false;
+  const snapshot = await readOwnerPositionsSnapshot(ownerColdkey, apiKeys, ownerCache);
+  return ownerLockStateFromAccount(
+    netuid, ownerColdkey, ownerHotkey, autoLock,
+    { positions: snapshot.positions, subnet_locks: snapshot.locks, locks_known: snapshot.locksKnown },
+    snapshot.meta?.locks_as_of_height ?? snapshot.meta?.at?.height ?? null,
+    block
+  );
 }
 
 function ownerLockMetricRow(netuid: number, chain: any, nowIso: string): any {
@@ -471,32 +518,71 @@ function ownerLockMetricRow(netuid: number, chain: any, nowIso: string): any {
   };
 }
 
-async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => Promise<any>, subnets: any[], nowIso: string, apiKeys: string[]): Promise<number> {
+async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => Promise<any>, subnets: any[], nowIso: string, apiKeys: string[]): Promise<any> {
   const validNetuids = subnets.map((row: any) => Number(row.netuid))
     .filter((netuid: number) => Number.isInteger(netuid) && netuid >= 1 && netuid <= 65535);
   if (!validNetuids.length) throw new Error("Aucun netuid valide pour le backfill owner lock");
-  const ownerCache = new Map<string, Promise<any>>();
-  const currentRows: any[] = [];
+
+  // Read every subnet owner at one Finney block, then resolve up to 30 coldkeys
+  // per Bittensor.ai request instead of issuing one request per subnet.
+  const head = await rpcPost({ jsonrpc: "2.0", id: 1, method: "chain_getBlockHash", params: [] });
+  const blockHash = String(head.result || "");
+  if (!/^0x[0-9a-f]{64}$/i.test(blockHash)) throw new Error("Finney block hash absent pendant le backfill");
+  const headerResponse = await rpcPost({ jsonrpc: "2.0", id: 2, method: "chain_getHeader", params: [blockHash] });
+  const block = BigInt(String(headerResponse.result?.number || "0x0"));
+  if (block <= 0n) throw new Error("Finney block invalide pendant le backfill");
+
+  const firstKeys: string[] = [];
+  for (const id of validNetuids) {
+    firstKeys.push(
+      subnetStorageKey("SubnetOwnerHotkey", id),
+      subnetStorageKey("SubnetOwner", id),
+      subnetStorageKey("OwnerCutAutoLockEnabled", id)
+    );
+  }
+  const firstValues = await rpcStorageBatchChunked(firstKeys, blockHash, 500);
+  const candidates: any[] = [];
   const failures: string[] = [];
-  for (let offset = 0; offset < validNetuids.length; offset += 5) {
-    const batch = validNetuids.slice(offset, offset + 5);
-    const results = await Promise.all(batch.map(async (id: number) => {
-      try {
-        const chain = await readOwnerLockChainState(id, apiKeys, ownerCache);
-        return { row: ownerLockMetricRow(id, chain, nowIso), error: null };
-      } catch (error) {
-        return { row: null, error: "SN " + id + ": " + String(error).slice(0, 100) };
-      }
-    }));
-    for (const result of results) {
-      if (result.row) currentRows.push(result.row);
-      if (result.error) failures.push(result.error);
+  for (let i = 0; i < validNetuids.length; i++) {
+    try {
+      const offset = i * 3;
+      const hotkeyBytes = decodeAccountId(firstValues[offset], "SubnetOwnerHotkey SN" + validNetuids[i]);
+      const coldkeyBytes = decodeAccountId(firstValues[offset + 1], "SubnetOwner SN" + validNetuids[i]);
+      const autoLock = firstValues[offset + 2] ? bytesOfHex(firstValues[offset + 2]!)[0] === 1 : false;
+      candidates.push({
+        netuid: validNetuids[i],
+        ownerHotkey: hexOf(hotkeyBytes),
+        ownerColdkey: hexOf(coldkeyBytes),
+        autoLock
+      });
+    } catch (error) {
+      failures.push("SN " + validNetuids[i] + ": " + String(error).slice(0, 100));
     }
-    if (offset + 5 < validNetuids.length) await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+
+  const batch = await readOwnerPositionsSnapshotsBatch(candidates.map((row) => row.ownerColdkey), apiKeys);
+  failures.push(...batch.failures);
+  const currentRows: any[] = [];
+  for (const candidate of candidates) {
+    const account = batch.accounts.get(candidate.ownerColdkey.toLowerCase());
+    if (!account) {
+      failures.push("SN " + candidate.netuid + ": coldkey owner absente du batch positions");
+      continue;
+    }
+    try {
+      const chain = ownerLockStateFromAccount(
+        candidate.netuid, candidate.ownerColdkey, candidate.ownerHotkey, candidate.autoLock,
+        account, batch.meta?.locks_as_of_height ?? batch.meta?.at?.height ?? null, block
+      );
+      currentRows.push(ownerLockMetricRow(candidate.netuid, chain, nowIso));
+    } catch (error) {
+      failures.push("SN " + candidate.netuid + ": " + String(error).slice(0, 100));
+    }
   }
   if (!currentRows.length) {
     throw new Error("Backfill locks coldkey : aucune mesure vérifiée · " + failures.slice(0, 5).join(" | "));
   }
+
   const oldRows = await db("taozoom_health_current?indicator=eq.lock&select=netuid,status,value,source&limit=200");
   const oldByNetuid = new Map((oldRows || []).map((row: any) => [Number(row.netuid), row]));
   const historyRows = currentRows.filter((row: any) => {
@@ -522,7 +608,8 @@ async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => P
     count: currentRows.length,
     expected: validNetuids.length,
     failed: failures.length,
-    failure_samples: failures.slice(0, 8)
+    failure_samples: failures.slice(0, 8),
+    block: String(batch.meta?.locks_as_of_height ?? batch.meta?.at?.height ?? "")
   };
 }
 
