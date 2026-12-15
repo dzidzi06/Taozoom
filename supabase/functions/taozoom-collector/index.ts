@@ -494,8 +494,8 @@ async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => P
     }
     if (offset + 5 < validNetuids.length) await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  if (currentRows.length < Math.min(validNetuids.length, 100)) {
-    throw new Error("Backfill locks coldkey incomplet : " + currentRows.length + "/" + validNetuids.length + " subnets vérifiés · " + failures.slice(0, 3).join(" | "));
+  if (!currentRows.length) {
+    throw new Error("Backfill locks coldkey : aucune mesure vérifiée · " + failures.slice(0, 5).join(" | "));
   }
   const oldRows = await db("taozoom_health_current?indicator=eq.lock&select=netuid,status,value,source&limit=200");
   const oldByNetuid = new Map((oldRows || []).map((row: any) => [Number(row.netuid), row]));
@@ -518,7 +518,12 @@ async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => P
       body: JSON.stringify(historyRows)
     });
   }
-  return currentRows.length;
+  return {
+    count: currentRows.length,
+    expected: validNetuids.length,
+    failed: failures.length,
+    failure_samples: failures.slice(0, 8)
+  };
 }
 
 async function refreshAllBurnMetrics(
@@ -786,15 +791,18 @@ Deno.serve(async (req: Request) => {
       const subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
       if (!subnets.length) throw new Error("Liste des subnets absente pour le backfill owner lock");
       const refreshed = await backfillAllOwnerLocks(db, subnets, new Date().toISOString(), validBittensorApiKeys);
-      state.lock_bulk_backfill_v2_done = true;
+      state.lock_bulk_backfill_v2_done = refreshed.count === refreshed.expected;
       state.lock_bulk_backfill_v2_at = new Date().toISOString();
-      state.lock_bulk_backfill_v2_count = refreshed;
+      state.lock_bulk_backfill_v2_count = refreshed.count;
+      state.lock_bulk_backfill_v2_expected = refreshed.expected;
+      state.lock_bulk_backfill_v2_failed = refreshed.failed;
+      state.lock_bulk_backfill_v2_errors = refreshed.failure_samples;
       await db("taozoom_collector_state?on_conflict=key", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify({ key: "subnet_cursor", value: state, updated_at: new Date().toISOString() })
       });
-      return Response.json({ ok: true, mode: "lock_backfill", refreshed, source: "Bittensor.ai coldkey locks + Alpha positions" });
+      return Response.json({ ok: true, mode: "lock_backfill", ...refreshed, complete: state.lock_bulk_backfill_v2_done, source: "Bittensor.ai coldkey locks + Alpha positions" });
     }
 
     if (body?.mode === "burn_backfill") {
