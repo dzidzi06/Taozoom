@@ -1116,7 +1116,7 @@ Deno.serve(async (req: Request) => {
       // actual on-chain observation from history instead of losing it forever.
       if (!isVerifiedChainLock(cached)) {
         const history = await db("taozoom_health_history?netuid=eq." + netuid +
-          "&indicator=eq.lock&source=ilike.*Subtensor*&select=status,value,source,observed_at&order=observed_at.desc&limit=100");
+          "&indicator=eq.lock&source=ilike.*Bittensor.ai*&select=status,value,source,observed_at&order=observed_at.desc&limit=100");
         cached = (history || []).find((row: any) => isVerifiedChainLock(row)) || cached;
       }
       const cachedAt = cached?.verified_at || cached?.observed_at || null;
