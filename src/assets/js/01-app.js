@@ -1094,9 +1094,10 @@ function alphaAmount(obj,keys){
   return null;
 }
 function renderConviction(conv,econ){
-  const locked=alphaAmount(conv,['locked_alpha_rao','total_locked_alpha_rao','locked_alpha','alpha_locked_rao','locked']);
+  conv=conv?.conviction||conv?.data?.conviction||conv?.data||conv||{};
+  const locked=alphaAmount(conv,['total_locked','locked_alpha_rao','total_locked_alpha_rao','locked_alpha','alpha_locked_rao','locked']);
   const unlocked=alphaAmount(conv,['unlocked_alpha_rao','total_unlocked_alpha_rao','unlocked_alpha','alpha_unlocked_rao','unlocked']);
-  const total=alphaAmount(conv,['total_conviction_alpha_rao','total_conviction_rao','total_conviction_alpha','total_alpha_conviction','total_conviction']);
+  const total=alphaAmount(conv,['total_conviction_alpha','total_conviction_alpha_rao','total_conviction_rao','total_alpha_conviction','total_conviction','total_supply']);
   const owner=alphaAmount(conv,['owner_conviction_alpha_rao','owner_conviction_rao','owner_conviction_alpha','owner_conviction']);
   const leader=deepNumber(conv,['leader_concentration','leader_concentration_pct','leader_share','leader_pct']);
   const econPoints=econ&&econ._embedded&&Array.isArray(econ._embedded.points)?econ._embedded.points:[];
@@ -1109,10 +1110,12 @@ function renderConviction(conv,econ){
   const ownerLockRatio=Number.isFinite(Number(lockHealth.owner_locked_ratio_pct))?Number(lockHealth.owner_locked_ratio_pct):null;
   const ownerLocked=Number.isFinite(Number(lockHealth.owner_locked_alpha))?Number(lockHealth.owner_locked_alpha):null;
   const ownerTotal=Number.isFinite(Number(lockHealth.owner_total_alpha))?Number(lockHealth.owner_total_alpha):null;
-  const alphaLockBase=unlocked!==null?locked+unlocked:total;
-  const alphaLockRatio=locked!==null&&alphaLockBase!==null&&alphaLockBase>0?locked/alphaLockBase*100:null;
-  const lockRatio=ownerLockRatio!==null?fmt(ownerLockRatio,1)+'%':alphaLockRatio!==null?fmt(alphaLockRatio,1)+'%':'—';
-  const lockRatioTitle=ownerLockRatio!==null?'Ratio owner fourni par la source santé':alphaLockRatio!==null?(unlocked!==null?'Calculé : Alpha verrouillée ÷ (Alpha verrouillée + Alpha déverrouillée)':'Calculé : Alpha verrouillée ÷ conviction totale'):'Données de verrouillage insuffisantes';
+  const publishedLockPct=deepNumber(conv,['total_locked_pct_supply']);
+  const supply=alphaAmount(conv,['total_supply']);
+  const alphaLockBase=unlocked!==null?locked+unlocked:supply;
+  const alphaLockRatio=publishedLockPct!==null?publishedLockPct:locked!==null&&alphaLockBase!==null&&alphaLockBase>0?locked/alphaLockBase*100:null;
+  const lockRatio=alphaLockRatio!==null?fmt(alphaLockRatio,1)+'%':'—';
+  const lockRatioTitle=publishedLockPct!==null?'Pourcentage officiel Taoswap : total_locked_pct_supply':alphaLockRatio!==null?(unlocked!==null?'Calculé : Alpha verrouillée ÷ (Alpha verrouillée + Alpha déverrouillée)':'Calculé : Alpha verrouillée ÷ offre totale Alpha'):'Données de verrouillage insuffisantes';
   const lockAmount=ownerLocked!==null?fmt(ownerLocked,0)+' α':'—';
   const ownerAmount=ownerTotal!==null?fmt(ownerTotal,0)+' α':'—';
   const items=[['Alpha verrouillée',locked===null?'—':fmt(locked,0)+' α'+alphaTaoLabel(locked)],['Alpha déverrouillée',unlocked===null?'—':fmt(unlocked,0)+' α'+alphaTaoLabel(unlocked)],['Alpha verrouillée / Alpha totale',lockRatio],['Conviction totale',total===null?'—':fmt(total,0)+' α'+alphaTaoLabel(total)],['Conviction owner',owner===null?'—':fmt(owner,0)+' α'+alphaTaoLabel(owner)],['Auto-lock owner',lockAuto],['Mode du lock owner',lockMode],['Lock / Alpha owner',ownerLockRatio===null?'—':fmt(ownerLockRatio,1)+'%'],['Montant verrouillé owner',lockAmount],['Alpha totale owner',ownerAmount],['Concentration leader',leader===null?'—':fmt(leader,1)+'%'],['Market cap',market===null?'—':money(market)],['TAO dans le pool',taoPool===null?'—':fmt(taoPool,0)+' τ']];
@@ -1385,7 +1388,7 @@ async function loadChainDetail(id){
     tmcGet('/accounts/subnet-holders/'+q+'/?limit='+HOLDER_PAGE_SIZE+'&offset=0&order_by=rank&sort=asc')
   ]);
   const extraRequests=await Promise.allSettled([
-    get('/bittensor/subnets/'+q+'/conviction'),
+    get('/taoswap/v2/subnets/'+q+'/'),
     get('/bittensor/subnets/'+q+'/economics?start='+encodeURIComponent(new Date(Date.now()-30*86400000).toISOString())+'&end='+encodeURIComponent(new Date().toISOString())),
     get('/subnets/'+q+'/metagraph'),
     get('/bittensor/subnets/'+q+'/trades?limit=20')
