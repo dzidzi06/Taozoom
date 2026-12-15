@@ -69,6 +69,34 @@ const records={
 {title:"Entrée dans le top 10 de JevBench avec z3-mini",status:"Classement public rapporté",date:"23–24 novembre 2026",body:"Le modèle aperçu z3-mini de Zils a atteint la 10e place de JevBench. Il s'agit d'un modèle d'environ 4 milliards de paramètres construit en combinant les poids de trois modèles de décision ouverts.",facts:["JevBench évalue notamment la précision, la calibration, la vitesse et le coût des modèles de décision.","Le rang peut évoluer avec les nouvelles soumissions ; il doit être lu comme une photographie datée.","Le format « model soup » combine les poids de plusieurs modèles plutôt que d'augmenter simplement leur taille."],url:"https://taodaily.io/urnetwork-sn25-tpn-sn65-axonry-sn99-and-zils-sn127-deliver-major-milestones-on-bittensor/",label:"Consulter le classement et la méthode"}
 ]}
 };
+const WORK_STATUS={
+ 4:{status:"green",detail:"Targon · SDK v4 publié : cloud de calcul et outils développeurs accessibles."},
+ 9:{status:"yellow",detail:"IOTA · entraînement distribué et modèle IOTA Decide 4B rapportés ; performances et adoption à confirmer."},
+ 18:{status:"green",detail:"Zeus · benchmark public de prévision face aux références ECMWF publié ; produit professionnel également présenté."},
+ 23:{status:"green",detail:"Trishool · HaloGuard 2.0 publié en open-weight avec résultats sur six benchmarks."},
+ 25:{status:"yellow",detail:"UR · tableau de bord public et métriques d’usage réseau rapportées ; chiffres non assimilés à des clients payants."},
+ 41:{status:"yellow",detail:"Almanac · changement on-chain de répartition des allocations rapporté ; configuration à recontrôler."},
+ 44:{status:"green",detail:"Score / Manako · cas d’usage de vision IA présenté en environnement industriel avec Cémoi et PwC."},
+ 51:{status:"yellow",detail:"Lium · facturations GPU et activité commerciale rapportées ; chiffres non audités."},
+ 53:{status:"yellow",detail:"Engy · volumes d’inférence et intégrations multi-subnets rapportés ; revenus non vérifiés."},
+ 54:{status:"yellow",detail:"Yanez · traction commerciale et ARR estimé déclarés par le fondateur ; chiffres non audités."},
+ 60:{status:"yellow",detail:"Bitsec · résultats de test et commercialisation de Sentios rapportés ; preuve externe limitée."},
+ 61:{status:"yellow",detail:"RedTeam · intégrations bancaires en pipeline annoncées ; pipeline distinct de contrats signés."},
+ 64:{status:"yellow",detail:"Chutes · partenariats de lancement et intégrations de modèles annoncés ; portée commerciale à confirmer."},
+ 65:{status:"yellow",detail:"TPN · utilisateurs et exécutions payantes rapportés, avec compétition technique active."},
+ 66:{status:"green",detail:"Conjectures · résultat TorchLean publié, accélération d’inférence rapportée jusqu’à 137× avec preuve d’équivalence."},
+ 75:{status:"yellow",detail:"Hippius · évolution vers Arion et calcul confidentiel rapportée ; adoption industrielle non établie."},
+ 80:{status:"yellow",detail:"OpenRoboto · accord de collecte de données robotiques annoncé ; livraison complète non démontrée."},
+ 85:{status:"green",detail:"Vidaio · benchmark comparatif publié et produit Studio/API présenté comme disponible."},
+ 91:{status:"yellow",detail:"Cascade · benchmark et produits/API présentés ; résultat à reproduire indépendamment."},
+ 92:{status:"green",detail:"REAX · REAX 1.4 publié et classé premier sur le Hugging Face Decision Index."},
+ 93:{status:"yellow",detail:"Bitcast · activité d’inférence et modèle économique rapportés ; chiffres à vérifier au niveau du subnet."},
+ 99:{status:"yellow",detail:"Axonry · résultats de benchmark et classement rapportés ; reproduction indépendante à confirmer."},
+ 116:{status:"yellow",detail:"Carbon · lancement mainnet et première compétition de physique IA ; adoption commerciale non démontrée."},
+ 127:{status:"yellow",detail:"Zils · z3-mini classé dans le top 10 de JevBench ; classement daté et évolutif."}
+};
+window.__tzRealizationWorkStatus=WORK_STATUS;
+window.dispatchEvent(new Event("tz-realizations-status-ready"));
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function render(){const host=document.getElementById("tz-detail-panel-realisations");if(!host)return;const m=(document.getElementById("detailtitle")?.textContent||"").match(/SN\s*(\d+)/i);const id=m?Number(m[1]):null,r=records[id];if(!r){host.innerHTML='<div class="tz-realizations-intro">Cette rubrique recense les réalisations concrètes, les partenariats, les produits et les benchmarks publics. Les informations sont ajoutées au fur et à mesure des vérifications.</div><div class="tz-realizations-empty"><strong>Aucune réalisation vérifiée répertoriée pour ce subnet.</strong><br>Ce statut ne signifie pas que le projet est inactif : cela signifie simplement qu’aucune information suffisamment documentée n’est encore intégrée à TaoZoom.</div>';return}host.innerHTML='<div class="tz-realizations-intro"><strong>'+esc(r.name)+' · SN'+id+'</strong><br>Réalisations et annonces publiques recensées. Les partenariats annoncés ne sont pas assimilés à des contrats déjà exécutés, et aucun revenu n’est déduit sans chiffre publié.<br><span class="small">Dernière vérification éditoriale : '+esc(r.updated)+'</span></div><div class="tz-realizations-list">'+r.items.map(x=>'<article class="tz-realization-card"><div class="tz-realization-head"><h4>'+esc(x.title)+'</h4><span class="tz-realization-status '+(/rapport|annoncé/i.test(x.status)?"reported":"")+'">'+esc(x.status)+'</span></div><div class="small">'+esc(x.date)+'</div><p>'+esc(x.body)+'</p><ul>'+x.facts.map(f=>'<li>'+esc(f)+'</li>').join("")+'</ul><div class="tz-realization-foot"><span>Information publique · '+esc(x.date)+'</span><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.label)+' ↗</a></div></article>').join("")+'</div>'}
 const modal=document.getElementById("modal");if(!modal)return;new MutationObserver(()=>{if(modal.classList.contains("open"))render()}).observe(modal,{attributes:true,attributeFilter:["class"]});const titleNode=document.getElementById("detailtitle");if(titleNode)new MutationObserver(()=>{if(modal.classList.contains("open"))render()}).observe(titleNode,{childList:true,characterData:true,subtree:true});document.querySelector("#tz-detail-tabs")?.addEventListener("click",e=>{if(e.target.closest('[data-tab="realisations"]'))render()});
