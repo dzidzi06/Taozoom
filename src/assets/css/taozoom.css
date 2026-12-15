@@ -1370,13 +1370,15 @@ body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma footer{color:#70429a
 /* Logo bubbles for subnet health */
 .health-icons{display:flex;align-items:center;gap:5px;min-width:max-content}.health-icons .health-dot{width:29px;height:29px;min-width:29px;border-radius:50%!important;padding:6px;display:inline-flex;align-items:center;justify-content:center}.health-icons .health-dot svg{display:block;width:100%;height:100%;fill:currentColor}.health-icons .health-dot.unknown{background:#182334!important;border-color:#46556b!important;color:#9eb0c8!important}@media(max-width:700px){.health-icons .health-dot{width:27px;height:27px;min-width:27px;padding:5px}}
 
-/* Mobile Explorer: keep subnet identity and all health logos visible together. */
+/* Mobile Explorer: keep subnet identity fixed; let health and metric columns scroll together. */
 @media(max-width:700px){
   .tablebox>.scroll{
+    display:block!important;
     overflow-x:auto!important;
     overflow-y:visible!important;
     -webkit-overflow-scrolling:touch;
     overscroll-behavior-x:contain;
+    touch-action:pan-x pan-y;
   }
   #rows td:first-child, .tablebox thead th:first-child{
     position:sticky!important;
@@ -1391,18 +1393,18 @@ body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma footer{color:#70429a
   }
   .tablebox thead th:first-child{background:#142235!important;z-index:12!important}
   #rows td:nth-child(2), .tablebox thead th.health-th{
-    position:sticky!important;
-    left:112px!important;
+    position:relative!important;
+    left:auto!important;
     width:198px!important;
     min-width:198px!important;
     max-width:198px!important;
-    z-index:7!important;
+    z-index:auto!important;
     padding-left:3px!important;
     padding-right:3px!important;
     background:#101b2a!important;
-    box-shadow:3px 0 7px #0005;
+    box-shadow:none!important;
   }
-  .tablebox thead th.health-th{background:#142235!important;z-index:11!important}
+  .tablebox thead th.health-th{background:#142235!important}
   .health-icons{
     display:flex!important;
     flex-wrap:nowrap!important;
