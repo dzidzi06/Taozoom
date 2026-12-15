@@ -1427,3 +1427,17 @@ body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma footer{color:#70429a
   #rows td:first-child .subnet-mark{width:27px!important;height:27px!important;min-width:27px!important}
   #rows td:first-child .ticker{max-width:70px!important;overflow:hidden!important;text-overflow:ellipsis!important}
 }
+
+
+/* Explorer mobile: make horizontal access to the right-hand metrics explicit. */
+.explorer-scroll-hint{display:none}
+@media(max-width:700px){
+ .explorer-scroll-hint{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  margin:7px 2px 9px;padding:8px 10px;border:1px solid #31506e;
+  border-radius:8px;background:#102238;color:#c5d8ee;
+  font-size:11px;line-height:1.35;text-align:center;
+ }
+ .tablebox>.scroll{overflow-x:auto!important;overflow-y:visible!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-x pan-y!important}
+ .tablebox table{min-width:1450px!important;width:max-content!important}
+}
