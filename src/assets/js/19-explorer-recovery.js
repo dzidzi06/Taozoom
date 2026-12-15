@@ -48,6 +48,5 @@
    const label=$("tz-live-label");if(label)label.textContent="TABLEAU DE SECOURS · DONNÉES API";
   }catch(error){if(count)count.textContent="Explorateur indisponible : "+String(error.message||error)}
  }
- window.addEventListener("load",()=>setTimeout(recover,9000),{once:true});
- setTimeout(recover,14000);
+ window.addEventListener("load",()=>setTimeout(recover,5000),{once:true});
 })();
