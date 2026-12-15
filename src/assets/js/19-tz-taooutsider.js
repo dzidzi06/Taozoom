@@ -1,6 +1,6 @@
 (() => {
 "use strict";
-const endpoint="/api/taooutsider";
+const endpoint="/api/taodaily";
 const cache=new Map();
 const esc=value=>String(value??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const title=()=>document.getElementById("detailtitle")?.textContent||"";
@@ -12,7 +12,7 @@ const currentSubnet=()=>{
 const getFeed=async(id,name)=>{
  const key=id+":"+name;
  if(cache.has(key))return cache.get(key);
- const params=new URLSearchParams({netuid:String(id),name});
+ const params=new URLSearchParams({netuid:String(id),name,source:"taooutsider"});
  const promise=fetch(endpoint+"?"+params.toString(),{headers:{accept:"application/json"}})
   .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||"Source indisponible");return data;})
   .catch(error=>{cache.delete(key);throw error;});
