@@ -272,10 +272,18 @@ async function load(){
     const chainUsdFresh=!!chainUsdPayload?.fresh&&chainUsdSnapshotAge<30*60000&&Number.isFinite(chainUsd)&&chainUsd>0;
     // Start market requests while the chain bundle is loading instead of
     // waiting for the chain timeout first. Both groups now progress in parallel.
-    const [chainResult,results]=await Promise.all([
+    const subnetFast=get('/subnets/latest').then(data=>{
+       // Afficher le répertoire dès que sa source principale répond.
+       if(!all.length){
+        const quick=embedded(data).map(normSub).filter(x=>Number.isInteger(x.netuid)&&x.netuid>=1);
+        if(quick.length){all=quick;$('subcount').textContent=all.length;loadVolumes();render();if($('count'))$('count').textContent='Subnets affichés · finalisation des indicateurs…'}
+       }
+       return data;
+     });
+     const [chainResult,results]=await Promise.all([
       chainReady,
-      Promise.allSettled([get('/subnets/latest'),get('/subnet-pools/latest'),chainUsdFresh?Promise.resolve(null):get('/tao/price/latest'),get('/subnet-emissions/latest')])
-    ]);
+      Promise.allSettled([subnetFast,get('/subnet-pools/latest'),chainUsdFresh?Promise.resolve(null):get('/tao/price/latest'),get('/subnet-emissions/latest')])
+     ]);
     chain=chainResult||chainSnapshotCache||chain;
     const val=i=>results[i].status==='fulfilled'?results[i].value:null;
     const sr=val(0),pr=val(1),tr=val(2),er=val(3);
@@ -342,6 +350,14 @@ function emissionFields(e){
 function updateBreadth(){const up=all.filter(x=>x.change24>0).length,down=all.filter(x=>x.change24<0).length,positive=all.filter(x=>volumeData(x.netuid).net>0).length,negative=all.filter(x=>volumeData(x.netuid).net<0).length;$('breadthup').textContent=up;$('breadthdown').textContent=down;$('breadthin').textContent=positive;$('breadthout').textContent=negative;}
 const subnetHealth=new Map();
 const sharedHealth=new Map();const localHealthCache=new Map();let sharedHealthLoading=false;
+function hydrateSharedHealthCache(){
+ try{
+  const cached=JSON.parse(localStorage.getItem('taozoom:health:all')||'null');
+  if(!cached||!Array.isArray(cached.entries)||Date.now()-Number(cached.savedAt||0)>7*86400000)return;
+  for(const entry of cached.entries){if(!Array.isArray(entry)||!Number.isInteger(Number(entry[0])))continue;const id=Number(entry[0]),items=entry[1]&&typeof entry[1]==='object'?entry[1]:{};sharedHealth.set(id,items);localHealthCache.set(id,items)}
+ }catch(error){console.warn('Cache santé groupé indisponible',error)}
+}
+hydrateSharedHealthCache();
 function healthFreshness(row){
  const explicit=String(row?.freshness||"").toLowerCase();
  if(["fresh","aging","stale","unverified"].includes(explicit))return explicit;
@@ -424,18 +440,10 @@ async function loadSharedHealth(){
   }
   // Keep the live map update small; localStorage parsing/writes are deferred
   // until the browser is idle so the health refresh cannot freeze table scrolling.
-  sharedHealth.clear();for(const [id,items] of next)sharedHealth.set(id,items);
-  const persistHealthCache=()=>{
-   const entries=[...next.entries()];let index=0;
-   const persistChunk=()=>{
-    const end=Math.min(index+40,entries.length);
-    for(;index<end;index++){const [id,items]=entries[index];saveSubnetHealth(id,items)}
-    if(index<entries.length){if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(persistChunk,{timeout:1500});else setTimeout(persistChunk,80)}
-   };
-   persistChunk();
-  };
-  if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(persistHealthCache,{timeout:4000});
-  else setTimeout(persistHealthCache,1200);
+  // Publier la santé de tous les subnets en une seule mise à jour.
+  sharedHealth.clear();localHealthCache.clear();
+  for(const [id,items] of next){sharedHealth.set(id,items);localHealthCache.set(id,items)}
+  try{localStorage.setItem('taozoom:health:all',JSON.stringify({savedAt:Date.now(),entries:[...next.entries()]}))}catch(error){console.warn('Cache santé groupé non enregistré',error)}
   if(next.size)render();
  }catch(e){}finally{sharedHealthLoading=false}
 }
