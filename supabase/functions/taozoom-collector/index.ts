@@ -478,13 +478,21 @@ async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => P
   const ownerCache = new Map<string, Promise<any>>();
   const currentRows: any[] = [];
   const failures: string[] = [];
-  for (const id of validNetuids) {
-    try {
-      const chain = await readOwnerLockChainState(id, apiKeys, ownerCache);
-      currentRows.push(ownerLockMetricRow(id, chain, nowIso));
-    } catch (error) {
-      failures.push("SN " + id + ": " + String(error).slice(0, 100));
+  for (let offset = 0; offset < validNetuids.length; offset += 5) {
+    const batch = validNetuids.slice(offset, offset + 5);
+    const results = await Promise.all(batch.map(async (id: number) => {
+      try {
+        const chain = await readOwnerLockChainState(id, apiKeys, ownerCache);
+        return { row: ownerLockMetricRow(id, chain, nowIso), error: null };
+      } catch (error) {
+        return { row: null, error: "SN " + id + ": " + String(error).slice(0, 100) };
+      }
+    }));
+    for (const result of results) {
+      if (result.row) currentRows.push(result.row);
+      if (result.error) failures.push(result.error);
     }
+    if (offset + 5 < validNetuids.length) await new Promise((resolve) => setTimeout(resolve, 250));
   }
   if (currentRows.length < Math.min(validNetuids.length, 100)) {
     throw new Error("Backfill locks coldkey incomplet : " + currentRows.length + "/" + validNetuids.length + " subnets vérifiés · " + failures.slice(0, 3).join(" | "));
