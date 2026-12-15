@@ -63,6 +63,7 @@ module.exports = async function handler(req,res){
    const isGamma=parts.length===2&&parts[0]==='v1'&&parts[1]==='gamma';
    const isGammaServices=parts.length===3&&parts[0]==='v1'&&parts[1]==='gamma'&&parts[2]==='services';
     const isSubnetDetails=parts.length===3&&parts[0]==='v2'&&parts[1]==='subnets'&&/^\d+$/.test(parts[2]);
+    const isSubnetList=parts.length===2&&parts[0]==='v2'&&parts[1]==='subnets';
     if(isSubnetDetails){for(const key of parsed.searchParams.keys())if(key!=='omit'){res.status(400).json({error:'Invalid subnet detail query parameter'});return;}const omit=parsed.searchParams.get('omit');if(omit&&omit!=='conviction,hyperparameters'){res.status(400).json({error:'Invalid subnet detail omit parameter'});return;}}
    if(!isList&&!isSubnets&&!isSwaps&&!isMetrics&&!isMetricsHistory&&!isGamma&&!isGammaServices&&!isSubnetDetails&&!isSubnetList){res.status(404).json({error:'Not found'});return;}
    if(isMetricsHistory){for(const key of parsed.searchParams.keys())if(!['date_from','date_to','resolution'].includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}}
