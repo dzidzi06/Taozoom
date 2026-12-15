@@ -79,13 +79,13 @@
     const safeName=name.replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
     const price=rawNumber(x.price_tao),change24=rawNumber(pool.price_change_percent_24h??x.price_change_percent_24h),change7=rawNumber(pool.price_change_percent_1w??x.price_change_percent_1w),change30=rawNumber(pool.price_change_percent_30d??x.price_change_percent_30d);
     const emissionTao=rawNumber(emission.emissions_per_day_tao),rawShare=rawNumber(emission.emission_percent),share=rawShare===null?null:(rawShare>1?rawShare/100:rawShare)*100;
-    const lp=rawNumber(pool.price_tao),reserve=rawNumber(pool.tao_in_tao??x.tao_in_tao);
+    const lp=rawNumber(pool.price_tao),reserve=rawNumber(pool.tao_in_tao??x.tao_in_tao);\n    const ownerCache=typeof ownerHaircutCache!=="undefined"?ownerHaircutCache.get(id):null;\n    const ownerImpact=typeof ownerCache==="number"&&typeof ownerSellImpactPercent==="function"?ownerSellImpactPercent(pool,ownerCache):null;\n    const ownerText=ownerImpact===null?(ownerCache==="loading"?"Calcul…":"—"):number(ownerImpact,2)+"%";
     const buyText=buy===null?"—":number(buy,2),sellText=sell===null?"—":number(sell,2);
     return '<tr data-id="'+id+'">'+
      '<td><div class="subnet-identity"><span class="subnet-mark-fallback">'+id+'</span><span class="subnet-identity-copy"><span class="name">SN '+id+'</span><span class="ticker">'+safeName+' · '+symbol+'</span></span></div></td>'+
      '<td>'+healthCell(id)+'</td>'+cell(number(price,8))+cell(pct(change24),change24>0?"pos":change24<0?"neg":"")+cell(pct(change7),change7>0?"pos":change7<0?"neg":"")+cell(pct(change30),change30>0?"pos":change30<0?"neg":"")+
      cell(number(vol,2))+cell(buyText,"pos")+cell(sellText,"neg")+cell(net===null?"—":number(net,2),net>0?"pos":net<0?"neg":"")+
-     cell(emissionTao===null?"—":number(emissionTao,2))+cell(share===null?"—":pct(share))+cell(lp===null?"—":number(lp,8))+cell("—")+cell(reserve===null?"—":number(reserve,2))+"</tr>";
+     cell(emissionTao===null?"—":number(emissionTao,2))+cell(share===null?"—":pct(share))+cell(lp===null?"—":number(lp,8))+'<td class="muted" data-owner-haircut="'+id+'">'+ownerText+'</td>'+cell(reserve===null?"—":number(reserve,2))+"</tr>";
    }).join("");
    if(count)count.textContent=merged.length+" / "+merged.length+" subnets · données de marché, émissions et réserves restaurées";
    body.querySelectorAll("tr[data-id]").forEach(tr=>{
@@ -94,7 +94,7 @@
     tr.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();if(typeof window.openDetail==="function")window.openDetail(Number(tr.dataset.id))}});
    });
    const scroll=body.closest(".scroll");if(scroll){scroll.style.overflowX="auto";scroll.style.overflowY="visible";scroll.style.webkitOverflowScrolling="touch";scroll.style.touchAction="pan-x pan-y";}
-   const label=$("tz-live-label");if(label)label.textContent="DONNÉES RESTAURÉES · EXPLORATEUR";
+   if(typeof observeOwnerHaircuts==="function")observeOwnerHaircuts();\n   const label=$("tz-live-label");if(label)label.textContent="DONNÉES RESTAURÉES · EXPLORATEUR";
   }catch(error){if(count)count.textContent="Explorateur indisponible : "+String(error.message||error)}
  }
  function rawNumber(v){if(v===null||v===undefined||v==="")return null;const n=Number(v);return Number.isFinite(n)?n:null}
