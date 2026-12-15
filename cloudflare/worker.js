@@ -357,6 +357,85 @@ async function subnetDetailApi(request, env) {
   }
 }
 
+function normalizeBittensorHotkey(value) {
+  const address = String(value || "").trim();
+  const hex = address.toLowerCase();
+  if (/^0x[0-9a-f]{64}$/.test(hex)) return hex.slice(2);
+  if (/^[0-9a-f]{64}$/.test(hex)) return hex;
+  // Decode SS58 Base58 while preserving case; TaoZoom's Bittensor addresses use prefix 42.
+  if (address.length < 40 || address.length > 60 || !/^[1-9A-HJ-NP-Za-km-z]+$/.test(address)) return null;
+  const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  let number = 0n;
+  for (const char of address) {
+    const digit = alphabet.indexOf(char);
+    if (digit < 0) return null;
+    number = number * 58n + BigInt(digit);
+  }
+  const bytes = [];
+  while (number > 0n) {
+    bytes.unshift(Number(number & 255n));
+    number >>= 8n;
+  }
+  for (let i = 0; i < address.length && address[i] === "1"; i++) bytes.unshift(0);
+  if (bytes.length !== 35 || bytes[0] !== 42) return null;
+  return bytes.slice(1, 33).map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function rootBasketValidatorApi(request, env) {
+  const url = new URL(request.url);
+  if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405, { allow: "GET" });
+  const hotkey = String(url.searchParams.get("hotkey") || "").trim();
+  const target = normalizeBittensorHotkey(hotkey);
+  if (!target) return json({ error: "invalid_bittensor_hotkey" }, 400);
+
+  const hyperdrive = env.NEON_READ || env.HYPERDRIVE;
+  if (!hyperdrive?.connectionString) return json({ error: "database_not_configured" }, 503);
+  const client = new Client({
+    connectionString: hyperdrive.connectionString,
+    connectionTimeoutMillis: 5000,
+    query_timeout: 10000,
+    statement_timeout: 10000,
+  });
+  try {
+    await client.connect();
+    const result = await client.query(ROOT_BASKET_SQL);
+    const row = result.rows[0] || {};
+    const snapshot = Array.isArray(row.root_basket) ? row.root_basket[0] || null : null;
+    if (!snapshot || Number(snapshot.provider_count) < 2 || !Array.isArray(snapshot.payload?.validators)) {
+      return json({ error: "root_basket_lookup_failed" }, 503);
+    }
+    const validator = snapshot.payload.validators.find(item =>
+      normalizeBittensorHotkey(item?.hotkey || "") === target
+    );
+    if (!validator) {
+      return json({
+        ok: false,
+        error: "validator_not_in_latest_snapshot",
+        block_number: snapshot.block_number,
+        provider_count: snapshot.provider_count,
+      }, 404, {
+        "cache-control": "public, s-maxage=30, stale-while-revalidate=30",
+      });
+    }
+    const holdings = Array.isArray(validator.holdings) ? validator.holdings : [];
+    return json({
+      ok: true,
+      hotkey: validator.hotkey,
+      block_number: snapshot.block_number,
+      captured_at: snapshot.captured_at,
+      provider_count: snapshot.provider_count,
+      holding_count: holdings.length,
+      holdings,
+    }, 200, {
+      "cache-control": "public, s-maxage=300, stale-while-revalidate=600, stale-if-error=86400",
+    });
+  } catch {
+    return json({ error: "root_basket_lookup_failed" }, 503);
+  } finally {
+    try { await client.end(); } catch { /* connection already closed */ }
+  }
+}
+
 export const ROOT_BASKET_HISTORY_SQL = `
   SELECT payload, captured_at, block_number, provider_count
   FROM public.taozoom_chain_snapshots
@@ -660,6 +739,10 @@ export default {
 
     if (url.pathname === "/api/root-basket") {
       return rootBasketApi(request, env);
+    }
+
+    if (url.pathname === "/api/root-basket-validator") {
+      return rootBasketValidatorApi(request, env);
     }
 
     if (url.pathname === "/api/root-basket-history") {
