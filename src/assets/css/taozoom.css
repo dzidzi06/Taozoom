@@ -1360,3 +1360,9 @@ body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma h3,
 body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma strong{color:#302044!important}
 body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma .tz-revenue-kpi-label small,
 body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma footer{color:#70429a!important}
+
+/* TaoZoom travaux status: explicit colors, independent from generic/legacy health rules */
+.health-icons .health-dot[data-health$="-works"].good{background:#123a30!important;background-image:none!important;border:1px solid #48e0a7!important;color:#48e0a7!important;box-shadow:0 0 0 2px #48e0a755,0 2px 10px #0008!important;opacity:1!important;filter:none!important}
+.health-icons .health-dot[data-health$="-works"].warn{background:#423719!important;background-image:none!important;border:1px solid #ffd05c!important;color:#ffd05c!important;box-shadow:0 0 0 2px #ffd05c66,0 2px 10px #0008!important;opacity:1!important;filter:none!important}
+.health-icons .health-dot[data-health$="-works"].bad{background:#421f2a!important;background-image:none!important;border:1px solid #ff7186!important;color:#ff7186!important;box-shadow:0 0 0 2px #ff718655,0 2px 10px #0008!important;opacity:1!important;filter:none!important}
+.health-icons .health-dot[data-health$="-works"] svg{display:block!important;width:17px!important;height:17px!important;color:inherit!important;fill:currentColor!important}
