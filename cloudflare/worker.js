@@ -361,7 +361,7 @@ const BITTENSOR_KEY_COOLDOWN = new Map();
 
 export function resolveProviderTarget(rawPath) {
   const raw = String(rawPath || "").trim();
-  if (!raw || raw.length > 2048 || raw.includes("\\") || /^(?:https?:)?\\/\\//i.test(raw)) {
+  if (!raw || raw.length > 2048 || raw.includes("\\") || /^(?:https?:)?\/\//i.test(raw)) {
     return { error: "Invalid path" };
   }
   let parsed;
@@ -373,10 +373,10 @@ export function resolveProviderTarget(rawPath) {
   if (parsed.origin !== "https://taozoom.local" || parsed.username || parsed.password) {
     return { error: "Invalid path" };
   }
-  const route = parsed.pathname.replace(/^\\/+/, "");
+  const route = parsed.pathname.replace(/^\/+/, "");
   const params = parsed.searchParams;
   const only = (allowed) => [...params.keys()].every(key => allowed.includes(key));
-  const hasDigits = value => /^\\d+$/.test(value || "") && Number(value) > 0;
+  const hasDigits = value => /^\d+$/.test(value || "") && Number(value) > 0;
   let target, auth = null, cache = "s-maxage=60, stale-while-revalidate=300, stale-if-error=604800", keySlot = 0;
 
   if (route.startsWith("bittensor-ai/")) {
@@ -391,7 +391,7 @@ export function resolveProviderTarget(rawPath) {
     if (isRevenue) {
       for (const key of ["from_day", "to_day"]) {
         const value = params.get(key);
-        if (value && !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return { error: "Invalid date parameter", status: 400 };
+        if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) return { error: "Invalid date parameter", status: 400 };
       }
     }
     target = new URL("https://api.bittensor.ai/api/v2/" + p.join("/"));
@@ -409,7 +409,7 @@ export function resolveProviderTarget(rawPath) {
     if ((isTable || isNeurons) && params.size) return { error: "Invalid neurons query", status: 400 };
     if (isHolders) {
       const limit = params.get("limit"), orderBy = params.get("order_by"), sort = params.get("sort");
-      if (limit && (!/^\\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > 100)
+      if (limit && (!/^\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > 100)
         || orderBy && orderBy !== "rank" || sort && sort !== "desc" || !only(["limit", "order_by", "sort"])) {
         return { error: "Invalid holders query", status: 400 };
       }
@@ -453,8 +453,8 @@ export function resolveProviderTarget(rawPath) {
     const p = normalized.split("/").filter(Boolean);
     const isNetwork = p.length === 2 && (p[0] === "subnets" && p[1] === "latest"
       || p[0] === "subnet-pools" && p[1] === "latest"
-      || p[0] === "subnet-emissions" && p[1] === "latest"
-      || p[0] === "tao" && p[1] === "price/latest");
+      || p[0] === "subnet-emissions" && p[1] === "latest")
+      || p.length === 3 && p[0] === "tao" && p[1] === "price" && p[2] === "latest";
     const isSubnet = p[0] === "subnets" && hasDigits(p[1]) && (
       p.length === 3 && p[2] === "metagraph"
       || p.length === 4 && p[2] === "validators" && p[3] === "latest"
