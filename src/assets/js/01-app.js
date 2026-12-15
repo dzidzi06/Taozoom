@@ -1110,15 +1110,13 @@ function renderConviction(conv,econ){
   const ownerLockRatio=Number.isFinite(Number(lockHealth.owner_locked_ratio_pct))?Number(lockHealth.owner_locked_ratio_pct):null;
   const ownerLocked=Number.isFinite(Number(lockHealth.owner_locked_alpha))?Number(lockHealth.owner_locked_alpha):null;
   const ownerTotal=Number.isFinite(Number(lockHealth.owner_total_alpha))?Number(lockHealth.owner_total_alpha):null;
-  const publishedLockPct=deepNumber(conv,['total_locked_pct_supply']);
-  const supply=alphaAmount(conv,['total_supply']);
-  const alphaLockBase=unlocked!==null?locked+unlocked:supply;
-  const alphaLockRatio=publishedLockPct!==null?publishedLockPct:locked!==null&&alphaLockBase!==null&&alphaLockBase>0?locked/alphaLockBase*100:null;
+  // Pourcentage demandé : Alpha verrouillée par l'owner ÷ totalité des Alpha détenues par cet owner.
+  const alphaLockRatio=ownerLocked!==null&&ownerTotal!==null&&ownerTotal>0?ownerLocked/ownerTotal*100:null;
   const lockRatio=alphaLockRatio!==null?fmt(alphaLockRatio,1)+'%':'—';
-  const lockRatioTitle=publishedLockPct!==null?'Pourcentage officiel Taoswap : total_locked_pct_supply':alphaLockRatio!==null?(unlocked!==null?'Calculé : Alpha verrouillée ÷ (Alpha verrouillée + Alpha déverrouillée)':'Calculé : Alpha verrouillée ÷ offre totale Alpha'):'Données de verrouillage insuffisantes';
+  const lockRatioTitle=alphaLockRatio!==null?'Calculé : Alpha owner verrouillée dans Conviction ÷ totalité des Alpha détenues par l’owner':'Données owner insuffisantes : montant verrouillé ou solde Alpha owner manquant';
   const lockAmount=ownerLocked!==null?fmt(ownerLocked,0)+' α':'—';
   const ownerAmount=ownerTotal!==null?fmt(ownerTotal,0)+' α':'—';
-  const items=[['Alpha verrouillée',locked===null?'—':fmt(locked,0)+' α'+alphaTaoLabel(locked)],['Alpha déverrouillée',unlocked===null?'—':fmt(unlocked,0)+' α'+alphaTaoLabel(unlocked)],['Alpha verrouillée / Alpha totale',lockRatio],['Conviction totale',total===null?'—':fmt(total,0)+' α'+alphaTaoLabel(total)],['Conviction owner',owner===null?'—':fmt(owner,0)+' α'+alphaTaoLabel(owner)],['Auto-lock owner',lockAuto],['Mode du lock owner',lockMode],['Lock / Alpha owner',ownerLockRatio===null?'—':fmt(ownerLockRatio,1)+'%'],['Montant verrouillé owner',lockAmount],['Alpha totale owner',ownerAmount],['Concentration leader',leader===null?'—':fmt(leader,1)+'%'],['Market cap',market===null?'—':money(market)],['TAO dans le pool',taoPool===null?'—':fmt(taoPool,0)+' τ']];
+  const items=[['Alpha verrouillée',locked===null?'—':fmt(locked,0)+' α'+alphaTaoLabel(locked)],['Alpha déverrouillée',unlocked===null?'—':fmt(unlocked,0)+' α'+alphaTaoLabel(unlocked)],['Part des Alpha de l’owner verrouillée dans Conviction',lockRatio],['Conviction totale',total===null?'—':fmt(total,0)+' α'+alphaTaoLabel(total)],['Conviction owner',owner===null?'—':fmt(owner,0)+' α'+alphaTaoLabel(owner)],['Auto-lock owner',lockAuto],['Mode du lock owner',lockMode],['Lock / Alpha owner',ownerLockRatio===null?'—':fmt(ownerLockRatio,1)+'%'],['Montant verrouillé owner',lockAmount],['Alpha totale owner',ownerAmount],['Concentration leader',leader===null?'—':fmt(leader,1)+'%'],['Market cap',market===null?'—':money(market)],['TAO dans le pool',taoPool===null?'—':fmt(taoPool,0)+' τ']];
 
   $('convictionstats').innerHTML=items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
 }
