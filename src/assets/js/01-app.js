@@ -1277,7 +1277,7 @@ function holderRenderActivityCell(item,side,complete){
  return (complete?'':'≥ ')+count+' op. · '+amount+(tao>0?' · '+fmt(tao,0)+' τ':'');
 }
 function renderHolderPanel(id){
- const box=$('chainpanel'),ds=holderDatasetCache.get(Number(id));if(!box||!ds)return;
+ const box=$('holder-content'),ds=holderDatasetCache.get(Number(id));if(!box||!ds)return;
  const valid=ds.rows.map((row,index)=>({row,index,balance:holderAlphaBalance(row),address:holderAddress(row)})).filter(x=>x.address&&x.balance!==null&&x.balance>=0);
  const loadedBalance=valid.reduce((sum,x)=>sum+x.balance,0),totalBalance=ds.complete?loadedBalance:null;
  const search=String(ds.search||'').trim().toLowerCase();
@@ -1376,7 +1376,7 @@ function showChainTab(id,tab='holders'){
 
 async function loadChainDetail(id){
   $('chainstamp').textContent='Connexion TaoMarketCap…';
-  $('chainpanel').innerHTML='<div class="notice">Chargement des données publiques TaoMarketCap…</div>';
+  $('holder-content').innerHTML='<div class="notice">Chargement des données publiques TaoMarketCap…</div>';
   const cached=chainCache[id];
   if(cached&&Date.now()-(chainCacheAt[id]||0)<300000){chainState[id]=cached;$('chainstamp').textContent=cached.stamp||'Snapshot API';$('chainstats').innerHTML=cached.stats;renderConviction(cached.conviction||{},cached.economics||{});const cachedOwner=chainVal(cached.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);ownerTradeCards(cached.trades||[],cachedOwner);showChainTab(id,'holders');return}
   const q=encodeURIComponent(id);
@@ -1475,7 +1475,7 @@ async function loadChainDetail(id){
   renderEmissionMix(neurons,metagraphData||fallbackMeta);
   if(!neurons.length&&!miners.length&&!holders.length&&!validatorRows.length){
     const errors=tmcRequests.map((r,i)=>r.status==='rejected'?['Neurons','Holders','Subnet owner'][i]+': '+r.reason.message:null).filter(Boolean);
-    $('chainpanel').innerHTML='<div class="chain-empty">TaoMarketCap et la source secondaire sont indisponibles. '+esc(errors.join(' · '))+'</div>';return;
+    $('holder-content').innerHTML='<div class="chain-empty">TaoMarketCap et la source secondaire sont indisponibles. '+esc(errors.join(' · '))+'</div>';return;
   }
   showChainTab(id,'holders');
 }
