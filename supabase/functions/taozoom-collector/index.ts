@@ -306,7 +306,60 @@ function decodeOptionLock(value: string | null, label: string, currentBlock: big
   return { mass: readU64LE(bytes, 0), lastUpdate: readU64LE(bytes, 24) };
 }
 
-async function readOwnerLockChainState(netuid: number, _apiKeys: string[] = []): Promise<any> {
+async function readOwnerPositionsSnapshot(ownerColdkey: string, apiKeys: string[], cache?: Map<string, Promise<any>>): Promise<any> {
+  const cacheKey = ownerColdkey.toLowerCase();
+  let pending = cache?.get(cacheKey);
+  if (!pending) {
+    pending = (async () => {
+      const base = "https://api.bittensor.ai/api/v2/accounts/" + encodeURIComponent(ownerColdkey) + "/positions";
+      let cursor: string | null = null;
+      let firstMeta: any = null;
+      let locks: any[] | null = null;
+      let locksKnown: boolean | null = null;
+      let positions: any[] = [];
+      let pageCount = 0;
+      let expectedHeight: number | null = null;
+      do {
+        const query = new URLSearchParams({ limit: "100" });
+        if (cursor) {
+          query.set("cursor", cursor);
+          if (expectedHeight !== null) query.set("at", String(expectedHeight));
+        }
+        const { data: payload } = await fetchBittensorWithKeyRotation(base + "?" + query.toString(), apiKeys, 20000);
+        const root = payload && typeof payload === "object" ? payload : {};
+        const pageRows = Array.isArray(root.data) ? root.data : Array.isArray(root.positions) ? root.positions : [];
+        const meta = root.meta && typeof root.meta === "object" ? root.meta : {};
+        if (!firstMeta) {
+          firstMeta = meta;
+          expectedHeight = Number(meta.at?.height ?? meta.locks_as_of_height);
+          if (!Number.isSafeInteger(expectedHeight) || expectedHeight <= 0) expectedHeight = null;
+          const lockRows = meta.subnet_locks ?? root.subnet_locks ?? root.data?.subnet_locks;
+          locks = Array.isArray(lockRows) ? lockRows : null;
+          const known = meta.locks_known ?? root.locks_known ?? root.data?.locks_known;
+          locksKnown = typeof known === "boolean" ? known : null;
+        } else if (expectedHeight !== null && Number(meta.at?.height ?? expectedHeight) !== expectedHeight) {
+          throw new Error("Pages positions owner non alignées au même bloc");
+        }
+        positions.push(...pageRows);
+        const section = meta.sections?.positions ?? meta.sections?.data ?? {};
+        const next = section.page?.next_cursor ?? section.next_cursor ?? meta.page?.next_cursor ?? root.next_cursor ?? null;
+        const truncated = section.truncated === true || Boolean(next);
+        cursor = typeof next === "string" && next.length ? next : null;
+        pageCount++;
+        if (truncated && !cursor) throw new Error("Pagination positions owner tronquée sans curseur");
+        if (pageCount > 20) throw new Error("Pagination positions owner anormalement longue");
+      } while (cursor);
+      if (locksKnown !== true || !Array.isArray(locks)) {
+        throw new Error("Bittensor.ai ne confirme pas la couverture complète des locks owner");
+      }
+      return { positions, locks, locksKnown, meta: firstMeta, pageCount };
+    })();
+    cache?.set(cacheKey, pending);
+  }
+  return await pending;
+}
+
+async function readOwnerLockChainState(netuid: number, apiKeys: string[] = [], ownerCache?: Map<string, Promise<any>>): Promise<any> {
   const head = await rpcPost({ jsonrpc: "2.0", id: 1, method: "chain_getBlockHash", params: [] });
   const blockHash = String(head.result || "");
   if (!/^0x[0-9a-f]{64}$/i.test(blockHash)) throw new Error("Finney block hash absent");
@@ -314,172 +367,127 @@ async function readOwnerLockChainState(netuid: number, _apiKeys: string[] = []):
   const block = BigInt(String(headerResponse.result?.number || "0x0"));
   if (block <= 0n) throw new Error("Finney block number invalide");
 
-  const unlockKey = hexOf(concatBytes(twox128("SubtensorModule"), twox128("UnlockRate")));
-  const [hotkeyHex, coldkeyHex, autoLockHex, unlockRateHex] = await rpcStorageBatch([
+  const [hotkeyHex, coldkeyHex, autoLockHex] = await rpcStorageBatch([
     subnetStorageKey("SubnetOwnerHotkey", netuid),
     subnetStorageKey("SubnetOwner", netuid),
-    subnetStorageKey("OwnerCutAutoLockEnabled", netuid),
-    unlockKey
+    subnetStorageKey("OwnerCutAutoLockEnabled", netuid)
   ], blockHash);
   const hotkeyBytes = decodeAccountId(hotkeyHex, "SubnetOwnerHotkey");
   const coldkeyBytes = decodeAccountId(coldkeyHex, "SubnetOwner");
-  const [perpetualHex, decayingHex, totalHex] = await rpcStorageBatch([
-    hotkeyLockStorageKey("HotkeyLock", netuid, hotkeyBytes),
-    hotkeyLockStorageKey("DecayingHotkeyLock", netuid, hotkeyBytes),
-    totalHotkeyAlphaStorageKey(hotkeyBytes, netuid)
-  ], blockHash);
-
-  const perpetual = decodeOptionLock(perpetualHex, "HotkeyLock", block);
-  const decayingState = decodeOptionLock(decayingHex, "DecayingHotkeyLock", block);
-  const unlockBytes = unlockRateHex ? bytesOfHex(unlockRateHex) : new Uint8Array();
-  if (unlockRateHex && unlockBytes.length !== 8) throw new Error("UnlockRate SCALE invalide");
-  const unlockRate = unlockBytes.length === 8 ? readU64LE(unlockBytes, 0) : 934866n;
-  if (unlockRate <= 0n) throw new Error("UnlockRate nul sur Finney");
-  if (decayingState.lastUpdate > block) throw new Error("DecayingHotkeyLock last_update futur");
-
-  const totalBytes = totalHex ? bytesOfHex(totalHex) : new Uint8Array();
-  if (totalHex && totalBytes.length !== 8) throw new Error("TotalHotkeyAlpha SCALE invalide");
-  // TotalHotkeyAlpha is ValueQuery with a default of zero: absent storage means
-  // a verified zero balance, not an unavailable data point.
-  const totalRao = totalBytes.length === 8 ? readU64LE(totalBytes, 0) : 0n;
-  if (totalRao <= 0n) throw new Error("TotalHotkeyAlpha nul ou non détenu sur ce subnet");
-
-  const elapsed = block - decayingState.lastUpdate;
-  const scale = 1_000_000_000_000n;
-  const factor = BigInt(Math.floor(Math.exp(-Number(elapsed) / Number(unlockRate)) * Number(scale)));
-  const decayingRao = decayingState.mass * factor / scale;
-  const lockedRao = perpetual.mass + decayingRao;
-  // A lock aggregate can outlive the current hotkey stake. Keep the chain data,
-  // but the classifier will mark this denominator mismatch red rather than invent a ratio.
+  const ownerColdkey = hexOf(coldkeyBytes);
   const autoLock = autoLockHex ? bytesOfHex(autoLockHex)[0] === 1 : false;
 
+  // Conviction is a coldkey-level lock, not the aggregate HotkeyLock.
+  // Bittensor.ai returns the lock's decayed mass and the coldkey's total Alpha
+  // across every hotkey on this subnet at one indexed block.
+  const snapshot = await readOwnerPositionsSnapshot(ownerColdkey, apiKeys, ownerCache);
+  const lock = snapshot.locks.find((row: any) => Number(row?.netuid) === netuid) || null;
+  let ownerTotalRao = 0n;
+  let lockedRao = 0n;
+  let decaying: boolean | null = null;
+  let lockHotkey: string | null = null;
+  if (lock) {
+    const totalRaw = String(lock.subnet_alpha_rao ?? "");
+    const lockedRaw = String(lock.locked_alpha_rao ?? "");
+    if (!/^[0-9]+$/.test(totalRaw) || !/^[0-9]+$/.test(lockedRaw) || typeof lock.perpetual !== "boolean") {
+      throw new Error("Lock owner ou solde Alpha owner incomplet");
+    }
+    ownerTotalRao = BigInt(totalRaw);
+    lockedRao = BigInt(lockedRaw);
+    decaying = !lock.perpetual;
+    lockHotkey = typeof lock.hotkey === "string" ? lock.hotkey : null;
+  } else {
+    // No lock is a verified 0 only when the provider confirms locks_known.
+    for (const position of snapshot.positions) {
+      if (Number(position?.netuid) !== netuid) continue;
+      const raw = String(position?.alpha_rao ?? "");
+      if (!/^[0-9]+$/.test(raw)) throw new Error("Position Alpha owner invalide");
+      ownerTotalRao += BigInt(raw);
+    }
+  }
+  if (lockedRao > ownerTotalRao) throw new Error("Lock owner supérieur au total Alpha du coldkey");
+
+  const ownerTotalAlpha = Number(ownerTotalRao) / 1e9;
+  const lockedAlpha = Number(lockedRao) / 1e9;
+  const apiBlock = snapshot.meta?.locks_as_of_height ?? snapshot.meta?.at?.height ?? null;
+  if (apiBlock === null || !Number.isFinite(Number(apiBlock))) throw new Error("Bloc de vérification des locks absent");
+
   return {
-    ownerColdkey: hexOf(coldkeyBytes),
+    ownerColdkey,
     ownerHotkey: hexOf(hotkeyBytes),
     autoLock,
-    decaying: decayingRao > 0n,
-    lockedAlpha: Number(lockedRao) / 1e9,
+    decaying,
+    lockedAlpha,
     lockedAlphaRao: lockedRao.toString(),
-    perpetualLockedAlphaRao: perpetual.mass.toString(),
-    decayingLockedAlphaRao: decayingRao.toString(),
-    ownerTotalAlpha: Number(totalRao) / 1e9,
-    ownerTotalAlphaRao: totalRao.toString(),
-    ownerTotalAlphaBasis: "TotalHotkeyAlpha · owner hotkey + nominators",
-    hotkeyBlock: block.toString(),
-    blockDelta: 0,
-    lockEntries: (perpetual.mass > 0n ? 1 : 0) + (decayingRao > 0n ? 1 : 0),
-    block: block.toString()
+    perpetualLockedAlphaRao: lock?.perpetual ? lockedRao.toString() : "0",
+    decayingLockedAlphaRao: lock?.perpetual ? "0" : lockedRao.toString(),
+    ownerTotalAlpha,
+    ownerTotalAlphaRao: ownerTotalRao.toString(),
+    ownerTotalAlphaBasis: "Total Alpha du coldkey owner sur le subnet, toutes positions/hotkeys confondues",
+    lockHotkey,
+    hotkeyBlock: String(apiBlock),
+    blockDelta: Number(block) - Number(apiBlock),
+    lockEntries: lock ? 1 : 0,
+    block: String(apiBlock),
+    locksKnown: true
   };
 }
 
-async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => Promise<any>, subnets: any[], nowIso: string): Promise<number> {
+function ownerLockMetricRow(netuid: number, chain: any, nowIso: string): any {
+  const classified = classifyOwnerLockHealth({
+    autoLock: chain.autoLock,
+    decaying: chain.decaying,
+    lockedAlpha: chain.lockedAlpha,
+    ownerTotalAlpha: chain.ownerTotalAlpha
+  });
+  const detail = classified.detail +
+    (classified.ratioPct === null ? "" : " · " + chain.lockedAlpha.toFixed(4) + " / " + chain.ownerTotalAlpha.toFixed(4) + " α") +
+    " · auto-lock " + (chain.autoLock ? "activé" : "désactivé") +
+    " · mode " + (chain.decaying === null ? "aucun lock" : chain.decaying ? "décroissant" : "perpétuel");
+  return {
+    netuid, indicator: "lock", status: classified.status,
+    value: {
+      detail,
+      owner_coldkey: chain.ownerColdkey,
+      owner_hotkey: chain.ownerHotkey,
+      owner_lock_hotkey: chain.lockHotkey,
+      owner_cut_auto_lock_enabled: chain.autoLock,
+      owner_lock_decaying: chain.decaying,
+      owner_locked_alpha: chain.lockedAlpha,
+      owner_locked_alpha_rao: chain.lockedAlphaRao,
+      owner_perpetual_locked_alpha_rao: chain.perpetualLockedAlphaRao,
+      owner_decaying_locked_alpha_rao: chain.decayingLockedAlphaRao,
+      owner_total_alpha: chain.ownerTotalAlpha,
+      owner_locked_ratio_pct: classified.ratioPct,
+      lock_entries: chain.lockEntries,
+      as_of_block: chain.block,
+      ratio_basis: "Lock(coldkey owner, netuid) / Alpha totale du même coldkey sur le subnet, toutes positions/hotkeys confondues",
+      thresholds: { red_below_pct: 10, yellow_min_pct: 10, yellow_max_pct: 50, green_above_pct: 50 },
+      decay_has_priority: true,
+      locks_known: true
+    },
+    source: "Bittensor.ai · lock coldkey + positions Alpha · bloc " + chain.block,
+    observed_at: nowIso, verified_at: nowIso, updated_at: nowIso
+  };
+}
+
+async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => Promise<any>, subnets: any[], nowIso: string, apiKeys: string[]): Promise<number> {
   const validNetuids = subnets.map((row: any) => Number(row.netuid))
     .filter((netuid: number) => Number.isInteger(netuid) && netuid >= 1 && netuid <= 65535);
   if (!validNetuids.length) throw new Error("Aucun netuid valide pour le backfill owner lock");
-
-  const head = await rpcPost({ jsonrpc: "2.0", id: 1, method: "chain_getBlockHash", params: [] });
-  const blockHash = String(head.result || "");
-  if (!/^0x[0-9a-f]{64}$/i.test(blockHash)) throw new Error("Finney block hash absent pour le backfill");
-  const headerResponse = await rpcPost({ jsonrpc: "2.0", id: 2, method: "chain_getHeader", params: [blockHash] });
-  const block = BigInt(String(headerResponse.result?.number || "0x0"));
-  if (block <= 0n) throw new Error("Finney block number invalide pour le backfill");
-
-  const firstKeys: string[] = [];
-  for (const netuid of validNetuids) {
-    firstKeys.push(
-      subnetStorageKey("SubnetOwnerHotkey", netuid),
-      subnetStorageKey("SubnetOwner", netuid),
-      subnetStorageKey("OwnerCutAutoLockEnabled", netuid)
-    );
-  }
-  firstKeys.push(hexOf(concatBytes(twox128("SubtensorModule"), twox128("UnlockRate"))));
-  const firstValues = await rpcStorageBatchChunked(firstKeys, blockHash, 500);
-  const unlockHex = firstValues[firstValues.length - 1];
-  const unlockBytes = unlockHex ? bytesOfHex(unlockHex) : new Uint8Array();
-  if (unlockHex && unlockBytes.length !== 8) throw new Error("UnlockRate SCALE invalide pendant le backfill");
-  const unlockRate = unlockBytes.length === 8 ? readU64LE(unlockBytes, 0) : 934866n;
-  if (unlockRate <= 0n) throw new Error("UnlockRate nul pendant le backfill");
-
-  const candidates: any[] = [];
-  for (let i = 0; i < validNetuids.length; i++) {
-    const offset = i * 3;
+  const ownerCache = new Map<string, Promise<any>>();
+  const currentRows: any[] = [];
+  const failures: string[] = [];
+  for (const id of validNetuids) {
     try {
-      const hotkeyBytes = decodeAccountId(firstValues[offset], "SubnetOwnerHotkey SN" + validNetuids[i]);
-      const coldkeyBytes = decodeAccountId(firstValues[offset + 1], "SubnetOwner SN" + validNetuids[i]);
-      const autoLock = firstValues[offset + 2] ? bytesOfHex(firstValues[offset + 2]!)[0] === 1 : false;
-      candidates.push({ netuid: validNetuids[i], hotkeyBytes, coldkeyHex: hexOf(coldkeyBytes), autoLock });
-    } catch (_) {
-      // Keep rows with missing owner identity untouched; never manufacture a zero.
+      const chain = await readOwnerLockChainState(id, apiKeys, ownerCache);
+      currentRows.push(ownerLockMetricRow(id, chain, nowIso));
+    } catch (error) {
+      failures.push("SN " + id + ": " + String(error).slice(0, 100));
     }
   }
-
-  const secondKeys: string[] = [];
-  for (const candidate of candidates) {
-    secondKeys.push(
-      hotkeyLockStorageKey("HotkeyLock", candidate.netuid, candidate.hotkeyBytes),
-      hotkeyLockStorageKey("DecayingHotkeyLock", candidate.netuid, candidate.hotkeyBytes),
-      totalHotkeyAlphaStorageKey(candidate.hotkeyBytes, candidate.netuid)
-    );
-  }
-  const secondValues = await rpcStorageBatchChunked(secondKeys, blockHash, 500);
-  const currentRows: any[] = [];
-  for (let i = 0; i < candidates.length; i++) {
-    const candidate = candidates[i];
-    try {
-      const offset = i * 3;
-      const perpetual = decodeOptionLock(secondValues[offset], "HotkeyLock SN" + candidate.netuid, block);
-      const decayingState = decodeOptionLock(secondValues[offset + 1], "DecayingHotkeyLock SN" + candidate.netuid, block);
-      const totalRaw = secondValues[offset + 2];
-      const totalBytes = totalRaw ? bytesOfHex(totalRaw) : new Uint8Array();
-      if (totalRaw && totalBytes.length !== 8) continue;
-      const totalRao = totalBytes.length === 8 ? readU64LE(totalBytes, 0) : 0n;
-      if (decayingState.lastUpdate > block) continue;
-
-      const elapsed = block - decayingState.lastUpdate;
-      const scale = 1_000_000_000_000n;
-      const factor = BigInt(Math.floor(Math.exp(-Number(elapsed) / Number(unlockRate)) * Number(scale)));
-      const decayingRao = decayingState.mass * factor / scale;
-      const lockedRao = perpetual.mass + decayingRao;
-      // Preserve verified lock data even when it exceeds current hotkey alpha;
-      // the classifier flags that mismatch red and suppresses the ratio.
-
-      const lockedAlpha = Number(lockedRao) / 1e9;
-      const ownerTotalAlpha = Number(totalRao) / 1e9;
-      const decaying = decayingRao > 0n;
-      const classified = classifyOwnerLockHealth({ autoLock: candidate.autoLock, decaying, lockedAlpha, ownerTotalAlpha });
-      const detail = classified.detail +
-        (classified.ratioPct === null ? "" : " · " + lockedAlpha.toFixed(4) + " / " + ownerTotalAlpha.toFixed(4) + " α") +
-        " · auto-lock " + (candidate.autoLock ? "activé" : "désactivé") +
-        " · mode " + (decaying ? "décroissant" : "perpétuel");
-      currentRows.push({
-        netuid: candidate.netuid,
-        indicator: "lock",
-        status: classified.status,
-        value: {
-          detail,
-          owner_coldkey: candidate.coldkeyHex,
-          owner_cut_auto_lock_enabled: candidate.autoLock,
-          owner_lock_decaying: decaying,
-          owner_locked_alpha: lockedAlpha,
-          owner_locked_alpha_rao: lockedRao.toString(),
-          owner_perpetual_locked_alpha_rao: perpetual.mass.toString(),
-          owner_decaying_locked_alpha_rao: decayingRao.toString(),
-          owner_total_alpha: ownerTotalAlpha,
-          owner_locked_ratio_pct: classified.ratioPct,
-          lock_entries: (perpetual.mass > 0n ? 1 : 0) + (decayingRao > 0n ? 1 : 0),
-          as_of_block: block.toString(),
-          ratio_basis: "HotkeyLock + DecayingHotkeyLock / TotalHotkeyAlpha du hotkey owner (owner + nominators), au même bloc Finney",
-          thresholds: { red_below_pct: 10, yellow_min_pct: 10, yellow_max_pct: 50, green_above_pct: 50 },
-          decay_has_priority: true
-        },
-        source: "Subtensor public RPC · Finney · HotkeyLock + DecayingHotkeyLock + TotalHotkeyAlpha",
-        observed_at: nowIso, verified_at: nowIso, updated_at: nowIso
-      });
-    } catch (_) {}
-  }
-
   if (currentRows.length < Math.min(validNetuids.length, 100)) {
-    throw new Error("Backfill Finney incomplet : " + currentRows.length + "/" + validNetuids.length + " subnets vérifiés");
+    throw new Error("Backfill locks coldkey incomplet : " + currentRows.length + "/" + validNetuids.length + " subnets vérifiés · " + failures.slice(0, 3).join(" | "));
   }
   const oldRows = await db("taozoom_health_current?indicator=eq.lock&select=netuid,status,value,source&limit=200");
   const oldByNetuid = new Map((oldRows || []).map((row: any) => [Number(row.netuid), row]));
@@ -768,7 +776,7 @@ Deno.serve(async (req: Request) => {
       const state = stateRows?.[0]?.value && typeof stateRows[0].value === "object" ? stateRows[0].value : {};
       const subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
       if (!subnets.length) throw new Error("Liste des subnets absente pour le backfill owner lock");
-      const refreshed = await backfillAllOwnerLocks(db, subnets, new Date().toISOString());
+      const refreshed = await backfillAllOwnerLocks(db, subnets, new Date().toISOString(), validBittensorApiKeys);
       state.lock_bulk_backfill_v2_done = true;
       state.lock_bulk_backfill_v2_at = new Date().toISOString();
       state.lock_bulk_backfill_v2_count = refreshed;
@@ -1090,39 +1098,7 @@ Deno.serve(async (req: Request) => {
 
       const ownerTotalAlpha = chain.ownerTotalAlpha;
       if (!Number.isFinite(ownerTotalAlpha) || ownerTotalAlpha < 0) throw new Error("Alpha totale owner invalide");
-      const classified = classifyOwnerLockHealth({
-        autoLock: chain.autoLock,
-        decaying: chain.decaying,
-        lockedAlpha: chain.lockedAlpha,
-        ownerTotalAlpha
-      });
-      const detail = classified.detail +
-        (classified.ratioPct === null ? "" : " · " + chain.lockedAlpha.toFixed(4) + " / " + ownerTotalAlpha!.toFixed(4) + " α") +
-        " · auto-lock " + (chain.autoLock ? "activé" : "désactivé") +
-        " · mode " + (chain.decaying ? "décroissant" : "perpétuel");
-      metrics.push({
-        indicator: "lock",
-        status: classified.status,
-        value: {
-          detail,
-          owner_coldkey: ownerColdkey,
-          owner_cut_auto_lock_enabled: chain.autoLock,
-          owner_lock_decaying: chain.decaying,
-          owner_locked_alpha: chain.lockedAlpha,
-          owner_locked_alpha_rao: chain.lockedAlphaRao,
-          owner_perpetual_locked_alpha_rao: chain.perpetualLockedAlphaRao,
-          owner_decaying_locked_alpha_rao: chain.decayingLockedAlphaRao,
-          owner_total_alpha: ownerTotalAlpha,
-          owner_locked_ratio_pct: classified.ratioPct,
-          lock_entries: chain.lockEntries,
-          as_of_block: chain.block,
-          ratio_basis: "HotkeyLock + DecayingHotkeyLock / TotalHotkeyAlpha du hotkey owner (owner + nominators), au même bloc Finney",
-          thresholds: { red_below_pct: 10, yellow_min_pct: 10, yellow_max_pct: 50, green_above_pct: 50 },
-          decay_has_priority: true
-        },
-        source: "Subtensor public RPC · Finney · HotkeyLock + DecayingHotkeyLock + TotalHotkeyAlpha",
-        verified_at: nowIso
-      });
+      metrics.push(ownerLockMetricRow(netuid, chain, nowIso));
     } catch (e) {
       errors.push("SN " + netuid + " owner lock: " + String(e).slice(0, 160));
       const cachedRows = await db("taozoom_health_current?netuid=eq." + netuid + "&indicator=eq.lock&select=status,value,source,observed_at,verified_at&limit=1");
@@ -1131,10 +1107,10 @@ Deno.serve(async (req: Request) => {
         const value = row?.value || {};
         return String(row?.source || "").includes("Subtensor") &&
           typeof value.owner_cut_auto_lock_enabled === "boolean" &&
-          typeof value.owner_lock_decaying === "boolean" &&
+          value.locks_known === true &&
+          typeof value.ratio_basis === "string" && value.ratio_basis.includes("coldkey owner") &&
           value.owner_locked_alpha !== null && value.owner_locked_alpha !== undefined &&
-          value.owner_total_alpha !== null && value.owner_total_alpha !== undefined &&
-          Number.isFinite(Number(value.owner_locked_ratio_pct));
+          value.owner_total_alpha !== null && value.owner_total_alpha !== undefined;
       };
       // Current rows are overwritten by temporary unknowns. Recover the last
       // actual on-chain observation from history instead of losing it forever.
