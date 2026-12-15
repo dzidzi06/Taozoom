@@ -764,8 +764,9 @@ Deno.serve(async (req: Request) => {
       const ratio = chain.ownerTotalAlpha > 0 ? chain.lockedAlpha / chain.ownerTotalAlpha * 100 : null;
       return Response.json({
         ok: true, netuid: testNetuid, block: chain.block, locked_alpha: chain.lockedAlpha,
-        total_hotkey_alpha: chain.ownerTotalAlpha, ratio_pct: ratio, auto_lock: chain.autoLock,
-        decaying: chain.decaying, lock_entries: chain.lockEntries
+        total_owner_alpha: chain.ownerTotalAlpha, ratio_pct: ratio, auto_lock: chain.autoLock,
+        decaying: chain.decaying, lock_entries: chain.lockEntries,
+        ratio_basis: "coldkey owner locked Alpha / coldkey owner total Alpha on this subnet"
       });
     }
 
@@ -785,7 +786,7 @@ Deno.serve(async (req: Request) => {
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify({ key: "subnet_cursor", value: state, updated_at: new Date().toISOString() })
       });
-      return Response.json({ ok: true, mode: "lock_backfill", refreshed, source: "Subtensor public RPC · Finney" });
+      return Response.json({ ok: true, mode: "lock_backfill", refreshed, source: "Bittensor.ai coldkey locks + Alpha positions" });
     }
 
     if (body?.mode === "burn_backfill") {
