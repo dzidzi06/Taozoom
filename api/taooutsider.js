@@ -15,10 +15,10 @@ module.exports = async function handler(req, res) {
     114:["Bitts","SOMA"],116:["Carbon"],118:["Ditto"],127:["Zils"]
   };
   const terms = [name, ...(aliases[netuid] || []), "SN" + netuid].filter(Boolean);
-  const decode = value => String(value || "").replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g,"$1")
+  const decode = value => String(value || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1")
     .replace(/&#(x[0-9a-f]+|[0-9]+);/gi,(_,v)=>{const n=v[0].toLowerCase()==="x"?parseInt(v.slice(1),16):parseInt(v,10);return Number.isFinite(n)?String.fromCodePoint(Math.min(n,0x10ffff)):_;})
     .replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'");
-  const clean = value => decode(value).replace(/<script[\\s\\S]*?<\\/script>/gi," ").replace(/<style[\\s\\S]*?<\\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/\\s+/g," ").trim();
+  const clean = value => decode(value).replace(/<script[\s\S]*?<\/script>/gi," ").replace(/<style[\s\S]*?<\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
   const normalize = value => " " + String(value || "").toLowerCase().replace(/[^a-z0-9]+/g," ").trim() + " ";
   const validLink = value => { try { const u=new URL(value); return ["taooutsider.com","www.taooutsider.com"].includes(u.hostname) && u.pathname.startsWith("/blog/"); } catch (_) { return false; } };
   const fetchText = async url => { const response=await fetch(url,{headers:{accept:"application/json, application/rss+xml, application/atom+xml, text/html;q=0.9, */*;q=0.8"},signal:AbortSignal.timeout(8000)}); if(!response.ok) throw new Error("HTTP "+response.status); return response.text(); };
@@ -30,7 +30,7 @@ module.exports = async function handler(req, res) {
     const excerpt=clean(rawItem.excerpt?.rendered || rawItem.excerpt || rawItem.description || rawItem.summary || rawItem.content?.rendered || rawItem.content || "").slice(0,700);
     const date=rawItem.date || rawItem.pubDate || rawItem.isoDate || rawItem.published || rawItem.updated || "";
     const searchable=normalize(title+" "+excerpt+" "+link);
-    const idMatch=[...searchable.matchAll(/\\bsn\\s*(\\d{1,3})\\b|\\bsubnet\\s*(\\d{1,3})\\b|\\bnetuid\\s*(\\d{1,3})\\b/g)]
+    const idMatch=[...searchable.matchAll(/\bsn\s*(\d{1,3})\b|\bsubnet\s*(\d{1,3})\b|\bnetuid\s*(\d{1,3})\b/g)]
       .some(match=>Number(match[1]||match[2]||match[3])===netuid);
     const aliasMatch=terms.some(term=>{const token=normalize(term).trim();return token.length>=3 && searchable.includes(" "+token+" ");});
     if(!idMatch && !aliasMatch) return;
@@ -55,14 +55,14 @@ module.exports = async function handler(req, res) {
     for(const url of feeds){
       try{
         const xml=await fetchText(url);
-        const blocks=[...xml.matchAll(/<(item|entry)(?:\\s[^>]*)?>([\\s\\S]*?)<\\/\\1>/gi)];
+        const blocks=[...xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi)];
         if(!blocks.length) continue;
         for(const match of blocks){
           const block=match[2];
-          const title=(block.match(/<title(?:\\s[^>]*)?>([\\s\\S]*?)<\\/title>/i)||[])[1]||"";
-          const link=(block.match(/<link[^>]*href=["']([^"']+)["'][^>]*>/i)||[])[1]||(block.match(/<link(?:\\s[^>]*)?>([\\s\\S]*?)<\\/link>/i)||[])[1]||"";
-          const excerpt=(block.match(/<(?:description|summary|content:encoded)(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:description|summary|content:encoded)>/i)||[])[1]||"";
-          const date=(block.match(/<(?:pubDate|published|updated|dc:date)>([\\s\\S]*?)<\\//i)||[])[1]||"";
+          const title=(block.match(/<title(?:\s[^>]*)?>([\s\S]*?)<\/title>/i)||[])[1]||"";
+          const link=(block.match(/<link[^>]*href=["']([^"']+)["'][^>]*>/i)||[])[1]||(block.match(/<link(?:\s[^>]*)?>([\s\S]*?)<\/link>/i)||[])[1]||"";
+          const excerpt=(block.match(/<(?:description|summary|content:encoded)(?:\s[^>]*)?>([\s\S]*?)<\/(?:description|summary|content:encoded)>/i)||[])[1]||"";
+          const date=(block.match(/<(?:pubDate|published|updated|dc:date)>([\s\S]*?)<\//i)||[])[1]||"";
           add({title,link:decode(link.trim()),excerpt,date:decode(date.trim())});
         }
         if(items.size) break;
@@ -81,7 +81,7 @@ module.exports = async function handler(req, res) {
       for(const url of ["https://www.taooutsider.com/blog/","https://www.taooutsider.com/blog/?s="+encodeURIComponent("SN"+netuid)]){
         try{
           const html=await fetchText(url);
-          const anchors=[...html.matchAll(/<a\\b([^>]*href=["']([^"']*\\/blog\\/[^"']+)["'][^>]*)>([\\s\\S]*?)<\\/a>/gi)];
+          const anchors=[...html.matchAll(/<a\b([^>]*href=["']([^"']*\/blog\/[^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi)];
           for(const match of anchors){
             const link=new URL(decode(match[2]),"https://www.taooutsider.com").href;
             const title=clean(match[3]); if(title.length<18)continue;
