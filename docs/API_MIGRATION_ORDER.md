@@ -39,10 +39,10 @@ The production frontend is a static application in src/, with browser modules un
 ## Migration progress
 
 - Neon preview project is provisioned in the European region; the 16-table schema, 2 views, 5 SQL functions and least-privilege NOLOGIN groups are installed and verified.
-- Cloudflare Worker now contains eight read-only Neon routes: `GET /api/health`, `GET /api/chain-metadata`, `GET /api/chain-snapshot`, `GET /api/root-basket`, `GET /api/root-basket-validator`, `GET /api/root-basket-history`, `GET /api/subnet-detail` and `GET /api/economics`.
+- Cloudflare Worker now contains eight read-only Neon routes: `GET /api/health`, `GET /api/chain-metadata`, `GET /api/chain-snapshot`, `GET /api/root-basket`, `GET /api/root-basket-validator`, `GET /api/root-basket-history`, `GET /api/subnet-detail` and `GET /api/economics`; it also has a strict allowlisted `GET /api/data` proxy for Bittensor.ai, TaoMarketCap, TaoSwap and TAO Data API.
 - Health preserves the compact investor-facing payload fields; chain metadata validates `spec_version`; chain snapshots are returned in one bounded SQL statement to reduce Hyperdrive usage; Root Basket requires both verified snapshots (`provider_count >= 2`); validator holdings lookup validates hex/SS58 Bittensor hotkeys and uses the latest verified basket; history enforces a 30-day bounded window; subnet detail validates `netuid` and preserves the existing nullable response; economics combines verified chain snapshots and the three health indicators in one bounded SQL statement while retaining the existing response fields.
-- These routes are code-migrated but not yet live: Cloudflare Hyperdrive bindings are still required, and the health collector/data backfill has not been enabled. Until then, each database route fails closed with HTTP 503.
-- GitHub Actions validates the Worker, PostgreSQL schema, health/metadata/snapshot/Root Basket/validator/history/subnet-detail/economics SQL contracts and Wrangler dry-run. No Cloudflare deployment or production cutover has occurred.
+- The database routes are code-migrated but not yet live: Cloudflare Hyperdrive bindings are still required, and the health collector/data backfill has not been enabled. Until then, each database route fails closed with HTTP 503. The `/api/data` proxy is live code only; it has no durable Neon market-snapshot fallback yet and Bittensor.ai still requires its API keys as Worker secrets.
+- GitHub Actions validates the Worker, PostgreSQL schema, health/metadata/snapshot/Root Basket/validator/history/subnet-detail/economics SQL contracts, provider proxy allowlists and Wrangler dry-run. No Cloudflare deployment or production cutover has occurred.
 
 ## Recommended migration order
 
