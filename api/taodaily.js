@@ -1,4 +1,7 @@
+const taoOutsiderHandler = require("./taooutsider");
 module.exports = async function handler(req, res) {
+  const source = String(req.query?.source || new URL(req.url || "/", "https://taozoom.local").searchParams.get("source") || "");
+  if (source === "taooutsider") return taoOutsiderHandler(req, res);
   if (req.method !== "GET") { res.setHeader("Allow", "GET"); return res.status(405).json({ error: "Method not allowed" }); }
 
   const decode = (value) => String(value || "")
