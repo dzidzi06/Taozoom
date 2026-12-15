@@ -1107,9 +1107,10 @@ function renderConviction(conv,econ){
   const lockHealth=readSubnetHealth(selected).lock?.value||{};
   const lockAuto=typeof lockHealth.owner_cut_auto_lock_enabled==='boolean'?(lockHealth.owner_cut_auto_lock_enabled?'Activé':'Désactivé'):'Non vérifié';
   const lockMode=typeof lockHealth.owner_lock_decaying==='boolean'?(lockHealth.owner_lock_decaying?'Décroissant · sortie':'Perpétuel'):'Non vérifié';
-  const ownerLockRatio=Number.isFinite(Number(lockHealth.owner_locked_ratio_pct))?Number(lockHealth.owner_locked_ratio_pct):null;
-  const ownerLocked=Number.isFinite(Number(lockHealth.owner_locked_alpha))?Number(lockHealth.owner_locked_alpha):null;
-  const ownerTotal=Number.isFinite(Number(lockHealth.owner_total_alpha))?Number(lockHealth.owner_total_alpha):null;
+  const metricNumber=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))?Number(value):null;
+  const ownerLockRatio=metricNumber(lockHealth.owner_locked_ratio_pct);
+  const ownerLocked=metricNumber(lockHealth.owner_locked_alpha);
+  const ownerTotal=metricNumber(lockHealth.owner_total_alpha);
   // Pourcentage demandé : Alpha verrouillée par l'owner ÷ totalité des Alpha détenues par cet owner.
   const alphaLockRatio=ownerLocked!==null&&ownerTotal!==null&&ownerTotal>0?ownerLocked/ownerTotal*100:null;
   const lockRatio=alphaLockRatio!==null?fmt(alphaLockRatio,1)+'%':'—';
