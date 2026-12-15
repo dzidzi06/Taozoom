@@ -3,8 +3,18 @@ const ROOT_CACHE_PREFIX='tz-root-tab-cache-v1:';
 function readRootCache(key){try{return JSON.parse(localStorage.getItem(ROOT_CACHE_PREFIX+key)||'null')}catch(e){return null}}
 function saveRootCache(key,data){try{localStorage.setItem(ROOT_CACHE_PREFIX+key,JSON.stringify({at:Date.now(),data}))}catch(e){}}
 function rootCacheKey(path){return path.startsWith('subnets/0/validators/')?'validators':path.startsWith('bittensor/subnets/0/trades')?'trades':path.includes('trading-volume')?'volume':'other'}
+const rootRefreshes=new Map();
 const get=async p=>{
- const key=rootCacheKey(p);let lastError;
+ const key=rootCacheKey(p),saved=readRootCache(key),age=saved?.at?Date.now()-Number(saved.at):Infinity;
+ if(saved?.data){
+  rootStaleAge=Math.max(rootStaleAge,age);
+  if(age>120000&&!rootRefreshes.has(key)){
+   const refresh=fetch(api+encodeURIComponent(p),{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error('API '+r.status);const data=await r.json();saveRootCache(key,data);return data;}).catch(()=>null).finally(()=>rootRefreshes.delete(key));
+   rootRefreshes.set(key,refresh);
+  }
+  return saved.data;
+ }
+ let lastError;
  for(let attempt=0;attempt<2;attempt++){
   try{
    const r=await fetch(api+encodeURIComponent(p),{cache:'no-store'});
@@ -12,8 +22,6 @@ const get=async p=>{
    const data=await r.json();saveRootCache(key,data);return data;
   }catch(e){lastError=e;if(attempt===0)await new Promise(resolve=>setTimeout(resolve,350));}
  }
- const saved=readRootCache(key);
- if(saved?.data){rootStaleAge=Math.max(rootStaleAge,Date.now()-(Number(saved.at)||Date.now()));return saved.data;}
  throw lastError||Error('Source Root indisponible');
 };
 function tab(which){$('tz-overview-view').style.display=which==='overview'?'':'none';$('tz-root').style.display=which==='root'?'block':'none';$('tz-metrics').style.display=which==='metrics'?'block':'none';$('tz-revenue').style.display=which==='revenue'?'block':'none';$('tz-overview').classList.toggle('active',which==='overview');$('tz-root-tab').classList.toggle('active',which==='root');$('tz-metrics-tab').classList.toggle('active',which==='metrics');$('tz-revenue-tab').classList.toggle('active',which==='revenue');if(which==='root'&&!rows.length)load();if(which==='metrics')window.tzLoadTaoswapMetrics?.();if(which==='revenue')window.tzLoadRevenue?.();}
