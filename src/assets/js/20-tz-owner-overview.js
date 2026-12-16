@@ -22,7 +22,7 @@
   const task=(async()=>{
    const end=new Date(),start=new Date(end.getTime()-days*86400000),url=new URL("/api/owner-events",location.origin);
    url.searchParams.set("netuid",String(id));url.searchParams.set("limit","100");url.searchParams.set("start",start.toISOString());url.searchParams.set("end",end.toISOString());
-   let cursor=null,page=0,all=[],owner=null,coverage="",status="";
+   let cursor=null,page=0,all=[],owner=null,coverage="",status="",hasMore=false;
    do{
     if(!current(id,seq))return null;
     const u=new URL(url);if(cursor)u.searchParams.set("cursor",cursor);
@@ -33,14 +33,14 @@
     if(owner&&owner!==body.owner)throw Error("Identité Owner incohérente pendant la pagination");
     owner=body.owner;status=body.status||status;coverage=body.coverageFrom||coverage;
     if(!["measured","collecting"].includes(body.status)||!Array.isArray(body.events))throw Error(body.message||"Historique Owner non mesuré");
-    all.push(...body.events);cursor=body.nextCursor||null;page++;
+    all.push(...body.events);cursor=body.nextCursor||null;hasMore=!!body.hasMore;page++;
    }while(cursor&&page<3&&current(id,seq));
    const seen=new Set(),rows=[];
    for(const e of all){
     const action=String(e.action||e.category||"").toLowerCase();
     const direction=action==="buy"||action==="stake"?"buy":action==="sell"||action==="unstake"?"sell":"";
     if(!direction)continue;
-    const time=new Date(e.timestamp);if(!Number.isFinite(time.getTime()))continue;
+    const rawTime=e.timestamp;let time;if(typeof rawTime==="number"||/^\\d+$/.test(String(rawTime??""))){let stamp=Number(rawTime);if(stamp<1e12)stamp*=1000;time=new Date(stamp)}else time=new Date(rawTime);if(!Number.isFinite(time.getTime()))continue;
     const amount=e.tao_amount_rao==null?null:Number(e.tao_amount_rao)/1e9;
     if(!Number.isFinite(amount))continue;
     const idKey=String(e.event_id||[e.block_number,e.extrinsic_index,e.event_index].join(":"));
@@ -48,7 +48,7 @@
     rows.push({direction,time:time.toISOString(),amount,block:e.block_number});
    }
    rows.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
-   const result={at:Date.now(),rows,owner,status,coverage,truncated:!!cursor};
+   const result={at:Date.now(),rows,owner,status,coverage,truncated:!!cursor||hasMore};
    cache.set(key,result);
    try{localStorage.setItem("taozoom:owner-overview:v1:"+key,JSON.stringify(result))}catch(_){}
    return result;
