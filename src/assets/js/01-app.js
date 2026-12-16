@@ -1239,37 +1239,39 @@ function chainTable(rows,type){
 function renderMinerValidatorInsights(id,miners,validators){
  const box=$('tz-miner-validator-insights');if(!box)return;
  const validNum=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v));
- const daily=n=>{const v=emissionAlphaMetric(n,'daily_alpha');if(validNum(v))return Number(v);const e=chainEmission(n);return validNum(e)?Number(e):null};
+ const daily=n=>{const v=emissionAlphaMetric(n,'daily_alpha');return validNum(v)?Number(v):null};
+ const epoch=n=>{const v=chainEmission(n);return validNum(v)?Number(v):null};
  const med=values=>{const a=values.filter(validNum).map(Number).sort((x,y)=>x-y);if(!a.length)return null;const m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2};
- const rewarded=miners.filter(n=>{const v=daily(n);return v!==null&&v>0}).length;
- const active=miners.filter(n=>chainVal(n,['active','is_active'])===true||chainVal(n,['active','is_active'])===1).length;
+ const epochValues=miners.map(epoch).filter(validNum);
+ const rewarded=epochValues.filter(v=>v>0).length;
+ const activeValues=miners.map(n=>chainVal(n,['active','is_active'])).filter(v=>v===true||v===false||v===1||v===0);
+ const active=activeValues.filter(v=>v===true||v===1).length;
  const minerDaily=miners.map(daily).filter(validNum);
  const totalDaily=minerDaily.reduce((a,b)=>a+b,0);
- const topMiner=miners.slice().filter(n=>validNum(daily(n))).sort((a,b)=>daily(b)-daily(a))[0];
+ const topMiner=miners.filter(n=>validNum(daily(n))).sort((a,b)=>daily(b)-daily(a))[0];
  const vStake=validators.map(n=>chainStakeAlpha(n)).filter(validNum);
  const totalVStake=vStake.reduce((a,b)=>a+b,0);
- const topShare=count=>totalVStake>0?validators.slice().map(n=>chainStakeAlpha(n)).filter(validNum).sort((a,b)=>b-a).slice(0,count).reduce((a,b)=>a+b,0)/totalVStake*100:null;
- const nominators=validators.map(n=>Number(chainVal(n,['nominator_count']))).filter(Number.isFinite);
+ const topShare=count=>totalVStake>0?validators.map(n=>chainStakeAlpha(n)).filter(validNum).sort((a,b)=>b-a).slice(0,count).reduce((a,b)=>a+b,0)/totalVStake*100:null;
+ const nominators=validators.map(n=>{const v=chainVal(n,['nominator_count']);return validNum(v)?Number(v):null}).filter(validNum);
  const avgNominators=nominators.length?nominators.reduce((a,b)=>a+b,0)/nominators.length:null;
- const taoDaily=totalDaily>0?alphaToTao(totalDaily,id):null;
+ const taoDaily=minerDaily.length?alphaToTao(totalDaily,id):null;
  const cards=[
   ['Mineurs recensés',fmt(miners.length,0),'Lignes classées mineurs dans le metagraph'],
   ['Mineurs actifs',activeValues.length?fmt(active,0)+' / '+fmt(activeValues.length,0):'Non publié','Statut actif explicitement fourni'],
   ['Mineurs rémunérés',epochValues.length?fmt(rewarded,0)+' / '+fmt(epochValues.length,0):'Non publié','Émission Alpha positive au dernier epoch · '+epochValues.length+' valeurs mesurées'],
-  ['Émission mineurs / jour',minerDaily.length?fmt(totalDaily,2)+' α':'—',taoDaily===null?'Équivalent TAO indisponible':fmt(taoDaily,2)+' τ au prix spot'],
+  ['Émission mineurs / jour',minerDaily.length?fmt(totalDaily,2)+' α':'Non publiée',taoDaily===null?'Équivalent TAO indisponible':fmt(taoDaily,2)+' τ au prix spot'],
   ['Émission quotidienne médiane',med(minerDaily)===null?'—':fmt(med(minerDaily),3)+' α','Sur les mineurs avec valeur publiée'],
   ['Plus forte émission mineur',topMiner?fmt(daily(topMiner),2)+' α / j':'—',topMiner?chainName(topMiner)+' · UID '+(chainVal(topMiner,['uid'])??'—'):'Aucune valeur exploitable'],
   ['Validateurs',fmt(validators.length,0),'Permit ou rôle validator publié'],
-  ['Stake validateurs',vStake.length?fmt(totalVStake,2)+' α':'—',vStake.length?fmt(alphaToTao(totalVStake,id),2)+' τ au prix spot':'Stake Alpha non publié'],
+  ['Stake validateurs',vStake.length?fmt(totalVStake,2)+' α':'Non publié',vStake.length?fmt(alphaToTao(totalVStake,id),2)+' τ au prix spot':'Stake Alpha non publié'],
   ['Concentration Top 5 / 10',topShare(5)===null?'—':fmt(topShare(5),1)+'% / '+(topShare(10)===null?'—':fmt(topShare(10),1)+'%'),'Part du stake Alpha des validateurs mesurés'],
   ['Nominators moyens',avgNominators===null?'—':fmt(avgNominators,1),'Calcul sur '+nominators.length+' validateurs avec donnée']
  ];
  const cardHtml=cards.map(([k,v,n])=>'<div class="detail"><span class="klabel">'+esc(k)+'</span><strong>'+esc(v)+'</strong><div class="small">'+esc(n)+'</div></div>').join('');
- const minerTop=miners.slice().filter(n=>validNum(daily(n))).sort((a,b)=>daily(b)-daily(a)).slice(0,10);
- const validatorTop=validators.slice().filter(n=>validNum(chainStakeAlpha(n))).sort((a,b)=>chainStakeAlpha(b)-chainStakeAlpha(a)).slice(0,10);
+ const minerTop=miners.filter(n=>validNum(daily(n))).sort((a,b)=>daily(b)-daily(a)).slice(0,10);
+ const validatorTop=validators.filter(n=>validNum(chainStakeAlpha(n))).sort((a,b)=>chainStakeAlpha(b)-chainStakeAlpha(a)).slice(0,10);
  box.innerHTML='<div class="sectionhead"><h3>Analyse des mineurs</h3><span class="tag">Metagraph · données publiées</span></div><div class="detailgrid">'+cardHtml+'</div><div class="sectionhead" style="margin-top:16px"><h3>Top mineurs · émission quotidienne</h3><span class="tag">Top 10 · Alpha et TAO</span></div>'+ (minerTop.length?chainTable(minerTop,'miners'):'<div class="chain-empty">Aucune émission quotidienne exploitable publiée pour les mineurs.</div>')+'<div class="sectionhead" style="margin-top:16px"><h3>Top validateurs · stake Alpha</h3><span class="tag">Top 10 · stake et nominators</span></div>'+(validatorTop.length?chainTable(validatorTop,'validators'):'<div class="chain-empty">Aucun stake Alpha exploitable publié pour les validateurs.</div>')+'<div class="small" style="margin-top:9px">Les équivalents TAO sont des conversions au prix spot, pas des revenus encaissés. Les totaux et concentrations ne portent que sur les lignes et champs effectivement publiés ; une donnée absente n’est jamais assimilée à zéro.</div>';
 }
-
 function renderOwnerQuick(id,s){const box=$('ownerquick');if(!box)return;const o=s?.owner||{},cold=chainVal(o,['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']),hot=chainVal(o,['owner_hotkey','subnet_owner_hotkey','hotkey']),name=chainVal(o,['name','identity_name'])||'Owner du subnet';const epoch=emissionAlphaMetric(o,'emission_alpha'),daily=emissionAlphaMetric(o,'daily_alpha'),spot=epoch===null?null:alphaToTao(epoch,id),dailySpot=daily===null?null:alphaToTao(daily,id),alpha=chainStakeAlpha(o),root=chainStakeTao(o);const item=(k,v)=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+esc(v===null||v===undefined?'Non publié':String(v))+'</strong></div>';box.innerHTML='<div class="sectionhead"><h3>Owner identifié · '+esc(name)+'</h3><span class="tag">Metagraph on-chain</span></div><div class="owner-quick-grid">'+item('Coldkey',cold?shortAddr(cold):null)+item('Hotkey',hot?shortAddr(hot):null)+item('Émission / epoch',epoch===null?null:fmt(epoch,0)+' α · '+(spot===null?'TAO indisponible':fmt(spot,0)+' τ'))+item('Émission / jour',daily===null?null:fmt(daily,0)+' α · '+(dailySpot===null?'TAO indisponible':fmt(dailySpot,0)+' τ'))+item('Stake Alpha',alpha===null?null:fmt(alpha,0)+' α')+item('Stake Root',root===null?null:fmt(root,0)+' τ')+'</div><div class="small">Source : rôle owner du metagraph. Les équivalents TAO sont des conversions au prix spot, pas des revenus encaissés.</div>'}
 const holderDatasetCache=new Map(),HOLDER_PAGE_SIZE=50,HOLDER_DISPLAY_PAGE_SIZE=50;
 function holderPageRows(raw){return chainRows(raw,['holders','accounts','items','results'])}
