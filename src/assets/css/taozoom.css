@@ -1546,3 +1546,18 @@ body>header .status{display:none!important;}
 #tz-rb-flows .tz-rb-flow-values>strong{font-size:12px;white-space:nowrap}
 #tz-rb-flows .tz-rb-flow-tao{font-size:10px;white-space:nowrap}
 #tz-rb-flows .tz-rb-flow-tao.unknown{color:var(--muted,#91a2b9)}
+
+/* Owner activity summary in each subnet overview */
+.tz-owner-overview{margin:18px 0 8px;padding:16px;border:1px solid #293d54;border-radius:13px;background:linear-gradient(145deg,#141f31,#0d1726)}
+.tz-owner-overview-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.tz-owner-overview-head h3{margin:6px 0;font-size:16px}.tz-owner-overview-head p{margin:0;color:#91a2b9;font-size:11px}
+.tz-owner-overview-period{display:flex;gap:6px}.tz-owner-overview-period button{border:1px solid #34475f;border-radius:7px;background:#111d2d;color:#b9c9dc;padding:7px 11px;cursor:pointer}.tz-owner-overview-period button.active{background:#1b3c34;border-color:#36876b;color:#8ce4bd}
+.tz-owner-overview-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+.tz-owner-overview-kpis article{min-width:0;padding:11px;background:#0b1421;border:1px solid #293d54;border-radius:9px}
+.tz-owner-overview-kpis span,.tz-owner-overview-kpis small{display:block;color:#91a2b9;font-size:10px}
+.tz-owner-overview-kpis strong{display:block;margin:6px 0;font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tz-owner-overview-kpis strong.buy{color:#55d6a0}.tz-owner-overview-kpis strong.sell{color:#ff7185}
+.tz-owner-overview-chart{height:230px;width:100%;margin-top:8px}.tz-owner-overview-chart canvas{display:block;width:100%;height:230px}
+.tz-owner-overview-legend{display:flex;gap:18px;flex-wrap:wrap;color:#b9c9dc;font-size:10px;margin-top:8px}.tz-owner-overview-legend span{display:flex;align-items:center;gap:6px}.tz-owner-overview-legend i{width:9px;height:9px;border-radius:50%;display:inline-block}.tz-owner-overview-legend i.buy{background:#25c98b}.tz-owner-overview-legend i.sell{background:#ed526b}
+.tz-owner-overview-note{margin-top:10px;padding:9px 10px;border-radius:8px;background:#0b1421;color:#91a2b9;font-size:10px;line-height:1.5}
+@media(max-width:600px){.tz-owner-overview{padding:12px}.tz-owner-overview-kpis{grid-template-columns:1fr 1fr}.tz-owner-overview-kpis article:last-child{grid-column:1/-1}.tz-owner-overview-kpis strong{font-size:15px}.tz-owner-overview-chart,.tz-owner-overview-chart canvas{height:205px}}
