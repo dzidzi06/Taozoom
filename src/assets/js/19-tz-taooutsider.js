@@ -48,7 +48,7 @@ const render=async()=>{
   }else{
    list.innerHTML=items.map(item=>
     '<article class="tz-realization-card"><div class="tz-realization-head"><h4>'+esc(item.titleFr||item.title||"Titre indisponible")+'</h4><span class="tz-realization-status reported">'+esc(item.evidence?.label||"Publication externe")+'</span></div><div class="small">'+esc(date(item.date))+'</div>'+
-    (item.excerptFr||item.excerpt?'<p class="tz-realization-summary">'+esc(item.excerptFr||item.excerpt)+'</p>':'<p class="tz-realization-summary">Résumé non disponible. Consultez la publication originale pour le détail.</p>')+
+    (item.excerptFr||item.excerpt?'<p class="tz-realization-summary">'+esc((item.excerptFr||item.excerpt||"")+(item.evidence?.note?" — "+item.evidence.note:""))+'</p>':'<p class="tz-realization-summary">Résumé non disponible. Consultez la publication originale pour le détail.</p>')+
     (item.translationStatus!=="fr"?'<p class="tz-translation-note">Traduction partielle : certains éléments peuvent rester dans la langue d’origine.</p>':'')+
     '<div class="tz-realization-foot"><span>Tao Outsider</span><a href="'+esc(item.link)+'" target="_blank" rel="noopener noreferrer">Lire l’article original ↗</a></div></article>'
    ).join("");
