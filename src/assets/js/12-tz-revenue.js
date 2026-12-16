@@ -123,8 +123,11 @@ function renderGammaEmissionRanking(){
  const host=$('tz-revenue-gamma-emission-ranking');if(!host)return;
  const directory=Array.isArray(gammaEmissionNetwork)?gammaEmissionNetwork:[];
  if(!directory.length){host.innerHTML='<div class="small">Répartition Gamma Taoswap non disponible. Aucune valeur n’est estimée.</div>';return;}
- const names=new Map(directory.map(r=>[Number(r.id),r.name||r.identity?.name||('Subnet '+r.id)]));
+ const names=new Map(rows.map(r=>[Number(r.netuid),rowName(r)]));
+ directory.forEach(r=>names.set(Number(r.id),r.name||r.identity?.name||names.get(Number(r.id))||('Subnet '+r.id)));
  const targets=new Map();
+ rows.forEach(r=>{const id=Number(r.netuid);if(Number.isInteger(id)&&id>0)targets.set(id,{id,total:0,payers:[]});});
+ directory.forEach(r=>{const id=Number(r.id);if(Number.isInteger(id)&&id>0&&!targets.has(id))targets.set(id,{id,total:0,payers:[]});});
  directory.forEach(payer=>{
   const payerId=Number(payer.id),payerName=payer.name||payer.identity?.name||('Subnet '+payerId);
   (Array.isArray(payer.gamma_emission_shares)?payer.gamma_emission_shares:[]).forEach(share=>{
@@ -135,14 +138,14 @@ function renderGammaEmissionRanking(){
    target.payers.push({id:payerId,name:payerName,share:Number.isFinite(pct)?pct:null,taoDay});
   });
  });
- const ranked=[...targets.values()].sort((a,b)=>b.total-a.total);
- if(!ranked.length){host.innerHTML='<div class="small">Aucun subnet ne reçoit actuellement d’émission Gamma publiée par Taoswap.</div>';return;}
- host.innerHTML='<table><thead><tr><th>Rang</th><th>Subnet cible</th><th>TAO estimés / jour</th><th>Subnets payeurs et part d’émission</th></tr></thead><tbody>'+
+ const ranked=[...targets.values()].sort((a,b)=>b.total-a.total||a.id-b.id);
+ if(!ranked.length){host.innerHTML='<div class="small">Aucun subnet actif dans les répertoires consultés.</div>';return;}
+ host.innerHTML='<div class="tz-muted" style="margin-bottom:10px">'+ranked.length+' subnets répertoriés · '+ranked.filter(x=>x.payers.length).length+' avec au moins une part Gamma active publiée.</div><table><thead><tr><th>Rang</th><th>Subnet cible</th><th>TAO estimés / jour</th><th>Subnets payeurs et part d’émission</th></tr></thead><tbody>'+
  ranked.map((target,i)=>{
   const payers=target.payers.sort((a,b)=>b.taoDay-a.taoDay);
-  const detail=payers.map(p=>'SN'+p.id+' · '+(p.share===null?'part non publiée':fmt(p.share*100,2)+' %')+' · '+fmt(p.taoDay,2)+' τ/j').join('<br>');
+  const detail=payers.length?payers.map(p=>'SN'+p.id+' · '+(p.share===null?'part non publiée':fmt(p.share*100,2)+' %')+' · '+fmt(p.taoDay,2)+' τ/j').join('<br>'):'Aucune part Gamma active publiée';
   return '<tr><td><strong>'+(i+1)+'</strong></td><td><strong>'+esc(names.get(target.id)||('Subnet '+target.id))+'</strong><small>SN'+target.id+'</small></td><td><strong>'+fmt(target.total,2)+' τ/j</strong></td><td><small>'+detail+'</small></td></tr>';
- }).join('')+'</tbody></table><p class="tz-gamma-foot">Classement par somme des estimations « tao_per_day » Taoswap pour les parts Gamma actives. Ce montant représente l’émission convertie en TAO dans les pools, pas du TAO versé au propriétaire. Chaque conversion achète puis brûle l’Alpha du subnet cible et crédite du Gamma à son propriétaire. Les montants évoluent avec l’émission et les prix des pools.</p>';
+ }).join('')+'</tbody></table><p class="tz-gamma-foot">Classement calculé sur tous les subnets actifs du répertoire Bittensor, complété par les cibles connues de Taoswap. Les subnets sans flux affichent 0 τ/j et « aucune part Gamma active publiée » : cela ne prouve pas une absence historique d’utilisation. Les valeurs positives sont la somme des estimations « tao_per_day » Taoswap pour les parts Gamma actives. Elles représentent l’émission convertie en TAO dans les pools, pas du TAO versé au propriétaire. Chaque conversion achète puis brûle l’Alpha du subnet cible et crédite du Gamma à son propriétaire. Les montants évoluent avec l’émission et les prix des pools.</p>';
 }
 function renderGammaOriginBars(){
  const host=$('tz-revenue-gamma-origin-chart');if(!host)return;const t=gammaNetwork?.totals;
