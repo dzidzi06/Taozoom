@@ -1540,3 +1540,9 @@ body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma footer{color:#70429a
 
 /* Hide internal cache and collector diagnostics from the public header. */
 body>header .status{display:none!important;}
+
+/* Dual display of Root Basket 24 h Alpha flow and indicative TAO value. */
+#tz-rb-flows .tz-rb-flow-values{display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:0;text-align:right}
+#tz-rb-flows .tz-rb-flow-values>strong{font-size:12px;white-space:nowrap}
+#tz-rb-flows .tz-rb-flow-tao{font-size:10px;white-space:nowrap}
+#tz-rb-flows .tz-rb-flow-tao.unknown{color:var(--muted,#91a2b9)}
