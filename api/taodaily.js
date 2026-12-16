@@ -4,9 +4,11 @@ module.exports = async function handler(req, res) {
   const source = String(req.query?.source || requestUrl.searchParams.get("source") || "").toLowerCase();
   const provider = String(req.query?.provider || requestUrl.searchParams.get("provider") || "").toLowerCase();
   const requestedName = String(req.query?.name || requestUrl.searchParams.get("name") || "");
-  if (source === "taooutsider" || provider === "taooutsider" || requestedName.startsWith("__taooutsider__:")) {
+  const requestedNetuid = String(req.query?.netuid || requestUrl.searchParams.get("netuid") || "");
+  if (source === "taooutsider" || provider === "taooutsider" || requestedName.startsWith("__taooutsider__:") || requestedNetuid.startsWith("outsider:")) {
     const cleanName = requestedName.startsWith("__taooutsider__:") ? requestedName.slice("__taooutsider__:".length) : requestedName;
-    return taoOutsiderHandler({ ...req, query: { ...(req.query || {}), name: cleanName } }, res);
+    const cleanNetuid = requestedNetuid.startsWith("outsider:") ? requestedNetuid.slice("outsider:".length) : requestedNetuid;
+    return taoOutsiderHandler({ ...req, query: { ...(req.query || {}), netuid: cleanNetuid, name: cleanName } }, res);
   }
   if (req.method !== "GET") { res.setHeader("Allow", "GET"); return res.status(405).json({ error: "Method not allowed" }); }
 
