@@ -1463,3 +1463,16 @@ body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma footer{color:#70429a
     position:relative!important;left:auto!important;z-index:2!important;
   }
 }
+
+
+/* Mobile header repair: prevent status text and controls from colliding. */
+@media(max-width:700px){
+  header{height:auto;min-height:0;padding:10px 12px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px}
+  header>div:first-child{display:flex;align-items:center;min-height:30px;min-width:0}
+  .header-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;justify-content:stretch;gap:7px;width:100%;min-width:0}
+  .header-actions .status{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35;font-size:10px}
+  #tz-live-label,#updated,#tz-snapshot-status{min-width:0;overflow-wrap:anywhere}
+  .tz-currency-toggle{justify-self:start;max-width:100%}
+  .tz-theme-toggle{justify-self:end;max-width:100%;white-space:nowrap}
+}
+@media(max-width:360px){header{padding-left:9px;padding-right:9px}.header-actions{gap:6px}.header-actions .status{font-size:9px}.tz-currency-toggle button{padding:5px 6px}}
