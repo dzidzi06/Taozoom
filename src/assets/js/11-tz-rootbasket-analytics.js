@@ -35,10 +35,18 @@
   const host=$('tz-rb-flows-ranking');if(!host)return;
   const entries=[...flow24hBySubnet.entries()].map(([id,v])=>({id:Number(id),name:names.get(Number(id))||('Subnet '+id),acc:v.acc_alpha_24h||0n,dist:v.dist_alpha_24h||0n,accFunds:v.accumulators_24h||0,distFunds:v.distributors_24h||0,matched:v.matched_24h||0}));
   const fmtAlpha=value=>{const n=Number(value)/1e9;return Number.isFinite(n)?fmt(n,2)+' α':'—';};
-  const list=(items,type)=>items.length?items.map((x,i)=>'<div class="tz-rb-flow-row"><span class="tz-rb-flow-rank">'+(i+1)+'</span><span class="tz-rb-flow-name"><b>SN'+x.id+'</b><small>'+esc(x.name)+'</small></span><strong class="'+(type==='acc'?'positive':'negative')+'">'+fmtAlpha(type==='acc'?x.acc:x.dist)+'</strong><small class="tz-rb-flow-count">'+(type==='acc'?x.accFunds:x.distFunds)+' fonds · '+x.matched+' comparés</small></div>').join(''):'<p class="tz-muted">Pas encore de comparaison 24 h disponible.</p>';
+  const flowAmounts=x=>{
+   const price=typeof window.tzGetSubnetAlphaPrice==='function'?window.tzGetSubnetAlphaPrice(x.id):null;
+   const alpha=Number(x.acc>x.dist?x.acc:x.dist)/1e9;
+   return Number.isFinite(price)&&price>0&&Number.isFinite(alpha)?{price,tao:alpha*price}:null;
+  };
+  const list=(items,type)=>items.length?items.map((x,i)=>{
+   const raw=type==='acc'?x.acc:x.dist,amount=flowAmounts(x),tao=amount?'≈ '+fmt(amount.tao,3)+' τ '+(type==='acc'?'achetés':'distribués'):'Équivalent TAO indisponible';
+   return '<div class="tz-rb-flow-row"><span class="tz-rb-flow-rank">'+(i+1)+'</span><span class="tz-rb-flow-name"><b>SN'+x.id+'</b><small>'+esc(x.name)+'</small></span><span class="tz-rb-flow-values"><strong class="'+(type==='acc'?'positive':'negative')+'">'+(type==='acc'?'+':'−')+fmtAlpha(raw)+'</strong><small class="tz-rb-flow-tao '+(amount?(type==='acc'?'positive':'negative'):'unknown')+'">'+tao+'</small></span><small class="tz-rb-flow-count">'+(type==='acc'?x.accFunds:x.distFunds)+' fonds · '+x.matched+' comparés</small></div>';
+  }).join(''):'<p class="tz-muted">Pas encore de comparaison 24 h disponible.</p>';
   const topAcc=entries.filter(x=>x.acc>0n).sort((a,b)=>a.acc===b.acc?0:(a.acc>b.acc?-1:1)).slice(0,10);
   const topDist=entries.filter(x=>x.dist>0n).sort((a,b)=>a.dist===b.dist?0:(a.dist>b.dist?-1:1)).slice(0,10);
-  host.innerHTML='<div class="tz-rb-flow-grid"><article class="tz-panel"><h3>Top 10 · subnets les plus accumulés</h3><p class="tz-muted">Hausse nette des quantités Alpha détenues par les mêmes fonds validateurs Root sur 24 h.</p>'+list(topAcc,'acc')+'</article><article class="tz-panel"><h3>Top 10 · subnets les plus vendus</h3><p class="tz-muted">Baisse nette des quantités Alpha détenues par les mêmes fonds validateurs Root sur 24 h.</p>'+list(topDist,'dist')+'</article></div><p class="tz-muted tz-rb-flow-method">Mesure en quantité Alpha (α), comparant deux snapshots espacés d’environ 24 h. Les nouveaux fonds et les fonds absents d’un des deux relevés sont exclus. Une baisse de position est un signal de distribution, pas une preuve isolée d’une vente sur le marché.</p>';
+  host.innerHTML='<div class="tz-rb-flow-grid"><article class="tz-panel"><h3>Top 10 · subnets les plus accumulés</h3><p class="tz-muted">Hausse nette des quantités Alpha détenues par les mêmes fonds validateurs Root sur 24 h.</p>'+list(topAcc,'acc')+'</article><article class="tz-panel"><h3>Top 10 · subnets les plus vendus</h3><p class="tz-muted">Baisse nette des quantités Alpha détenues par les mêmes fonds validateurs Root sur 24 h.</p>'+list(topDist,'dist')+'</article></div><p class="tz-muted tz-rb-flow-method">Quantité Alpha comparée entre deux snapshots espacés d’environ 24 h, avec valorisation indicative en TAO au prix Alpha actuel du subnet. Les montants TAO ne sont pas des volumes de transactions exécutées. Les nouveaux fonds et les fonds absents d’un des deux relevés sont exclus. Une baisse de position est un signal de distribution, pas une preuve isolée d’une vente sur le marché.</p>';
  }
  async function loadHistory(currentSnapshot=null,currentFlows=null){
   if(historyLoading)return;historyLoading=true;
