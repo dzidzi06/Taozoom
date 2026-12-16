@@ -16,11 +16,13 @@ module.exports = async function handler(req,res){
    const isGammaNetwork=p.length===1&&p[0]==='gamma';
    const isGammaSummary=p.length===3&&p[0]==='subnets'&&/^\d+$/.test(p[1])&&Number(p[1])>0&&p[2]==='gamma';
    const isGammaActivity=p.length===4&&p[0]==='subnets'&&/^\d+$/.test(p[1])&&Number(p[1])>0&&p[2]==='gamma'&&p[3]==='activity';
-   if(!isDirectory&&!isFunds&&!isRevenue&&!isGammaNetwork&&!isGammaSummary&&!isGammaActivity){res.status(404).json({error:'Not found'});return;}
+   const isHolderDaily=p.length===4&&p[0]==='subnets'&&/^\d+$/.test(p[1])&&Number(p[1])>0&&p[2]==='holders'&&p[3]==='daily';
+   if(!isDirectory&&!isFunds&&!isRevenue&&!isGammaNetwork&&!isGammaSummary&&!isGammaActivity&&!isHolderDaily){res.status(404).json({error:'Not found'});return;}
    if(!process.env.BITTENSOR_AI_API_KEY&&!process.env.BITTENSOR_AI_API_KEY_2&&!process.env.BITTENSOR_AI_API_KEY_3){res.status(503).json({error:'No Bittensor.ai API key is configured'});return;}
-   const allowed=isDirectory?['include','sort','order','limit','cursor']:isRevenue?['from_day','to_day']:isGammaNetwork?['days','from_day','to_day']:isGammaActivity?['kind','limit','cursor']:['sort'];
+   const allowed=isDirectory?['include','sort','order','limit','cursor']:isRevenue?['from_day','to_day']:isGammaNetwork?['days','from_day','to_day']:isGammaActivity?['kind','limit','cursor']:isHolderDaily?['days']:['sort'];
    if(isRevenue||isGammaNetwork){for(const key of ['from_day','to_day']){const value=parsed.searchParams.get(key);if(value&&!/^\d{4}-\d{2}-\d{2}$/.test(value)){res.status(400).json({error:'Invalid date parameter'});return;}}}
    if(isGammaNetwork){const days=parsed.searchParams.get('days');if(days&&(!/^\d+$/.test(days)||Number(days)<1||Number(days)>367)){res.status(400).json({error:'Invalid Gamma days parameter'});return;}if(parsed.searchParams.has('from_day')&&parsed.searchParams.has('days')){res.status(400).json({error:'Use days or from_day, not both'});return;}}
+   if(isHolderDaily){const days=parsed.searchParams.get('days');if(days&&(!/^\d+$/.test(days)||Number(days)<1||Number(days)>366)){res.status(400).json({error:'Invalid holders history days'});return;}}
    if(isGammaActivity){
     const kind=parsed.searchParams.get('kind'),limit=parsed.searchParams.get('limit'),cursor=parsed.searchParams.get('cursor');
     if(kind&&!['minted','emission_minted','spent','spend_skipped','moved','deposit_closed','spender_set','daily_spend_cap_set','transferred','withdrawn','deposited'].includes(kind)){res.status(400).json({error:'Invalid Gamma activity kind'});return;}
@@ -29,12 +31,12 @@ module.exports = async function handler(req,res){
    }
    for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}
    // Stable key assignment by subnet keeps one canonical CDN cache key across all visitors.
-   keySlot=(isFunds||isRevenue||isGammaSummary||isGammaActivity)?Number(p[1])%3:0;
+   keySlot=(isFunds||isRevenue||isGammaSummary||isGammaActivity||isHolderDaily)?Number(p[1])%3:0;
    authHeaders.authorization='Bearer '+(process.env.BITTENSOR_AI_API_KEY||process.env.BITTENSOR_AI_API_KEY_2);
    upstream=parsed;
    const includes=parsed.searchParams.get('include')?.split(',')||[];
    const hasBuyback=includes.includes('buyback'),hasEmission=includes.includes('emission');
-   cacheHeader=isGammaNetwork?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':isGammaActivity?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':isGammaSummary?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':(isFunds||isRevenue||hasBuyback||hasEmission)?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':'s-maxage=1800, stale-while-revalidate=300, stale-if-error=604800';
+   cacheHeader=isGammaNetwork?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':(isGammaActivity||isHolderDaily)?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':isGammaSummary?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':(isFunds||isRevenue||hasBuyback||hasEmission)?'s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800':'s-maxage=1800, stale-while-revalidate=300, stale-if-error=604800';
   }else if(raw.startsWith('taomarketcap/')){
    const route=raw.slice('taomarketcap/'.length);
    const parsed=new URL('https://api.taomarketcap.com/public/v1/'+route);
