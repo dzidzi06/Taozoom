@@ -32,7 +32,13 @@ module.exports = async function handler(req, res) {
     const searchable=normalize(title+" "+excerpt+" "+link);
     const idMatch=[...searchable.matchAll(/\bsn\s*(\d{1,3})\b|\bsubnet\s*(\d{1,3})\b|\bnetuid\s*(\d{1,3})\b/g)]
       .some(match=>Number(match[1]||match[2]||match[3])===netuid);
-    const aliasMatch=terms.some(term=>{const token=normalize(term).trim();return token.length>=3 && searchable.includes(" "+token+" ");});
+    const aliasMatch=terms.some(term=>{
+      const token=normalize(term).trim();
+      if(token.length<3)return false;
+      if(searchable.includes(" "+token+" "))return true;
+      const parts=token.split(" ").filter(part=>part.length>=3);
+      return parts.length>1 && parts.every(part=>searchable.includes(" "+part+" "));
+    });
     if(!idMatch && !aliasMatch) return;
     items.set(link,{id:String(rawItem.id||link),title,link,date,excerpt,subnets:[netuid],source:"Tao Outsider"});
   };
