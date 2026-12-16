@@ -5,7 +5,7 @@
  const fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const setText=(id,v)=>{const e=$(id);if(e)e.textContent=v};
- let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,totalSubnets=134,historyBySubnet=new Map(),validatorFlowBySubnet=new Map(),historyLoading=false;
+ let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,totalSubnets=134,historyBySubnet=new Map(),validatorFlowBySubnet=new Map(),flow24hBySubnet=new Map(),historyLoading=false;
  const readCache=()=>{try{return JSON.parse(localStorage.getItem(cacheKey)||'{}')}catch{return {}}};
  let cacheWritePending=false;
  const writeCache=v=>{
@@ -30,6 +30,15 @@
   setText('tz-rb-capital',(complete?'':'≥ ')+fmt(total,2)+' τ');
   const newest=Math.max(0,...rows.map(r=>Number(r.savedAt)||0));setText('tz-rb-updated',newest?new Date(newest).toLocaleString('fr-FR'):'—');
   setText('tz-updated','snapshot on-chain · Root Basket');
+ }
+ function renderFlowRankings(){
+  const host=$('tz-rb-flows-ranking');if(!host)return;
+  const entries=[...flow24hBySubnet.entries()].map(([id,v])=>({id:Number(id),name:names.get(Number(id))||('Subnet '+id),acc:v.acc_alpha_24h||0n,dist:v.dist_alpha_24h||0n,accFunds:v.accumulators_24h||0,distFunds:v.distributors_24h||0,matched:v.matched_24h||0}));
+  const fmtAlpha=value=>{const n=Number(value)/1e9;return Number.isFinite(n)?fmt(n,2)+' α':'—';};
+  const list=(items,type)=>items.length?items.map((x,i)=>'<div class="tz-rb-flow-row"><span class="tz-rb-flow-rank">'+(i+1)+'</span><span class="tz-rb-flow-name"><b>SN'+x.id+'</b><small>'+esc(x.name)+'</small></span><strong class="'+(type==='acc'?'positive':'negative')+'">'+fmtAlpha(type==='acc'?x.acc:x.dist)+'</strong><small class="tz-rb-flow-count">'+(type==='acc'?x.accFunds:x.distFunds)+' fonds · '+x.matched+' comparés</small></div>').join(''):'<p class="tz-muted">Pas encore de comparaison 24 h disponible.</p>';
+  const topAcc=entries.filter(x=>x.acc>0n).sort((a,b)=>a.acc===b.acc?0:(a.acc>b.acc?-1:1)).slice(0,10);
+  const topDist=entries.filter(x=>x.dist>0n).sort((a,b)=>a.dist===b.dist?0:(a.dist>b.dist?-1:1)).slice(0,10);
+  host.innerHTML='<div class="tz-rb-flow-grid"><article class="tz-panel"><h3>Top 10 · subnets les plus accumulés</h3><p class="tz-muted">Hausse nette des quantités Alpha détenues par les mêmes fonds validateurs Root sur 24 h.</p>'+list(topAcc,'acc')+'</article><article class="tz-panel"><h3>Top 10 · subnets les plus vendus</h3><p class="tz-muted">Baisse nette des quantités Alpha détenues par les mêmes fonds validateurs Root sur 24 h.</p>'+list(topDist,'dist')+'</article></div><p class="tz-muted tz-rb-flow-method">Mesure en quantité Alpha (α), comparant deux snapshots espacés d’environ 24 h. Les nouveaux fonds et les fonds absents d’un des deux relevés sont exclus. Une baisse de position est un signal de distribution, pas une preuve isolée d’une vente sur le marché.</p>';
  }
  async function loadHistory(currentSnapshot=null,currentFlows=null){
   if(historyLoading)return;historyLoading=true;
@@ -79,18 +88,19 @@
     const before=holdingMap(base),allIds=new Set([...before.keys(),...currentHoldings.keys()]);
     for(const id of allIds){
      const old=before.get(id)||new Map(),now=currentHoldings.get(id)||new Map();
-     let matched=0,accumulators=0,distributors=0;
+     let matched=0,accumulators=0,distributors=0,accAlpha=0n,distAlpha=0n;
      for(const [hotkey,oldAlpha] of old){
       if(!now.has(hotkey))continue;
       const delta=now.get(hotkey)-oldAlpha;matched++;
-      if(delta>0n)accumulators++;else if(delta<0n)distributors++;
+      if(delta>0n){accumulators++;accAlpha+=delta;}else if(delta<0n){distributors++;distAlpha+=(-delta);}
      }
      const item=flowMap.get(id)||{};
      item['accumulators_'+suffix]=accumulators;item['distributors_'+suffix]=distributors;item['matched_'+suffix]=matched;
+     item['acc_alpha_'+suffix]=accAlpha;item['dist_alpha_'+suffix]=distAlpha;
      flowMap.set(id,item);
     }
    };
-   compare(dayBase,'24h');compare(weekBase,'7d');validatorFlowBySubnet=flowMap;
+   compare(dayBase,'24h');compare(weekBase,'7d');validatorFlowBySubnet=flowMap;flow24hBySubnet=new Map([...flowMap].filter(([,v])=>v.accumulators_24h!=null));renderFlowRankings();
    render();
    const validator24=[...validatorFlowBySubnet.values()].filter(x=>x.accumulators_24h!=null).length;
    const validator7=[...validatorFlowBySubnet.values()].filter(x=>x.accumulators_7d!=null).length;
