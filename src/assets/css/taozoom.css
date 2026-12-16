@@ -1489,3 +1489,6 @@ body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma footer{color:#70429a
   body>header .tz-currency-toggle{align-self:flex-start!important;max-width:100%!important;}
   body>header .tz-theme-toggle{align-self:flex-end!important;max-width:100%!important;white-space:nowrap!important;}
 }
+
+/* Holder history chart */
+.tz-holder-history{margin:0 0 14px;padding:14px;border:1px solid var(--line,#263849);border-radius:14px;background:var(--panel,rgba(20,35,49,.55))}.tz-holder-history-controls{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.tz-holder-history-controls .btn{padding:6px 12px}.tz-holder-history-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.tz-holder-history-kpis>div{display:flex;flex-direction:column;gap:4px;min-width:0}.tz-holder-history-kpis span,.tz-holder-axis{font-size:11px;color:var(--muted,#94a3b8)}.tz-holder-history-kpis strong{font-size:15px}.tz-holder-history-chart{width:100%;overflow:hidden}.tz-holder-history-chart svg{display:block;width:100%;height:auto;min-height:130px}.tz-holder-grid{stroke:var(--line,#34495e);stroke-width:1;stroke-dasharray:3 4}.tz-holder-axis{fill:currentColor}@media(max-width:600px){.tz-holder-history{padding:10px}.tz-holder-history-kpis{gap:5px}.tz-holder-history-kpis strong{font-size:13px}}
