@@ -6,6 +6,8 @@ const fmt=(v,d=3)=>v===null||v===undefined||!Number.isFinite(Number(v))?'Non pub
 const tao=v=>v===null?'Non publié':(window.tzFormatTao?window.tzFormatTao(v,4):fmt(v,4)+' τ');
 const date=v=>{const d=v?new Date(v):null;return d&&!Number.isNaN(d.getTime())?d.toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'Date non indexée'};
 const SUMMARY_TTL=4*60*60*1000,ACTIVITY_TTL=5*60*1000;
+let taoUsd=null,taoUsdAt=0,taoUsdPromise=null;
+async function loadTaoUsd(force=false){if(!force&&taoUsd>0&&Date.now()-taoUsdAt<10*60*1000)return taoUsd;if(taoUsdPromise)return taoUsdPromise;taoUsdPromise=request('tao/price/latest',force).then(p=>{const n=Number(p?.price_usd);if(Number.isFinite(n)&&n>0){taoUsd=n;taoUsdAt=Date.now();window.__tzGammaTaoUsd=n;}return taoUsd;}).finally(()=>{taoUsdPromise=null;});return taoUsdPromise;}
 const cache=new Map();
 let activeId=null,requestNo=0,emissionDirectory=null,emissionDirectoryAt=0,emissionDirectoryPromise=null;
 function readCache(key){const item=cache.get(key);return item&&Date.now()-item.at<(key.endsWith(':activity')?ACTIVITY_TTL:SUMMARY_TTL)?item.data:null}
@@ -28,20 +30,20 @@ async function loadEmissionDirectory(force=false){
  return emissionDirectoryPromise;
 }
 function subnetName(row){return row?.name||row?.identity?.name||('Subnet '+Number(row?.id));}
-function emissionRows(rows,kind,names){
+function emissionRows(rows,kind,names,taoUsd){
  if(!rows.length)return '<div class="small">Aucune part Gamma active publiée.</div>';
- return '<div class="tz-gamma-table-wrap"><table><thead><tr><th>Subnet '+(kind==='in'?'payeur':'cible')+'</th><th>Part de l’émission</th><th>TAO estimés / jour</th></tr></thead><tbody>'+
- rows.map(row=>'<tr><td><strong>'+esc(subnetName(names.get(Number(row.id))))+'</strong><small>SN'+Number(row.id)+'</small></td><td>'+fmt(Number(row.share)*100,2)+' %</td><td>'+tao(Number(row.tao_per_day))+' / j</td></tr>').join('')+
+ return '<div class="tz-gamma-table-wrap"><table><thead><tr><th>Subnet '+(kind==='in'?'payeur':'cible')+'</th><th>Part de l’émission</th><th>Gamma estimés / jour</th><th>TAO estimés / jour</th></tr></thead><tbody>'+
+ rows.map(row=>'<tr><td><strong>'+esc(subnetName(names.get(Number(row.id))))+'</strong><small>SN'+Number(row.id)+'</small></td><td>'+fmt(Number(row.share)*100,2)+' %</td><td>'+(taoUsd>0?fmt(Number(row.tao_per_day)*taoUsd,3)+' Γ / j':'Non publié')+'</td><td>'+tao(Number(row.tao_per_day))+' / j</td></tr>').join('')+
  '</tbody></table></div>';
 }
-function renderEmissionFlows(id,directory){
+function renderEmissionFlows(id,directory,taoUsd){
  const rows=Array.isArray(directory)?directory:[];
  const names=new Map(rows.map(row=>[Number(row.id),row]));
  const current=names.get(Number(id));
  if(!current)return '<div class="notice">Répartition Gamma Taoswap indisponible pour ce subnet.</div>';
  const outbound=(Array.isArray(current.gamma_emission_shares)?current.gamma_emission_shares:[]).map(x=>({id:Number(x.netuid),share:x.share,tao_per_day:x.tao_per_day})).sort((a,b)=>Number(b.tao_per_day)-Number(a.tao_per_day));
  const inbound=rows.flatMap(payer=>(Array.isArray(payer.gamma_emission_shares)?payer.gamma_emission_shares:[]).filter(x=>Number(x.netuid)===Number(id)).map(x=>({id:Number(payer.id),share:x.share,tao_per_day:x.tao_per_day}))).sort((a,b)=>Number(b.tao_per_day)-Number(a.tao_per_day));
- return '<section class="tz-gamma-emission-flow"><div class="tz-gamma-events-head"><strong>Circulation des émissions via Gamma</strong><span>Taoswap · état actuel</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px"><article class="tz-gamma-events"><strong>Émissions reçues · qui achète et brûle cet Alpha ?</strong><p class="small">Ces subnets vendent une part de leur propre émission pour acheter et brûler l’Alpha de SN'+Number(id)+'.</p>'+emissionRows(inbound,'in',names)+'</article><article class="tz-gamma-events"><strong>Émissions envoyées · quel Alpha ce subnet achète-t-il ?</strong><p class="small">Ce subnet vend une part de son émission pour acheter et brûler l’Alpha des cibles indiquées.</p>'+emissionRows(outbound,'out',names)+'</article></div><p class="tz-gamma-foot">La part est un pourcentage de l’émission Alpha du subnet payeur. « TAO estimés / jour » est l’estimation actuelle Taoswap de la valeur convertie dans les pools, pas un montant fixe ni un paiement au propriétaire. Les événements « Gamma reçu par émission » ci-dessous confirment les conversions effectivement indexées et précisent l’Alpha brûlé.</p></section>';
+ return '<section class="tz-gamma-emission-flow"><div class="tz-gamma-events-head"><strong>Circulation des émissions via Gamma</strong><span>Taoswap · état actuel</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px"><article class="tz-gamma-events"><strong>Émissions reçues · qui achète et brûle cet Alpha ?</strong><p class="small">Ces subnets vendent une part de leur propre émission pour acheter et brûler l’Alpha de SN'+Number(id)+'.</p>'+emissionRows(inbound,'in',names,taoUsd)+'</article><article class="tz-gamma-events"><strong>Émissions envoyées · quel Alpha ce subnet achète-t-il ?</strong><p class="small">Ce subnet vend une part de son émission pour acheter et brûler l’Alpha des cibles indiquées.</p>'+emissionRows(outbound,'out',names,taoUsd)+'</article></div><p class="tz-gamma-foot">La part est un pourcentage de l’émission Alpha du subnet payeur. « TAO estimés / jour » est l’estimation actuelle Taoswap de la valeur convertie dans les pools, pas un montant fixe ni un paiement au propriétaire. Les événements « Gamma reçu par émission » ci-dessous confirment les conversions effectivement indexées et précisent l’Alpha brûlé.</p></section>';
 }
 function metric(label,value,note=''){return '<article class="tz-gamma-metric"><span>'+label+'</span><strong>'+value+'</strong>'+(note?'<small>'+note+'</small>':'')+'</article>'}
 function eventLabel(e){
@@ -92,7 +94,7 @@ function render(host,summary,activity,emissionDirectory){
  ].join('')+'</div></details>':'';
  const events=Array.isArray(activity)?activity:(Array.isArray(activity?.data)?activity.data:[]);
  const eventRows=events.map(e=>'<tr><td>'+date(e.block_time)+'</td><td>'+esc(eventLabel(e))+'</td><td>'+eventDetails(e)+'</td></tr>').join('');
- const flows=renderEmissionFlows(activeId,emissionDirectory);
+ const flows=renderEmissionFlows(activeId,emissionDirectory,taoUsd||null);
  host.innerHTML='<div class="tz-gamma-intro"><div><strong>'+lifeLabel+'</strong><span>Gamma est un crédit de service valorisé à 1 USD lors de sa création. Ce n’est ni un solde TAO ni un revenu automatiquement encaissé par le subnet.</span></div><button class="btn" id="tz-gamma-refresh" type="button">↻ Actualiser Gamma</button></div>'+flows+'<div class="tz-gamma-metrics">'+metrics.join('')+'</div>'+historical+'<div class="tz-gamma-events"><div class="tz-gamma-events-head"><strong>Dernières opérations Gamma</strong><span>'+(events.length?events.length+' événements':'Aucun événement retourné')+'</span></div>'+(eventRows?'<div class="tz-gamma-table-wrap"><table><thead><tr><th>Date</th><th>Opération</th><th>Détail</th></tr></thead><tbody>'+eventRows+'</tbody></table></div>':'<div class="small">Aucun événement récent publié par la source.</div>')+'</div><div class="tz-gamma-foot">La valeur « Alpha brûlé » est une quantité de tokens ; la valeur TAO indicative d’un événement d’émission n’est pas un paiement reçu. Les dépenses Gamma brûlent des crédits : elles ne constituent pas une preuve de versement on-chain au fournisseur de service.</div>';
 }
 async function load(id,force=false){
@@ -103,6 +105,7 @@ async function load(id,force=false){
  try{
   let summary=force?null:readCache(summaryKey),activity=force?null:readCache(activityKey),emissionRows=Array.isArray(emissionDirectory)&&Date.now()-emissionDirectoryAt<4*60*60*1000?emissionDirectory:null;
   const jobs=[];
+  jobs.push(loadTaoUsd(force).catch(()=>null));
   if(!summary)jobs.push(request('bittensor-ai/subnets/'+id+'/gamma',force).then(v=>{summary=v;saveCache(summaryKey,v)}));
   if(!activity)jobs.push(request('bittensor-ai/subnets/'+id+'/gamma/activity?limit=20',force).then(v=>{activity=v;saveCache(activityKey,v)}));
   if(!emissionRows)jobs.push(loadEmissionDirectory(force).then(v=>{emissionRows=v;}));
