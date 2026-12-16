@@ -36,6 +36,16 @@ module.exports = async function handler(req, res) {
     if(!idMatch && !aliasMatch) return;
     items.set(link,{id:String(rawItem.id||link),title,link,date,excerpt,subnets:[netuid],source:"Tao Outsider"});
   };
+  const classifyEvidence = item => {
+    const text = (item.title + " " + item.excerpt).toLowerCase();
+    const revenue = /\b(revenue|revenues|revenue stream|paying customer|paying customers|billing|billed|invoice|invoices|fees collected|sales volume|turnover|chiffre d affaires|revenu encaisse|clients payants|facturation)\b|paid inference/i.test(text);
+    if (revenue) return { kind: "revenu évoqué", label: "Revenu mentionné · non vérifié", note: "La publication évoque un paiement ou un revenu, mais ne prouve pas un encaissement. Vérification financière ou on-chain indépendante nécessaire." };
+    const technical = /benchmark|hugging face|decision index|score|ranked|ranking|latency|accuracy|open weights|apache-2\.0|model release|model version|inference performance|test result|résultat technique|classement/i.test(text);
+    if (technical) return { kind: "résultat technique", label: "Résultat technique rapporté", note: "Résultat rapporté par Tao Outsider ; il n\u0027est pas vérifié indépendamment par cette intégration." };
+    const announcement = /announc|launch|launched|introduces|introduce|partnership|partner|plans to|will start|adds |releases|release|collaboration|annonce|lancement|partenariat/i.test(text);
+    if (announcement) return { kind: "annonce", label: "Annonce / évolution", note: "Annonce éditoriale : la réalisation effective et son impact restent à confirmer." };
+    return { kind: "analyse", label: "Analyse / information", note: "Information éditoriale à recouper avec les données primaires du subnet." };
+  };
   const translate = async value => {
     const input=String(value||"").trim().slice(0,850); if(!input)return "";
     try {
@@ -94,6 +104,7 @@ module.exports = async function handler(req, res) {
       }
     }
     const result=[...items.values()].sort((a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0)).slice(0,8);
+    result.forEach(item => { item.evidence = classifyEvidence(item); });
     await Promise.all(result.map(async item=>{
       const [titleFr,excerptFr]=await Promise.all([translate(item.title),translate(item.excerpt)]);
       item.titleFr=titleFr||item.title;
