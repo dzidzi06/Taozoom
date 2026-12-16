@@ -8,6 +8,7 @@ const colors={blue:'#79b8ff',green:'#55d6a0',violet:'#b69cff',gold:'#e7b45b',cya
 const charts={};
 let activePeriod='1d',requestNo=0,chartLoadPromise=null;
 const CACHE_PREFIX='tz-metrics-snapshot-v3:';
+const CACHE_FRESH_MS=10*60*1000;
 async function ensureChart(){
  if(window.Chart)return window.Chart;
  if(chartLoadPromise)return chartLoadPromise;
@@ -81,7 +82,7 @@ async function getJSON(path,params,signal){
   requestParams.date_to=new Date(startOfDay+86400000).toISOString();
  }
  const q=new URLSearchParams(requestParams),route='taoswap/'+path+(q.size?'?'+q.toString():'');
- const response=await fetch(PROXY+encodeURIComponent(route),{method:'GET',headers:{Accept:'application/json'},cache:'no-store',signal});
+ const response=await fetch(PROXY+encodeURIComponent(route),{method:'GET',headers:{Accept:'application/json'},cache:'default',signal});
  if(!response.ok){
   let msg='HTTP '+response.status;
   try{const j=await response.json();msg=j.detail||j.message||j.error||msg}catch{}
@@ -161,6 +162,15 @@ function showError(message){const el=$('tz-metrics-error');el.textContent=messag
 function setUpdated(message){const el=$('tz-metrics-updated');if(el)el.textContent=message}
 async function load(){
  const seq=++requestNo,period=activePeriod,saved=readCache(period),previousText=$('tz-metrics-updated')?.textContent||'';
+ const cacheAge=saved?.savedAt?Math.max(0,Date.now()-Number(saved.savedAt)):Infinity;
+ if(saved&&Array.isArray(saved.history?.results)&&saved.history.results.length&&cacheAge<CACHE_FRESH_MS){
+  const cached=filterPeriodRows(saved.history,period);
+  if(cached.rows.length){
+   setUpdated('Cache récent · '+cached.rows.length+' points · actualisé il y a '+Math.max(1,Math.floor(cacheAge/60000))+' min');
+   try{await ensureChart();if(seq===requestNo){drawAll(cached.rows);removeFallback();}}catch(error){showError('Graphiques indisponibles : '+error.message);}
+   return;
+  }
+ }
  window.__tzMetricsCentralAges={};window.__tzMetricsCentralStale=false;
  $('tz-metrics-error').style.display='none';setUpdated('Chargement des données historiques…');
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
