@@ -181,6 +181,8 @@ async function load(force=false){
  window.tzRevenueDiagnostics={phase:'loading',loaded,loading:true,rows:rows.length};
  const task=(async()=>{
   const status=$('tz-revenue-status'),body=$('tz-revenue-rows');
+  // Start Gamma beside the subnet directory instead of waiting for the directory first.
+  const gammaTask=loadGamma(force).catch(error=>{gammaNetwork=null;const note=$('tz-revenue-updated');if(note)note.textContent='Gamma réseau indisponible : '+error.message;});
   if(status)status.textContent='Chargement des revenus commerciaux et des flux on-chain…';
   if(body)body.innerHTML='<tr><td colspan="4">Lecture du répertoire des subnets…</td></tr>';
   try{
@@ -206,7 +208,10 @@ async function load(force=false){
    if(!Number.isFinite(taoUsd)||taoUsd<=0)taoUsd=null;
    if(taoUsd===null&&price?.ok){try{const p=await price.json(),v=Number(p.price_usd);if(Number.isFinite(v)&&v>0)taoUsd=v;}catch(e){}}
    loaded=true;saveDirectoryCache(rows);render();
-   try{await loadGamma(force);}catch(gammaError){gammaNetwork=null;const gammaStatus=$('tz-revenue-updated');if(gammaStatus)gammaStatus.textContent='Gamma réseau indisponible : '+gammaError.message;}render();
+   // Show the directory immediately; Gamma fills in as soon as its parallel request completes.
+   render();
+   await gammaTask;
+   render();
   }catch(e){
    if(rows.length){
     render();
