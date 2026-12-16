@@ -3,7 +3,11 @@ module.exports = async function handler(req, res) {
   const requestUrl = new URL(req.url || "/", "https://taozoom.local");
   const source = String(req.query?.source || requestUrl.searchParams.get("source") || "").toLowerCase();
   const provider = String(req.query?.provider || requestUrl.searchParams.get("provider") || "").toLowerCase();
-  if (source === "taooutsider" || provider === "taooutsider") return taoOutsiderHandler(req, res);
+  const requestedName = String(req.query?.name || requestUrl.searchParams.get("name") || "");
+  if (source === "taooutsider" || provider === "taooutsider" || requestedName.startsWith("__taooutsider__:")) {
+    const cleanName = requestedName.startsWith("__taooutsider__:") ? requestedName.slice("__taooutsider__:".length) : requestedName;
+    return taoOutsiderHandler({ ...req, query: { ...(req.query || {}), name: cleanName } }, res);
+  }
   if (req.method !== "GET") { res.setHeader("Allow", "GET"); return res.status(405).json({ error: "Method not allowed" }); }
 
   const decode = (value) => String(value || "")
