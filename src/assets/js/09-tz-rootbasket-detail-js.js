@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),
  fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—',
  esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let loadedFor=null,loading=false,requestId=0;
-function panel(){return $('tz-detail-panel-rootbasket')}
+function panel(){return $('tz-detail-panel-miners')}
 function currentNetuid(){const m=($('detailtitle')?.textContent||'').match(/SN\s*(\d+)/i);return m?Number(m[1]):null}
 function signed(n,d=2){if(n==null||!Number.isFinite(Number(n)))return '—';const v=Number(n);return (v>0?'+':'')+fmt(v,d)}
 function deltaMarkup(now,base){
