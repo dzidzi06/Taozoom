@@ -1536,3 +1536,7 @@ body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma footer{color:#70429a
 #tz-rb-flows .tz-rb-flow-count{grid-column:2/-1;margin-top:-5px}
 #tz-rb-flows .tz-rb-flow-method{font-size:10px;line-height:1.55;margin-top:10px}
 @media(max-width:700px){#tz-rb-flows .tz-rb-flow-grid{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Hide internal cache and collector diagnostics from the public header. */
+body>header .status{display:none!important;}
