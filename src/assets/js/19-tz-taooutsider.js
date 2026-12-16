@@ -12,7 +12,7 @@ const currentSubnet=()=>{
 const getFeed=async(id,name)=>{
  const key=id+":"+name;
  if(cache.has(key))return cache.get(key);
- const params=new URLSearchParams({netuid:String(id),name:"__taooutsider__:"+name});
+ const params=new URLSearchParams({netuid:"outsider:"+id,name});
  const promise=fetch(endpoint+"?"+params.toString(),{headers:{accept:"application/json"}})
   .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||"Source indisponible");return data;})
   .catch(error=>{cache.delete(key);throw error;});
