@@ -967,6 +967,7 @@ async function openDetail(id){id=Number(id);if(!Number.isInteger(id)||id<0)retur
  else{if(window.__tzDetailRequestId!==detailRequestId)return;$('repoarea').innerHTML='<div class="repo"><strong>Dépôt GitHub non vérifié</strong><div class="small">'+esc(g?.error||'Métadonnées indisponibles')+'</div></div>'}
 }else{if(window.__tzDetailRequestId!==detailRequestId)return;$('repoarea').innerHTML='<div class="repo"><strong>Aucun dépôt GitHub associé dans la source.</strong></div>';if(window.__tzDetailRequestId!==detailRequestId)return;$('gitgrid').innerHTML='<div class="detail"><span class="klabel">Analyse GitHub</span><strong>Non disponible</strong></div>'}})().catch(error=>console.warn('Chargement GitHub du subnet interrompu',error));setTimeout(()=>{if(window.__tzDetailRequestId===detailRequestId)void Promise.allSettled([loadChainDetail(id)])},650);}
 window.openDetail=openDetail;
+window.tzGetSubnetAlphaPrice=netuid=>{const subnet=all.find(item=>Number(item.netuid)===Number(netuid));const price=Number(subnet?.price);return Number.isFinite(price)&&price>0?price:null};
 
 let chainCache={},chainState={},chainCacheAt={};
 const shortAddr=v=>v?String(v).slice(0,8)+'…'+String(v).slice(-6):'—';
