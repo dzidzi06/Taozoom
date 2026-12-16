@@ -1521,3 +1521,18 @@ body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma footer{color:#70429a
  #tz-revenue .tz-gamma-origin-row .tz-revenue-bar-value{grid-column:2!important;grid-row:1!important;font-size:11px!important;max-width:145px}
  #tz-revenue .tz-gamma-origin-row .tz-revenue-origin-track{grid-column:1/-1!important;grid-row:2!important}
 }
+
+/* Root Basket: 24-hour top accumulation / distribution rankings. */
+#tz-rb-flows{margin-top:14px}
+#tz-rb-flows .tz-rb-flows-head{margin-bottom:10px}
+#tz-rb-flows .tz-rb-flows-head h3{margin:5px 0 12px}
+#tz-rb-flows .tz-rb-flow-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#tz-rb-flows .tz-rb-flow-row{display:grid;grid-template-columns:24px minmax(0,1fr) minmax(90px,auto);align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line,#26384e)}
+#tz-rb-flows .tz-rb-flow-rank{color:var(--muted,#91a2b9);font-size:11px}
+#tz-rb-flows .tz-rb-flow-name{display:flex;flex-direction:column;min-width:0;gap:2px}
+#tz-rb-flows .tz-rb-flow-name b{font-size:12px}
+#tz-rb-flows .tz-rb-flow-name small,#tz-rb-flows .tz-rb-flow-count{font-size:10px;color:var(--muted,#91a2b9)}
+#tz-rb-flows .tz-rb-flow-row>strong{text-align:right;font-size:12px;white-space:nowrap}
+#tz-rb-flows .tz-rb-flow-count{grid-column:2/-1;margin-top:-5px}
+#tz-rb-flows .tz-rb-flow-method{font-size:10px;line-height:1.55;margin-top:10px}
+@media(max-width:700px){#tz-rb-flows .tz-rb-flow-grid{grid-template-columns:minmax(0,1fr)}}
