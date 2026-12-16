@@ -1255,7 +1255,7 @@ function renderMinerValidatorInsights(id,miners,validators){
  const cards=[
   ['Mineurs recensés',fmt(miners.length,0),'Lignes classées mineurs dans le metagraph'],
   ['Mineurs actifs',active?fmt(active,0):'Non publié','Statut actif explicitement fourni'],
-  ['Mineurs rémunérés',fmt(rewarded,0)+' / '+fmt(minerDaily.length,0),minerDaily.length?'Émission Alpha positive · '+fmt(minerDaily.length?rewarded/minerDaily.length*100:0,1)+'% des valeurs mesurées':'Émission non publiée'],
+  ['Mineurs rémunérés',fmt(rewarded,0)+' / '+fmt(miners.length,0),'Émission Alpha positive au dernier epoch · '+(miners.length?'sur '+miners.length+' mineurs recensés':'aucun mineur recensé')],
   ['Émission mineurs / jour',minerDaily.length?fmt(totalDaily,2)+' α':'—',taoDaily===null?'Équivalent TAO indisponible':fmt(taoDaily,2)+' τ au prix spot'],
   ['Émission quotidienne médiane',med(minerDaily)===null?'—':fmt(med(minerDaily),3)+' α','Sur les mineurs avec valeur publiée'],
   ['Plus forte émission mineur',topMiner?fmt(daily(topMiner),2)+' α / j':'—',topMiner?chainName(topMiner)+' · UID '+(chainVal(topMiner,['uid'])??'—'):'Aucune valeur exploitable'],
