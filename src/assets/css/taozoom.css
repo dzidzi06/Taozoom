@@ -1492,3 +1492,19 @@ body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma footer{color:#70429a
 
 /* Holder history chart */
 .tz-holder-history{margin:0 0 14px;padding:14px;border:1px solid var(--line,#263849);border-radius:14px;background:var(--panel,rgba(20,35,49,.55))}.tz-holder-history-controls{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.tz-holder-history-controls .btn{padding:6px 12px}.tz-holder-history-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.tz-holder-history-kpis>div{display:flex;flex-direction:column;gap:4px;min-width:0}.tz-holder-history-kpis span,.tz-holder-axis{font-size:11px;color:var(--muted,#94a3b8)}.tz-holder-history-kpis strong{font-size:15px}.tz-holder-history-chart{width:100%;overflow:hidden}.tz-holder-history-chart svg{display:block;width:100%;height:auto;min-height:130px}.tz-holder-grid{stroke:var(--line,#34495e);stroke-width:1;stroke-dasharray:3 4}.tz-holder-axis{fill:currentColor}@media(max-width:600px){.tz-holder-history{padding:10px}.tz-holder-history-kpis{gap:5px}.tz-holder-history-kpis strong{font-size:13px}}
+
+
+/* Final mobile health-table fix: no sticky cells while the page scrolls vertically. */
+@media(max-width:700px){
+  .tablebox{position:relative!important;overflow:visible!important;contain:layout paint!important;}
+  .tablebox>.scroll{position:relative!important;display:block!important;overflow-x:auto!important;overflow-y:clip!important;height:auto!important;max-height:none!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;}
+  .tablebox table{position:relative!important;border-collapse:separate!important;border-spacing:0!important;}
+  .tablebox thead,.tablebox tbody,.tablebox tr,.tablebox th,.tablebox td,
+  .tablebox thead th,.tablebox thead th:first-child,.tablebox thead th.health-th,
+  .tablebox tbody td:first-child,.tablebox tbody td:nth-child(2){position:static!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;z-index:auto!important;}
+  .tablebox thead th{transform:none!important;}
+  .tablebox tbody td{transform:none!important;}
+  .tablebox tbody td:first-child{width:126px!important;min-width:126px!important;max-width:126px!important;}
+  .tablebox tbody td:nth-child(2),.tablebox thead th.health-th{width:190px!important;min-width:190px!important;max-width:190px!important;}
+  .tablebox tbody td:nth-child(2){overflow:visible!important;}
+}
