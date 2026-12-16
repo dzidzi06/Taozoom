@@ -24,7 +24,7 @@ const WINDOW_MS=30*24*60*60*1000;
 const ANNUAL_FACTOR=365/30;
 const GAMMA_PAGE_SIZE=100;
 const GAMMA_MAX_PAGES=40;
-let rows=[],gammaNetwork=null,taoUsd=null,loaded=false,loading=false,loadPromise=null;
+let rows=[],gammaNetwork=null,gammaEmissionNetwork=[],taoUsd=null,loaded=false,loading=false,loadPromise=null;
 let requestQueue=Promise.resolve(),lastGammaRequest=0,sortMode='onchain',searchValue='',directoryMeta=null;
 function shell(){
  const root=$('tz-revenue');if(!root)return;
@@ -42,6 +42,7 @@ function shell(){
  '</div>'+
  '<article class="tz-revenue-panel tz-revenue-wide"><div class="tz-revenue-panel-head"><div><h3>Gamma · origine et utilisation des crédits</h3><p>Montants cumulés publiés par subnet : création avec TAO, depuis le staking ou via émission, crédits dépensés et crédits encore disponibles. Ce ne sont pas des revenus encaissés par le propriétaire.</p></div><span class="tz-revenue-tag">Données agrégées · cache 4 h</span></div><div id="tz-revenue-gamma-origin-chart" class="tz-revenue-bars"><span class="tz-muted">Chargement des statistiques Gamma…</span></div></article>'+
  '<article class="tz-revenue-panel tz-revenue-wide"><div class="tz-revenue-panel-head"><div><h3>Gamma payé avec TAO · cumul</h3><p>TAO réellement payé par les minters lors des créations Gamma avec TAO, sur la vie du subnet. Les créations depuis le staking et les émissions ne paient pas de TAO.</p></div><span class="tz-revenue-tag">TAO payé · séparé des buybacks</span></div><div id="tz-revenue-gamma-chart" class="tz-revenue-bars"><span class="tz-muted">Chargement des statistiques cumulées Gamma…</span></div></article>'+
+ '<article class="tz-revenue-panel tz-revenue-wide"><div class="tz-revenue-panel-head"><div><h3>Classement · Alpha acheté et brûlé via Gamma</h3><p>Subnets qui reçoivent l’émission Alpha d’autres subnets : conversion en TAO estimée par jour, puis achat et brûlage de leur Alpha.</p></div><span class="tz-revenue-tag">Source : Taoswap · actualisation 4 h</span></div><div id="tz-revenue-gamma-emission-ranking" class="tz-gamma-table-wrap"><div class="tz-muted">Chargement des répartitions Gamma…</div></div></article>'+
  '<div class="tz-revenue-method"><b>Définitions et limites</b><p><strong>① Hors blockchain :</strong> chiffre d’affaires commercial publié par l’entreprise qui exploite le subnet. TaoPill reprend les dashboards publics des équipes ; ces chiffres ne sont pas audités. Le montant affiché est annualisé à partir des 30 derniers jours, pas un chiffre d’affaires annuel réalisé.</p><p><strong>② Sur la blockchain :</strong> TAO dépensés par la clé owner pour acheter de l’Alpha dans le pool, TAO engagés dans les buybacks owner via add_stake_burn, et TAO réellement payés par les minters pour créer du Gamma avec TAO. Les créations depuis le staking et les crédits reçus par émission sont exclus de ce flux TAO ; ils sont détaillés dans Informations du subnet. Le TAO payé pour le Gamma est un flux de pool, pas un chiffre d’affaires encaissé par le propriétaire. La couverture owner ne comprend pas automatiquement tous les wallets de l’équipe.</p><p><strong>Important :</strong> les deux colonnes ne sont jamais additionnées. Les achats de Gamma peuvent déjà correspondre à des ventes commerciales déclarées ; les buybacks sont des dépenses d’achat de tokens, pas un chiffre d’affaires de l’entreprise. Les émissions, dividendes, variations du prix Alpha, frais d’inscription et mouvements ordinaires de trésorerie sont exclus.</p><p>La source commerciale publie principalement une fenêtre de 30 jours annualisée. Les autres périodes ne sont pas affichées lorsqu’elles ne sont pas documentées. « Non publié » ne signifie pas zéro. Une couverture on-chain incomplète ne produit aucun total annualisé.</p><div class="tz-revenue-sources"><a href="https://taopill.ai/" target="_blank" rel="noopener noreferrer">Source commerciale : TaoPill</a><a href="https://bittensor.ai/docs/reference/subnets/subnets-list" target="_blank" rel="noopener noreferrer">Achats owner : Bittensor.ai</a><a href="https://taoswap.org/" target="_blank" rel="noopener noreferrer">Gamma : TaoSwap</a></div></div>'+
  '<div id="tz-revenue-status" role="status" class="tz-muted">Connexion aux sources Revenue…</div>';
  $('tz-revenue-refresh')?.addEventListener('click',()=>load(true));
@@ -113,10 +114,35 @@ function render(){
  if($('tr-gamma-minted'))$('tr-gamma-minted').textContent=val('minted_gamma_rao')===null?'Non publié':fmt(val('minted_gamma_rao'),0)+' γ';
  if($('tr-gamma-coverage'))$('tr-gamma-coverage').textContent=t?'Réseau entier · '+(t.mint_count??'—')+' créations · cache 4 h.':'Statistiques Gamma réseau indisponibles.';
  if($('tr-gamma-breakdown'))$('tr-gamma-breakdown').textContent=t?'TAO : '+fmt(val('minted_from_tao_gamma_rao'),0)+' γ · staking : '+fmt(val('minted_from_stake_gamma_rao'),0)+' γ · émissions : '+fmt(val('minted_from_emission_gamma_rao'),0)+' γ · dépensés : '+fmt(val('spent_gamma_rao'),0)+' γ · TAO payé : '+(val('paid_tao_rao')===null?'Non publié':fmtTao(val('paid_tao_rao'))):'Origine et utilisation non publiées';
- renderBars('company');renderBars('onchain');renderGammaBars();renderGammaOriginBars();
+ renderGammaEmissionRanking();renderBars('company');renderBars('onchain');renderGammaBars();renderGammaOriginBars();
  const status=$('tz-revenue-status');if(status)status.textContent='Répertoire : '+rows.length+' subnets · CA hors chaîne publié : '+companyEntries.length+' · achats owner/buybacks disponibles : '+chainRows.length+'/'+rows.length+' · Gamma réseau : '+(t?'agrégat reçu':'indisponible')+'. Bloc Bittensor : '+(directoryMeta?.at?.height??'—')+' · '+(directoryMeta?.at?.time??'—')+' · TAO/USD : '+(taoUsd===null?'indisponible':fmtUsd(taoUsd))+'. Cache Gamma : 4 h.';
  const updated=$('tz-revenue-updated');if(updated)updated.textContent='Sources chargées · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
  window.tzRevenueDiagnostics={phase:t?'ready':'partial',loaded,loading,rows:rows.length,companyReported:companyEntries.length,ownerCoverage:chainRows.length,gammaNetwork:!!t,taoUsd,companyDataDate:SOURCE_DATE};
+}
+function renderGammaEmissionRanking(){
+ const host=$('tz-revenue-gamma-emission-ranking');if(!host)return;
+ const directory=Array.isArray(gammaEmissionNetwork)?gammaEmissionNetwork:[];
+ if(!directory.length){host.innerHTML='<div class="small">Répartition Gamma Taoswap non disponible. Aucune valeur n’est estimée.</div>';return;}
+ const names=new Map(directory.map(r=>[Number(r.id),r.name||r.identity?.name||('Subnet '+r.id)]));
+ const targets=new Map();
+ directory.forEach(payer=>{
+  const payerId=Number(payer.id),payerName=payer.name||payer.identity?.name||('Subnet '+payerId);
+  (Array.isArray(payer.gamma_emission_shares)?payer.gamma_emission_shares:[]).forEach(share=>{
+   const targetId=Number(share.netuid),taoDay=Number(share.tao_per_day),pct=Number(share.share);
+   if(!Number.isInteger(targetId)||targetId<1||!Number.isFinite(taoDay)||taoDay<0)return;
+   if(!targets.has(targetId))targets.set(targetId,{id:targetId,total:0,payers:[]});
+   const target=targets.get(targetId);target.total+=taoDay;
+   target.payers.push({id:payerId,name:payerName,share:Number.isFinite(pct)?pct:null,taoDay});
+  });
+ });
+ const ranked=[...targets.values()].sort((a,b)=>b.total-a.total);
+ if(!ranked.length){host.innerHTML='<div class="small">Aucun subnet ne reçoit actuellement d’émission Gamma publiée par Taoswap.</div>';return;}
+ host.innerHTML='<table><thead><tr><th>Rang</th><th>Subnet cible</th><th>TAO estimés / jour</th><th>Subnets payeurs et part d’émission</th></tr></thead><tbody>'+
+ ranked.map((target,i)=>{
+  const payers=target.payers.sort((a,b)=>b.taoDay-a.taoDay);
+  const detail=payers.map(p=>'SN'+p.id+' · '+(p.share===null?'part non publiée':fmt(p.share*100,2)+' %')+' · '+fmt(p.taoDay,2)+' τ/j').join('<br>');
+  return '<tr><td><strong>'+(i+1)+'</strong></td><td><strong>'+esc(names.get(target.id)||('Subnet '+target.id))+'</strong><small>SN'+target.id+'</small></td><td><strong>'+fmt(target.total,2)+' τ/j</strong></td><td><small>'+detail+'</small></td></tr>';
+ }).join('')+'</tbody></table><p class="tz-gamma-foot">Classement par somme des estimations « tao_per_day » Taoswap pour les parts Gamma actives. Ce montant représente l’émission convertie en TAO dans les pools, pas du TAO versé au propriétaire. Chaque conversion achète puis brûle l’Alpha du subnet cible et crédite du Gamma à son propriétaire. Les montants évoluent avec l’émission et les prix des pools.</p>';
 }
 function renderGammaOriginBars(){
  const host=$('tz-revenue-gamma-origin-chart');if(!host)return;const t=gammaNetwork?.totals;
@@ -155,14 +181,17 @@ async function load(force=false){
   if(body)body.innerHTML='<tr><td colspan="4">Lecture du répertoire des subnets…</td></tr>';
   try{
    if(force)gammaNetwork=null;
-   const [directory,price]=await Promise.all([
+   const [directory,price,emissionDirectory]=await Promise.all([
     fetch('/api/data?path='+encodeURIComponent('bittensor-ai/subnets?include=buyback,meta'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(20000)}),
-    fetch('/api/data?path='+encodeURIComponent('tao/price/latest'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(12000)}).catch(()=>null)
+    fetch('/api/data?path='+encodeURIComponent('tao/price/latest'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(12000)}).catch(()=>null),
+    fetch('/api/data?path='+encodeURIComponent('taoswap/v2/subnets'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(20000)}).catch(()=>null)
    ]);
    if(!directory.ok)throw new Error('Répertoire des subnets HTTP '+directory.status);
    const payload=await directory.json();
    if(!payload||!Array.isArray(payload.data))throw new Error('Format du répertoire des subnets invalide');
    directoryMeta=payload.meta||null;
+   gammaEmissionNetwork=[];
+   if(emissionDirectory?.ok){try{const gammaPayload=await emissionDirectory.json();const list=Array.isArray(gammaPayload?.results)?gammaPayload.results:(Array.isArray(gammaPayload?.data?.results)?gammaPayload.data.results:[]);gammaEmissionNetwork=list.filter(x=>Number.isInteger(Number(x?.id))&&Number(x.id)>0);}catch(e){gammaEmissionNetwork=[];}}
    const seen=new Set();
    rows=payload.data.filter(r=>{
     const id=Number(r?.netuid);if(!Number.isInteger(id)||id<1||id>999||r.is_current_life===false||seen.has(id))return false;
