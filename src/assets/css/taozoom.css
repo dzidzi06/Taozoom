@@ -1508,3 +1508,16 @@ body[data-theme="light"] #tz-revenue .tz-revenue-kpi--gamma footer{color:#70429a
   .tablebox tbody td:nth-child(2),.tablebox thead th.health-th{width:190px!important;min-width:190px!important;max-width:190px!important;}
   .tablebox tbody td:nth-child(2){overflow:visible!important;}
 }
+
+/* Revenue Gamma: make category labels readable and show Gamma plus indicative TAO equivalent. */
+#tz-revenue .tz-gamma-origin-row{grid-template-columns:minmax(150px,190px) minmax(70px,1fr) minmax(150px,auto)!important;column-gap:12px!important;align-items:center!important}
+#tz-revenue .tz-gamma-origin-row .tz-revenue-bar-name{white-space:normal!important;overflow-wrap:anywhere!important;line-height:1.35!important;font-size:12px!important}
+#tz-revenue .tz-gamma-origin-row .tz-revenue-origin-track{display:block;min-width:0;width:100%;height:10px;background:var(--line,rgba(128,128,128,.18));border-radius:8px;overflow:hidden}
+#tz-revenue .tz-gamma-origin-row .tz-revenue-bar-value{white-space:normal!important;text-align:right!important;line-height:1.35!important;font-size:12px!important;overflow-wrap:anywhere}
+#tz-revenue .tz-gamma-unit-note{margin:10px 0 0;color:var(--muted,#91a2b9);font-size:11px;line-height:1.5}
+@media(max-width:600px){
+ #tz-revenue .tz-gamma-origin-row{grid-template-columns:minmax(0,1fr) auto!important;column-gap:8px!important;row-gap:5px!important;padding:5px 0!important}
+ #tz-revenue .tz-gamma-origin-row .tz-revenue-bar-name{grid-column:1!important;grid-row:1!important;font-size:12px!important}
+ #tz-revenue .tz-gamma-origin-row .tz-revenue-bar-value{grid-column:2!important;grid-row:1!important;font-size:11px!important;max-width:145px}
+ #tz-revenue .tz-gamma-origin-row .tz-revenue-origin-track{grid-column:1/-1!important;grid-row:2!important}
+}
