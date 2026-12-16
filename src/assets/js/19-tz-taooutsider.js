@@ -66,7 +66,7 @@ const start=()=>{
   if(!event.target.closest("[data-tz-outsider-retry]"))return;
   const section=document.querySelector("#tz-detail-panel-realisations [data-tz-outsider-subnet]");
   if(section){section.dataset.loaded="";section.dataset.loading="";const list=section.querySelector("[data-tz-outsider-items]");if(list)list.innerHTML='<div class="tz-realizations-empty">Actualisation…</div>';}
-  const id=currentSubnet();if(id)cache.delete(id+":"+title());render();
+  cache.clear();render();
  });
  const modal=document.getElementById("modal");
  if(modal)new MutationObserver(()=>{if(modal.classList.contains("open"))render();}).observe(modal,{attributes:true,attributeFilter:["class"]});
