@@ -106,7 +106,7 @@ async function readCursor(url: string, key: string): Promise<number | null> {
 }
 
 async function readPending(url: string, key: string, cursor: number | null) {
-  const q = new URLSearchParams({ select: "block_number,block_hash,provider_count,providers,payload", dataset: "eq.chain_events", order: "block_number.asc", limit: String(MAX_BLOCKS_PER_RUN) });
+  const q = new URLSearchParams({ select: "block_number,block_hash,provider_count,providers,spec_version:payload->>spec_version,events_hex:payload->>events_hex,timestamp_hex:payload->>timestamp_hex,metadata_hex:payload->>metadata_hex", dataset: "eq.chain_events", order: "block_number.asc", limit: String(MAX_BLOCKS_PER_RUN) });
   if (cursor !== null) q.set("block_number", "gt." + cursor);
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
     headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(12000),
@@ -185,14 +185,14 @@ Deno.serve(async (req: Request) => {
     const blocks = await readPending(url, key, cursor);
     const embeddedMetadata = new Map<number, string>();
     for (const row of blocks) {
-      const version = Number(row?.payload?.spec_version);
-      const hex = row?.payload?.metadata_hex;
+      const version = Number(row?.spec_version);
+      const hex = row?.metadata_hex;
       if (Number.isInteger(version) && typeof hex === "string" && hex.startsWith("0x")) {
         embeddedMetadata.set(version, hex);
       }
     }
     const versionsNeedingMetadata = [...new Set(blocks
-      .map((row: any) => Number(row?.payload?.spec_version))
+      .map((row: any) => Number(row?.spec_version))
       .filter((version: number) => Number.isInteger(version) && !embeddedMetadata.has(version)))];
     const metadataByVersion = await readMetadata(url, key, versionsNeedingMetadata);
     for (const [version, hex] of embeddedMetadata) metadataByVersion.set(version, hex);
@@ -207,7 +207,7 @@ Deno.serve(async (req: Request) => {
     let totalRelevantEvents = 0;
 
     for (const row of blocks) {
-      const payload = row.payload;
+      const payload = row;
       const version = Number(payload?.spec_version);
       let metadataHex = typeof payload?.metadata_hex === "string" ? payload.metadata_hex : metadataByVersion.get(version) || null;
       if (!metadataHex) {
