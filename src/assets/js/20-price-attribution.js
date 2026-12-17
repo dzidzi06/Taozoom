@@ -77,7 +77,7 @@
     if(window.ensureChartJs) await window.ensureChartJs();
     if(impactChart) impactChart.destroy();
     impactChart=new window.Chart(canvas.getContext('2d'),{
-      data:{labels,datasets},
+      type:'bar',data:{labels,datasets},
       options:{
         responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
         plugins:{
