@@ -5,8 +5,7 @@ const PROVIDERS = [
   { name: "opentensor-archive", url: "https://archive.chain.opentensor.ai" },
   { name: "kusanagi-archive", url: "https://archive.kusanagi.ventures" },
 ];
-const MAX_BLOCKS_PER_RUN = 60; // Archive RPC restores historical reads; drain backlog faster than new blocks arrive.
-const RETENTION_HOURS = 24;
+const MAX_BLOCKS_PER_RUN = 18; // Stay close to the 3-minute schedule and cap per-invocation RPC/DB work.
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const EVENTS_KEY = "0x" + twox128("System") + twox128("Events");
 const TIMESTAMP_KEY = "0x" + twox128("Timestamp") + twox128("Now");
@@ -143,14 +142,15 @@ async function readKnownMetadataVersions(url: string, serviceKey: string): Promi
   }
   return versions;
 }
-async function saveBlock(url: string, serviceKey: string, row: any) {
+async function saveBlocks(url: string, serviceKey: string, rows: any[]) {
+  if (!rows.length) return;
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?on_conflict=dataset,netuid,block_hash", {
     method: "POST",
-    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...JSON_HEADERS, Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify(row),
-    signal: AbortSignal.timeout(12000),
+    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...JSON_HEADERS, Prefer: "resolution=ignore-duplicates,return=minimal" },
+    body: JSON.stringify(rows),
+    signal: AbortSignal.timeout(20000),
   });
-  if (!response.ok) throw new Error("Snapshot write HTTP " + response.status + ": " + (await response.text()).slice(0, 160));
+  if (!response.ok) throw new Error("Snapshot batch write HTTP " + response.status + ": " + (await response.text()).slice(0, 180));
 }
 function majority(values: { provider: string; value: any; key: string }[]) {
   const groups = new Map<string, { value: any; providers: string[] }>();
@@ -229,6 +229,8 @@ Deno.serve(async (req: Request) => {
     }));
 
     const saved: any[] = [];
+    const pendingRows: any[] = [];
+    const pendingHeights: number[] = [];
     const failures: string[] = [];
     for (let i = 0; i < range.length; i++) {
       const height = range[i];
@@ -321,7 +323,7 @@ Deno.serve(async (req: Request) => {
       }
       latestProcessedSpecVersion = winner.value.spec_version;
       latestProcessedMetadataKnown = knownMetadataVersions.has(winner.value.spec_version);
-      await saveBlock(supabaseUrl, serviceKey, {
+      pendingRows.push({
         dataset: "chain_events",
         netuid: -1,
         block_number: height,
@@ -343,7 +345,18 @@ Deno.serve(async (req: Request) => {
           event_encoding: "SCALE System.Events; decode with metadata_hex for spec_version",
         },
       });
-      saved.push(height);
+      pendingHeights.push(height);
+      if (pendingRows.length >= 5) {
+        await saveBlocks(supabaseUrl, serviceKey, pendingRows);
+        saved.push(...pendingHeights);
+        pendingRows.length = 0;
+        pendingHeights.length = 0;
+      }
+    }
+
+    if (pendingRows.length) {
+      await saveBlocks(supabaseUrl, serviceKey, pendingRows);
+      saved.push(...pendingHeights);
     }
 
     if (saved.length) {
@@ -356,13 +369,6 @@ Deno.serve(async (req: Request) => {
         expiresAt: Date.now() + 180_000,
       };
     }
-
-    const cutoff = new Date(Date.now() - RETENTION_HOURS * 3600_000).toISOString();
-    const cleanup = await fetch(
-      supabaseUrl + "/rest/v1/taozoom_chain_snapshots?dataset=eq.chain_events&captured_at=lt." + encodeURIComponent(cutoff) + "&payload->>metadata_hex=is.null",
-      { method: "DELETE", headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, Prefer: "return=minimal" }, signal: AbortSignal.timeout(8000) },
-    );
-    if (!cleanup.ok) failures.push("Retention cleanup HTTP " + cleanup.status);
 
     return Response.json({
       ok: saved.length > 0,
