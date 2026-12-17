@@ -26,7 +26,7 @@ module.exports = async function handler(req, res) {
       return res.status(502).json({ error: "Invalid validator basket response" });
     }
     res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600, stale-if-error=86400");
+    res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=1800, stale-if-error=86400");
     res.setHeader("X-TaoZoom-Data-Source", "supabase-root-basket-validator");
     return res.status(200).json(body);
   } catch (error) {
