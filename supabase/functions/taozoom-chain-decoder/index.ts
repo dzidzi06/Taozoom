@@ -266,6 +266,9 @@ Deno.serve(async (req: Request) => {
           pendingBlocks.length = 0;
         }
       } catch (error) {
+        // A failed batch write must escape to the outer handler; retrying it below
+        // would duplicate a costly database request after a statement timeout.
+        if (pendingRows.length >= 10) throw error;
         failures.push("Decode block " + row.block_number + ": " + String(error).slice(0, 260));
         break;
       }
