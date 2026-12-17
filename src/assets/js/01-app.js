@@ -338,6 +338,15 @@ function volumeData(id){const v=volumes.get(id);if(!v)return {buy:null,sell:null
 function emissionData(id){return emissions.find(e=>Number(pick(e,['netuid','subnet_id']))===id)||null}
 function emissionFields(e){
  if(!e)return {tao:null,share:null};
+ const tao=metric(e,['emissions_per_day_tao']);
+ const raw=numericValue(e.emission_percent);
+ let share=raw===null?null:(raw>1?raw/100:raw);
+ if(share===null&&tao!==null){
+  const total=emissions.reduce((sum,row)=>sum+(numericValue(row?.emissions_per_day_tao)||0),0);
+  if(total>0)share=tao/total;
+ }
+ return {tao,share};
+}
 
 function updateBreadth(){const up=all.filter(x=>x.change24>0).length,down=all.filter(x=>x.change24<0).length,positive=all.filter(x=>volumeData(x.netuid).net>0).length,negative=all.filter(x=>volumeData(x.netuid).net<0).length;$('breadthup').textContent=up;$('breadthdown').textContent=down;$('breadthin').textContent=positive;$('breadthout').textContent=negative;}
 const subnetHealth=new Map();
