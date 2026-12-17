@@ -110,18 +110,18 @@
     const key='owner|'+netuid+'|'+period;
     let payload=cache.get(key);
     if(!payload) {
-      let cursor=null,pages=0,events=[],owner=null,hasMore=false,source=null,quality=null;
+      let cursor=null,pages=0,events=[],owner=null,hasMore=false,source=null,quality=null,coverageComplete=null,coverageFrom=null;
       do {
         const params=new URLSearchParams({netuid:String(netuid),limit:'100',start:range.start,end:range.end});
         if(cursor) params.set('cursor',cursor);
         const page=await fetchJson('/api/owner-events?'+params.toString(),25000);
         if(requestId!==activeRequest||Number(window.__tzSelectedSubnet)!==netuid) return;
         if(page.owner&&owner&&page.owner!==owner) throw new Error('Changement d’identité owner pendant la pagination.');
-        owner=page.owner||owner;source=page.source||source;quality=page.ownerDataQuality||quality;
+        owner=page.owner||owner;source=page.source||source;quality=page.ownerDataQuality||quality;if(page.coverageComplete!==undefined)coverageComplete=page.coverageComplete;if(page.coverageFrom)coverageFrom=page.coverageFrom;
         events.push(...(Array.isArray(page.events)?page.events:[]));
         cursor=page.nextCursor||null;hasMore=!!page.hasMore;pages++;
       } while(cursor&&pages<5);
-      payload={owner,events,source,quality,truncated:!!cursor||hasMore};
+      payload={owner,events,source,quality,coverageComplete,coverageFrom,truncated:!!cursor||hasMore};
       cache.set(key,payload);
     }
     if(requestId!==activeRequest||Number(window.__tzSelectedSubnet)!==netuid) return;
@@ -157,11 +157,11 @@
     }
     const net=buyTotal-sellTotal;
     $('tz-owner-attribution-stats').innerHTML=
-      '<div class="tz-pa-stat"><span>Owner Buy</span><strong style="color:#e4c34d">'+fmt(buyTotal,2)+' τ · '+buyCount+'</strong></div>'+
-      '<div class="tz-pa-stat"><span>Owner Sell</span><strong style="color:#d66bb4">'+fmt(sellTotal,2)+' τ · '+sellCount+'</strong></div>'+
+      '<div class="tz-pa-stat"><span>Owner Buy observé</span><strong style="color:#e4c34d">'+fmt(buyTotal,2)+' τ · '+buyCount+'</strong></div>'+
+      '<div class="tz-pa-stat"><span>Owner Sell observé</span><strong style="color:#d66bb4">'+fmt(sellTotal,2)+' τ · '+sellCount+'</strong></div>'+
       '<div class="tz-pa-stat"><span>Solde net owner</span><strong class="'+(net>=0?'pos':'neg')+'">'+signed(net,2)+' τ</strong></div>'+
       '<div class="tz-pa-stat"><span>Transferts Alpha</span><strong>'+transfersIn+' entrants · '+transfersOut+' sortants</strong></div>';
-    setOwnerStatus((payload.owner?'Owner vérifié · ':'Owner non identifié · ')+(payload.source||'source non précisée')+(payload.truncated?' · historique partiel (pagination limitée)':'')+'. '+(buyCount+sellCount?'Achats/ventes owner détectés.':'Aucun achat/vente owner détecté dans les événements retournés.')+' Les volumes Owner Buy/Sell sont affichés séparément en TAO mais restent inclus dans User Buy/User Sell du graphique d’impact : leur contribution exacte en points de base n’est pas publiée séparément par la source. Les transferts ne sont pas assimilés à des achats/ventes.');
+    setOwnerStatus((payload.owner?'Owner vérifié · ':'Owner non identifié · ')+(payload.source||'source non précisée')+(payload.coverageComplete===false?' · couverture historique incomplète':'')+(payload.coverageFrom?' · couverture depuis '+new Date(payload.coverageFrom).toLocaleDateString('fr-FR'):'')+(payload.truncated?' · pagination limitée':'')+'. '+(buyCount+sellCount?'Achats/ventes owner détectés.':'Aucun achat/vente owner détecté dans les événements retournés ; cela ne prouve pas une absence d’activité.')+' Les volumes Owner Buy/Sell sont affichés séparément en TAO mais ne sont pas ajoutés une seconde fois aux contributions du prix. Leur impact exact en points de base n’est pas publié séparément par la source. Les transferts ne sont pas assimilés à des achats/ventes de pool.');
   }
   async function selectPeriod(period) {
     if(!periodConfig[period]) return;
