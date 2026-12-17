@@ -1188,8 +1188,8 @@ function renderConviction(conv,econ){
       '<circle class="owner-conviction-locked" cx="56" cy="56" r="42" stroke-dasharray="'+lockedLength.toFixed(2)+' '+(circ-lockedLength).toFixed(2)+'"></circle>'+
       '<circle class="owner-conviction-available" cx="56" cy="56" r="42" stroke-dasharray="'+availableLength.toFixed(2)+' '+(circ-availableLength).toFixed(2)+'" stroke-dashoffset="'+(-lockedLength).toFixed(2)+'"></circle>'+
       '<text x="56" y="52" class="owner-conviction-center-value">'+fmt(ownerTotal,0)+'</text><text x="56" y="67" class="owner-conviction-center-label">ALPHA</text></svg></div>'+
-      '<div class="owner-conviction-legend"><div><i class="locked"></i><span>Verrouillées dans Conviction</span><strong>'+fmt(ownerLocked,0)+' α · '+fmt(ratio*100,1)+'%</strong></div>'+
-      '<div><i class="available"></i><span>Hors Conviction · autres positions owner</span><strong>'+fmt(available,0)+' α · '+fmt((1-ratio)*100,1)+'%</strong></div></div></div>'+
+      '<div class="owner-conviction-legend"><div><i class="locked"></i><span>Verrouillées dans Conviction</span><strong>'+fmt(ownerLocked,0)+' α · '+taoValue(lockedTao)+' · '+fmt(ratio*100,1)+'%</strong></div>'+
+      '<div><i class="available"></i><span>Hors Conviction · autres positions owner</span><strong>'+fmt(available,0)+' α · '+taoValue(availableTao)+' · '+fmt((1-ratio)*100,1)+'%</strong></div></div></div>'+
       '<p class="owner-conviction-note">Base : solde Alpha du coldkey owner sur ce subnet, toutes positions et hotkeys confondues. La part hors Conviction n’est pas assimilée à un solde wallet disponible. Le stake Root est exprimé en TAO : il n’est pas mélangé à ces quantités Alpha.</p></section>';
   }else{
     ownerChart='<section class="owner-conviction-chart"><strong>Répartition des Alpha de l’owner</strong><div class="notice">Graphique indisponible : le solde total owner ou le montant verrouillé n’est pas vérifié, ou les données sont incohérentes.</div></section>';
