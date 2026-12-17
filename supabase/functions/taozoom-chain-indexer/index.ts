@@ -689,12 +689,6 @@ Deno.serve(async (req: Request) => {
       },
     });
 
-    const cutoff = new Date(Date.now() - 90 * 86400_000).toISOString();
-    const cleanup = await fetch(supabaseUrl + "/rest/v1/taozoom_chain_snapshots?captured_at=lt." + encodeURIComponent(cutoff), {
-      method: "DELETE", headers: { apikey: serviceKey, Prefer: "return=minimal" }, signal: AbortSignal.timeout(10000),
-    });
-    if (!cleanup.ok) errors.push("retention cleanup HTTP " + cleanup.status);
-
     return Response.json({
       ok: saved.some((row) => row.dataset === "alpha_prices"),
       captured_at: now, block_number: blockNumber, block_hash: blockHash,
