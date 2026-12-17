@@ -338,6 +338,28 @@ function volumeData(id){const v=volumes.get(id);if(!v)return {buy:null,sell:null
 function emissionData(id){return emissions.find(e=>Number(pick(e,['netuid','subnet_id']))===id)||null}
 function emissionFields(e){
  if(!e)return {tao:null,share:null};
+
+window.tzRenderEmissionOverview=function(){
+ const body=$('tz-emission-rows');if(!body)return;
+ const rows=(emissions||[]).map(e=>{
+  const id=Number(pick(e,['netuid','subnet_id'])),subnet=all.find(x=>Number(x.netuid)===id)||{};
+  const tao=metric(e,['emissions_per_day_tao']);
+  const alpha=metric(e,['emissions_per_day_alpha','emission_per_day_alpha','daily_emission_alpha']);
+  const share=emissionFields(e).share;
+  return {id,name:subnet.name||pick(e,['name','subnet_name'])||'Subnet '+id,symbol:subnet.symbol||'',tao,alpha,share};
+ }).filter(x=>Number.isInteger(x.id)&&x.id>0).sort((a,b)=>(b.tao??-Infinity)-(a.tao??-Infinity));
+ const known=rows.filter(x=>x.tao!==null&&Number.isFinite(Number(x.tao)));
+ const total=known.reduce((sum,x)=>sum+Number(x.tao),0);
+ const shareKnown=rows.filter(x=>x.share!==null&&Number.isFinite(Number(x.share)));
+ const shareSum=shareKnown.reduce((sum,x)=>sum+Number(x.share),0);
+ const fmtEmission=v=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':window.tzFormatTao(Number(v),2);
+ const fmtAlpha=v=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('fr-FR',{maximumFractionDigits:2})+' α';
+ $('tz-emission-total').textContent=known.length?window.tzFormatTao(total,0):'Non publié';
+ $('tz-emission-covered').textContent=known.length+' / '+rows.length;
+ $('tz-emission-unallocated').textContent=shareKnown.length?Math.max(0,100-shareSum*100).toLocaleString('fr-FR',{maximumFractionDigits:2})+' %':'—';
+ body.innerHTML=rows.map((x,i)=>'<tr data-emission-netuid="'+x.id+'"><td>'+(i+1)+'</td><td><b>SN '+x.id+'</b><div class="small">'+String(x.name).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+(x.symbol?' · '+x.symbol:'')+'</div></td><td>'+fmtEmission(x.tao)+'</td><td>'+(x.share===null?'—':(Number(x.share)*100).toLocaleString('fr-FR',{maximumFractionDigits:3})+' %')+'</td><td>'+fmtAlpha(x.alpha)+'</td></tr>').join('')||'<tr><td colspan="5" class="muted">Aucune donnée d’émission disponible.</td></tr>';
+ body.querySelectorAll('tr[data-emission-netuid]').forEach(tr=>{tr.style.cursor='pointer';tr.onclick=()=>openDetail(Number(tr.dataset.emissionNetuid))});
+};
  const tao=metric(e,['emissions_per_day_tao']);
  const raw=numericValue(e.emission_percent);
  let share=raw===null?null:(raw>1?raw/100:raw);
