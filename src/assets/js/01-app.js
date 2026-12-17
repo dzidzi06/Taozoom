@@ -1170,6 +1170,11 @@ function renderConviction(conv,econ){
   const lockRatio=alphaLockRatio!==null?fmt(alphaLockRatio,1)+'%':'—';
   const lockAmount=ownerLocked!==null?fmt(ownerLocked,0)+' α':'—';
   const ownerAmount=ownerTotal!==null?fmt(ownerTotal,0)+' α':'—';
+  const ownerUnlocked=ownerTotal!==null&&ownerLocked!==null&&ownerTotal>=ownerLocked?ownerTotal-ownerLocked:null;
+  const ownerImpactPool=(pools||[]).find(row=>normPool(row)===Number(selected))||{};
+  const lockedSellImpact=ownerLocked!==null?ownerSellImpactPercent(ownerImpactPool,ownerLocked):null;
+  const unlockedSellImpact=ownerUnlocked!==null?ownerSellImpactPercent(ownerImpactPool,ownerUnlocked):null;
+  const impactLabel=value=>value===null?'—':fmt(value,2)+'%';
   const convictionAsOf=conv.as_of_time||conv.updated_at||conv.timestamp||null;
   const convictionStamp=convictionAsOf?'Relevé API Conviction : '+new Date(convictionAsOf).toLocaleString('fr-FR'):'Date du relevé API Conviction non fournie';
   const lockStamp=lockHealth.verified_at?'Registre Santé vérifié : '+new Date(lockHealth.verified_at).toLocaleString('fr-FR'):'Date de vérification du registre Santé non fournie';
@@ -1177,6 +1182,8 @@ function renderConviction(conv,econ){
     ['Conviction attribuée au hotkey owner',owner===null?'—':fmt(owner,0)+' α'+alphaTaoLabel(owner)],
     ['Alpha verrouillée du coldkey owner',lockAmount],
     ['Solde Alpha total du coldkey owner',ownerAmount],
+    ['Impact prix si vente de 100 % des tokens verrouillés',impactLabel(lockedSellImpact)],
+    ['Impact prix si vente de 100 % des tokens non verrouillés',impactLabel(unlockedSellImpact)],
     ['Auto-lock du coldkey owner',lockAuto],
     ['Mode de verrouillage du coldkey owner',lockMode],
     ['Concentration leader',leader===null?'—':fmt(leader,1)+'%']
@@ -1205,7 +1212,7 @@ function renderConviction(conv,econ){
   }else{
     convictionChart='<section class="owner-conviction-chart"><strong>Répartition de la Conviction · subnet entier</strong><div class="notice">Graphique indisponible : les valeurs agrégées verrouillées et déverrouillées ne sont pas toutes disponibles ou valides.</div></section>';
   }
-  $('convictionstats').innerHTML=convictionChart+'<div class="sectionhead"><h3>Métriques du subnet et données distinctes du coldkey owner</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
+  $('convictionstats').innerHTML=convictionChart+'<div class="sectionhead"><h3>Métriques du subnet et données distinctes du coldkey owner</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('')+'<div class="small">Simulation de vente isolée, calculée avec les réserves TAO/Alpha du pool et la formule de prix d’un pool à produit constant. Les tokens verrouillés supposent un déverrouillage préalable. Les deux scénarios sont indépendants et ne représentent pas une vente simultanée. « — » signifie que le solde owner ou les réserves nécessaires ne sont pas publiés.</div>';
 }
 function ownerTradeCards(trades,ownerKey){
   const own=(trades||[]).filter(t=>{const w=chainVal(t,['wallet','coldkey','source_coldkey','actor_coldkey']);return ownerKey&&w&&String(w).toLowerCase()===String(ownerKey).toLowerCase()});
