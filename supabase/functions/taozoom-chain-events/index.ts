@@ -98,8 +98,11 @@ async function readCursor(url: string, serviceKey: string) {
   // This removes the separate 50-row metadata-version scan on every run.
   const query = new URLSearchParams({
     select: "block_number,spec_version:payload->spec_version,metadata_confidence:payload->metadata_confidence",
-    dataset: "eq.chain_events",
-    order: "block_number.desc",
+    // Decoder cleanup removes old raw rows after persisting compact activity.
+    // Include that durable activity cursor so cleanup cannot make the collector
+    // rewind and repeatedly re-ingest already-decoded blocks.
+    dataset: "in.(chain_events,chain_activity)",
+    order: "block_number.desc,captured_at.desc",
     limit: "1",
   });
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + query, {
