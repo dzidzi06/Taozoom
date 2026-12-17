@@ -1607,3 +1607,9 @@ body>header .status{display:none!important;}
 .owner-conviction-legend strong{font-size:14px}
 .owner-conviction-note{font-size:11px;line-height:1.5;color:var(--muted);margin:12px 0 0}
 @media(max-width:480px){.owner-conviction-chart{padding:11px}.owner-conviction-chart-body{gap:14px}.owner-conviction-donut{width:112px;height:112px;flex-basis:112px}.owner-conviction-legend{min-width:150px}}
+
+.owner-conviction-total-tao{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 12px;padding:9px 11px;border-radius:10px;background:var(--surface-2,rgba(128,128,128,.08))}
+.owner-conviction-total-tao span{font-size:12px;color:var(--muted)}
+.owner-conviction-total-tao strong{font-size:18px}
+.owner-conviction-total-tao small{font-size:11px;color:var(--muted)}
+.owner-conviction-legend strong{line-height:1.45;overflow-wrap:anywhere}
