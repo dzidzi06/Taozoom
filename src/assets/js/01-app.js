@@ -1173,7 +1173,22 @@ function renderConviction(conv,econ){
   const ownerAmount=ownerTotal!==null?fmt(ownerTotal,0)+' α':'—';
   const items=[['Alpha verrouillée',locked===null?'—':fmt(locked,0)+' α'+alphaTaoLabel(locked)],['Alpha déverrouillée',unlocked===null?'—':fmt(unlocked,0)+' α'+alphaTaoLabel(unlocked)],['Part des Alpha de l’owner verrouillée dans Conviction',lockRatio],['Conviction totale',total===null?'—':fmt(total,0)+' α'+alphaTaoLabel(total)],['Conviction agrégée du hotkey owner',owner===null?'—':fmt(owner,0)+' α'+alphaTaoLabel(owner)],['Auto-lock owner',lockAuto],['Mode du lock owner',lockMode],['Montant verrouillé owner',lockAmount],['Alpha totale owner',ownerAmount],['Concentration leader',leader===null?'—':fmt(leader,1)+'%'],['Market cap',market===null?'—':money(market)],['TAO dans le pool',taoPool===null?'—':fmt(taoPool,0)+' τ']];
 
-  $('convictionstats').innerHTML=items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
+  let ownerChart='';
+  if(ownerLocked!==null&&ownerTotal!==null&&ownerTotal>0&&ownerLocked>=0&&ownerLocked<=ownerTotal){
+    const available=Math.max(0,ownerTotal-ownerLocked),ratio=ownerLocked/ownerTotal,circ=2*Math.PI*42,lockedLength=circ*ratio,availableLength=circ-lockedLength;
+    ownerChart='<section class="owner-conviction-chart" aria-label="Répartition des Alpha appartenant au coldkey owner">'+
+      '<div class="owner-conviction-chart-head"><strong>Répartition des Alpha de l’owner</strong><span>SN'+esc(String(selected))+'</span></div>'+
+      '<div class="owner-conviction-chart-body"><div class="owner-conviction-donut"><svg viewBox="0 0 112 112" role="img" aria-label="Alpha verrouillées : '+fmt(ratio*100,1)+' pour cent ; Alpha hors Conviction : '+fmt((1-ratio)*100,1)+' pour cent"><circle class="owner-conviction-track" cx="56" cy="56" r="42"></circle>'+
+      '<circle class="owner-conviction-locked" cx="56" cy="56" r="42" stroke-dasharray="'+lockedLength.toFixed(2)+' '+(circ-lockedLength).toFixed(2)+'"></circle>'+
+      '<circle class="owner-conviction-available" cx="56" cy="56" r="42" stroke-dasharray="'+availableLength.toFixed(2)+' '+(circ-availableLength).toFixed(2)+'" stroke-dashoffset="'+(-lockedLength).toFixed(2)+'"></circle>'+
+      '<text x="56" y="52" class="owner-conviction-center-value">'+fmt(ownerTotal,0)+'</text><text x="56" y="67" class="owner-conviction-center-label">ALPHA</text></svg></div>'+
+      '<div class="owner-conviction-legend"><div><i class="locked"></i><span>Verrouillées dans Conviction</span><strong>'+fmt(ownerLocked,0)+' α · '+fmt(ratio*100,1)+'%</strong></div>'+
+      '<div><i class="available"></i><span>Hors Conviction · autres positions owner</span><strong>'+fmt(available,0)+' α · '+fmt((1-ratio)*100,1)+'%</strong></div></div></div>'+
+      '<p class="owner-conviction-note">Base : solde Alpha du coldkey owner sur ce subnet, toutes positions et hotkeys confondues. La part hors Conviction n’est pas assimilée à un solde wallet disponible. Le stake Root est exprimé en TAO : il n’est pas mélangé à ces quantités Alpha.</p></section>';
+  }else{
+    ownerChart='<section class="owner-conviction-chart"><strong>Répartition des Alpha de l’owner</strong><div class="notice">Graphique indisponible : le solde total owner ou le montant verrouillé n’est pas vérifié, ou les données sont incohérentes.</div></section>';
+  }
+  $('convictionstats').innerHTML=ownerChart+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
 }
 function ownerTradeCards(trades,ownerKey){
   const own=(trades||[]).filter(t=>{const w=chainVal(t,['wallet','coldkey','source_coldkey','actor_coldkey']);return ownerKey&&w&&String(w).toLowerCase()===String(ownerKey).toLowerCase()});
