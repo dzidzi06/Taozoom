@@ -340,7 +340,6 @@ Deno.serve(async (req: Request) => {
           spec_version: winner.value.spec_version,
           timestamp_hex: winner.value.timestamp_hex,
           events_hex: winner.value.events,
-          extrinsics_hex: winner.value.extrinsics,
           metadata_hex: metadataHex,
           metadata_providers: metadataProviders,
           data_confidence: eventDataConfidence,
