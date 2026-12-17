@@ -1546,3 +1546,13 @@ body>header .status{display:none!important;}
 #tz-rb-flows .tz-rb-flow-values>strong{font-size:12px;white-space:nowrap}
 #tz-rb-flows .tz-rb-flow-tao{font-size:10px;white-space:nowrap}
 #tz-rb-flows .tz-rb-flow-tao.unknown{color:var(--muted,#91a2b9)}
+
+
+/* Public interface: do not display data refresh timestamps. Internal cache timestamps remain available for fallback logic. */
+#updated,
+#tz-snapshot-status,
+#tz-rb-updated,
+#tz-metrics-updated,
+#tz-revenue-updated {
+  display: none !important;
+}
