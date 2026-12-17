@@ -3,7 +3,6 @@ import { Metadata, TypeRegistry } from "npm:@polkadot/types@16.5.6";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const MAX_BLOCKS_PER_RUN = 40; // Smaller batches reduce Edge compute pressure while preserving 20 blocks/minute throughput.
-const RETENTION_DAYS = 7;
 let activityCursorCache: { value: number | null; expiresAt: number } | null = null;
 let chainDecoderTokenCache: { value: string; expiresAt: number } | null = null;
 
@@ -163,7 +162,7 @@ async function saveActivities(url: string, key: string, rows: any[]) {
   if (!rows.length) return;
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?on_conflict=dataset,netuid,block_hash", {
     method: "POST",
-    headers: { apikey: key, Authorization: "Bearer " + key, ...JSON_HEADERS, Prefer: "resolution=ignore-duplicates,return=minimal" },
+    headers: { apikey: key, Authorization: "Bearer " + key, ...JSON_HEADERS, Prefer: "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify(rows),
     signal: AbortSignal.timeout(20000),
   });
