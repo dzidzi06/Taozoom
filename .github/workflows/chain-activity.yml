@@ -2,7 +2,7 @@ name: TaoZoom chain activity validation
 
 on:
   push:
-    branches: [health-candidate]
+    branches: [health-candidate, smart-money-probe]
     paths:
       - "supabase/functions/taozoom-chain-events/**"
       - "supabase/functions/taozoom-chain-decoder/**"
