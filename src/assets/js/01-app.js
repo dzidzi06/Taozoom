@@ -1151,8 +1151,8 @@ function alphaAmount(obj,keys){
 }
 function renderConviction(conv,econ){
   conv=conv?.conviction||conv?.data?.conviction||conv?.data||conv||{};
-  const locked=alphaAmount(conv,['total_locked','locked_alpha_rao','total_locked_alpha_rao','locked_alpha','alpha_locked_rao','locked']);
-  const unlocked=alphaAmount(conv,['unlocked_alpha_rao','total_unlocked_alpha_rao','unlocked_alpha','alpha_unlocked_rao','unlocked']);
+  const locked=alphaAmount(conv,['locked_alpha','total_locked','locked_alpha_rao','total_locked_alpha_rao','alpha_locked_rao','locked']);
+  const unlocked=alphaAmount(conv,['unlocked_alpha','unlocked_alpha_rao','total_unlocked_alpha_rao','alpha_unlocked_rao','unlocked']);
   const total=alphaAmount(conv,['total_conviction_alpha','total_conviction_alpha_rao','total_conviction_rao','total_alpha_conviction','total_conviction','total_supply']);
   const owner=alphaAmount(conv,['owner_conviction_alpha_rao','owner_conviction_rao','owner_conviction_alpha','owner_conviction']);
   const leader=deepNumber(conv,['leader_concentration','leader_concentration_pct','leader_share','leader_pct']);
@@ -1169,10 +1169,13 @@ function renderConviction(conv,econ){
   // Pourcentage demandé : Alpha verrouillée par l'owner ÷ totalité des Alpha détenues par cet owner.
   const alphaLockRatio=ownerLocked!==null&&ownerTotal!==null&&ownerTotal>0?ownerLocked/ownerTotal*100:null;
   const lockRatio=alphaLockRatio!==null?fmt(alphaLockRatio,1)+'%':'—';
-  const lockRatioTitle=alphaLockRatio!==null?'Calculé : Alpha owner verrouillée dans Conviction ÷ totalité des Alpha détenues par l’owner':'Données owner insuffisantes : montant verrouillé ou solde Alpha owner manquant';
+  const lockRatioTitle=alphaLockRatio!==null?'Registre Santé : Alpha verrouillée du coldkey owner ÷ solde Alpha total de ce coldkey':'Registre Santé : montant verrouillé ou solde Alpha du coldkey owner non vérifié';
   const lockAmount=ownerLocked!==null?fmt(ownerLocked,0)+' α':'—';
   const ownerAmount=ownerTotal!==null?fmt(ownerTotal,0)+' α':'—';
-  const items=[['Alpha verrouillée',locked===null?'—':fmt(locked,0)+' α'+alphaTaoLabel(locked)],['Alpha déverrouillée',unlocked===null?'—':fmt(unlocked,0)+' α'+alphaTaoLabel(unlocked)],['Part des Alpha de l’owner verrouillée dans Conviction',lockRatio],['Conviction totale',total===null?'—':fmt(total,0)+' α'+alphaTaoLabel(total)],['Conviction agrégée du hotkey owner',owner===null?'—':fmt(owner,0)+' α'+alphaTaoLabel(owner)],['Auto-lock owner',lockAuto],['Mode du lock owner',lockMode],['Montant verrouillé owner',lockAmount],['Alpha totale owner',ownerAmount],['Concentration leader',leader===null?'—':fmt(leader,1)+'%'],['Market cap',market===null?'—':money(market)],['TAO dans le pool',taoPool===null?'—':fmt(taoPool,0)+' τ']];
+  const convictionAsOf=conv.as_of_time||conv.updated_at||conv.timestamp||null;
+  const convictionStamp=convictionAsOf?'Relevé API Conviction : '+new Date(convictionAsOf).toLocaleString('fr-FR'):'Date du relevé API Conviction non fournie';
+  const lockStamp=lockHealth.verified_at?'Registre Santé vérifié : '+new Date(lockHealth.verified_at).toLocaleString('fr-FR'):'Date de vérification du registre Santé non fournie';
+  const items=[['Alpha verrouillée · métrique agrégée du subnet',locked===null?'—':fmt(locked,0)+' α'+alphaTaoLabel(locked)],['Alpha déverrouillée · métrique agrégée du subnet',unlocked===null?'—':fmt(unlocked,0)+' α'+alphaTaoLabel(unlocked)],['Part du solde Alpha du coldkey owner verrouillée · registre Santé',lockRatio],['Conviction totale du subnet',total===null?'—':fmt(total,0)+' α'+alphaTaoLabel(total)],['Conviction attribuée au hotkey owner',owner===null?'—':fmt(owner,0)+' α'+alphaTaoLabel(owner)],['Auto-lock du coldkey owner',lockAuto],['Mode de verrouillage du coldkey owner',lockMode],['Alpha verrouillée du coldkey owner · registre Santé',lockAmount],['Solde Alpha total du coldkey owner · registre Santé',ownerAmount],['Concentration leader · API Conviction',leader===null?'—':fmt(leader,1)+'%'],['Market cap · API economics',market===null?'—':money(market)],['TAO dans le pool · API economics',taoPool===null?'—':fmt(taoPool,0)+' τ']];
 
   let ownerChart='';
   if(ownerLocked!==null&&ownerTotal!==null&&ownerTotal>0&&ownerLocked>=0&&ownerLocked<=ownerTotal){
@@ -1182,20 +1185,20 @@ function renderConviction(conv,econ){
     const availableTao=Number.isFinite(alphaTaoPrice)&&alphaTaoPrice>0?available*alphaTaoPrice:null;
     const totalTao=Number.isFinite(alphaTaoPrice)&&alphaTaoPrice>0?ownerTotal*alphaTaoPrice:null;
     const taoValue=v=>v===null?'TAO indisponible':fmt(v,3)+' τ';
-    ownerChart='<section class="owner-conviction-chart" aria-label="Répartition des Alpha appartenant au coldkey owner">'+
-      '<div class="owner-conviction-chart-head"><strong>Répartition des Alpha de l’owner</strong><span>SN'+esc(String(selected))+'</span></div>'+
+    ownerChart='<section class="owner-conviction-chart" aria-label="Répartition du solde Alpha du coldkey owner selon le registre Santé">'+
+      '<div class="owner-conviction-chart-head"><strong>Solde Alpha du coldkey owner · registre Santé</strong><span>SN'+esc(String(selected))+'</span></div>'+
       '<div class="owner-conviction-total-tao"><span>Valeur totale estimée</span><strong>'+taoValue(totalTao)+'</strong><small>Prix spot : '+(alphaTaoPrice>0&&Number.isFinite(alphaTaoPrice)?fmt(alphaTaoPrice,6)+' τ / α':'indisponible')+'</small></div>'+
-      '<div class="owner-conviction-chart-body"><div class="owner-conviction-donut"><svg viewBox="0 0 112 112" role="img" aria-label="Alpha verrouillées : '+fmt(ratio*100,1)+' pour cent ; Alpha hors Conviction : '+fmt((1-ratio)*100,1)+' pour cent"><circle class="owner-conviction-track" cx="56" cy="56" r="42"></circle>'+
+      '<div class="owner-conviction-chart-body"><div class="owner-conviction-donut"><svg viewBox="0 0 112 112" role="img" aria-label="Alpha déclarées verrouillées : '+fmt(ratio*100,1)+' pour cent ; Alpha hors Conviction : '+fmt((1-ratio)*100,1)+' pour cent"><circle class="owner-conviction-track" cx="56" cy="56" r="42"></circle>'+
       '<circle class="owner-conviction-locked" cx="56" cy="56" r="42" stroke-dasharray="'+lockedLength.toFixed(2)+' '+(circ-lockedLength).toFixed(2)+'"></circle>'+
       '<circle class="owner-conviction-available" cx="56" cy="56" r="42" stroke-dasharray="'+availableLength.toFixed(2)+' '+(circ-availableLength).toFixed(2)+'" stroke-dashoffset="'+(-lockedLength).toFixed(2)+'"></circle>'+
       '<text x="56" y="52" class="owner-conviction-center-value">'+fmt(ownerTotal,0)+'</text><text x="56" y="67" class="owner-conviction-center-label">ALPHA</text></svg></div>'+
-      '<div class="owner-conviction-legend"><div><i class="locked"></i><span>Verrouillées dans Conviction</span><strong>'+fmt(ownerLocked,0)+' α · '+taoValue(lockedTao)+' · '+fmt(ratio*100,1)+'%</strong></div>'+
-      '<div><i class="available"></i><span>Hors Conviction · autres positions owner</span><strong>'+fmt(available,0)+' α · '+taoValue(availableTao)+' · '+fmt((1-ratio)*100,1)+'%</strong></div></div></div>'+
-      '<p class="owner-conviction-note">Base : solde Alpha du coldkey owner sur ce subnet, toutes positions et hotkeys confondues. La part hors Conviction n’est pas assimilée à un solde wallet disponible. Le stake Root est exprimé en TAO : il n’est pas mélangé à ces quantités Alpha.</p></section>';
+      '<div class="owner-conviction-legend"><div><i class="locked"></i><span>Déclarées verrouillées · registre Santé</span><strong>'+fmt(ownerLocked,0)+' α · '+taoValue(lockedTao)+' · '+fmt(ratio*100,1)+'%</strong></div>'+
+      '<div><i class="available"></i><span>Reste du solde Alpha du coldkey owner</span><strong>'+fmt(available,0)+' α · '+taoValue(availableTao)+' · '+fmt((1-ratio)*100,1)+'%</strong></div></div></div>'+
+      '<p class="owner-conviction-note">Source : registre Santé, solde du coldkey owner toutes positions et hotkeys confondues. Ce graphique ne représente pas les métriques agrégées de l’API Conviction affichées séparément ci-dessous. La part restante n’est pas assimilée à un solde wallet disponible. Le stake Root en TAO est exclu.</p></section>';
   }else{
     ownerChart='<section class="owner-conviction-chart"><strong>Répartition des Alpha de l’owner</strong><div class="notice">Graphique indisponible : le solde total owner ou le montant verrouillé n’est pas vérifié, ou les données sont incohérentes.</div></section>';
   }
-  $('convictionstats').innerHTML=ownerChart+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
+  $('convictionstats').innerHTML=ownerChart+'<div class="small conviction-source-stamp">'+esc(lockStamp)+' · '+esc(convictionStamp)+'</div><div class="sectionhead"><h3>Métriques agrégées · API Conviction</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
 }
 function ownerTradeCards(trades,ownerKey){
   const own=(trades||[]).filter(t=>{const w=chainVal(t,['wallet','coldkey','source_coldkey','actor_coldkey']);return ownerKey&&w&&String(w).toLowerCase()===String(ownerKey).toLowerCase()});
