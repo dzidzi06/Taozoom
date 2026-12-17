@@ -1174,18 +1174,12 @@ function renderConviction(conv,econ){
   const convictionStamp=convictionAsOf?'Relevé API Conviction : '+new Date(convictionAsOf).toLocaleString('fr-FR'):'Date du relevé API Conviction non fournie';
   const lockStamp=lockHealth.verified_at?'Registre Santé vérifié : '+new Date(lockHealth.verified_at).toLocaleString('fr-FR'):'Date de vérification du registre Santé non fournie';
   const items=[
-    ['Alpha verrouillée · agrégat du subnet',locked===null?'—':fmt(locked,0)+' α'+alphaTaoLabel(locked)],
-    ['Alpha déverrouillée · agrégat du subnet',unlocked===null?'—':fmt(unlocked,0)+' α'+alphaTaoLabel(unlocked)],
-    ['Conviction totale du subnet',total===null?'—':fmt(total,0)+' α'+alphaTaoLabel(total)],
     ['Conviction attribuée au hotkey owner',owner===null?'—':fmt(owner,0)+' α'+alphaTaoLabel(owner)],
-    ['Part verrouillée du coldkey owner · registre Santé',lockRatio],
-    ['Alpha verrouillée du coldkey owner · registre Santé',lockAmount],
-    ['Solde Alpha total du coldkey owner · registre Santé',ownerAmount],
-    ['Auto-lock du coldkey owner · registre Santé',lockAuto],
-    ['Mode de verrouillage du coldkey owner · registre Santé',lockMode],
-    ['Concentration leader · API Conviction',leader===null?'—':fmt(leader,1)+'%'],
-    ['Market cap · API economics',market===null?'—':money(market)],
-    ['TAO dans le pool · API economics',taoPool===null?'—':fmt(taoPool,0)+' τ']
+    ['Alpha verrouillée du coldkey owner',lockAmount],
+    ['Solde Alpha total du coldkey owner',ownerAmount],
+    ['Auto-lock du coldkey owner',lockAuto],
+    ['Mode de verrouillage du coldkey owner',lockMode],
+    ['Concentration leader',leader===null?'—':fmt(leader,1)+'%']
   ];
 
   let convictionChart='';
