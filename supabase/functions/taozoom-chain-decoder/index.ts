@@ -159,14 +159,15 @@ async function readMetadata(url: string, key: string, versions: number[]) {
   return map;
 }
 
-async function saveActivity(url: string, key: string, row: any) {
+async function saveActivities(url: string, key: string, rows: any[]) {
+  if (!rows.length) return;
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?on_conflict=dataset,netuid,block_hash", {
     method: "POST",
-    headers: { apikey: key, Authorization: "Bearer " + key, ...JSON_HEADERS, Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify(row),
-    signal: AbortSignal.timeout(12000),
+    headers: { apikey: key, Authorization: "Bearer " + key, ...JSON_HEADERS, Prefer: "resolution=ignore-duplicates,return=minimal" },
+    body: JSON.stringify(rows),
+    signal: AbortSignal.timeout(20000),
   });
-  if (!response.ok) throw new Error("Activity snapshot write HTTP " + response.status + ": " + (await response.text()).slice(0, 180));
+  if (!response.ok) throw new Error("Activity batch write HTTP " + response.status + ": " + (await response.text()).slice(0, 180));
 }
 
 Deno.serve(async (req: Request) => {
@@ -197,21 +198,12 @@ Deno.serve(async (req: Request) => {
     const metadataByVersion = await readMetadata(url, key, versionsNeedingMetadata);
     for (const [version, hex] of embeddedMetadata) metadataByVersion.set(version, hex);
 
-    // Keep only a five-block metadata safety window behind the decoded cursor.
-    // Pending blocks above the cursor are never deleted.
-    if (cursor !== null) {
-      const safeThroughBlock = Math.max(0, cursor - 5);
-      const cleanupEvents = await fetch(
-        url + "/rest/v1/taozoom_chain_snapshots?dataset=eq.chain_events&block_number=lte." + safeThroughBlock + "&payload->>metadata_hex=is.null",
-        { method: "DELETE", headers: { apikey: key, Authorization: "Bearer " + key, Prefer: "return=minimal" }, signal: AbortSignal.timeout(8000) },
-      );
-      if (!cleanupEvents.ok) console.warn("chain events retention cleanup HTTP", cleanupEvents.status);
-    }
-
     if (!blocks.length) return Response.json({ ok: true, status: "caught_up", cursor, blocks_decoded: 0, duration_ms: Date.now() - started });
 
     const registries = new Map<number, TypeRegistry>();
     const decodedBlocks: number[] = [];
+    const pendingRows: any[] = [];
+    const pendingBlocks: number[] = [];
     const failures: string[] = [];
     let totalRelevantEvents = 0;
 
@@ -249,7 +241,7 @@ Deno.serve(async (req: Request) => {
         }
 
         totalRelevantEvents += relevantEventCount;
-        await saveActivity(url, key, {
+        pendingRows.push({
           dataset: "chain_activity",
           netuid: -1,
           block_number: Number(row.block_number),
@@ -267,20 +259,35 @@ Deno.serve(async (req: Request) => {
             counts,
           },
         });
-        decodedBlocks.push(Number(row.block_number));
+        pendingBlocks.push(Number(row.block_number));
+        if (pendingRows.length >= 10) {
+          await saveActivities(url, key, pendingRows);
+          decodedBlocks.push(...pendingBlocks);
+          pendingRows.length = 0;
+          pendingBlocks.length = 0;
+        }
       } catch (error) {
         failures.push("Decode block " + row.block_number + ": " + String(error).slice(0, 260));
         break;
       }
     }
 
-    if (decodedBlocks.length) activityCursorCache = { value: decodedBlocks[decodedBlocks.length - 1], expiresAt: Date.now() + 180_000 };
+    if (pendingRows.length) {
+      await saveActivities(url, key, pendingRows);
+      decodedBlocks.push(...pendingBlocks);
+    }
 
-    const cutoff = new Date(Date.now() - RETENTION_DAYS * 86400_000).toISOString();
-    const cleanup = await fetch(url + "/rest/v1/taozoom_chain_snapshots?dataset=eq.chain_activity&captured_at=lt." + encodeURIComponent(cutoff), {
-      method: "DELETE", headers: { apikey: key, Authorization: "Bearer " + key, Prefer: "return=minimal" }, signal: AbortSignal.timeout(8000),
-    });
-    if (!cleanup.ok) failures.push("Activity retention cleanup HTTP " + cleanup.status);
+    if (decodedBlocks.length) {
+      activityCursorCache = { value: decodedBlocks[decodedBlocks.length - 1], expiresAt: Date.now() + 180_000 };
+      // Delete already-decoded raw rows only after forward progress. The partial
+      // chain-events block index keeps this bounded; idle decoder ticks do no writes.
+      const safeThroughBlock = Math.max(0, decodedBlocks[decodedBlocks.length - 1] - 5);
+      const cleanupEvents = await fetch(
+        url + "/rest/v1/taozoom_chain_snapshots?dataset=eq.chain_events&block_number=lte." + safeThroughBlock + "&payload->>metadata_hex=is.null",
+        { method: "DELETE", headers: { apikey: key, Authorization: "Bearer " + key, Prefer: "return=minimal" }, signal: AbortSignal.timeout(8000) },
+      );
+      if (!cleanupEvents.ok) failures.push("Raw event cleanup HTTP " + cleanupEvents.status);
+    }
 
     return Response.json({
       ok: decodedBlocks.length > 0,
