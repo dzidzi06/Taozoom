@@ -1176,8 +1176,14 @@ function renderConviction(conv,econ){
   let ownerChart='';
   if(ownerLocked!==null&&ownerTotal!==null&&ownerTotal>0&&ownerLocked>=0&&ownerLocked<=ownerTotal){
     const available=Math.max(0,ownerTotal-ownerLocked),ratio=ownerLocked/ownerTotal,circ=2*Math.PI*42,lockedLength=circ*ratio,availableLength=circ-lockedLength;
+    const alphaTaoPrice=Number((all||[]).find(s=>Number(s.netuid)===Number(selected))?.price);
+    const lockedTao=Number.isFinite(alphaTaoPrice)&&alphaTaoPrice>0?ownerLocked*alphaTaoPrice:null;
+    const availableTao=Number.isFinite(alphaTaoPrice)&&alphaTaoPrice>0?available*alphaTaoPrice:null;
+    const totalTao=Number.isFinite(alphaTaoPrice)&&alphaTaoPrice>0?ownerTotal*alphaTaoPrice:null;
+    const taoValue=v=>v===null?'TAO indisponible':fmt(v,3)+' τ';
     ownerChart='<section class="owner-conviction-chart" aria-label="Répartition des Alpha appartenant au coldkey owner">'+
       '<div class="owner-conviction-chart-head"><strong>Répartition des Alpha de l’owner</strong><span>SN'+esc(String(selected))+'</span></div>'+
+      '<div class="owner-conviction-total-tao"><span>Valeur totale estimée</span><strong>'+taoValue(totalTao)+'</strong><small>Prix spot : '+(alphaTaoPrice>0&&Number.isFinite(alphaTaoPrice)?fmt(alphaTaoPrice,6)+' τ / α':'indisponible')+'</small></div>'+
       '<div class="owner-conviction-chart-body"><div class="owner-conviction-donut"><svg viewBox="0 0 112 112" role="img" aria-label="Alpha verrouillées : '+fmt(ratio*100,1)+' pour cent ; Alpha hors Conviction : '+fmt((1-ratio)*100,1)+' pour cent"><circle class="owner-conviction-track" cx="56" cy="56" r="42"></circle>'+
       '<circle class="owner-conviction-locked" cx="56" cy="56" r="42" stroke-dasharray="'+lockedLength.toFixed(2)+' '+(circ-lockedLength).toFixed(2)+'"></circle>'+
       '<circle class="owner-conviction-available" cx="56" cy="56" r="42" stroke-dasharray="'+availableLength.toFixed(2)+' '+(circ-availableLength).toFixed(2)+'" stroke-dashoffset="'+(-lockedLength).toFixed(2)+'"></circle>'+
