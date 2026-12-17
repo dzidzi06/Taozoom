@@ -4,6 +4,7 @@ on:
   push:
     branches: [health-candidate, smart-money-probe]
     paths:
+      - ".github/workflows/chain-activity.yml"
       - "supabase/functions/taozoom-chain-events/**"
       - "supabase/functions/taozoom-chain-decoder/**"
       - "supabase/functions/taozoom-owner-events/**"
@@ -11,6 +12,7 @@ on:
   pull_request:
     branches: [health-candidate]
     paths:
+      - ".github/workflows/chain-activity.yml"
       - "supabase/functions/taozoom-chain-events/**"
       - "supabase/functions/taozoom-chain-decoder/**"
       - "supabase/functions/taozoom-owner-events/**"
