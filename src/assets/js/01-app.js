@@ -1153,21 +1153,14 @@ function renderConviction(conv,econ){
   conv=conv?.conviction||conv?.data?.conviction||conv?.data||conv||{};
   const locked=alphaAmount(conv,['locked_alpha','total_locked','locked_alpha_rao','total_locked_alpha_rao','alpha_locked_rao','locked']);
   const unlocked=alphaAmount(conv,['unlocked_alpha','unlocked_alpha_rao','total_unlocked_alpha_rao','alpha_unlocked_rao','unlocked']);
-  const total=alphaAmount(conv,['total_conviction_alpha','total_conviction_alpha_rao','total_conviction_rao','total_alpha_conviction','total_conviction','total_supply']);
   const owner=alphaAmount(conv,['owner_conviction_alpha_rao','owner_conviction_rao','owner_conviction_alpha','owner_conviction']);
   const leader=deepNumber(conv,['leader_concentration','leader_concentration_pct','leader_share','leader_pct']);
-  const econPoints=econ&&econ._embedded&&Array.isArray(econ._embedded.points)?econ._embedded.points:[];
-  const econLatest=econPoints.length?econPoints[econPoints.length-1]:econ;
-  const market=deepNumber(econLatest,['market_cap_usd','marketcap_usd','market_cap']);
-  const taoPool=deepNumber(econLatest,['tao_in_pool_tao','tao_in_pool','tao_reserve','tao_in_tao','tao_pool']);
   const lockHealth=readSubnetHealth(selected).lock?.value||{};
   const lockAuto=typeof lockHealth.owner_cut_auto_lock_enabled==='boolean'?(lockHealth.owner_cut_auto_lock_enabled?'Activé':'Désactivé'):'Non vérifié';
   const lockMode=typeof lockHealth.owner_lock_decaying==='boolean'?(lockHealth.owner_lock_decaying?'Décroissant · sortie':'Perpétuel'):'Non vérifié';
   const metricNumber=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))?Number(value):null;
   const ownerLocked=metricNumber(lockHealth.owner_locked_alpha);
   const ownerTotal=metricNumber(lockHealth.owner_total_alpha);
-  const alphaLockRatio=ownerLocked!==null&&ownerTotal!==null&&ownerTotal>0?ownerLocked/ownerTotal*100:null;
-  const lockRatio=alphaLockRatio!==null?fmt(alphaLockRatio,1)+'%':'—';
   const lockAmount=ownerLocked!==null?fmt(ownerLocked,0)+' α':'—';
   const ownerAmount=ownerTotal!==null?fmt(ownerTotal,0)+' α':'—';
   const ownerUnlocked=ownerTotal!==null&&ownerLocked!==null&&ownerTotal>=ownerLocked?ownerTotal-ownerLocked:null;
@@ -1176,8 +1169,6 @@ function renderConviction(conv,econ){
   const unlockedSellImpact=ownerUnlocked!==null?ownerSellImpactPercent(ownerImpactPool,ownerUnlocked):null;
   const impactLabel=value=>value===null?'—':fmt(value,2)+'%';
   const convictionAsOf=conv.as_of_time||conv.updated_at||conv.timestamp||null;
-  const convictionStamp=convictionAsOf?'Relevé API Conviction : '+new Date(convictionAsOf).toLocaleString('fr-FR'):'Date du relevé API Conviction non fournie';
-  const lockStamp=lockHealth.verified_at?'Registre Santé vérifié : '+new Date(lockHealth.verified_at).toLocaleString('fr-FR'):'Date de vérification du registre Santé non fournie';
   const items=[
     ['Conviction attribuée au hotkey owner',owner===null?'—':fmt(owner,0)+' α'+alphaTaoLabel(owner)],
     ['Alpha verrouillée du coldkey owner',lockAmount],
@@ -1212,7 +1203,7 @@ function renderConviction(conv,econ){
   }else{
     convictionChart='<section class="owner-conviction-chart"><strong>Répartition de la Conviction · subnet entier</strong><div class="notice">Graphique indisponible : les valeurs agrégées verrouillées et déverrouillées ne sont pas toutes disponibles ou valides.</div></section>';
   }
-  $('convictionstats').innerHTML=convictionChart+'<div class="sectionhead"><h3>Métriques du subnet et données distinctes du coldkey owner</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('')+'<div class="small">Simulation de vente isolée, calculée avec les réserves TAO/Alpha du pool et la formule de prix d’un pool à produit constant. Les tokens verrouillés supposent un déverrouillage préalable. Les deux scénarios sont indépendants et ne représentent pas une vente simultanée. « — » signifie que le solde owner ou les réserves nécessaires ne sont pas publiés.</div>';
+  $('convictionstats').innerHTML=convictionChart+'<div class="sectionhead"><h3>Informations complémentaires sur le propriétaire</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('')+'<div class="small">Simulation de vente isolée, calculée avec les réserves TAO/Alpha du pool et la formule de prix d’un pool à produit constant. Les tokens verrouillés supposent un déverrouillage préalable. Les deux scénarios sont indépendants et ne représentent pas une vente simultanée. « — » signifie que le solde owner ou les réserves nécessaires ne sont pas publiés.</div>';
 }
 function ownerTradeCards(trades,ownerKey){
   const own=(trades||[]).filter(t=>{const w=chainVal(t,['wallet','coldkey','source_coldkey','actor_coldkey']);return ownerKey&&w&&String(w).toLowerCase()===String(ownerKey).toLowerCase()});
