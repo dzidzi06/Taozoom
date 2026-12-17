@@ -1207,11 +1207,11 @@ function renderConviction(conv,econ){
       '<text x="56" y="52" class="owner-conviction-center-value">'+fmt(convictionBase,0)+'</text><text x="56" y="67" class="owner-conviction-center-label">ALPHA</text></svg></div>'+
       '<div class="owner-conviction-legend"><div><i class="locked"></i><span>Alpha verrouillées · API Conviction</span><strong>'+fmt(locked,0)+' α · '+taoValue(lockedTao)+' · '+fmt(ratio*100,2)+'%</strong></div>'+
       '<div><i class="available"></i><span>Alpha déverrouillées · API Conviction</span><strong>'+fmt(available,0)+' α · '+taoValue(availableTao)+' · '+fmt((1-ratio)*100,2)+'%</strong></div></div></div>'+
-      '<p class="owner-conviction-note">Les deux parts du graphique proviennent du même relevé API Conviction et couvrent le subnet entier. Les données propres au coldkey owner issues du registre Santé sont affichées séparément dans les métriques ci-dessous ; elles ne servent pas à calculer ce graphique.</p></section>';
+      '</section>';
   }else{
     convictionChart='<section class="owner-conviction-chart"><strong>Répartition de la Conviction · subnet entier</strong><div class="notice">Graphique indisponible : les valeurs agrégées verrouillées et déverrouillées ne sont pas toutes disponibles ou valides.</div></section>';
   }
-  $('convictionstats').innerHTML=convictionChart+'<div class="small conviction-source-stamp">'+esc(lockStamp)+' · '+esc(convictionStamp)+'</div><div class="sectionhead"><h3>Métriques du subnet et données distinctes du coldkey owner</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
+  $('convictionstats').innerHTML=convictionChart+'<div class="sectionhead"><h3>Métriques du subnet et données distinctes du coldkey owner</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
 }
 function ownerTradeCards(trades,ownerKey){
   const own=(trades||[]).filter(t=>{const w=chainVal(t,['wallet','coldkey','source_coldkey','actor_coldkey']);return ownerKey&&w&&String(w).toLowerCase()===String(ownerKey).toLowerCase()});
