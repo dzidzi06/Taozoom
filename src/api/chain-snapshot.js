@@ -69,7 +69,7 @@ module.exports = async function handler(req, res) {
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader(
       "Cache-Control",
-      "public, s-maxage=600, stale-while-revalidate=1800, stale-if-error=86400",
+      "public, s-maxage=900, stale-while-revalidate=1800, stale-if-error=86400",
     );
     res.setHeader("X-TaoZoom-Chain-Snapshot", "shared-cdn-cache");
     return res.status(200).json({
