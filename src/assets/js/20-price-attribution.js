@@ -1,7 +1,7 @@
 (()=> {
   const rootId = 'tz-price-attribution';
   const cache = new Map();
-  let impactChart = null, ownerChart = null, activeNetuid = null, activeRequest = 0, activePeriod = '30d';
+  let impactChart = null, activeNetuid = null, activeRequest = 0, activePeriod = '30d';
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const n = value => { const x = Number(value); return Number.isFinite(x) ? x : 0; };
@@ -57,11 +57,11 @@
       return grain==='hour'?d.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}):d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',timeZone:'UTC'});
     });
     const components=[
-      ['protocol_buy','Achats protocole','#5c9dff'],
-      ['protocol_sell','Ventes protocole','#f0a35a'],
-      ['user_buy','Achats utilisateurs','#55d6a0'],
-      ['user_sell','Ventes utilisateurs','#ff7185'],
-      ['cross_subnet','Échanges inter-subnets','#a78bfa'],
+      ['protocol_buy','Achat de protocole','#5c9dff'],
+      ['protocol_sell','Vente de la racine · réclamations de dividendes','#f0a35a'],
+      ['user_buy','Achat utilisateur · staking','#55d6a0'],
+      ['user_sell','Vente utilisateur · désengagement','#ff7185'],
+      ['cross_subnet','Échange inter-sous-réseau','#a78bfa'],
       ['residual','Résiduel','#8994a5']
     ];
     const datasets=components.map(([key,label,color])=>({
@@ -70,9 +70,14 @@
       borderRadius:2,barPercentage:.82,categoryPercentage:.88
     }));
     datasets.push({
-      type:'line',label:'Prix Alpha de clôture · TAO',data:rows.map(row=>Number(row.price_close)),
+      type:'line',label:'Chemin de prix',data:rows.map(row=>Number(row.price_close)),
       yAxisID:'price',borderColor:'#eef3fb',backgroundColor:'#eef3fb',pointRadius:0,
-      pointHoverRadius:3,borderWidth:1.6,tension:0,spanGaps:false
+      pointHoverRadius:3,borderWidth:1.8,tension:0,spanGaps:false,order:1
+    });
+    datasets.push({
+      type:'line',label:'Prix Alpha de clôture',data:rows.map(row=>Number(row.price_close)),
+      yAxisID:'price',showLine:false,borderColor:'#9fb5d3',backgroundColor:'#9fb5d3',
+      pointRadius:2.8,pointHoverRadius:5,pointStyle:'circle',borderWidth:0,order:0
     });
     if(window.ensureChartJs) await window.ensureChartJs();
     if(impactChart) impactChart.destroy();
@@ -84,7 +89,7 @@
           legend:{position:'bottom',labels:{color:'#b8c6d8',usePointStyle:true,pointStyle:'rectRounded',boxWidth:9,padding:12,font:{size:10}}},
           tooltip:{callbacks:{
             title:items=>rows[items[0]?.dataIndex]?.start_time?new Date(rows[items[0].dataIndex].start_time).toLocaleString('fr-FR',{timeZone:'UTC'}):'',
-            label:item=>item.dataset.yAxisID==='price'?'Prix de clôture : '+fmt(item.parsed.y,7)+' τ':' '+item.dataset.label+' : '+signed(item.parsed.y,2)+' pb'
+            label:item=>item.dataset.ownerAction?item.dataset.label+' : '+fmt(item.dataset.ownerAmounts?.[item.dataIndex]||0,3)+' τ ('+(item.dataset.ownerCounts?.[item.dataIndex]||0)+' opération(s))':item.dataset.yAxisID==='price'?'Prix Alpha : '+fmt(item.parsed.y,7)+' τ':' '+item.dataset.label+' : '+signed(item.parsed.y,2)+' pb'
           }}
         },
         scales:{
@@ -126,7 +131,7 @@
     }
     if(requestId!==activeRequest||Number(window.__tzSelectedSubnet)!==netuid) return;
     const cfg=periodConfig[period],grain=cfg.grain;
-    const buys=new Map(),sells=new Map(),transferIns=new Map(),transferOuts=new Map();let buyTotal=0,sellTotal=0,transferInAlpha=0,transferOutAlpha=0,transfersIn=0,transfersOut=0,buyCount=0,sellCount=0;
+    const buys=new Map(),sells=new Map(),transferIns=new Map(),transferOuts=new Map();let buyTotal=0,sellTotal=0,transferInAlpha=0,transferOutAlpha=0,transfersIn=0,transfersOut=0,buyCount=0,sellCount=0;const buyCounts=new Map(),sellCounts=new Map();
     for(const event of payload.events||[]) {
       const action=String(event.action||event.category||'').toLowerCase();
       const direction=String(event.direction||'').toLowerCase();
@@ -142,39 +147,37 @@
       if(!isBuy&&!isSell) continue;
       const time=event.timestamp||event.time||event.created_at,keyAt=bucketKey(time,grain);if(!keyAt) continue;
       const raw=event.tao_amount_rao??event.amount_tao_rao??event.tao_rao;
-      const amount=raw!==null&&raw!==undefined?Number(raw)/1e9:Number(event.amount_tao??event.tao_amount);
+      const amount=raw!==null&&raw!==undefined?Number(raw)/1e9:Number(event.value_tao??event.amount_tao??event.tao_amount);
       if(!Number.isFinite(amount)||amount<=0) continue;
-      const target=isBuy?buys:sells;target.set(keyAt,(target.get(keyAt)||0)+amount);
+      const target=isBuy?buys:sells;target.set(keyAt,(target.get(keyAt)||0)+amount);const countTarget=isBuy?buyCounts:sellCounts;countTarget.set(keyAt,(countTarget.get(keyAt)||0)+1);
       if(isBuy){buyTotal+=amount;buyCount++;}else{sellTotal+=amount;sellCount++;}
     }
     const data=cache.get(netuid+'|'+period);
     const rows=data?.buckets||[];
     const labels=rows.map(row=>{const d=new Date(row.start_time);return grain==='hour'?d.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',timeZone:'UTC'}):d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',timeZone:'UTC'});});
-    const ownerCanvas=$('tz-owner-attribution-chart');
-    if(ownerCanvas&&rows.length&&window.ensureChartJs) {
-      await window.ensureChartJs();
-      if(ownerChart) ownerChart.destroy();
-      ownerChart=new window.Chart(ownerCanvas.getContext('2d'),{type:'bar',data:{labels,datasets:[
-        {label:'Owner Buy · TAO',data:rows.map(row=>buys.get(bucketKey(row.start_time,grain))||0),backgroundColor:'#e4c34d',stack:'owner',borderWidth:0},
-        {label:'Owner Sell · TAO',data:rows.map(row=>-(sells.get(bucketKey(row.start_time,grain))||0)),backgroundColor:'#d66bb4',stack:'owner',borderWidth:0}
-      ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{color:'#b8c6d8',usePointStyle:true,boxWidth:9,font:{size:10}}},tooltip:{callbacks:{label:item=>item.dataset.label+' : '+fmt(Math.abs(item.parsed.y),3)+' τ'}}},scales:{x:{stacked:true,ticks:{color:'#91a2b9',maxTicksLimit:10,maxRotation:0},grid:{display:false}},y:{stacked:true,ticks:{color:'#91a2b9',callback:v=>fmt(Math.abs(v),0)+' τ'},grid:{color:'rgba(83,108,137,.16)'},title:{display:true,text:'Flux owner observé · TAO',color:'#aebed2',font:{size:10}}}}}});
-    }
-    const transferCanvas=$('tz-owner-transfer-attribution-chart');
-    if(transferCanvas&&rows.length&&window.ensureChartJs) {
-      await window.ensureChartJs();
-      if(window.tzOwnerTransferAttributionChart) window.tzOwnerTransferAttributionChart.destroy();
-      window.tzOwnerTransferAttributionChart=new window.Chart(transferCanvas.getContext('2d'),{type:'bar',data:{labels,datasets:[
-        {label:'Owner Transfer In · Alpha',data:rows.map(row=>transferIns.get(bucketKey(row.start_time,grain))||0),backgroundColor:'#65a8ff',stack:'transfer',borderWidth:0},
-        {label:'Owner Transfer Out · Alpha',data:rows.map(row=>-(transferOuts.get(bucketKey(row.start_time,grain))||0)),backgroundColor:'#a78bfa',stack:'transfer',borderWidth:0}
-      ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{color:'#b8c6d8',usePointStyle:true,boxWidth:9,font:{size:10}}},tooltip:{callbacks:{label:item=>item.dataset.label+' : '+fmt(Math.abs(item.parsed.y),3)+' α'}}},scales:{x:{stacked:true,ticks:{color:'#91a2b9',maxTicksLimit:10,maxRotation:0},grid:{display:false}},y:{stacked:true,ticks:{color:'#91a2b9',callback:v=>fmt(Math.abs(v),0)+' α'},grid:{color:'rgba(83,108,137,.16)'},title:{display:true,text:'Transferts owner · Alpha',color:'#aebed2',font:{size:10}}}}}});
+    if(impactChart&&rows.length) {
+      impactChart.data.datasets=impactChart.data.datasets.filter(dataset=>!dataset.ownerAction);
+      const addOwnerMarkers=(action,label,color,style,amounts,counts)=>({
+        type:'line',label,data:rows.map(row=>amounts.has(bucketKey(row.start_time,grain))?Number(row.price_close):null),
+        yAxisID:'price',showLine:false,borderColor:color,backgroundColor:color,
+        pointRadius:ctx=>amounts.has(bucketKey(rows[ctx.dataIndex]?.start_time,grain))?6:0,
+        pointHoverRadius:9,pointStyle:style,borderWidth:0,order:0,
+        ownerAction:action,ownerAmounts:rows.map(row=>amounts.get(bucketKey(row.start_time,grain))||0),
+        ownerCounts:rows.map(row=>counts.get(bucketKey(row.start_time,grain))||0)
+      });
+      impactChart.data.datasets.push(
+        addOwnerMarkers('buy','Achat Owner · volume TAO','#e4c34d','triangle',buys,buyCounts),
+        addOwnerMarkers('sell','Vente Owner · volume TAO','#d66bb4','rectRot',sells,sellCounts)
+      );
+      impactChart.update('none');
     }
     const net=buyTotal-sellTotal;
     $('tz-owner-attribution-stats').innerHTML=
       '<div class="tz-pa-stat"><span>Owner Buy observé</span><strong style="color:#e4c34d">'+fmt(buyTotal,2)+' τ · '+buyCount+'</strong></div>'+
       '<div class="tz-pa-stat"><span>Owner Sell observé</span><strong style="color:#d66bb4">'+fmt(sellTotal,2)+' τ · '+sellCount+'</strong></div>'+
       '<div class="tz-pa-stat"><span>Solde net owner</span><strong class="'+(net>=0?'pos':'neg')+'">'+signed(net,2)+' τ</strong></div>'+
-      '<div class="tz-pa-stat"><span>Transferts Alpha</span><strong>'+transfersIn+' entrées · '+fmt(transferInAlpha,2)+' α / '+transfersOut+' sorties · '+fmt(transferOutAlpha,2)+' α</strong></div>';
-    setOwnerStatus((payload.owner?'Owner vérifié · ':'Owner non identifié · ')+(payload.source||'source non précisée')+(payload.coverageComplete===false?' · couverture historique incomplète':'')+(payload.coverageFrom?' · couverture depuis '+new Date(payload.coverageFrom).toLocaleDateString('fr-FR'):'')+(payload.truncated?' · pagination limitée':'')+'. '+(buyCount+sellCount?'Achats/ventes owner détectés.':'Aucun achat/vente owner détecté dans les événements retournés ; cela ne prouve pas une absence d’activité.')+' Les volumes Owner Buy/Sell sont affichés séparément en TAO mais ne sont pas ajoutés une seconde fois aux contributions du prix. Leur impact exact en points de base n’est pas publié séparément par la source. Les transferts Alpha sont affichés séparément et ne sont pas assimilés à des achats/ventes de pool.');
+      '<div class="tz-pa-stat"><span>Transferts Alpha · hors pool</span><strong>'+transfersIn+' entrées · '+fmt(transferInAlpha,2)+' α / '+transfersOut+' sorties · '+fmt(transferOutAlpha,2)+' α</strong></div>';
+    setOwnerStatus((payload.owner?'Owner vérifié · ':'Owner non identifié · ')+(payload.source||'source non précisée')+(payload.coverageComplete===false?' · couverture historique incomplète':'')+(payload.coverageFrom?' · couverture depuis '+new Date(payload.coverageFrom).toLocaleDateString('fr-FR'):'')+(payload.truncated?' · pagination limitée':'')+'. '+(buyCount+sellCount?'Achats/ventes owner détectés.':'Aucun achat/vente owner détecté dans les événements retournés ; cela ne prouve pas une absence d’activité.')+' Les marqueurs Achat/Vente Owner sont placés sur le chemin de prix ; leur volume TAO et le nombre d’opérations sont visibles au survol. La source ne publie pas leur impact exact séparément en points de base : ils ne sont donc pas retranchés des achats/ventes utilisateurs et ne sont pas comptés deux fois. Les transferts Alpha restent hors pool.');
   }
   async function selectPeriod(period) {
     if(!periodConfig[period]) return;
