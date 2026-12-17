@@ -42,12 +42,12 @@
       cache.set(key,attribution);
     }
     if(requestId!==activeRequest||Number(window.__tzSelectedSubnet)!==netuid) return;
-    renderAttribution(attribution,netuid,period);
+    await renderAttribution(attribution,netuid,period);
     loadOwnerFlows(netuid,period,range,requestId).catch(error=>{
       if(requestId===activeRequest) setOwnerStatus('Flux owner indisponible : '+error.message);
     });
   }
-  function renderAttribution(data,netuid,period) {
+  async function renderAttribution(data,netuid,period) {
     const canvas=$('tz-price-attribution-chart'),status=$('tz-price-attribution-status');
     if(!canvas) return;
     const rows=data.buckets||[],cfg=periodConfig[period],grain=data.grain||cfg.grain;
