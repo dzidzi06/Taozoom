@@ -126,12 +126,16 @@
     }
     if(requestId!==activeRequest||Number(window.__tzSelectedSubnet)!==netuid) return;
     const cfg=periodConfig[period],grain=cfg.grain;
-    const buys=new Map(),sells=new Map();let buyTotal=0,sellTotal=0,transfersIn=0,transfersOut=0,buyCount=0,sellCount=0;
+    const buys=new Map(),sells=new Map(),transferIns=new Map(),transferOuts=new Map();let buyTotal=0,sellTotal=0,transferInAlpha=0,transferOutAlpha=0,transfersIn=0,transfersOut=0,buyCount=0,sellCount=0;
     for(const event of payload.events||[]) {
       const action=String(event.action||event.category||'').toLowerCase();
       const direction=String(event.direction||'').toLowerCase();
       if(action==='transfer'||action==='alpha_move'||action==='alpha_transfer') {
-        if(direction==='incoming') transfersIn++; else if(direction==='outgoing') transfersOut++;
+        const time=event.timestamp||event.time||event.created_at,keyAt=bucketKey(time,grain);
+        const rawAlpha=event.alpha_amount_rao??event.amount_alpha_rao??event.alpha_rao;
+        const alpha=rawAlpha!==null&&rawAlpha!==undefined?Number(rawAlpha)/1e9:Number(event.amount_alpha);
+        if(direction==='incoming'){transfersIn++;if(Number.isFinite(alpha)&&alpha>0){transferInAlpha+=alpha;if(keyAt)transferIns.set(keyAt,(transferIns.get(keyAt)||0)+alpha);}}
+        else if(direction==='outgoing'){transfersOut++;if(Number.isFinite(alpha)&&alpha>0){transferOutAlpha+=alpha;if(keyAt)transferOuts.set(keyAt,(transferOuts.get(keyAt)||0)+alpha);}}
         continue;
       }
       const isBuy=['buy','stake','alpha_buy'].includes(action),isSell=['sell','unstake','alpha_sell'].includes(action);
@@ -155,13 +159,22 @@
         {label:'Owner Sell · TAO',data:rows.map(row=>-(sells.get(bucketKey(row.start_time,grain))||0)),backgroundColor:'#d66bb4',stack:'owner',borderWidth:0}
       ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{color:'#b8c6d8',usePointStyle:true,boxWidth:9,font:{size:10}}},tooltip:{callbacks:{label:item=>item.dataset.label+' : '+fmt(Math.abs(item.parsed.y),3)+' τ'}}},scales:{x:{stacked:true,ticks:{color:'#91a2b9',maxTicksLimit:10,maxRotation:0},grid:{display:false}},y:{stacked:true,ticks:{color:'#91a2b9',callback:v=>fmt(Math.abs(v),0)+' τ'},grid:{color:'rgba(83,108,137,.16)'},title:{display:true,text:'Flux owner observé · TAO',color:'#aebed2',font:{size:10}}}}}});
     }
+    const transferCanvas=$('tz-owner-transfer-attribution-chart');
+    if(transferCanvas&&rows.length&&window.ensureChartJs) {
+      await window.ensureChartJs();
+      if(window.tzOwnerTransferAttributionChart) window.tzOwnerTransferAttributionChart.destroy();
+      window.tzOwnerTransferAttributionChart=new window.Chart(transferCanvas.getContext('2d'),{type:'bar',data:{labels,datasets:[
+        {label:'Owner Transfer In · Alpha',data:rows.map(row=>transferIns.get(bucketKey(row.start_time,grain))||0),backgroundColor:'#65a8ff',stack:'transfer',borderWidth:0},
+        {label:'Owner Transfer Out · Alpha',data:rows.map(row=>-(transferOuts.get(bucketKey(row.start_time,grain))||0)),backgroundColor:'#a78bfa',stack:'transfer',borderWidth:0}
+      ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{color:'#b8c6d8',usePointStyle:true,boxWidth:9,font:{size:10}}},tooltip:{callbacks:{label:item=>item.dataset.label+' : '+fmt(Math.abs(item.parsed.y),3)+' α'}}},scales:{x:{stacked:true,ticks:{color:'#91a2b9',maxTicksLimit:10,maxRotation:0},grid:{display:false}},y:{stacked:true,ticks:{color:'#91a2b9',callback:v=>fmt(Math.abs(v),0)+' α'},grid:{color:'rgba(83,108,137,.16)'},title:{display:true,text:'Transferts owner · Alpha',color:'#aebed2',font:{size:10}}}}}});
+    }
     const net=buyTotal-sellTotal;
     $('tz-owner-attribution-stats').innerHTML=
       '<div class="tz-pa-stat"><span>Owner Buy observé</span><strong style="color:#e4c34d">'+fmt(buyTotal,2)+' τ · '+buyCount+'</strong></div>'+
       '<div class="tz-pa-stat"><span>Owner Sell observé</span><strong style="color:#d66bb4">'+fmt(sellTotal,2)+' τ · '+sellCount+'</strong></div>'+
       '<div class="tz-pa-stat"><span>Solde net owner</span><strong class="'+(net>=0?'pos':'neg')+'">'+signed(net,2)+' τ</strong></div>'+
-      '<div class="tz-pa-stat"><span>Transferts Alpha</span><strong>'+transfersIn+' entrants · '+transfersOut+' sortants</strong></div>';
-    setOwnerStatus((payload.owner?'Owner vérifié · ':'Owner non identifié · ')+(payload.source||'source non précisée')+(payload.coverageComplete===false?' · couverture historique incomplète':'')+(payload.coverageFrom?' · couverture depuis '+new Date(payload.coverageFrom).toLocaleDateString('fr-FR'):'')+(payload.truncated?' · pagination limitée':'')+'. '+(buyCount+sellCount?'Achats/ventes owner détectés.':'Aucun achat/vente owner détecté dans les événements retournés ; cela ne prouve pas une absence d’activité.')+' Les volumes Owner Buy/Sell sont affichés séparément en TAO mais ne sont pas ajoutés une seconde fois aux contributions du prix. Leur impact exact en points de base n’est pas publié séparément par la source. Les transferts ne sont pas assimilés à des achats/ventes de pool.');
+      '<div class="tz-pa-stat"><span>Transferts Alpha</span><strong>'+transfersIn+' entrées · '+fmt(transferInAlpha,2)+' α / '+transfersOut+' sorties · '+fmt(transferOutAlpha,2)+' α</strong></div>';
+    setOwnerStatus((payload.owner?'Owner vérifié · ':'Owner non identifié · ')+(payload.source||'source non précisée')+(payload.coverageComplete===false?' · couverture historique incomplète':'')+(payload.coverageFrom?' · couverture depuis '+new Date(payload.coverageFrom).toLocaleDateString('fr-FR'):'')+(payload.truncated?' · pagination limitée':'')+'. '+(buyCount+sellCount?'Achats/ventes owner détectés.':'Aucun achat/vente owner détecté dans les événements retournés ; cela ne prouve pas une absence d’activité.')+' Les volumes Owner Buy/Sell sont affichés séparément en TAO mais ne sont pas ajoutés une seconde fois aux contributions du prix. Leur impact exact en points de base n’est pas publié séparément par la source. Les transferts Alpha sont affichés séparément et ne sont pas assimilés à des achats/ventes de pool.');
   }
   async function selectPeriod(period) {
     if(!periodConfig[period]) return;
