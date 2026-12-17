@@ -34,7 +34,7 @@ module.exports = async function handler(req, res) {
       res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120, stale-if-error=86400");
       return res.status(200).json(null);
     }
-    res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=900, stale-if-error=86400");
+    res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=1800, stale-if-error=86400");
     res.setHeader("X-TaoZoom-Data-Source", "supabase-subnet-detail");
     res.setHeader("X-TaoZoom-Snapshot-At", row.captured_at || row.last_success_at || "");
     return res.status(200).json(row);
