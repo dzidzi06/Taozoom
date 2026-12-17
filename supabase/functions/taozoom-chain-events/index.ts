@@ -146,7 +146,7 @@ async function saveBlocks(url: string, serviceKey: string, rows: any[]) {
   if (!rows.length) return;
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?on_conflict=dataset,netuid,block_hash", {
     method: "POST",
-    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...JSON_HEADERS, Prefer: "resolution=ignore-duplicates,return=minimal" },
+    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...JSON_HEADERS, Prefer: "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify(rows),
     signal: AbortSignal.timeout(20000),
   });
