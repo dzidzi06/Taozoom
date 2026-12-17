@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - health-candidate
+      - smart-money-probe
   pull_request:
     branches:
       - main
