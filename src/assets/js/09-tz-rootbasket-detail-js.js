@@ -2,24 +2,92 @@
 const $=id=>document.getElementById(id),
  fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—',
  esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let loadedFor=null,loading=false,requestId=0;
+let loadedFor=null,loading=false,requestId=0,activePeriod='24h',currentData=null,seriesCache=new Map(),seriesLoading=false;
 function panel(){return $('tz-detail-panel-rootbasket')}
 function currentNetuid(){const m=($('detailtitle')?.textContent||'').match(/SN\s*(\d+)/i);return m?Number(m[1]):null}
 function signed(n,d=2){if(n==null||!Number.isFinite(Number(n)))return '—';const v=Number(n);return (v>0?'+':'')+fmt(v,d)}
+function tao(v){return Number.isFinite(v)?fmt(v,3)+' τ':'—'}
 function deltaMarkup(now,base){
  if(base==null||!Number.isFinite(Number(base)))return '<strong>En constitution</strong><small>Historique de référence indisponible</small>';
  const diff=Number(now)-Number(base),pct=Number(base)!==0?diff/Number(base)*100:null,cls=diff>0?'positive':diff<0?'negative':'';
- return '<strong class="'+cls+'">'+(window.tzFormatTao?window.tzFormatTao(diff,2):signed(diff,2)+' τ')+'</strong><small>'+(pct==null?'—':signed(pct,2)+' %')+' sur la période</small>';
+ return '<strong class="'+cls+'">'+tao(diff)+'</strong><small>'+(pct==null?'—':signed(pct,2)+' %')+' sur la période</small>';
 }
 function countMarkup(value,period){
  if(value==null)return '<strong>En constitution</strong><small>Comparaison '+period+' indisponible</small>';
  return '<strong>'+fmt(value,0)+'</strong><small>Validateurs sur '+period+'</small>';
 }
+function holdingMap(snapshot){
+ const out=new Map(),hotkeys=snapshot?.payload?.hotkeys||[];
+ for(const entry of snapshot?.payload?.alpha_positions||[]){
+  if(!Array.isArray(entry)||entry.length<3)continue;
+  const id=Number(entry[0]),hotkey=String(hotkeys[Number(entry[1])]||'');
+  if(!Number.isInteger(id)||!hotkey)continue;
+  if(!out.has(id))out.set(id,new Map());
+  try{out.get(id).set(hotkey,BigInt(entry[2]||'0'))}catch{}
+ }
+ return out;
+}
+function compareSnapshots(before,after,netuid,price){
+ if(!before||!after)return null;
+ const old=holdingMap(before).get(netuid)||new Map(),now=holdingMap(after).get(netuid)||new Map();
+ let matched=0,acc=0,dist=0,accAlpha=0n,distAlpha=0n;
+ for(const [hotkey,oldAlpha] of old){
+  if(!now.has(hotkey))continue;
+  matched++;
+  const change=now.get(hotkey)-oldAlpha;
+  if(change>0n){acc++;accAlpha+=change}else if(change<0n){dist++;distAlpha+=(-change)}
+ }
+ const accAmount=Number(accAlpha)/1e9,distAmount=Number(distAlpha)/1e9;
+ return {matched,acc,dist,accAlpha:accAmount,distAlpha:distAmount,accTao:price>0?accAmount*price:null,distTao:price>0?distAmount*price:null,from:Date.parse(before.captured_at),to:Date.parse(after.captured_at)};
+}
+async function fetchBaseline(target,tolerance){
+ const q=new URLSearchParams({target:String(target),tolerance:String(tolerance)});
+ const response=await fetch('/api/root-basket-history?'+q.toString(),{headers:{accept:'application/json'},signal:AbortSignal.timeout(12000)});
+ if(!response.ok)throw Error('Historique Root Basket HTTP '+response.status);
+ const result=await response.json();return result?.snapshot||null;
+}
+function periodConfig(period,currentAt){
+ if(period==='24h')return {label:'24 h',span:86400000,step:4*3600000,tolerance:3*3600000,count:6};
+ if(period==='7d')return {label:'7 jours',span:7*86400000,step:86400000,tolerance:8*3600000,count:7};
+ return {label:'30 jours',span:30*86400000,step:5*86400000,tolerance:8*3600000,count:6};
+}
+function chartMarkup(points,period,price){
+ const valid=points.filter(Boolean);
+ if(!valid.length)return '<div class="rb-chart-empty">Aucune comparaison historique vérifiable pour cette période. Les snapshots sont conservés sans extrapolation.</div>';
+ const totals=valid.reduce((a,p)=>({acc:a+(p.accTao??0),dist:a+(p.distTao??0),matched:a+p.matched}),{acc:0,dist:0,matched:0});
+ const max=Math.max(1,...valid.map(p=>(p.accTao||0)+(p.distTao||0)));
+ const width=760,height=260,left=44,right=12,top=18,bottom=34,plotW=width-left-right,plotH=height-top-bottom;
+ const gap=plotW/valid.length,barW=Math.min(34,gap*.42);
+ let bars='',linePoints=[];
+ valid.forEach((p,i)=>{
+  const x=left+gap*(i+.5),accH=price>0?(p.accTao||0)/max*plotH:0,distH=price>0?(p.distTao||0)/max*plotH:0;
+  if(price>0){
+   bars+='<rect x="'+(x-barW/2)+'" y="'+(top+plotH-accH)+'" width="'+barW+'" height="'+Math.max(1,accH)+'" rx="3" fill="#16c784"/>';
+   bars+='<rect x="'+(x-barW/2)+'" y="'+(top+plotH-accH-distH)+'" width="'+barW+'" height="'+Math.max(1,distH)+'" rx="3" fill="#ea4d5a"/>';
+   const net=(p.accTao||0)-(p.distTao||0),y=top+plotH/2-(net/max)*plotH*.7;
+   linePoints.push(x+','+Math.max(top+4,Math.min(top+plotH-4,y)));
+  }
+  const stamp=Number.isFinite(p.to)?new Date(p.to).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}):'—';
+  bars+='<text x="'+x+'" y="'+(height-8)+'" text-anchor="middle" fill="currentColor" font-size="11">'+stamp+'</text>';
+ });
+ const grid=[0,.25,.5,.75,1].map(t=>'<line x1="'+left+'" x2="'+(width-right)+'" y1="'+(top+plotH*(1-t))+'" y2="'+(top+plotH*(1-t))+'" stroke="currentColor" opacity=".10"/>').join('');
+ const line=price>0&&linePoints.length>1?'<polyline points="'+linePoints.join(' ')+'" fill="none" stroke="#279cf4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>':'';
+ const legend='<div class="rb-legend"><span><i style="background:#16c784"></i>Accumulateurs</span><span><i style="background:#ea4d5a"></i>Distributeurs</span><span><i style="background:#279cf4"></i>Solde net</span></div>';
+ const donutTotal=totals.acc+totals.dist,accPct=donutTotal>0?totals.acc/donutTotal*100:0;
+ const donut=price>0&&donutTotal>0?'<div class="rb-donut" style="background:conic-gradient(#16c784 0 '+accPct+'%,#ea4d5a '+accPct+'% 100%)"><div><strong>'+fmt(accPct,1)+' %</strong><small>accumulation</small></div></div>':'<div class="rb-donut-empty">—</div>';
+ return '<div class="rb-chart-summary"><div><small>Accumulation estimée</small><strong class="positive">+'+tao(totals.acc)+'</strong></div><div><small>Distribution estimée</small><strong class="negative">−'+tao(totals.dist)+'</strong></div><div><small>Solde net des positions</small><strong class="'+(totals.acc>=totals.dist?'positive':'negative')+'">'+tao(totals.acc-totals.dist)+'</strong></div><div><small>Comparaisons de fonds</small><strong>'+fmt(totals.matched,0)+'</strong></div></div>'+legend+'<div class="rb-chart-wrap"><svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Évolution des positions Root Basket sur '+esc(period)+'">'+grid+bars+line+'</svg></div><div class="rb-chart-bottom">'+donut+'<div class="rb-donut-legend"><div><i style="background:#16c784"></i><span>Accumulateurs</span><b>'+fmt(accPct,1)+' %</b></div><div><i style="background:#ea4d5a"></i><span>Distributeurs</span><b>'+fmt(100-accPct,1)+' %</b></div><small>Répartition des quantités Alpha en hausse ou en baisse, valorisées au prix Alpha actuel.</small></div></div><div class="rb-note">Montants TAO indicatifs : variation nette des quantités Alpha des mêmes validateurs, valorisée au prix spot Alpha actuel. Ce n’est pas le volume exact des transactions exécutées. Les fonds nouveaux, absents ou sans comparaison sont exclus. '+valid.length+' intervalle(s) vérifié(s) sur la période.</div>';
+}
+function injectStyles(){
+ if($('tz-rb-detail-styles'))return;
+ const style=document.createElement('style');style.id='tz-rb-detail-styles';
+ style.textContent='.rb-history{margin-top:16px;padding:16px;border:1px solid var(--line,rgba(148,163,184,.2));border-radius:14px;background:var(--panel,rgba(15,23,42,.35))}.rb-history-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.rb-history-head h4{margin:0;font-size:1.02rem}.rb-periods{display:flex;gap:6px;flex-wrap:wrap}.rb-periods button{border:1px solid var(--line,rgba(148,163,184,.25));background:transparent;color:inherit;border-radius:8px;padding:7px 12px;cursor:pointer}.rb-periods button.active{background:var(--accent,#279cf4);border-color:var(--accent,#279cf4);color:#06111f}.rb-chart-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}.rb-chart-summary>div{padding:10px;border:1px solid var(--line,rgba(148,163,184,.18));border-radius:10px;min-width:0}.rb-chart-summary small{display:block;color:var(--muted,#94a3b8);font-size:.76rem}.rb-chart-summary strong{display:block;margin-top:5px;font-size:1.05rem;overflow-wrap:anywhere}.rb-legend{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0;color:var(--muted,#94a3b8);font-size:.82rem}.rb-legend span,.rb-donut-legend>div{display:flex;align-items:center;gap:7px}.rb-legend i,.rb-donut-legend i{width:9px;height:9px;border-radius:50%;display:inline-block;flex:0 0 auto}.rb-chart-wrap{width:100%;overflow:hidden}.rb-chart-wrap svg{display:block;width:100%;height:auto;color:var(--muted,#94a3b8)}.rb-chart-bottom{display:flex;align-items:center;gap:22px;padding-top:12px;border-top:1px solid var(--line,rgba(148,163,184,.15))}.rb-donut{width:116px;height:116px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto}.rb-donut>div{width:78px;height:78px;border-radius:50%;background:var(--card,#0b1424);display:grid;place-content:center;text-align:center}.rb-donut strong{font-size:1.05rem}.rb-donut small{font-size:.68rem;color:var(--muted,#94a3b8)}.rb-donut-empty{width:116px;height:116px;border:8px solid var(--line,rgba(148,163,184,.2));border-radius:50%;display:grid;place-items:center}.rb-donut-legend{display:grid;gap:8px;min-width:0}.rb-donut-legend b{margin-left:auto}.rb-donut-legend small,.rb-note,.rb-chart-empty{display:block;color:var(--muted,#94a3b8);font-size:.78rem;line-height:1.5;margin-top:10px}.rb-chart-empty{padding:24px;text-align:center;border:1px dashed var(--line,rgba(148,163,184,.25));border-radius:10px}.rb-kpi-value{font-size:1.08rem;font-weight:700;margin-top:5px}.rb-kpi-value strong{display:block}.rb-kpi-value small{display:block;color:var(--muted,#94a3b8);font-size:.72rem;font-weight:400}@media(max-width:680px){.rb-chart-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.rb-chart-bottom{align-items:flex-start}.rb-donut{width:96px;height:96px}.rb-donut>div{width:64px;height:64px}.rb-chart-wrap svg{min-width:500px}.rb-chart-wrap{overflow-x:auto}}';
+ document.head.appendChild(style);
+}
 function render(data){
  const p=panel();if(!p)return;
  const cards=[
-  ['VALIDATEURS DÉTENTEURS',fmt(data.validatorCount,0), 'Validateurs Root ayant une position sur SN'+data.netuid],
-  ['CAPITAL ROOT SUR CE SUBNET',(window.tzFormatTao?window.tzFormatTao(data.capital,2):fmt(data.capital,2)+' τ'),data.share==null?'Part du capital Root indisponible':fmt(data.share,2)+' % de la NAV totale du Root Basket'],
+  ['VALIDATEURS DÉTENTEURS',fmt(data.validatorCount,0),'Validateurs Root ayant une position sur SN'+data.netuid],
+  ['CAPITAL ROOT SUR CE SUBNET',tao(data.capital),data.share==null?'Part du capital Root indisponible':fmt(data.share,2)+' % de la NAV totale du Root Basket'],
   ['ÉVOLUTION DU CAPITAL · 24 H',null,null,'day'],
   ['ÉVOLUTION DU CAPITAL · 7 J',null,null,'week'],
   ['VALIDATEURS QUI ACCUMULENT · 24 H',null,null,'acc24'],
@@ -36,36 +104,40 @@ function render(data){
   if(c[3]==='acc7'){value=countMarkup(data.acc7,'7 j');sub='';}
   if(c[3]==='dist7'){value=countMarkup(data.dist7,'7 j');sub='';}
   return '<div class="rb-kpi"><span>'+c[0]+'</span>'+(c[3]?'<div class="rb-kpi-value">'+value+'</div>':'<strong>'+value+'</strong>')+(sub?'<small>'+esc(sub)+'</small>':'')+'</div>';
- }).join('')+'</div><div class="rb-note">Le capital représente la valeur réalisable cumulée des positions des validateurs Root sur ce subnet, rapportée à la NAV totale du Root Basket. L’accumulation et la distribution comparent les quantités Alpha des mêmes validateurs entre deux snapshots ; les nouveaux validateurs sans point de comparaison sont exclus. '+esc(data.historyNote)+'</div>';
+ }).join('')+'</div><section class="rb-history"><div class="rb-history-head"><div><div class="eyebrow">HISTORIQUE DES POSITIONS ROOT</div><h4>Évolution du capital · Accumulateurs vs distributeurs</h4></div><div class="rb-periods" role="group" aria-label="Période de l’évolution du capital"><button type="button" data-rb-period="24h" class="'+(activePeriod==='24h'?'active':'')+'">24 H</button><button type="button" data-rb-period="7d" class="'+(activePeriod==='7d'?'active':'')+'">7 J</button><button type="button" data-rb-period="30d" class="'+(activePeriod==='30d'?'active':'')+'">30 J</button></div></div><div id="rb-history-chart"><div class="rb-chart-empty">Chargement de l’historique des positions…</div></div></section><div class="rb-note">Le capital représente la valeur réalisable cumulée des positions des validateurs Root sur ce subnet, rapportée à la NAV totale du Root Basket. L’accumulation et la distribution comparent les quantités Alpha des mêmes validateurs entre deux snapshots. '+esc(data.historyNote)+'</div>';
 }
-async function fetchBaseline(target,tolerance){
- const q=new URLSearchParams({target:String(target),tolerance:String(tolerance)});
- const response=await fetch('/api/root-basket-history?'+q.toString(),{headers:{accept:'application/json'},signal:AbortSignal.timeout(12000)});
- if(!response.ok)throw Error('Historique Root Basket HTTP '+response.status);
- const result=await response.json();return result?.snapshot||null;
+async function loadSeries(period,netuid,latestFlows){
+ const key=netuid+'|'+period+'|'+(latestFlows?.captured_at||'');
+ if(seriesCache.has(key))return seriesCache.get(key);
+ if(seriesLoading)throw Error('Une autre période est en cours de chargement');
+ seriesLoading=true;
+ try{
+  const currentAt=Date.parse(latestFlows?.captured_at||'');
+  if(!Number.isFinite(currentAt))throw Error('Date du snapshot Root Basket indisponible');
+  const cfg=periodConfig(period,currentAt),price=typeof window.tzGetSubnetAlphaPrice==='function'?Number(window.tzGetSubnetAlphaPrice(netuid)):null;
+  const targets=[];
+  for(let i=cfg.count;i>=1;i--)targets.push(currentAt-i*cfg.step);
+  const snapshots=await Promise.all(targets.map(target=>fetchBaseline(target,cfg.tolerance).catch(()=>null)));
+  const unique=new Map();
+  for(const snapshot of snapshots){if(snapshot?.payload?.alpha_positions&&snapshot?.captured_at)unique.set(snapshot.captured_at,snapshot);}
+  const ordered=[...unique.values()].sort((a,b)=>Date.parse(a.captured_at)-Date.parse(b.captured_at));
+  if(latestFlows?.payload?.alpha_positions)ordered.push(latestFlows);
+  const points=[];
+  for(let i=1;i<ordered.length;i++){
+   const point=compareSnapshots(ordered[i-1],ordered[i],netuid,price);
+   if(point&&point.matched>0)points.push(point);
+  }
+  const result={points,price,coverage:ordered.length,period:cfg.label};
+  seriesCache.set(key,result);return result;
+ }finally{seriesLoading=false}
 }
-function holdingMap(snapshot){
- const out=new Map(),hotkeys=snapshot?.payload?.hotkeys||[];
- for(const entry of snapshot?.payload?.alpha_positions||[]){
-  if(!Array.isArray(entry)||entry.length<3)continue;
-  const id=Number(entry[0]),hotkey=String(hotkeys[Number(entry[1])]||'');
-  if(!Number.isInteger(id)||!hotkey)continue;
-  if(!out.has(id))out.set(id,new Map());
-  try{out.get(id).set(hotkey,BigInt(entry[2]||'0'))}catch{}
- }
- return out;
-}
-function validatorFlows(current,baseline,netuid){
- if(!current||!baseline)return {acc:null,dist:null};
- const now=holdingMap(current),before=holdingMap(baseline),old=before.get(netuid)||new Map(),latest=now.get(netuid)||new Map();
- let matched=0,acc=0,dist=0;
- for(const [hotkey,oldAlpha] of old){
-  if(!latest.has(hotkey))continue;
-  matched++;
-  const change=latest.get(hotkey)-oldAlpha;
-  if(change>0n)acc++;else if(change<0n)dist++;
- }
- return {acc,dist,matched};
+async function renderSeries(period,netuid,latestFlows){
+ const host=$('rb-history-chart');if(!host)return;
+ host.innerHTML='<div class="rb-chart-empty">Lecture des snapshots historiques vérifiés…</div>';
+ try{
+  const result=await loadSeries(period,netuid,latestFlows);
+  host.innerHTML=chartMarkup(result.points,period,result.price);
+ }catch(e){host.innerHTML='<div class="rb-chart-empty">Historique indisponible : '+esc(e.message)+'. Les positions actuelles restent consultables.</div>';}
 }
 async function load(){
  const netuid=currentNetuid(),p=panel();if(!p||netuid===null)return;
@@ -82,7 +154,7 @@ async function load(){
   const capital=aggregate?Number(aggregate.realizable_tao??0):fallbackCapital;
   const rootTotal=Number(payload.total_realizable_nav_tao||0);
   const currentAt=Date.parse(flows?.captured_at||snapshot.captured_at);
-  let dayBase=null,weekBase=null,dayFlows=null,weekFlows=null;
+  let dayBase=null,weekBase=null;
   if(Number.isFinite(currentAt)){
    [dayBase,weekBase]=await Promise.all([
     fetchBaseline(currentAt-86400000,4*3600000).catch(()=>null),
@@ -94,25 +166,34 @@ async function load(){
    const item=base?.payload?.subnet_aggregates?.find(x=>Number(x.netuid)===netuid);
    return item?Number(item.realizable_tao??0):base?0:null;
   };
-  if(flows?.payload?.alpha_positions){
-   dayFlows=validatorFlows(flows,dayBase,netuid);
-   weekFlows=validatorFlows(flows,weekBase,netuid);
-  }
-  const dayNow=capital,dayBefore=findCapital(dayBase),weekNow=capital,weekBefore=findCapital(weekBase);
+  const dayFlows=flows?.payload?.alpha_positions?compareSnapshots(dayBase,flows,netuid,typeof window.tzGetSubnetAlphaPrice==='function'?Number(window.tzGetSubnetAlphaPrice(netuid)):null):null;
+  const weekFlows=flows?.payload?.alpha_positions?compareSnapshots(weekBase,flows,netuid,typeof window.tzGetSubnetAlphaPrice==='function'?Number(window.tzGetSubnetAlphaPrice(netuid)):null):null;
   const historyNote='Comparaison 24 h : '+(dayBase?'snapshot de référence disponible':'historique en constitution ou référence indisponible')+'. Comparaison 7 j : '+(weekBase?'snapshot de référence disponible':'recul de 7 jours pas encore atteint ou snapshot de référence indisponible')+'.';
+  currentData={netuid,flows};
   render({
    netuid,validatorCount:aggregate?.validators_count??holders.length,capital,
    share:rootTotal>0?capital/rootTotal*100:null,
-   dayNow,dayBase:dayBefore,weekNow,weekBase:weekBefore,
+   dayNow:capital,dayBase:findCapital(dayBase),weekNow:capital,weekBase:findCapital(weekBase),
    acc24:dayFlows?.acc??null,dist24:dayFlows?.dist??null,
    acc7:weekFlows?.acc??null,dist7:weekFlows?.dist??null,
    block:snapshot.block_number,providers:snapshot.provider_count,historyNote
   });
-  loadedFor=netuid;
+  loadedFor=netuid;injectStyles();
+  await renderSeries(activePeriod,netuid,flows);
  }catch(e){
   if(thisRequest!==requestId)return;
   p.innerHTML='<div class="chain-empty">Indicateurs Root Basket indisponibles : '+esc(e.message)+'. Les autres informations du subnet restent accessibles.</div>';
  }finally{if(thisRequest===requestId)loading=false;}
 }
-window.addEventListener('tz-subnet-selected',()=>{loadedFor=null;requestId++;loading=false;setTimeout(load,0)});
+const host=panel();
+if(host&&!host.dataset.rbBound){
+ host.dataset.rbBound='1';
+ host.addEventListener('click',event=>{
+  const button=event.target.closest('[data-rb-period]');if(!button)return;
+  const period=button.dataset.rbPeriod;if(!['24h','7d','30d'].includes(period)||period===activePeriod)return;
+  activePeriod=period;host.querySelectorAll('[data-rb-period]').forEach(x=>x.classList.toggle('active',x===button));
+  if(currentData)renderSeries(activePeriod,currentData.netuid,currentData.flows);
+ });
+}
+window.addEventListener('tz-subnet-selected',()=>{loadedFor=null;requestId++;loading=false;currentData=null;seriesCache.clear();setTimeout(load,0)});
 })();
