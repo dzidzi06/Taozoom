@@ -166,10 +166,11 @@ async function load(){
   if(thisRequest!==requestId)return;
   const findCapital=base=>{
    const item=base?.payload?.subnet_aggregates?.find(x=>Number(x.netuid)===netuid);
-   return item?Number(item.realizable_tao??0):base?0:null;
+   return item&&Number.isFinite(Number(item.realizable_tao))?Number(item.realizable_tao):null;
   };
-  const dayFlows=flows?.payload?.alpha_positions?compareSnapshots(dayBase,flows,netuid,typeof window.tzGetSubnetAlphaPrice==='function'?Number(window.tzGetSubnetAlphaPrice(netuid)):null):null;
-  const weekFlows=flows?.payload?.alpha_positions?compareSnapshots(weekBase,flows,netuid,typeof window.tzGetSubnetAlphaPrice==='function'?Number(window.tzGetSubnetAlphaPrice(netuid)):null):null;
+  const flowAggregate=(flows?.payload?.subnet_aggregates||[]).find(x=>Number(x.netuid)===netuid),flowPrice=Number(flowAggregate?.alpha)>0&&Number(flowAggregate?.spot_tao)>0?Number(flowAggregate.spot_tao)/Number(flowAggregate.alpha):null;
+  const dayFlows=flows?.payload?.alpha_positions?compareSnapshots(dayBase,flows,netuid,flowPrice):null;
+  const weekFlows=flows?.payload?.alpha_positions?compareSnapshots(weekBase,flows,netuid,flowPrice):null;
   const historyNote='Comparaison 24 h : '+(dayBase?'snapshot de référence disponible':'historique en constitution ou référence indisponible')+'. Comparaison 7 j : '+(weekBase?'snapshot de référence disponible':'recul de 7 jours pas encore atteint ou snapshot de référence indisponible')+'.';
   currentData={netuid,flows};
   render({
