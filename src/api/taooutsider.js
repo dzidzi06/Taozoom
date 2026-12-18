@@ -56,7 +56,7 @@ module.exports = async function handler(req, res) {
     const input=String(value||"").trim().slice(0,850); if(!input)return "";
     try {
       const url="https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t&q="+encodeURIComponent(input);
-      const response=await fetch(url,{signal:AbortSignal.timeout(5000)});
+      const response=await fetch(url,{signal:AbortSignal.timeout(3000)});
       if(response.ok){const data=await response.json();const translated=Array.isArray(data?.[0])?data[0].map(part=>part?.[0]||"").join("").trim():"";if(translated)return translated;}
     } catch (_) {}
     try {
@@ -111,7 +111,15 @@ module.exports = async function handler(req, res) {
     }
     const result=[...items.values()].sort((a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0)).slice(0,8);
     result.forEach(item => { item.evidence = classifyEvidence(item); });
-    result.forEach(item=>{ item.titleFr=item.title; item.excerptFr=item.excerpt; item.translationStatus="original"; });
+    let cursor = 0;
+    await Promise.all(Array.from({length: 8}, async () => {
+      while (cursor < result.length) {
+        const item = result[cursor++];
+        const translated = await translate(item.title);
+        item.titleFr = translated || item.title;
+        item.translationStatus = translated ? "fr" : "original";
+      }
+    }));
     res.setHeader("Content-Type","application/json; charset=utf-8");
     res.setHeader("Cache-Control","s-maxage=1800, stale-while-revalidate=3600, stale-if-error=86400");
     return res.status(200).json({items:result,count:result.length,netuid,source:"Tao Outsider",fetchedAt:new Date().toISOString()});
