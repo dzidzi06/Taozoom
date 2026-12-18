@@ -47,9 +47,9 @@ async function fetchBaseline(target,tolerance){
  const result=await response.json();return result?.snapshot||result?.rootBasketFlows||result?.rootBasket||null;
 }
 function periodConfig(period,currentAt){
- if(period==='24h')return {label:'24 h',span:86400000,step:4*3600000,tolerance:3*3600000,count:6};
+ if(period==='24h')return {label:'24 h',span:86400000,step:4*3600000,tolerance:4*3600000,count:6};
  if(period==='7d')return {label:'7 jours',span:7*86400000,step:86400000,tolerance:8*3600000,count:7};
- return {label:'30 jours',span:30*86400000,step:5*86400000,tolerance:8*3600000,count:6};
+ return {label:'30 jours',span:30*86400000,step:2*86400000,tolerance:8*3600000,count:6};
 }
 function chartMarkup(points,period,price){
  const valid=points.filter(p=>p&&Number.isFinite(Number(p.accAlpha))&&Number.isFinite(Number(p.distAlpha)));
