@@ -112,7 +112,7 @@ module.exports = async function handler(req, res) {
     // Primary translation service.
     try {
       const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t&q=" + encodeURIComponent(title.slice(0, 500));
-      const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      const response = await fetch(url, { signal: AbortSignal.timeout(3000) });
       if (response.ok) {
         const data = await response.json();
         const translated = Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("").trim() : "";
@@ -134,7 +134,7 @@ module.exports = async function handler(req, res) {
   const enrichFrenchTitles = async (items) => {
     const queue = items;
     let cursor = 0;
-    await Promise.all(Array.from({length: 4}, async () => {
+    await Promise.all(Array.from({length: 8}, async () => {
       while (cursor < queue.length) {
         const item = queue[cursor++];
         const translated = await translateTitleToFrench(item.title);
@@ -241,7 +241,7 @@ module.exports = async function handler(req, res) {
       .filter(item => !netuid || (item.subnets || []).includes(netuid))
       .sort((a,b) => (Date.parse(b.date)||0) - (Date.parse(a.date)||0))
       .slice(0,12);
-    for (const item of result) { item.titleFr = item.title; item.excerptFr = item.excerpt; item.translationStatus = "original"; }
+    await enrichFrenchTitles(result);
     for (const item of result) item.relevance = classifyRelevance(item);
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "s-maxage=600, stale-while-revalidate=600, stale-if-error=3600");
