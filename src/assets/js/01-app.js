@@ -379,9 +379,14 @@ function normalizeConfirmedMissingLinksRow(row){
 }
 function normalizeOwnerLockRow(row){
  if(row?.indicator!=="lock"||!row.value||typeof row.value!=="object")return row;
- const source=String(row.source||"").toLowerCase();
- if(source.includes("hotkeylock + decayinghotkeylock + totalhotkeyalpha"))return row;
- return {...row,status:"unknown",verified_at:null,value:{...row.value,detail:"Ancienne mesure owner lock non alignée sur le TotalHotkeyAlpha du hotkey owner (owner + nominators) · nouvelle vérification en attente",revalidation_required:true}};
+ const value=row.value;
+ const locked=Number(value.owner_locked_alpha),total=Number(value.owner_total_alpha);
+ const verified= value.locks_known===true &&
+   typeof value.ratio_basis==="string" &&
+   value.ratio_basis.toLowerCase().includes("coldkey owner") &&
+   Number.isFinite(locked)&&locked>=0&&Number.isFinite(total)&&total>=locked;
+ if(verified)return row;
+ return {...row,status:"unknown",verified_at:null,value:{...value,detail:"Solde owner non validé : couverture complète des locks et base coldkey owner non confirmées",revalidation_required:true}};
 }
 function normalizeOwnerEconomicsRow(row){
  if(row?.indicator!=="owner_economics"||!row.value||typeof row.value!=="object")return row;
