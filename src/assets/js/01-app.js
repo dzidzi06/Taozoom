@@ -1180,8 +1180,9 @@ function renderConviction(conv,econ){
   const impactLabel=value=>value===null?'—':fmt(value,2)+'%';
   const subnetRow=(all||[]).find(row=>Number(row.netuid)===Number(selected))?.raw||{};
   const subnetPrice=Number(pick(subnetRow,['price_tao','price','price_in_tao']));
-  const subnetFdv=Number(pick(subnetRow,['fully_diluted_value_tao','fdv_tao']));
-  const subnetSupply=subnetPrice>0&&subnetFdv>0?subnetFdv/subnetPrice:null;
+  const publishedSupply=Number(pick(subnetRow,['total_supply','alpha_total_supply','total_alpha_supply']));
+  const subnetFdv=Number(pick(subnetRow,['fully_diluted_value_tao','fdv_tao','fdv']));
+  const subnetSupply=Number.isFinite(publishedSupply)&&publishedSupply>0?publishedSupply:(subnetPrice>0&&subnetFdv>0?subnetFdv/subnetPrice:null);
   const ownerSupplyShare=ownerTotal!==null&&subnetSupply>0?ownerTotal/subnetSupply*100:null;
   const convictionAsOf=conv.as_of_time||conv.updated_at||conv.timestamp||null;
   const items=[
@@ -1211,8 +1212,13 @@ function renderConviction(conv,econ){
       '<circle class="owner-conviction-locked" cx="56" cy="56" r="42" stroke-dasharray="'+lockedLength.toFixed(2)+' '+(circ-lockedLength).toFixed(2)+'"></circle>'+
       '<circle class="owner-conviction-available" cx="56" cy="56" r="42" stroke-dasharray="'+availableLength.toFixed(2)+' '+(circ-availableLength).toFixed(2)+'" stroke-dashoffset="'+(-lockedLength).toFixed(2)+'"></circle>'+
       '<text x="56" y="52" class="owner-conviction-center-value">'+fmt(convictionBase,0)+'</text><text x="56" y="67" class="owner-conviction-center-label">ALPHA</text></svg></div>'+
-      '<div class="owner-conviction-legend"><div><i class="locked"></i><span>Alpha verrouillées · API Conviction</span><strong>'+fmt(locked,0)+' α · '+taoValue(lockedTao)+' · '+fmt(ratio*100,2)+'%</strong></div>'+
-      '<div><i class="available"></i><span>Alpha déverrouillées · API Conviction</span><strong>'+fmt(available,0)+' α · '+taoValue(availableTao)+' · '+fmt((1-ratio)*100,2)+'%</strong></div></div></div>'+
+      '<div class="owner-conviction-legend"><div><i class="locked"></i><span>Alpha verrouillées · subnet entier</span><strong>'+fmt(locked,0)+' α · '+taoValue(lockedTao)+' · '+fmt(ratio*100,2)+'%</strong></div>'+
+      '<div><i class="available"></i><span>Alpha déverrouillées · subnet entier</span><strong>'+fmt(available,0)+' α · '+taoValue(availableTao)+' · '+fmt((1-ratio)*100,2)+'%</strong></div></div>'+
+      '<div class="owner-conviction-table-wrap"><table class="owner-conviction-table"><thead><tr><th>Répartition</th><th>Alpha</th><th>Part</th></tr></thead><tbody>'+
+      '<tr><td>Verrouillées</td><td>'+fmt(locked,0)+' α</td><td>'+fmt(ratio*100,2)+'%</td></tr>'+
+      '<tr><td>Déverrouillées</td><td>'+fmt(available,0)+' α</td><td>'+fmt((1-ratio)*100,2)+'%</td></tr>'+
+      '<tr><th>Total</th><th>'+fmt(convictionBase,0)+' α</th><th>100%</th></tr>'+
+      '</tbody></table><small>Tableau et camembert calculés à partir des mêmes valeurs agrégées.</small></div></div>'+
       '</section>';
   }else{
     convictionChart='<section class="owner-conviction-chart"><strong>Répartition de la Conviction · subnet entier</strong><div class="notice">Graphique indisponible : les valeurs agrégées verrouillées et déverrouillées ne sont pas toutes disponibles ou valides.</div></section>';
