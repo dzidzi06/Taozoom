@@ -117,7 +117,7 @@ async function loadSeries(period,netuid,latestFlows){
   const baseline=await fetchBaseline(currentAt-cfg.span,cfg.tolerance).catch(()=>null);
   const point=baseline?.payload?.alpha_positions&&latestFlows?.payload?.alpha_positions?compareSnapshots(baseline,latestFlows,netuid,price):null;
   const points=point&&point.matched>0?[point]:[];
-  const result={points,price,coverage:ordered.length,period:cfg.label};
+  const result={points,price,coverage:points.length,period:cfg.label};
   seriesCache.set(key,result);return result;
  })();
  seriesPromises.set(key,task);
