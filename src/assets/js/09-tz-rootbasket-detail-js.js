@@ -59,20 +59,21 @@ function chartMarkup(points,period,price){
  const accTao=safePrice===null?null:totals.accAlpha*safePrice,distTao=safePrice===null?null:totals.distAlpha*safePrice;
  const scaleValues=valid.map(p=>(Number(p.accAlpha)+Number(p.distAlpha))*(safePrice||1)),max=Math.max(1e-12,...scaleValues);
  const width=760,height=260,left=44,right=12,top=18,bottom=34,plotW=width-left-right,plotH=height-top-bottom,gap=plotW/valid.length,barW=Math.min(34,gap*.42);
+ let runningNet=0;const netBalances=valid.map(p=>{runningNet+=(Number(p.accAlpha)-Number(p.distAlpha))*(safePrice||1);return runningNet});const netMin=Math.min(0,...netBalances),netMax=Math.max(0,...netBalances),netRange=Math.max(1e-12,netMax-netMin);
  let bars='',linePoints=[];
  valid.forEach((p,i)=>{
   const accValue=Number(p.accAlpha)*(safePrice||1),distValue=Number(p.distAlpha)*(safePrice||1),x=left+gap*(i+.5),net=accValue-distValue,accH=accValue/max*plotH,distH=distValue/max*plotH;
   const pairGap=Math.min(5,gap*.08),singleW=Math.max(3,(barW-pairGap)/2),baseY=top+plotH;
   bars+='<rect x="'+(x-singleW-pairGap/2)+'" y="'+(baseY-Math.max(.8,accH))+'" width="'+singleW+'" height="'+Math.max(.8,accH)+'" rx="3" fill="#16c784"><title>Accumulation : '+fmt(accValue,3)+'</title></rect>';
   bars+='<rect x="'+(x+pairGap/2)+'" y="'+(baseY-Math.max(.8,distH))+'" width="'+singleW+'" height="'+Math.max(.8,distH)+'" rx="3" fill="#ea4d5a"><title>Distribution : '+fmt(distValue,3)+'</title></rect>';
-  const y=top+plotH/2-(net/max)*plotH*.7,netY=Math.max(top+4,Math.min(top+plotH-4,y));linePoints.push(x+','+netY);
-  bars+='<circle cx="'+x+'" cy="'+netY+'" r="4.5" fill="#279cf4" stroke="var(--panel,#0b1424)" stroke-width="2"><title>Solde net : '+(net>=0?'+':'')+fmt(net,3)+'</title></circle>';
+  const netY=top+plotH-((netBalances[i]-netMin)/netRange)*plotH;linePoints.push(x+','+Math.max(top+4,Math.min(top+plotH-4,netY)));
+  bars+='<circle cx="'+x+'" cy="'+netY+'" r="4.5" fill="#279cf4" stroke="var(--panel,#0b1424)" stroke-width="2"><title>Flux net : '+(net>=0?'+':'')+fmt(net,3)+' · Solde cumulé : '+(netBalances[i]>=0?'+':'')+fmt(netBalances[i],3)+'</title></circle>';
   const stamp=Number.isFinite(p.to)?new Date(p.to).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}):'—';
   bars+='<text x="'+x+'" y="'+(height-8)+'" text-anchor="middle" fill="currentColor" font-size="11">'+stamp+'</text>';
  });
  const grid=[0,.25,.5,.75,1].map(t=>'<line x1="'+left+'" x2="'+(width-right)+'" y1="'+(top+plotH*(1-t))+'" y2="'+(top+plotH*(1-t))+'" stroke="currentColor" opacity=".10"/>').join('');
- const line=linePoints.length>1?'<polyline points="'+linePoints.join(' ')+'" fill="none" stroke="#279cf4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>':'';
- const legend='<div class="rb-legend"><span><i style="background:#16c784"></i>Accumulateurs</span><span><i style="background:#ea4d5a"></i>Distributeurs</span><span><i style="background:#279cf4"></i>Solde net</span></div>';
+ const line=linePoints.length?'<polyline points="'+linePoints.join(' ')+'" fill="none" stroke="#279cf4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'+(linePoints.length===1?'<circle cx="'+linePoints[0].split(',')[0]+'" cy="'+linePoints[0].split(',')[1]+'" r="4" fill="#279cf4"/>':''):'';
+ const legend='<div class="rb-legend"><span><i style="background:#16c784"></i>Accumulateurs</span><span><i style="background:#ea4d5a"></i>Distributeurs</span><span><i style="background:#279cf4"></i>Solde net cumulé</span></div>';
  const totalAlpha=totals.accAlpha+totals.distAlpha,accPct=totalAlpha>0?totals.accAlpha/totalAlpha*100:0,distPct=totalAlpha>0?totals.distAlpha/totalAlpha*100:0,circumference=2*Math.PI*48,accLength=circumference*accPct/100;
  const donut=totalAlpha>0?'<div class="rb-donut-svg" role="img" aria-label="Répartition : '+fmt(accPct,1)+' % accumulation et '+fmt(distPct,1)+' % distribution"><svg viewBox="0 0 120 120" width="116" height="116"><circle cx="60" cy="60" r="48" fill="none" stroke="#ea4d5a" stroke-width="16"/><circle cx="60" cy="60" r="48" fill="none" stroke="#16c784" stroke-width="16" stroke-dasharray="'+accLength+' '+circumference+'" transform="rotate(-90 60 60)" stroke-linecap="butt"/></svg><div><strong>'+fmt(accPct,1)+' %</strong><small>accumulation</small></div></div>':'<div class="rb-donut-empty">Aucun flux mesuré</div>';
  const spanDays=valid.length?Math.max(0,(valid[valid.length-1].to-valid[0].from)/86400000):0,partial=period==='30d'&&spanDays<25?' · historique 30 jours incomplet : collecte disponible sur environ '+fmt(spanDays,0)+' jour(s)':'';
