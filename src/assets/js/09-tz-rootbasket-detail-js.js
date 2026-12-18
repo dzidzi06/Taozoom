@@ -49,7 +49,7 @@ async function fetchBaseline(target,tolerance){
 function periodConfig(period){
  if(period==='24h')return {label:'24 h',span:86400000,tolerance:4*3600000};
  if(period==='7d')return {label:'7 jours',span:7*86400000,tolerance:8*3600000};
- return {label:'30 jours',span:30*86400000,tolerance:8*3600000};
+ return {label:'30 jours',span:30*86400000,tolerance:24*3600000};
 }
 function chartMarkup(points,period,price){
  const valid=points.filter(p=>p&&Number.isFinite(Number(p.accAlpha))&&Number.isFinite(Number(p.distAlpha)));
@@ -88,8 +88,6 @@ function render(data){
  const cards=[
   ['VALIDATEURS DÉTENTEURS',fmt(data.validatorCount,0),'Validateurs Root ayant une position sur SN'+data.netuid],
   ['CAPITAL ROOT SUR CE SUBNET',tao(data.capital),data.share==null?'Part du capital Root indisponible':fmt(data.share,2)+' % de la NAV totale du Root Basket'],
-  ['ÉVOLUTION DU CAPITAL · 24 H',null,null,'day'],
-  ['ÉVOLUTION DU CAPITAL · 7 J',null,null,'week'],
   ['VALIDATEURS QUI ACCUMULENT · 24 H',null,null,'acc24'],
   ['VALIDATEURS QUI DISTRIBUENT · 24 H',null,null,'dist24'],
   ['VALIDATEURS QUI ACCUMULENT · 7 J',null,null,'acc7'],
@@ -114,7 +112,7 @@ async function loadSeries(period,netuid,latestFlows){
   const currentAt=Date.parse(latestFlows?.captured_at||'');
   if(!Number.isFinite(currentAt))throw Error('Date du snapshot Root Basket indisponible');
   const cfg=periodConfig(period),aggregate=(latestFlows?.payload?.subnet_aggregates||[]).find(x=>Number(x.netuid)===netuid),price=Number(aggregate?.alpha)>0&&Number(aggregate?.spot_tao)>0?Number(aggregate.spot_tao)/Number(aggregate.alpha):(typeof window.tzGetSubnetAlphaPrice==='function'?Number(window.tzGetSubnetAlphaPrice(netuid)):null);
-  const baseline=await fetchBaseline(currentAt-cfg.span,cfg.tolerance).catch(()=>null);
+  let baseline=await fetchBaseline(currentAt-cfg.span,cfg.tolerance).catch(()=>null);if(!baseline&&period==='30d'){baseline=await fetchBaseline(currentAt-cfg.span,36*3600000).catch(()=>null)}
   const point=baseline?.payload?.alpha_positions&&latestFlows?.payload?.alpha_positions?compareSnapshots(baseline,latestFlows,netuid,price):null;
   const points=point&&point.matched>0?[point]:[];
   const result={points,price,coverage:points.length,period:cfg.label};
