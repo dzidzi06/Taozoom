@@ -7,10 +7,10 @@ function panel(){return $('tz-detail-panel-rootbasket')}
 function currentNetuid(){const selected=Number(window.__tzSelectedSubnet);if(Number.isInteger(selected)&&selected>=0)return selected;const m=($('detailtitle')?.textContent||'').match(/SN\s*(\d+)/i);return m?Number(m[1]):null}
 function signed(n,d=2){if(n==null||!Number.isFinite(Number(n)))return '—';const v=Number(n);return (v>0?'+':'')+fmt(v,d)}
 function tao(v){return Number.isFinite(v)?fmt(v,3)+' τ':'—'}
-function deltaMarkup(now,base){
- if(base==null||!Number.isFinite(Number(base)))return '<strong>En constitution</strong><small>Historique de référence indisponible</small>';
- const diff=Number(now)-Number(base),pct=Number(base)!==0?diff/Number(base)*100:null,cls=diff>0?'positive':diff<0?'negative':'';
- return '<strong class="'+cls+'">'+tao(diff)+'</strong><small>'+(pct==null?'—':signed(pct,2)+' %')+' sur la période</small>';
+function deltaMarkup(netTao,period){
+ if(netTao==null||!Number.isFinite(Number(netTao)))return '<strong>En constitution</strong><small>Comparaison '+period+' indisponible</small>';
+ const value=Number(netTao),cls=value>0?'positive':value<0?'negative':'';
+ return '<strong class="'+cls+'">'+(value>0?'+':value<0?'−':'')+tao(Math.abs(value))+'</strong><small>Solde net : accumulation − distribution · même calcul que le graphique</small>';
 }
 function countMarkup(value,period){
  if(value==null)return '<strong>En constitution</strong><small>Comparaison '+period+' indisponible</small>';
@@ -46,10 +46,10 @@ async function fetchBaseline(target,tolerance){
  if(!response.ok)throw Error('Historique Root Basket HTTP '+response.status);
  const result=await response.json();return result?.snapshot||result?.rootBasketFlows||result?.rootBasket||null;
 }
-function periodConfig(period,currentAt){
- if(period==='24h')return {label:'24 h',span:86400000,step:4*3600000,tolerance:4*3600000,count:6};
- if(period==='7d')return {label:'7 jours',span:7*86400000,step:86400000,tolerance:8*3600000,count:7};
- return {label:'30 jours',span:30*86400000,step:2*86400000,tolerance:8*3600000,count:15};
+function periodConfig(period){
+ if(period==='24h')return {label:'24 h',span:86400000,tolerance:4*3600000};
+ if(period==='7d')return {label:'7 jours',span:7*86400000,tolerance:8*3600000};
+ return {label:'30 jours',span:30*86400000,tolerance:8*3600000};
 }
 function chartMarkup(points,period,price){
  const valid=points.filter(p=>p&&Number.isFinite(Number(p.accAlpha))&&Number.isFinite(Number(p.distAlpha)));
@@ -73,9 +73,9 @@ function chartMarkup(points,period,price){
  const legend='<div class="rb-legend"><span><i style="background:#16c784"></i>Accumulateurs</span><span><i style="background:#ea4d5a"></i>Distributeurs</span><span><i style="background:#279cf4"></i>Solde net</span></div>';
  const totalAlpha=totals.accAlpha+totals.distAlpha,accPct=totalAlpha>0?totals.accAlpha/totalAlpha*100:0,distPct=totalAlpha>0?totals.distAlpha/totalAlpha*100:0,circumference=2*Math.PI*48,accLength=circumference*accPct/100;
  const donut=totalAlpha>0?'<div class="rb-donut-svg" role="img" aria-label="Répartition : '+fmt(accPct,1)+' % accumulation et '+fmt(distPct,1)+' % distribution"><svg viewBox="0 0 120 120" width="116" height="116"><circle cx="60" cy="60" r="48" fill="none" stroke="#ea4d5a" stroke-width="16"/><circle cx="60" cy="60" r="48" fill="none" stroke="#16c784" stroke-width="16" stroke-dasharray="'+accLength+' '+circumference+'" transform="rotate(-90 60 60)" stroke-linecap="butt"/></svg><div><strong>'+fmt(accPct,1)+' %</strong><small>accumulation</small></div></div>':'<div class="rb-donut-empty">Aucun flux mesuré</div>';
- const spanDays=valid.length>1?(valid[valid.length-1].to-valid[0].from)/86400000:0,partial=period==='30d'&&spanDays<25?' · historique 30 jours incomplet : collecte disponible sur environ '+fmt(spanDays,0)+' jour(s)':'';
+ const spanDays=valid.length?Math.max(0,(valid[0].to-valid[0].from)/86400000):0,partial=period==='30d'&&spanDays<25?' · historique 30 jours incomplet : collecte disponible sur environ '+fmt(spanDays,0)+' jour(s)':'';
  const amount=(alpha,taoValue)=>safePrice===null?fmt(alpha,3)+' α':tao(taoValue)+' · '+fmt(alpha,2)+' α';
- return '<div class="rb-chart-summary"><div><small>Accumulation estimée</small><strong class="positive">+'+amount(totals.accAlpha,accTao)+'</strong></div><div><small>Distribution estimée</small><strong class="negative">−'+amount(totals.distAlpha,distTao)+'</strong></div><div><small>Solde net des positions</small><strong class="'+(totals.accAlpha>=totals.distAlpha?'positive':'negative')+'">'+(totals.accAlpha>=totals.distAlpha?'+':'−')+amount(Math.abs(totals.accAlpha-totals.distAlpha),safePrice===null?null:Math.abs(accTao-distTao))+'</strong></div><div><small>Comparaisons de fonds</small><strong>'+fmt(totals.matched,0)+'</strong></div></div>'+legend+'<div class="rb-chart-wrap"><svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Évolution des positions Root Basket sur '+esc(period)+'">'+grid+bars+line+'</svg></div><div class="rb-chart-bottom">'+donut+'<div class="rb-donut-legend"><div><i style="background:#16c784"></i><span>Accumulateurs</span><b>'+fmt(accPct,1)+' %</b></div><div><i style="background:#ea4d5a"></i><span>Distributeurs</span><b>'+fmt(distPct,1)+' %</b></div><small>Répartition calculée directement sur les quantités Alpha réellement ajoutées ou retirées par les mêmes validateurs comparables. '+(safePrice===null?'Conversion TAO indisponible.':'Valorisation TAO au prix Alpha actuel.')+'</small></div></div><div class="rb-note">Montants calculés à partir des variations de positions Alpha des mêmes validateurs entre snapshots vérifiés. Les validateurs absents d’un des deux snapshots sont exclus. Ce n’est pas le volume exact des transactions exécutées. '+valid.length+' intervalle(s) vérifié(s) sur la période'+partial+'.</div>';
+ return '<div class="rb-chart-summary"><div><small>Accumulation estimée</small><strong class="positive">+'+amount(totals.accAlpha,accTao)+'</strong></div><div><small>Distribution estimée</small><strong class="negative">−'+amount(totals.distAlpha,distTao)+'</strong></div><div><small>Solde net des positions</small><strong class="'+(totals.accAlpha>=totals.distAlpha?'positive':'negative')+'">'+(totals.accAlpha>=totals.distAlpha?'+':'−')+amount(Math.abs(totals.accAlpha-totals.distAlpha),safePrice===null?null:Math.abs(accTao-distTao))+'</strong></div><div><small>Comparaisons de fonds</small><strong>'+fmt(totals.matched,0)+'</strong></div></div>'+legend+'<div class="rb-chart-wrap"><svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Évolution des positions Root Basket sur '+esc(period)+'">'+grid+bars+line+'</svg></div><div class="rb-chart-bottom">'+donut+'<div class="rb-donut-legend"><div><i style="background:#16c784"></i><span>Accumulateurs</span><b>'+fmt(accPct,1)+' %</b></div><div><i style="background:#ea4d5a"></i><span>Distributeurs</span><b>'+fmt(distPct,1)+' %</b></div><small>Répartition calculée directement sur les quantités Alpha réellement ajoutées ou retirées par les mêmes validateurs comparables. '+(safePrice===null?'Conversion TAO indisponible.':'Valorisation TAO au prix Alpha actuel.')+'</small></div></div><div class="rb-note">Montants calculés à partir des variations de positions Alpha des mêmes validateurs entre snapshots vérifiés. Les validateurs absents d’un des deux snapshots sont exclus. Ce n’est pas le volume exact des transactions exécutées. '+valid.length+' comparaison(s) de snapshots vérifiée(s) sur la période'+partial+'. Les totaux du résumé, du graphique et de la synthèse utilisent exactement les mêmes validateurs comparables et le même prix Alpha.</div>';
 }
 function injectStyles(){
  if($('tz-rb-detail-styles'))return;
@@ -97,8 +97,8 @@ function render(data){
  ];
  p.innerHTML='<div class="rb-head"><div><div class="eyebrow">ROOT BASKET · EXPOSITION SUBNET</div><h3 style="margin:5px 0">Synthèse du capital Root sur SN'+data.netuid+'</h3><div class="small">Bloc '+fmt(data.block,0)+' · données confirmées par '+fmt(data.providers,0)+' nœuds</div></div><span class="tag">Vue agrégée · sans classement</span></div><div class="rb-kpis">'+cards.map(c=>{
   let value=c[1],sub=c[2];
-  if(c[3]==='day'){value=deltaMarkup(data.dayNow,data.dayBase);sub='';}
-  if(c[3]==='week'){value=deltaMarkup(data.weekNow,data.weekBase);sub='';}
+  if(c[3]==='day'){value=deltaMarkup(data.dayNetTao,'24 h');sub='';}
+  if(c[3]==='week'){value=deltaMarkup(data.weekNetTao,'7 j');sub='';}
   if(c[3]==='acc24'){value=countMarkup(data.acc24,'24 h');sub='';}
   if(c[3]==='dist24'){value=countMarkup(data.dist24,'24 h');sub='';}
   if(c[3]==='acc7'){value=countMarkup(data.acc7,'7 j');sub='';}
@@ -113,19 +113,10 @@ async function loadSeries(period,netuid,latestFlows){
  const task=(async()=>{
   const currentAt=Date.parse(latestFlows?.captured_at||'');
   if(!Number.isFinite(currentAt))throw Error('Date du snapshot Root Basket indisponible');
-  const cfg=periodConfig(period,currentAt),aggregate=(latestFlows?.payload?.subnet_aggregates||[]).find(x=>Number(x.netuid)===netuid),price=Number(aggregate?.alpha)>0&&Number(aggregate?.spot_tao)>0?Number(aggregate.spot_tao)/Number(aggregate.alpha):(typeof window.tzGetSubnetAlphaPrice==='function'?Number(window.tzGetSubnetAlphaPrice(netuid)):null);
-  const targets=[];
-  for(let i=cfg.count;i>=1;i--)targets.push(currentAt-i*cfg.step);
-  const snapshots=await Promise.all(targets.map(target=>fetchBaseline(target,cfg.tolerance).catch(()=>null)));
-  const unique=new Map();
-  for(const snapshot of snapshots){if(snapshot?.payload?.alpha_positions&&snapshot?.captured_at)unique.set(snapshot.captured_at,snapshot);}
-  const ordered=[...unique.values()].sort((a,b)=>Date.parse(a.captured_at)-Date.parse(b.captured_at));
-  if(latestFlows?.payload?.alpha_positions)ordered.push(latestFlows);
-  const points=[];
-  for(let i=1;i<ordered.length;i++){
-   const point=compareSnapshots(ordered[i-1],ordered[i],netuid,price);
-   if(point&&point.matched>0)points.push(point);
-  }
+  const cfg=periodConfig(period),aggregate=(latestFlows?.payload?.subnet_aggregates||[]).find(x=>Number(x.netuid)===netuid),price=Number(aggregate?.alpha)>0&&Number(aggregate?.spot_tao)>0?Number(aggregate.spot_tao)/Number(aggregate.alpha):(typeof window.tzGetSubnetAlphaPrice==='function'?Number(window.tzGetSubnetAlphaPrice(netuid)):null);
+  const baseline=await fetchBaseline(currentAt-cfg.span,cfg.tolerance).catch(()=>null);
+  const point=baseline?.payload?.alpha_positions&&latestFlows?.payload?.alpha_positions?compareSnapshots(baseline,latestFlows,netuid,price):null;
+  const points=point&&point.matched>0?[point]:[];
   const result={points,price,coverage:ordered.length,period:cfg.label};
   seriesCache.set(key,result);return result;
  })();
@@ -174,7 +165,7 @@ async function load(){
   const flowPrice=Number(flowAggregate?.alpha)>0&&Number(flowAggregate?.spot_tao)>0?Number(flowAggregate.spot_tao)/Number(flowAggregate.alpha):null;
   const baseData={netuid,flows};
   const data={netuid,validatorCount:aggregate?.validators_count??holders.length,capital,share:rootTotal>0?capital/rootTotal*100:null,
-   dayNow:capital,dayBase:null,weekNow:capital,weekBase:null,acc24:null,dist24:null,acc7:null,dist7:null,
+   dayNetTao:null,weekNetTao:null,acc24:null,dist24:null,acc7:null,dist7:null,
    block:snapshot.block_number,providers:snapshot.provider_count,
    historyNote:'Les comparaisons historiques sont chargées séparément pour ne pas bloquer les positions actuelles.'};
   if(thisRequest!==requestId)return;
@@ -188,13 +179,10 @@ async function load(){
    fetchBaseline(currentAt-7*86400000,8*3600000).catch(()=>null)
   ]);
   if(thisRequest!==requestId||!currentData||currentData.netuid!==netuid)return;
-  const findCapital=base=>{
-   const item=base?.payload?.subnet_aggregates?.find(x=>Number(x.netuid)===netuid);
-   return item&&Number.isFinite(Number(item.realizable_tao))?Number(item.realizable_tao):null;
-  };
   const dayFlows=flows?.payload?.alpha_positions?compareSnapshots(dayBase,flows,netuid,flowPrice):null;
   const weekFlows=flows?.payload?.alpha_positions?compareSnapshots(weekBase,flows,netuid,flowPrice):null;
-  data.dayBase=findCapital(dayBase);data.weekBase=findCapital(weekBase);
+  data.dayNetTao=dayFlows?.accTao!=null&&dayFlows?.distTao!=null?dayFlows.accTao-dayFlows.distTao:null;
+  data.weekNetTao=weekFlows?.accTao!=null&&weekFlows?.distTao!=null?weekFlows.accTao-weekFlows.distTao:null;
   data.acc24=dayFlows?.acc??null;data.dist24=dayFlows?.dist??null;
   data.acc7=weekFlows?.acc??null;data.dist7=weekFlows?.dist??null;
   data.historyNote='Comparaison 24 h : '+(dayBase?'snapshot de référence disponible':'historique de référence indisponible')+'. Comparaison 7 j : '+(weekBase?'snapshot de référence disponible':'snapshot de référence indisponible')+'.';
