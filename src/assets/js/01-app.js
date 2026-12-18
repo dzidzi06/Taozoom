@@ -1196,38 +1196,42 @@ function renderConviction(conv,econ){
   ];
 
   let convictionChart='';
-  const convictionBase=locked!==null&&unlocked!==null&&locked>=0&&unlocked>=0?locked+unlocked:null;
-  if(convictionBase!==null&&convictionBase>0){
-    const ratio=locked/convictionBase,available=unlocked,circ=2*Math.PI*42;
+  // La répartition demandée concerne exclusivement les tokens du coldkey owner.
+  // Ne jamais réutiliser les agrégats locked/unlocked du subnet entier.
+  const ownerChartLocked=ownerLocked!==null&&ownerLocked>=0?ownerLocked:null;
+  const ownerChartUnlocked=ownerTotal!==null&&ownerLocked!==null&&ownerTotal>=ownerLocked?ownerTotal-ownerLocked:null;
+  const ownerChartBase=ownerChartLocked!==null&&ownerChartUnlocked!==null?ownerChartLocked+ownerChartUnlocked:null;
+  if(ownerChartBase!==null&&ownerChartBase>0){
+    const ratio=ownerChartLocked/ownerChartBase,available=ownerChartUnlocked,circ=2*Math.PI*42;
     const lockedLength=circ*ratio,availableLength=circ-lockedLength;
     const alphaTaoPrice=Number((all||[]).find(s=>Number(s.netuid)===Number(selected))?.price);
-    const lockedTao=Number.isFinite(alphaTaoPrice)&&alphaTaoPrice>0?locked*alphaTaoPrice:null;
+    const lockedTao=Number.isFinite(alphaTaoPrice)&&alphaTaoPrice>0?ownerChartLocked*alphaTaoPrice:null;
     const availableTao=Number.isFinite(alphaTaoPrice)&&alphaTaoPrice>0?available*alphaTaoPrice:null;
-    const totalTao=Number.isFinite(alphaTaoPrice)&&alphaTaoPrice>0?convictionBase*alphaTaoPrice:null;
     const taoValue=v=>v===null?'TAO indisponible':fmt(v,3)+' τ';
-    const lockedAlphaLabel=fmt(locked,0)+' α';
+    const lockedAlphaLabel=fmt(ownerChartLocked,0)+' α';
     const availableAlphaLabel=fmt(available,0)+' α';
-    const totalAlphaLabel=fmt(Math.round(locked)+Math.round(available),0)+' α';
+    const totalAlphaLabel=fmt(Math.round(ownerChartLocked)+Math.round(available),0)+' α';
     const lockedPercentLabel=fmt(ratio*100,2)+'%';
     const availablePercentLabel=fmt((1-ratio)*100,2)+'%';
-    const lockedTaoLabel=taoValue(lockedTao),availableTaoLabel=taoValue(availableTao),totalTaoLabel=taoValue((lockedTao===null||availableTao===null)?null:Math.round(lockedTao*1000)/1000+Math.round(availableTao*1000)/1000);
-    convictionChart='<section class="owner-conviction-chart" aria-label="Répartition agrégée des Alpha verrouillées et déverrouillées du subnet">'+
-      '<div class="owner-conviction-chart-head"><strong>Répartition de la Conviction · subnet entier</strong><span>SN'+esc(String(selected))+'</span></div>'+
-      '<div class="owner-conviction-total-tao"><span>Total verrouillé + déverrouillé</span><strong>'+totalAlphaLabel+' · '+totalTaoLabel+'</strong><small>Relevé API Conviction : '+(convictionAsOf?esc(new Date(convictionAsOf).toLocaleString('fr-FR')):'date non fournie')+'</small></div>'+
-      '<div class="owner-conviction-chart-body"><div class="owner-conviction-donut"><svg viewBox="0 0 112 112" role="img" aria-label="Alpha verrouillées : '+lockedAlphaLabel+' ('+lockedPercentLabel+') ; Alpha déverrouillées : '+availableAlphaLabel+' ('+availablePercentLabel+')"><circle class="owner-conviction-track" cx="56" cy="56" r="42"></circle>'+
+    const lockedTaoLabel=taoValue(lockedTao),availableTaoLabel=taoValue(availableTao);
+    const totalTaoLabel=taoValue((lockedTao===null||availableTao===null)?null:Math.round(lockedTao*1000)/1000+Math.round(availableTao*1000)/1000);
+    convictionChart='<section class="owner-conviction-chart" aria-label="Répartition des Alpha du coldkey owner uniquement">'+
+      '<div class="owner-conviction-chart-head"><strong>Répartition des tokens du propriétaire</strong><span>SN'+esc(String(selected))+'</span></div>'+
+      '<div class="owner-conviction-total-tao"><span>Total Alpha détenues par l’owner</span><strong>'+totalAlphaLabel+' · '+totalTaoLabel+'</strong><small>Solde owner vérifié dans les données de verrouillage</small></div>'+
+      '<div class="owner-conviction-chart-body"><div class="owner-conviction-donut"><svg viewBox="0 0 112 112" role="img" aria-label="Owner : Alpha verrouillées '+lockedAlphaLabel+' ('+lockedPercentLabel+') ; Alpha non verrouillées '+availableAlphaLabel+' ('+availablePercentLabel+')"><circle class="owner-conviction-track" cx="56" cy="56" r="42"></circle>'+
       '<circle class="owner-conviction-locked" cx="56" cy="56" r="42" stroke-dasharray="'+lockedLength.toFixed(2)+' '+(circ-lockedLength).toFixed(2)+'"></circle>'+
       '<circle class="owner-conviction-available" cx="56" cy="56" r="42" stroke-dasharray="'+availableLength.toFixed(2)+' '+(circ-availableLength).toFixed(2)+'" stroke-dashoffset="'+(-lockedLength).toFixed(2)+'"></circle>'+
-      '<text x="56" y="52" class="owner-conviction-center-value">'+totalAlphaLabel+'</text><text x="56" y="67" class="owner-conviction-center-label">ALPHA</text></svg></div>'+
-      '<div class="owner-conviction-legend"><div><i class="locked"></i><span>Alpha verrouillées · subnet entier</span><strong>'+lockedAlphaLabel+' · '+lockedTaoLabel+' · '+lockedPercentLabel+'</strong></div>'+
-      '<div><i class="available"></i><span>Alpha déverrouillées · subnet entier</span><strong>'+availableAlphaLabel+' · '+availableTaoLabel+' · '+availablePercentLabel+'</strong></div></div>'+
-      '<div class="owner-conviction-table-wrap"><table class="owner-conviction-table"><thead><tr><th>Répartition</th><th>Alpha</th><th>TAO</th><th>Part</th></tr></thead><tbody>'+
+      '<text x="56" y="52" class="owner-conviction-center-value">'+totalAlphaLabel+'</text><text x="56" y="67" class="owner-conviction-center-label">OWNER</text></svg></div>'+
+      '<div class="owner-conviction-legend"><div><i class="locked"></i><span>Alpha verrouillées · owner</span><strong>'+lockedAlphaLabel+' · '+lockedTaoLabel+' · '+lockedPercentLabel+'</strong></div>'+
+      '<div><i class="available"></i><span>Alpha non verrouillées · owner</span><strong>'+availableAlphaLabel+' · '+availableTaoLabel+' · '+availablePercentLabel+'</strong></div></div>'+
+      '<div class="owner-conviction-table-wrap"><table class="owner-conviction-table"><thead><tr><th>Répartition owner</th><th>Alpha</th><th>TAO</th><th>Part</th></tr></thead><tbody>'+
       '<tr><td>Verrouillées</td><td>'+lockedAlphaLabel+'</td><td>'+lockedTaoLabel+'</td><td>'+lockedPercentLabel+'</td></tr>'+
-      '<tr><td>Déverrouillées</td><td>'+availableAlphaLabel+'</td><td>'+availableTaoLabel+'</td><td>'+availablePercentLabel+'</td></tr>'+
-      '<tr><th>Total</th><th>'+totalAlphaLabel+'</th><th>'+totalTaoLabel+'</th><th>100%</th></tr>'+
-      '</tbody></table><small>Tableau et camembert calculés à partir des mêmes valeurs agrégées.</small></div></div>'+
+      '<tr><td>Non verrouillées</td><td>'+availableAlphaLabel+'</td><td>'+availableTaoLabel+'</td><td>'+availablePercentLabel+'</td></tr>'+
+      '<tr><th>Total owner</th><th>'+totalAlphaLabel+'</th><th>'+totalTaoLabel+'</th><th>100%</th></tr>'+
+      '</tbody></table><small>Camembert et tableau portent exclusivement sur les tokens du coldkey owner, hors autres participants du subnet.</small></div></div>'+
       '</section>';
   }else{
-    convictionChart='<section class="owner-conviction-chart"><strong>Répartition de la Conviction · subnet entier</strong><div class="notice">Graphique indisponible : les valeurs agrégées verrouillées et déverrouillées ne sont pas toutes disponibles ou valides.</div></section>';
+    convictionChart='<section class="owner-conviction-chart"><strong>Répartition des tokens du propriétaire</strong><div class="notice">Graphique indisponible : les soldes Alpha verrouillé et total du coldkey owner ne sont pas tous deux disponibles. Aucune donnée des autres participants n’est utilisée en remplacement.</div></section>';
   }
   $('convictionstats').innerHTML=convictionChart+'<div class="sectionhead"><h3>Informations complémentaires sur le propriétaire</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
 }
