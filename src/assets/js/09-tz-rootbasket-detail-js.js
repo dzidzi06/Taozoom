@@ -191,6 +191,8 @@ async function load(){
   data.acc7=weekFlows?.acc??null;data.dist7=weekFlows?.dist??null;
   data.historyNote='Comparaison 24 h : '+(dayBase?'snapshot de référence disponible':'historique de référence indisponible')+'. Comparaison 7 j : '+(weekBase?'snapshot de référence disponible':'snapshot de référence indisponible')+'.';
   render(data);
+  // render(data) replaces the panel DOM; redraw the chart in the newly-created host.
+  renderSeries(activePeriod,netuid,flows);
  }catch(e){
   if(thisRequest!==requestId)return;
   p.innerHTML='<div class="chain-empty">Indicateurs Root Basket indisponibles : '+esc(e.message)+'. Les autres informations du subnet restent accessibles.</div>';
