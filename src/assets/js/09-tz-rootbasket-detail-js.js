@@ -145,44 +145,52 @@ async function load(){
  const netuid=currentNetuid(),p=panel();if(!p||netuid===null)return;
  if(loadedFor===netuid||loading)return;
  loading=true;const thisRequest=++requestId;
- p.innerHTML='<div class="chain-empty">Calcul des indicateurs Root Basket pour SN'+netuid+'…</div>';
+ p.innerHTML='<div class="chain-empty">Lecture des positions Root Basket pour SN'+netuid+'…</div>';
  try{
-  if(typeof window.tzReadRootBasketSnapshotData!=='function')throw Error('Pont vers le snapshot Root Basket indisponible');
-  const chain=await window.tzReadRootBasketSnapshotData(),snapshot=chain?.rootBasket,flows=chain?.rootBasketFlows,payload=snapshot?.payload;
-  if(!payload||!Array.isArray(payload.validators))throw Error('Snapshot Root Basket vérifié indisponible');
+  let chain;
+  if(typeof window.tzReadRootBasketSnapshotData==='function')chain=await window.tzReadRootBasketSnapshotData();
+  else{
+   const response=await fetch('/api/root-basket',{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)});
+   if(!response.ok)throw Error('Root Basket snapshot HTTP '+response.status);
+   const bundle=await response.json();
+   chain={rootBasket:bundle.rootBasket,rootBasketFlows:bundle.rootBasketFlows};
+  }
+  const snapshot=chain?.rootBasket,flows=chain?.rootBasketFlows,payload=snapshot?.payload;
+  if(!payload||!Array.isArray(payload.validators))throw Error('Snapshot Root Basket invalide : positions validateurs absentes');
   const aggregate=(payload.subnet_aggregates||[]).find(x=>Number(x.netuid)===netuid);
   const holders=payload.validators.filter(v=>(v.holdings||[]).some(h=>Number(h.netuid)===netuid));
   const fallbackCapital=holders.reduce((sum,v)=>sum+Number((v.holdings||[]).find(h=>Number(h.netuid)===netuid)?.realizable_tao||0),0);
-  const capital=aggregate?Number(aggregate.realizable_tao??0):fallbackCapital;
+  const capital=aggregate&&Number.isFinite(Number(aggregate.realizable_tao))?Number(aggregate.realizable_tao):fallbackCapital;
   const rootTotal=Number(payload.total_realizable_nav_tao||0);
-  const currentAt=Date.parse(flows?.captured_at||snapshot.captured_at);
-  let dayBase=null,weekBase=null;
-  if(Number.isFinite(currentAt)){
-   [dayBase,weekBase]=await Promise.all([
-    fetchBaseline(currentAt-86400000,4*3600000).catch(()=>null),
-    fetchBaseline(currentAt-7*86400000,8*3600000).catch(()=>null)
-   ]);
-  }
+  const flowAggregate=(flows?.payload?.subnet_aggregates||[]).find(x=>Number(x.netuid)===netuid);
+  const flowPrice=Number(flowAggregate?.alpha)>0&&Number(flowAggregate?.spot_tao)>0?Number(flowAggregate.spot_tao)/Number(flowAggregate.alpha):null;
+  const baseData={netuid,flows};
+  const data={netuid,validatorCount:aggregate?.validators_count??holders.length,capital,share:rootTotal>0?capital/rootTotal*100:null,
+   dayNow:capital,dayBase:null,weekNow:capital,weekBase:null,acc24:null,dist24:null,acc7:null,dist7:null,
+   block:snapshot.block_number,providers:snapshot.provider_count,
+   historyNote:'Les comparaisons historiques sont chargées séparément pour ne pas bloquer les positions actuelles.'};
   if(thisRequest!==requestId)return;
+  currentData=baseData;render(data);loadedFor=netuid;injectStyles();
+  renderSeries(activePeriod,netuid,flows);
+  loading=false;
+  const currentAt=Date.parse(flows?.captured_at||snapshot.captured_at);
+  if(!Number.isFinite(currentAt))return;
+  const [dayBase,weekBase]=await Promise.all([
+   fetchBaseline(currentAt-86400000,4*3600000).catch(()=>null),
+   fetchBaseline(currentAt-7*86400000,8*3600000).catch(()=>null)
+  ]);
+  if(thisRequest!==requestId||!currentData||currentData.netuid!==netuid)return;
   const findCapital=base=>{
    const item=base?.payload?.subnet_aggregates?.find(x=>Number(x.netuid)===netuid);
    return item&&Number.isFinite(Number(item.realizable_tao))?Number(item.realizable_tao):null;
   };
-  const flowAggregate=(flows?.payload?.subnet_aggregates||[]).find(x=>Number(x.netuid)===netuid),flowPrice=Number(flowAggregate?.alpha)>0&&Number(flowAggregate?.spot_tao)>0?Number(flowAggregate.spot_tao)/Number(flowAggregate.alpha):null;
   const dayFlows=flows?.payload?.alpha_positions?compareSnapshots(dayBase,flows,netuid,flowPrice):null;
   const weekFlows=flows?.payload?.alpha_positions?compareSnapshots(weekBase,flows,netuid,flowPrice):null;
-  const historyNote='Comparaison 24 h : '+(dayBase?'snapshot de référence disponible':'historique en constitution ou référence indisponible')+'. Comparaison 7 j : '+(weekBase?'snapshot de référence disponible':'recul de 7 jours pas encore atteint ou snapshot de référence indisponible')+'.';
-  currentData={netuid,flows};
-  render({
-   netuid,validatorCount:aggregate?.validators_count??holders.length,capital,
-   share:rootTotal>0?capital/rootTotal*100:null,
-   dayNow:capital,dayBase:findCapital(dayBase),weekNow:capital,weekBase:findCapital(weekBase),
-   acc24:dayFlows?.acc??null,dist24:dayFlows?.dist??null,
-   acc7:weekFlows?.acc??null,dist7:weekFlows?.dist??null,
-   block:snapshot.block_number,providers:snapshot.provider_count,historyNote
-  });
-  loadedFor=netuid;injectStyles();
-  await renderSeries(activePeriod,netuid,flows);
+  data.dayBase=findCapital(dayBase);data.weekBase=findCapital(weekBase);
+  data.acc24=dayFlows?.acc??null;data.dist24=dayFlows?.dist??null;
+  data.acc7=weekFlows?.acc??null;data.dist7=weekFlows?.dist??null;
+  data.historyNote='Comparaison 24 h : '+(dayBase?'snapshot de référence disponible':'historique de référence indisponible')+'. Comparaison 7 j : '+(weekBase?'snapshot de référence disponible':'snapshot de référence indisponible')+'.';
+  render(data);
  }catch(e){
   if(thisRequest!==requestId)return;
   p.innerHTML='<div class="chain-empty">Indicateurs Root Basket indisponibles : '+esc(e.message)+'. Les autres informations du subnet restent accessibles.</div>';
