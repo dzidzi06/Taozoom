@@ -241,7 +241,7 @@ module.exports = async function handler(req, res) {
       .filter(item => !netuid || (item.subnets || []).includes(netuid))
       .sort((a,b) => (Date.parse(b.date)||0) - (Date.parse(a.date)||0))
       .slice(0,12);
-    await enrichFrenchTitles(result);
+    for (const item of result) { item.titleFr = item.title; item.excerptFr = item.excerpt; item.translationStatus = "original"; }
     for (const item of result) item.relevance = classifyRelevance(item);
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "s-maxage=600, stale-while-revalidate=600, stale-if-error=3600");
