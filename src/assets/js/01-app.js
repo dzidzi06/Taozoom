@@ -1207,10 +1207,10 @@ function renderConviction(conv,econ){
     const taoValue=v=>v===null?'TAO indisponible':fmt(v,3)+' τ';
     const lockedAlphaLabel=fmt(locked,0)+' α';
     const availableAlphaLabel=fmt(available,0)+' α';
-    const totalAlphaLabel=fmt(convictionBase,0)+' α';
+    const totalAlphaLabel=fmt(Math.round(locked)+Math.round(available),0)+' α';
     const lockedPercentLabel=fmt(ratio*100,2)+'%';
     const availablePercentLabel=fmt((1-ratio)*100,2)+'%';
-    const lockedTaoLabel=taoValue(lockedTao),availableTaoLabel=taoValue(availableTao),totalTaoLabel=taoValue(totalTao);
+    const lockedTaoLabel=taoValue(lockedTao),availableTaoLabel=taoValue(availableTao),totalTaoLabel=taoValue((lockedTao===null||availableTao===null)?null:Math.round(lockedTao*1000)/1000+Math.round(availableTao*1000)/1000);
     convictionChart='<section class="owner-conviction-chart" aria-label="Répartition agrégée des Alpha verrouillées et déverrouillées du subnet">'+
       '<div class="owner-conviction-chart-head"><strong>Répartition de la Conviction · subnet entier</strong><span>SN'+esc(String(selected))+'</span></div>'+
       '<div class="owner-conviction-total-tao"><span>Total verrouillé + déverrouillé</span><strong>'+totalAlphaLabel+' · '+totalTaoLabel+'</strong><small>Relevé API Conviction : '+(convictionAsOf?esc(new Date(convictionAsOf).toLocaleString('fr-FR')):'date non fournie')+'</small></div>'+
