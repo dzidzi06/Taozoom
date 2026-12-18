@@ -54,28 +54,29 @@ function periodConfig(period,currentAt){
 function chartMarkup(points,period,price){
  const valid=points.filter(Boolean);
  if(!valid.length)return '<div class="rb-chart-empty">Aucune comparaison historique vérifiable pour cette période. Les snapshots sont conservés sans extrapolation.</div>';
+ if(!(price>0))return '<div class="rb-chart-empty">Le prix Alpha actuel de ce subnet est indisponible. Les mouvements de positions restent identifiés, mais leur conversion en TAO n’est pas affichée afin de ne pas produire de valeur trompeuse.</div>';
  const totals=valid.reduce((a,p)=>({acc:a+(p.accTao??0),dist:a+(p.distTao??0),matched:a+p.matched}),{acc:0,dist:0,matched:0});
  const max=Math.max(1,...valid.map(p=>(p.accTao||0)+(p.distTao||0)));
  const width=760,height=260,left=44,right=12,top=18,bottom=34,plotW=width-left-right,plotH=height-top-bottom;
  const gap=plotW/valid.length,barW=Math.min(34,gap*.42);
  let bars='',linePoints=[];
  valid.forEach((p,i)=>{
-  const x=left+gap*(i+.5),accH=price>0?(p.accTao||0)/max*plotH:0,distH=price>0?(p.distTao||0)/max*plotH:0;
-  if(price>0){
-   bars+='<rect x="'+(x-barW/2)+'" y="'+(top+plotH-accH)+'" width="'+barW+'" height="'+Math.max(1,accH)+'" rx="3" fill="#16c784"/>';
-   bars+='<rect x="'+(x-barW/2)+'" y="'+(top+plotH-accH-distH)+'" width="'+barW+'" height="'+Math.max(1,distH)+'" rx="3" fill="#ea4d5a"/>';
-   const net=(p.accTao||0)-(p.distTao||0),y=top+plotH/2-(net/max)*plotH*.7;
-   linePoints.push(x+','+Math.max(top+4,Math.min(top+plotH-4,y)));
-  }
+  const x=left+gap*(i+.5),accH=(p.accTao||0)/max*plotH,distH=(p.distTao||0)/max*plotH;
+  bars+='<rect x="'+(x-barW/2)+'" y="'+(top+plotH-accH)+'" width="'+barW+'" height="'+Math.max(1,accH)+'" rx="3" fill="#16c784"/>';
+  bars+='<rect x="'+(x-barW/2)+'" y="'+(top+plotH-accH-distH)+'" width="'+barW+'" height="'+Math.max(1,distH)+'" rx="3" fill="#ea4d5a"/>';
+  const net=(p.accTao||0)-(p.distTao||0),y=top+plotH/2-(net/max)*plotH*.7;
+  linePoints.push(x+','+Math.max(top+4,Math.min(top+plotH-4,y)));
   const stamp=Number.isFinite(p.to)?new Date(p.to).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}):'—';
   bars+='<text x="'+x+'" y="'+(height-8)+'" text-anchor="middle" fill="currentColor" font-size="11">'+stamp+'</text>';
  });
  const grid=[0,.25,.5,.75,1].map(t=>'<line x1="'+left+'" x2="'+(width-right)+'" y1="'+(top+plotH*(1-t))+'" y2="'+(top+plotH*(1-t))+'" stroke="currentColor" opacity=".10"/>').join('');
- const line=price>0&&linePoints.length>1?'<polyline points="'+linePoints.join(' ')+'" fill="none" stroke="#279cf4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>':'';
+ const line=linePoints.length>1?'<polyline points="'+linePoints.join(' ')+'" fill="none" stroke="#279cf4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>':'';
  const legend='<div class="rb-legend"><span><i style="background:#16c784"></i>Accumulateurs</span><span><i style="background:#ea4d5a"></i>Distributeurs</span><span><i style="background:#279cf4"></i>Solde net</span></div>';
  const donutTotal=totals.acc+totals.dist,accPct=donutTotal>0?totals.acc/donutTotal*100:0;
- const donut=price>0&&donutTotal>0?'<div class="rb-donut" style="background:conic-gradient(#16c784 0 '+accPct+'%,#ea4d5a '+accPct+'% 100%)"><div><strong>'+fmt(accPct,1)+' %</strong><small>accumulation</small></div></div>':'<div class="rb-donut-empty">—</div>';
- return '<div class="rb-chart-summary"><div><small>Accumulation estimée</small><strong class="positive">+'+tao(totals.acc)+'</strong></div><div><small>Distribution estimée</small><strong class="negative">−'+tao(totals.dist)+'</strong></div><div><small>Solde net des positions</small><strong class="'+(totals.acc>=totals.dist?'positive':'negative')+'">'+tao(totals.acc-totals.dist)+'</strong></div><div><small>Comparaisons de fonds</small><strong>'+fmt(totals.matched,0)+'</strong></div></div>'+legend+'<div class="rb-chart-wrap"><svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Évolution des positions Root Basket sur '+esc(period)+'">'+grid+bars+line+'</svg></div><div class="rb-chart-bottom">'+donut+'<div class="rb-donut-legend"><div><i style="background:#16c784"></i><span>Accumulateurs</span><b>'+fmt(accPct,1)+' %</b></div><div><i style="background:#ea4d5a"></i><span>Distributeurs</span><b>'+fmt(100-accPct,1)+' %</b></div><small>Répartition des quantités Alpha en hausse ou en baisse, valorisées au prix Alpha actuel.</small></div></div><div class="rb-note">Montants TAO indicatifs : variation nette des quantités Alpha des mêmes validateurs, valorisée au prix spot Alpha actuel. Ce n’est pas le volume exact des transactions exécutées. Les fonds nouveaux, absents ou sans comparaison sont exclus. '+valid.length+' intervalle(s) vérifié(s) sur la période.</div>';
+ const donut=donutTotal>0?'<div class="rb-donut" style="background:conic-gradient(#16c784 0 '+accPct+'%,#ea4d5a '+accPct+'% 100%)"><div><strong>'+fmt(accPct,1)+' %</strong><small>accumulation</small></div></div>':'<div class="rb-donut-empty">Aucun flux net</div>';
+ const spanDays=valid.length>1?(valid[valid.length-1].to-valid[0].from)/86400000:0;
+ const partial=period==='30d'&&spanDays<25?' · historique 30 jours incomplet : collecte disponible sur environ '+fmt(spanDays,0)+' jour(s)':'';
+ return '<div class="rb-chart-summary"><div><small>Accumulation estimée</small><strong class="positive">+'+tao(totals.acc)+'</strong></div><div><small>Distribution estimée</small><strong class="negative">−'+tao(totals.dist)+'</strong></div><div><small>Solde net des positions</small><strong class="'+(totals.acc>=totals.dist?'positive':'negative')+'">'+tao(totals.acc-totals.dist)+'</strong></div><div><small>Comparaisons de fonds</small><strong>'+fmt(totals.matched,0)+'</strong></div></div>'+legend+'<div class="rb-chart-wrap"><svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Évolution des positions Root Basket sur '+esc(period)+'">'+grid+bars+line+'</svg></div><div class="rb-chart-bottom">'+donut+'<div class="rb-donut-legend"><div><i style="background:#16c784"></i><span>Accumulateurs</span><b>'+fmt(accPct,1)+' %</b></div><div><i style="background:#ea4d5a"></i><span>Distributeurs</span><b>'+fmt(100-accPct,1)+' %</b></div><small>Répartition des quantités Alpha en hausse ou en baisse, valorisées au prix Alpha actuel.</small></div></div><div class="rb-note">Montants TAO indicatifs : variation nette des quantités Alpha des mêmes validateurs, valorisée au prix spot Alpha actuel. Ce n’est pas le volume exact des transactions exécutées. Les fonds nouveaux, absents ou sans comparaison sont exclus. '+valid.length+' intervalle(s) vérifié(s) sur la période'+partial+'.</div>';
 }
 function injectStyles(){
  if($('tz-rb-detail-styles'))return;
