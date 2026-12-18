@@ -75,7 +75,7 @@ function chartMarkup(points,period,price){
  const legend='<div class="rb-legend"><span><i style="background:#16c784"></i>Accumulateurs</span><span><i style="background:#ea4d5a"></i>Distributeurs</span><span><i style="background:#279cf4"></i>Solde net</span></div>';
  const totalAlpha=totals.accAlpha+totals.distAlpha,accPct=totalAlpha>0?totals.accAlpha/totalAlpha*100:0,distPct=totalAlpha>0?totals.distAlpha/totalAlpha*100:0,circumference=2*Math.PI*48,accLength=circumference*accPct/100;
  const donut=totalAlpha>0?'<div class="rb-donut-svg" role="img" aria-label="Répartition : '+fmt(accPct,1)+' % accumulation et '+fmt(distPct,1)+' % distribution"><svg viewBox="0 0 120 120" width="116" height="116"><circle cx="60" cy="60" r="48" fill="none" stroke="#ea4d5a" stroke-width="16"/><circle cx="60" cy="60" r="48" fill="none" stroke="#16c784" stroke-width="16" stroke-dasharray="'+accLength+' '+circumference+'" transform="rotate(-90 60 60)" stroke-linecap="butt"/></svg><div><strong>'+fmt(accPct,1)+' %</strong><small>accumulation</small></div></div>':'<div class="rb-donut-empty">Aucun flux mesuré</div>';
- const spanDays=valid.length?Math.max(0,(valid[0].to-valid[0].from)/86400000):0,partial=period==='30d'&&spanDays<25?' · historique 30 jours incomplet : collecte disponible sur environ '+fmt(spanDays,0)+' jour(s)':'';
+ const spanDays=valid.length?Math.max(0,(valid[valid.length-1].to-valid[0].from)/86400000):0,partial=period==='30d'&&spanDays<25?' · historique 30 jours incomplet : collecte disponible sur environ '+fmt(spanDays,0)+' jour(s)':'';
  const amount=(alpha,taoValue)=>safePrice===null?fmt(alpha,3)+' α':tao(taoValue)+' · '+fmt(alpha,2)+' α';
  return '<div class="rb-chart-summary"><div><small>Accumulation estimée</small><strong class="positive">+'+amount(totals.accAlpha,accTao)+'</strong></div><div><small>Distribution estimée</small><strong class="negative">−'+amount(totals.distAlpha,distTao)+'</strong></div><div><small>Solde net des positions</small><strong class="'+(totals.accAlpha>=totals.distAlpha?'positive':'negative')+'">'+(totals.accAlpha>=totals.distAlpha?'+':'−')+amount(Math.abs(totals.accAlpha-totals.distAlpha),safePrice===null?null:Math.abs(accTao-distTao))+'</strong></div><div><small>Comparaisons de fonds</small><strong>'+fmt(totals.matched,0)+'</strong></div></div>'+legend+'<div class="rb-chart-wrap"><svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Évolution des positions Root Basket sur '+esc(period)+'">'+grid+bars+line+'</svg></div><div class="rb-chart-bottom">'+donut+'<div class="rb-donut-legend"><div><i style="background:#16c784"></i><span>Accumulateurs</span><b>'+fmt(accPct,1)+' %</b></div><div><i style="background:#ea4d5a"></i><span>Distributeurs</span><b>'+fmt(distPct,1)+' %</b></div><small>Répartition calculée directement sur les quantités Alpha réellement ajoutées ou retirées par les mêmes validateurs comparables. '+(safePrice===null?'Conversion TAO indisponible.':'Valorisation TAO au prix Alpha actuel.')+'</small></div></div>';
 }
@@ -114,9 +114,24 @@ async function loadSeries(period,netuid,latestFlows){
   const currentAt=Date.parse(latestFlows?.captured_at||'');
   if(!Number.isFinite(currentAt))throw Error('Date du snapshot Root Basket indisponible');
   const cfg=periodConfig(period),aggregate=(latestFlows?.payload?.subnet_aggregates||[]).find(x=>Number(x.netuid)===netuid),price=Number(aggregate?.alpha)>0&&Number(aggregate?.spot_tao)>0?Number(aggregate.spot_tao)/Number(aggregate.alpha):(typeof window.tzGetSubnetAlphaPrice==='function'?Number(window.tzGetSubnetAlphaPrice(netuid)):null);
-  let baseline=await fetchBaseline(currentAt-cfg.span,cfg.tolerance).catch(()=>null);if(!baseline&&period==='30d'){baseline=await fetchBaseline(currentAt-cfg.span,36*3600000).catch(()=>null)}
-  const point=baseline?.payload?.alpha_positions&&latestFlows?.payload?.alpha_positions?compareSnapshots(baseline,latestFlows,netuid,price):null;
-  const points=point&&point.matched>0?[point]:[];
+  let points=[];
+  if(period==='30d'){
+   const from=new Date(currentAt-cfg.span).toISOString(),to=new Date(currentAt).toISOString();
+   const q=new URLSearchParams({series:'1',from,to});
+   const response=await fetch('/api/root-basket-history?'+q.toString(),{headers:{accept:'application/json'},signal:AbortSignal.timeout(20000)});
+   if(!response.ok)throw Error('Historique 30 jours HTTP '+response.status);
+   const result=await response.json(),snapshots=Array.isArray(result?.snapshots)?result.snapshots:[];
+   const ordered=[...snapshots,latestFlows].filter(x=>x?.payload?.alpha_positions&&x?.payload?.hotkeys&&Number.isFinite(Date.parse(x.captured_at))).sort((a,b)=>Date.parse(a.captured_at)-Date.parse(b.captured_at));
+   const unique=ordered.filter((x,i)=>i===0||x.captured_at!==ordered[i-1].captured_at);
+   for(let i=1;i<unique.length;i++){
+    const point=compareSnapshots(unique[i-1],unique[i],netuid,price);
+    if(point&&point.matched>0)points.push(point);
+   }
+  }else{
+   const baseline=await fetchBaseline(currentAt-cfg.span,cfg.tolerance).catch(()=>null);
+   const point=baseline?.payload?.alpha_positions&&latestFlows?.payload?.alpha_positions?compareSnapshots(baseline,latestFlows,netuid,price):null;
+   if(point&&point.matched>0)points=[point];
+  }
   const result={points,price,coverage:points.length,period:cfg.label};
   seriesCache.set(key,result);return result;
  })();
