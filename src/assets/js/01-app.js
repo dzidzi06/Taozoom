@@ -118,6 +118,7 @@ async function readRootBasketSnapshotData(force=false){
  })();
  try{return await rootBasketSnapshotPromise}finally{rootBasketSnapshotPromise=null}
 }
+window.tzReadRootBasketSnapshotData=readRootBasketSnapshotData;
 function chainSubnetRows(chain){
  return [...chain.dynamic.entries()].map(([netuid,row])=>{
   const p=row.payload||{},identity=p.subnet_identity||{};
