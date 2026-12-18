@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id),
  fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—',
  esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let loadedFor=null,loading=false,requestId=0,activePeriod='24h',currentData=null,seriesCache=new Map(),seriesLoading=false;
+let loadedFor=null,loading=false,requestId=0,activePeriod='24h',currentData=null,seriesCache=new Map(),seriesPromises=new Map();
 function panel(){return $('tz-detail-panel-rootbasket')}
 function currentNetuid(){const m=($('detailtitle')?.textContent||'').match(/SN\s*(\d+)/i);return m?Number(m[1]):null}
 function signed(n,d=2){if(n==null||!Number.isFinite(Number(n)))return '—';const v=Number(n);return (v>0?'+':'')+fmt(v,d)}
@@ -110,9 +110,8 @@ function render(data){
 async function loadSeries(period,netuid,latestFlows){
  const key=netuid+'|'+period+'|'+(latestFlows?.captured_at||'');
  if(seriesCache.has(key))return seriesCache.get(key);
- if(seriesLoading)throw Error('Une autre période est en cours de chargement');
- seriesLoading=true;
- try{
+ if(seriesPromises.has(key))return seriesPromises.get(key);
+ const task=(async()=>{
   const currentAt=Date.parse(latestFlows?.captured_at||'');
   if(!Number.isFinite(currentAt))throw Error('Date du snapshot Root Basket indisponible');
   const cfg=periodConfig(period,currentAt),price=typeof window.tzGetSubnetAlphaPrice==='function'?Number(window.tzGetSubnetAlphaPrice(netuid)):null;
@@ -130,15 +129,18 @@ async function loadSeries(period,netuid,latestFlows){
   }
   const result={points,price,coverage:ordered.length,period:cfg.label};
   seriesCache.set(key,result);return result;
- }finally{seriesLoading=false}
+ })();
+ seriesPromises.set(key,task);
+ try{return await task}finally{seriesPromises.delete(key)}
 }
 async function renderSeries(period,netuid,latestFlows){
  const host=$('rb-history-chart');if(!host)return;
  host.innerHTML='<div class="rb-chart-empty">Lecture des snapshots historiques vérifiés…</div>';
  try{
   const result=await loadSeries(period,netuid,latestFlows);
+  if(!currentData||currentData.netuid!==netuid||activePeriod!==period)return;
   host.innerHTML=chartMarkup(result.points,period,result.price);
- }catch(e){host.innerHTML='<div class="rb-chart-empty">Historique indisponible : '+esc(e.message)+'. Les positions actuelles restent consultables.</div>';}
+ }catch(e){if(!currentData||currentData.netuid!==netuid||activePeriod!==period)return;host.innerHTML='<div class="rb-chart-empty">Historique indisponible : '+esc(e.message)+'. Les positions actuelles restent consultables.</div>';}
 }
 async function load(){
  const netuid=currentNetuid(),p=panel();if(!p||netuid===null)return;
