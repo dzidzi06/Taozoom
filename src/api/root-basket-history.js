@@ -10,7 +10,7 @@ module.exports = async function handler(req, res) {
   const now = Date.now();
   if (!Number.isFinite(target) || !Number.isFinite(tolerance) ||
       target < now - 30 * 86400000 || target > now + 3600000 ||
-      tolerance < 60000 || tolerance > 8 * 3600000) {
+      tolerance < 60000 || tolerance > 36 * 3600000) {
     return res.status(400).json({ error: "Invalid history window" });
   }
   try {
