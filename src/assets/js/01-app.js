@@ -1217,7 +1217,7 @@ function renderConviction(conv,econ){
       '<div class="owner-conviction-chart-body"><div class="owner-conviction-donut"><svg viewBox="0 0 112 112" role="img" aria-label="Alpha verrouillées : '+lockedAlphaLabel+' ('+lockedPercentLabel+') ; Alpha déverrouillées : '+availableAlphaLabel+' ('+availablePercentLabel+')"><circle class="owner-conviction-track" cx="56" cy="56" r="42"></circle>'+
       '<circle class="owner-conviction-locked" cx="56" cy="56" r="42" stroke-dasharray="'+lockedLength.toFixed(2)+' '+(circ-lockedLength).toFixed(2)+'"></circle>'+
       '<circle class="owner-conviction-available" cx="56" cy="56" r="42" stroke-dasharray="'+availableLength.toFixed(2)+' '+(circ-availableLength).toFixed(2)+'" stroke-dashoffset="'+(-lockedLength).toFixed(2)+'"></circle>'+
-      '<text x="56" y="52" class="owner-conviction-center-value">'+fmt(convictionBase,0)+'</text><text x="56" y="67" class="owner-conviction-center-label">ALPHA</text></svg></div>'+
+      '<text x="56" y="52" class="owner-conviction-center-value">'+totalAlphaLabel+'</text><text x="56" y="67" class="owner-conviction-center-label">ALPHA</text></svg></div>'+
       '<div class="owner-conviction-legend"><div><i class="locked"></i><span>Alpha verrouillées · subnet entier</span><strong>'+lockedAlphaLabel+' · '+lockedTaoLabel+' · '+lockedPercentLabel+'</strong></div>'+
       '<div><i class="available"></i><span>Alpha déverrouillées · subnet entier</span><strong>'+availableAlphaLabel+' · '+availableTaoLabel+' · '+availablePercentLabel+'</strong></div></div>'+
       '<div class="owner-conviction-table-wrap"><table class="owner-conviction-table"><thead><tr><th>Répartition</th><th>Alpha</th><th>TAO</th><th>Part</th></tr></thead><tbody>'+
