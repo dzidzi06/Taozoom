@@ -1615,8 +1615,8 @@ body>header .status{display:none!important;}
 .owner-conviction-legend strong{line-height:1.45;overflow-wrap:anywhere}
 
 /* Conviction: keep all distribution figures visible on narrow mobile screens */
-.owner-conviction-table-wrap{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
-.owner-conviction-table{width:100%;min-width:0;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px}
+.owner-conviction-chart-body,.owner-conviction-table-wrap{box-sizing:border-box;width:100%;max-width:100%;min-width:0}.owner-conviction-table-wrap{display:block;overflow:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.owner-conviction-table{display:table;width:100%;min-width:0;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px}
 .owner-conviction-table th,.owner-conviction-table td{box-sizing:border-box;padding:10px 6px;text-align:left;white-space:normal;overflow-wrap:anywhere;word-break:normal;border-bottom:1px solid var(--border,rgba(128,128,128,.18))}
 .owner-conviction-table th:first-child,.owner-conviction-table td:first-child{width:31%}
 .owner-conviction-table th:nth-child(2),.owner-conviction-table td:nth-child(2){width:25%}
@@ -1626,4 +1626,4 @@ body>header .status{display:none!important;}
 .owner-conviction-table td{font-variant-numeric:tabular-nums;font-size:11px;line-height:1.35}
 .owner-conviction-table tr:last-child th{font-weight:800;border-bottom:0}
 .owner-conviction-table-wrap>small{display:block;margin-top:8px;line-height:1.4}
-@media(max-width:600px){.owner-conviction-chart{padding:10px}.owner-conviction-table th,.owner-conviction-table td{padding:9px 4px;font-size:10px}.owner-conviction-table th{font-size:9px}}
+@media(max-width:600px){.owner-conviction-chart{padding:10px}.owner-conviction-table{width:100%;table-layout:fixed}.owner-conviction-table th,.owner-conviction-table td{padding:7px 2px;font-size:9px;overflow-wrap:anywhere}.owner-conviction-table th{font-size:8px}.owner-conviction-table th:first-child,.owner-conviction-table td:first-child{width:29%}.owner-conviction-table th:nth-child(2),.owner-conviction-table td:nth-child(2){width:25%}.owner-conviction-table th:nth-child(3),.owner-conviction-table td:nth-child(3){width:28%}.owner-conviction-table th:nth-child(4),.owner-conviction-table td:nth-child(4){width:18%}}
