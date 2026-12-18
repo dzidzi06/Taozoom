@@ -630,8 +630,7 @@ async function loadEconomics(id){
   const canNet=burn!==null&&burn!==undefined&&buyAlpha!==null&&buyAlpha!==undefined&&Number.isFinite(Number(burn))&&Number.isFinite(Number(buyAlpha));
   const netAlpha=canNet?Number(burn)+Number(buyAlpha):null;
   const card=(tone,label,value,note)=>'<article class="tz-econ-card tz-econ-'+tone+'"><div class="tz-econ-label">'+label+'</div><strong>'+value+'</strong><p>'+note+'</p></article>';
-  const owner= d.ownerEconomics||null, split=d.emissionSplit||null, ol=owner&&(owner.latest||(owner.points||[])[0]),sp=split&&(split.points||[])[0];
-  const pct=v=>v===null||v===undefined||v===''?'Non publié':Number.isFinite(Number(v))?fmt(Number(v)*100,2)+' %':'Non publié';
+  const owner=d.ownerEconomics||null,ol=owner&&(owner.latest||(owner.points||[])[0]);
   const ownerCards=ol?[
    ['Cut protocole owner',pct(ol.owner_cut_share),'Part reconstruite du budget d’émission'],
    ['Cut owner estimé',ol.owner_cut_alpha==null?'Non publié':pairedMetric(ol.owner_cut_alpha,' α')+' /j','Montant reconstruit, pas un revenu net'],
@@ -639,29 +638,7 @@ async function loadEconomics(id){
    ['Part attribuée au hotkey',pct(ol.owner_attributed_share),'Attribution parfois non résolue'],
    ['UID owner observés',String(ol.owner_uid_count??'Non publié'),'Positions identifiées']
   ]: [['Économie owner','Non disponible','Aucune mesure enregistrée pour ce subnet']];
-  const splitCards=sp?[
-   ['Part Burn',pct(sp.burn_share??sp.burn),'Part d’émission détruite, si publiée'],
-   ['Part Recycle',pct(sp.recycle_share??sp.recycle),'Part d’émission recyclée, non détruite définitivement'],
-   ['Part owner',pct(sp.owner_share),'Répartition mesurée ou reconstruite'],
-   ['Part validateurs',pct(sp.validator_share),'Répartition mesurée ou reconstruite'],
-   ['Part mineurs',pct(sp.miner_share),'Répartition mesurée ou reconstruite'],
-   ['Mineur médian',split?.miner_earnings?.p50_usd_day==null?'Non publié':fmt(split.miner_earnings.p50_usd_day,0)+' $/j','Estimation reconstruite'],
-   ['Top mineur',split?.miner_earnings?.top_usd_day==null?'Non publié':fmt(split.miner_earnings.top_usd_day,0)+' $/j','Estimation reconstruite']
-  ]:[['Répartition des émissions','Non disponible','Aucune mesure enregistrée pour ce subnet']];
   const grid=items=>'<div class="tz-econ-detail-grid">'+items.map(x=>'<div class="tz-econ-detail"><span>'+x[0]+'</span><strong>'+x[1]+'</strong><small>'+x[2]+'</small></div>').join('')+'</div>';
-  const emissionParts=[['Burn',sp?.burn_share??sp?.burn],['Recycle',sp?.recycle_share??sp?.recycle],['Owner',sp?.owner_share],['Validateurs',sp?.validator_share],['Mineurs',sp?.miner_share]].map(([label,value])=>({label,value:value===null||value===undefined||value===''?null:Number(value)})).filter(x=>x.value!==null&&Number.isFinite(x.value)&&x.value>=0);
-  const emissionTotal=emissionParts.reduce((sum,x)=>sum+x.value,0);
-  let emissionCursor=0;
-  const emissionSegments=emissionParts.map(x=>{const from=emissionCursor;emissionCursor+=x.value/Math.max(emissionTotal,1e-12)*100;return 'var(--tz-econ-'+x.label.toLowerCase()+') '+from+'% '+emissionCursor+'%'}).join(',');
-  const emissionChart=emissionParts.length>=2&&emissionTotal>0&&emissionTotal<=1.05?'<div class="tz-econ-visual"><div class="tz-econ-donut" style="background:conic-gradient('+emissionSegments+')"><div><strong>'+fmt(emissionTotal*100,1)+' %</strong><small>répartis</small></div></div><div class="tz-econ-bars">'+emissionParts.map(x=>'<div class="tz-econ-bar-row"><span>'+x.label+'</span><div><i style="width:'+Math.min(100,x.value/emissionTotal*100)+'%;background:var(--tz-econ-'+x.label.toLowerCase()+')"></i></div><b>'+pct(x.value)+'</b></div>').join('')+'</div></div>':'<p class="tz-econ-note">Graphique non affiché : répartition Burn / Recycle / Owner / Validateurs / Mineurs incomplète ou incohérente. Les valeurs disponibles restent listées séparément.</p>';
-  const mechanismCards=[
-   ['Destruction réseau',pairedMetric(burn,' α'),'Alpha détruits sur 30 jours · hors buyback sauf preuve contraire'],
-   ['Recycle',pct(sp?.recycle_share??sp?.recycle),'Part d’émission recyclée · ce n’est pas un burn définitif'],
-   ['Buyback owner',pairedMetric(buyTao,' τ'),'TAO dépensés selon la mesure publiée'],
-   ['Alpha liés au buyback',pairedMetric(buyAlpha,' α'),'Quantité associée au buyback déclaré · destruction à confirmer'],
-   ['Achats bruts du pool',pairedMetric(poolAlpha,' α'),'Achats owner affichés séparément · pas assimilés à un burn'],
-   ['Burn par détenteur (burn_alpha)','Non publié','Aucune mesure distincte confirmée dans cette source']
-  ];
   const fallback=chain.fallback_metrics||null;
   const fallbackNote=fallback?'<p class="tz-econ-note">Mesure complémentaire non reconstruite par l’indexeur : burn '+(fallback.alpha_burn_30d==null?'non publié':fmt(fallback.alpha_burn_30d,0)+' α')+' · buybacks '+(fallback.buybacks_30d==null?'non publiés':window.tzFormatTao(fallback.buybacks_30d,0))+'. Elle ne remplace pas les champs on-chain détaillés.</p>':'';
   const revenues=(d.revenues||[]).map(x=>'<div class="tz-econ-detail"><span>Revenu externe · '+esc(String(x.status||'').toUpperCase())+'</span><strong>'+esc(x.display)+'</strong><small>Revenu externe déclaré</small></div>').join('');
@@ -676,17 +653,9 @@ async function loadEconomics(id){
   '</div><div class="tz-econ-net"><div><div class="tz-econ-label">Alpha retirés · burn + buyback</div><div class="tz-econ-status">'+(canNet?'Somme des deux mesures distinctes publiées':'Calcul impossible : une des deux mesures manque')+'</div></div><strong>'+(netAlpha===null?'Non calculable':fmt(netAlpha,0)+' α')+'</strong></div>'+
   '<div class="tz-econ-section"><h4>Lecture des données</h4><div class="tz-econ-status">Couverture : '+esc(coverage)+' · Dernière vérification : '+esc(verified)+(Array.isArray(chain.missing_fields)&&chain.missing_fields.length?' · Champs absents : '+esc(chain.missing_fields.join(', ')):'')+'. Une valeur nulle publiée est affichée comme 0 ; un champ absent reste « Non publié ».</div>'+fallbackNote+'</div>'+
   '<div class="tz-econ-section"><h4>Économie du propriétaire</h4>'+grid(ownerCards)+'<p class="tz-econ-note">'+esc(owner?.interpretation||'Données owner non disponibles ou attribution incomplète')+' · '+esc(owner?.point_count??0)+' point(s) historique(s) · '+esc(owner?.updated_at||'horodatage non communiqué')+'</p></div>'+
-  '<div class="tz-econ-section"><h4>Répartition des émissions · Burn / Recycle / distribution</h4>'+emissionChart+grid(splitCards)+'<p class="tz-econ-note">'+esc(split?.detail||'Données de répartition non disponibles')+' · '+esc(split?.point_count??0)+' point(s) · '+esc(split?.updated_at||'horodatage non communiqué')+'</p></div>'+
-  '<div class="tz-econ-section"><h4>Mécanismes à ne pas confondre</h4>'+grid(mechanismCards)+'<p class="tz-econ-note">Le burn détruit les tokens ; le recycle les retire de l’émission courante sans destruction définitive ; le buyback est un achat et ne prouve pas à lui seul la destruction. Les mesures manquantes restent explicitement non publiées.</p></div>'+
+  '<div class="tz-econ-section"><h4>À distinguer</h4><p class="tz-econ-note">Le burn détruit des Alpha. Un buyback correspond à un achat ; il n’est compté comme destruction que si la source confirme le burn associé. Les achats bruts du pool restent séparés.</p></div>'+
   (revenues?'<div class="tz-econ-section"><h4>Revenus externes publiés</h4><div class="tz-econ-detail-grid">'+revenues+'</div></div>':'')+
-  '<div class="tz-econ-section tz-econ-gamma-section"><h4>Gamma · allocations vers les subnets</h4><div id="tz-econ-gamma-source"><p class="tz-econ-note">Chargement des allocations Gamma publiées…</p></div><p class="tz-econ-note">Ces allocations d’émission Alpha sont distinctes du burn et des buybacks. Elles ne représentent pas un solde de crédits Gamma.</p></div>'+
   '<p class="tz-econ-note">Sources économiques du subnet · '+esc(d.updated||'Horodatage non communiqué')+'. Aucune donnée manquante n’est remplacée par zéro. Les graphiques temporels ne sont pas simulés : ils seront affichés lorsqu’une série historique Burn / Buyback fiable sera disponible.</p></div>';
-  const gammaTarget=box.querySelector('#tz-econ-gamma-source');
-  const syncGamma=()=>{if(!gammaTarget)return;const source=document.querySelector('#emissionsplit .emission-gamma-block');if(source){gammaTarget.innerHTML='';gammaTarget.appendChild(source.cloneNode(true));}else{gammaTarget.innerHTML='<p class="tz-econ-note">Aucune allocation Gamma publiée pour ce subnet. Consultez l’onglet Émission pour les données détaillées lorsqu’elles sont disponibles.</p>';}};
-  syncGamma();
-  if(window.__tzEconGammaObserver)window.__tzEconGammaObserver.disconnect();
-  const emissionBox=$('emissionsplit');
-  if(emissionBox&&typeof MutationObserver!=='undefined'){window.__tzEconGammaObserver=new MutationObserver(syncGamma);window.__tzEconGammaObserver.observe(emissionBox,{childList:true,subtree:true});}
  }catch(error){if(selected!==id)return;box.innerHTML='<div class="small">Les données économiques on-chain sont temporairement indisponibles. Aucun chiffre n’est remplacé par zéro.</div>'}
 }
 
