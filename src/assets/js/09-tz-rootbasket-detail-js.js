@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id),
  fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—',
  esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let loadedFor=null,loading=false,requestId=0,activePeriod='24h',currentData=null,seriesCache=new Map(),seriesPromises=new Map();
+let loadedFor=null,loading=false,requestId=0,activePeriod='24h',currentData=null,seriesRenderId=0,seriesCache=new Map(),seriesPromises=new Map();
 function panel(){return $('tz-detail-panel-rootbasket')}
 function currentNetuid(){const selected=Number(window.__tzSelectedSubnet);if(Number.isInteger(selected)&&selected>=0)return selected;const m=($('detailtitle')?.textContent||'').match(/SN\s*(\d+)/i);return m?Number(m[1]):null}
 function signed(n,d=2){if(n==null||!Number.isFinite(Number(n)))return '—';const v=Number(n);return (v>0?'+':'')+fmt(v,d)}
@@ -49,12 +49,12 @@ async function fetchBaseline(target,tolerance){
 function periodConfig(period,currentAt){
  if(period==='24h')return {label:'24 h',span:86400000,step:4*3600000,tolerance:4*3600000,count:6};
  if(period==='7d')return {label:'7 jours',span:7*86400000,step:86400000,tolerance:8*3600000,count:7};
- return {label:'30 jours',span:30*86400000,step:2*86400000,tolerance:8*3600000,count:6};
+ return {label:'30 jours',span:30*86400000,step:2*86400000,tolerance:8*3600000,count:15};
 }
 function chartMarkup(points,period,price){
  const valid=points.filter(p=>p&&Number.isFinite(Number(p.accAlpha))&&Number.isFinite(Number(p.distAlpha)));
  if(!valid.length)return '<div class="rb-chart-empty">Aucune comparaison historique vérifiable pour cette période. Les snapshots sont conservés sans extrapolation.</div>';
- const totals=valid.reduce((a,p)=>({accAlpha:a+Math.max(0,Number(p.accAlpha)),distAlpha:a+Math.max(0,Number(p.distAlpha)),matched:a+Number(p.matched||0)}),{accAlpha:0,distAlpha:0,matched:0});
+ const totals=valid.reduce((a,p)=>({accAlpha:a.accAlpha+Math.max(0,Number(p.accAlpha)),distAlpha:a.distAlpha+Math.max(0,Number(p.distAlpha)),matched:a.matched+Number(p.matched||0)}),{accAlpha:0,distAlpha:0,matched:0});
  const safePrice=Number.isFinite(Number(price))&&Number(price)>0?Number(price):null;
  const accTao=safePrice===null?null:totals.accAlpha*safePrice,distTao=safePrice===null?null:totals.distAlpha*safePrice;
  const scaleValues=valid.map(p=>(Number(p.accAlpha)+Number(p.distAlpha))*(safePrice||1)),max=Math.max(1e-12,...scaleValues);
@@ -133,13 +133,21 @@ async function loadSeries(period,netuid,latestFlows){
  try{return await task}finally{seriesPromises.delete(key)}
 }
 async function renderSeries(period,netuid,latestFlows){
- const host=$('rb-history-chart');if(!host)return;
- host.innerHTML='<div class="rb-chart-empty">Lecture des snapshots historiques vérifiés…</div>';
+ const renderId=++seriesRenderId,initialHost=$('rb-history-chart');
+ if(!initialHost)return;
+ initialHost.innerHTML='<div class="rb-chart-empty">Lecture des snapshots historiques vérifiés…</div>';
  try{
   const result=await loadSeries(period,netuid,latestFlows);
-  if(!currentData||currentData.netuid!==netuid||activePeriod!==period)return;
-  host.innerHTML=chartMarkup(result.points,period,result.price);
- }catch(e){if(!currentData||currentData.netuid!==netuid||activePeriod!==period)return;host.innerHTML='<div class="rb-chart-empty">Historique indisponible : '+esc(e.message)+'. Les positions actuelles restent consultables.</div>';}
+  if(renderId!==seriesRenderId||!currentData||currentData.netuid!==netuid||activePeriod!==period)return;
+  const liveHost=$('rb-history-chart');
+  if(!liveHost||!liveHost.isConnected)return;
+  liveHost.innerHTML=chartMarkup(result.points,period,result.price);
+ }catch(e){
+  if(renderId!==seriesRenderId||!currentData||currentData.netuid!==netuid||activePeriod!==period)return;
+  const liveHost=$('rb-history-chart');
+  if(!liveHost||!liveHost.isConnected)return;
+  liveHost.innerHTML='<div class="rb-chart-empty">Historique indisponible : '+esc(e.message)+'. Les positions actuelles restent consultables.</div>';
+ }
 }
 async function load(){
  const netuid=currentNetuid(),p=panel();if(!p||netuid===null)return;
