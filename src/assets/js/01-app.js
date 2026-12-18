@@ -1178,16 +1178,20 @@ function renderConviction(conv,econ){
   const lockedSellImpact=ownerLocked!==null?ownerSellImpactPercent(ownerImpactPool,ownerLocked):null;
   const unlockedSellImpact=ownerUnlocked!==null?ownerSellImpactPercent(ownerImpactPool,ownerUnlocked):null;
   const impactLabel=value=>value===null?'—':fmt(value,2)+'%';
+  const subnetRow=(all||[]).find(row=>Number(row.netuid)===Number(selected))?.raw||{};
+  const subnetPrice=Number(pick(subnetRow,['price_tao','price','price_in_tao']));
+  const subnetFdv=Number(pick(subnetRow,['fully_diluted_value_tao','fdv_tao']));
+  const subnetSupply=subnetPrice>0&&subnetFdv>0?subnetFdv/subnetPrice:null;
+  const ownerSupplyShare=ownerTotal!==null&&subnetSupply>0?ownerTotal/subnetSupply*100:null;
   const convictionAsOf=conv.as_of_time||conv.updated_at||conv.timestamp||null;
   const items=[
     ['Conviction attribuée au hotkey owner',owner===null?'—':fmt(owner,0)+' α'+alphaTaoLabel(owner)],
-    ['Alpha verrouillée du coldkey owner',lockAmount],
     ['Solde Alpha total du coldkey owner',ownerAmount],
+    ['Part de la supply totale détenue par l’owner',ownerSupplyShare===null?'—':fmt(ownerSupplyShare,3)+'%'],
     ['Impact prix si vente de 100 % des tokens verrouillés',impactLabel(lockedSellImpact)],
     ['Impact prix si vente de 100 % des tokens non verrouillés',impactLabel(unlockedSellImpact)],
     ['Auto-lock du coldkey owner',lockAuto],
-    ['Mode de verrouillage du coldkey owner',lockMode],
-    ['Concentration leader',leader===null?'—':fmt(leader,1)+'%']
+    ['Mode de verrouillage du coldkey owner',lockMode]
   ];
 
   let convictionChart='';
