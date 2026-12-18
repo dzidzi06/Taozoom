@@ -189,7 +189,7 @@ function normSub(s){return {raw:s,netuid:Number(pick(s,['netuid','subnet_id','id
 function normPool(p){return Number(pick(p,['netuid','subnet_id']))}
 function reserve(p){const v=pick(p,['tao_in_tao','tao_reserve','tao_in_pool','tao_in_rao']);if(v===null)return null;const n=Number(v);return Number.isFinite(n)?(p.tao_in_tao!==undefined||p.tao_reserve!==undefined||p.tao_in_pool!==undefined?n:n/1e9):null}
 function alphaReserve(p){const v=pick(p,['alpha_in_tao','alpha_reserve','alpha_in_pool','alpha_in_rao']);if(v===null)return null;const n=Number(v);return Number.isFinite(n)&&n>0?(p.alpha_in_tao!==undefined||p.alpha_reserve!==undefined||p.alpha_in_pool!==undefined?n:n/1e9):null}
-function ownerSellImpactPercent(p,ownerAlpha){const tao=reserve(p),alpha=alphaReserve(p),q=Number(ownerAlpha);if(!(tao>0)||!(alpha>0)||!(q>0)||!Number.isFinite(q))return null;const remainingRatio=alpha/(alpha+q);return Math.max(0,Math.min(100,(1-remainingRatio*remainingRatio)*100))}
+function ownerSellImpactPercent(p,ownerAlpha){const tao=reserve(p),alpha=alphaReserve(p),q=Number(ownerAlpha);if(!(tao>0)||!(alpha>0)||!(q>=0)||!Number.isFinite(q))return null;if(q===0)return 0;const remainingRatio=alpha/(alpha+q);return Math.max(0,Math.min(100,(1-remainingRatio*remainingRatio)*100))}
 const ownerHaircutCache=new Map(),ownerHaircutQueue=[];let ownerHaircutActive=0;
 function cachedOwnerAlpha(id){try{const x=JSON.parse(localStorage.getItem('taozoom:owner-alpha:'+id)||'null');if(x&&Date.now()-x.at<4*3600000&&Number(x.alpha)>0)return Number(x.alpha)}catch(e){}return null}
 function observeOwnerHaircuts(){const cells=[...document.querySelectorAll('[data-owner-haircut]')];if(!cells.length)return;if(!('IntersectionObserver'in window)){cells.slice(0,12).forEach(el=>queueOwnerHaircut(Number(el.dataset.ownerHaircut)));return}if(!window.ownerHaircutObserver)window.ownerHaircutObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){const id=Number(entry.target.dataset.ownerHaircut);window.ownerHaircutObserver.unobserve(entry.target);queueOwnerHaircut(id)}},{root:document.querySelector('.scroll'),rootMargin:'180px'});cells.forEach(el=>window.ownerHaircutObserver.observe(el))}
@@ -1161,7 +1161,10 @@ function renderConviction(conv,econ){
   const locked=alphaAmount(conv,['locked_alpha','total_locked','locked_alpha_rao','total_locked_alpha_rao','alpha_locked_rao','locked']);
   const unlocked=alphaAmount(conv,['unlocked_alpha','unlocked_alpha_rao','total_unlocked_alpha_rao','alpha_unlocked_rao','unlocked']);
   const owner=alphaAmount(conv,['owner_conviction_alpha_rao','owner_conviction_rao','owner_conviction_alpha','owner_conviction']);
-  const leader=deepNumber(conv,['leader_concentration','leader_concentration_pct','leader_share','leader_pct']);
+  const leaderDirect=deepNumber(conv,['leader_concentration','leader_concentration_pct','leader_share','leader_pct','leader_conviction_percent','leader_conviction_pct']);
+  const leaderAlpha=alphaAmount(conv,['leader_conviction_alpha','leader_conviction_alpha_rao','leader_alpha','leader_alpha_rao']);
+  const totalConvictionAlpha=alphaAmount(conv,['total_conviction_alpha','total_conviction_alpha_rao','total_alpha']);
+  const leader=leaderDirect!==null?leaderDirect:(leaderAlpha!==null&&totalConvictionAlpha>0?leaderAlpha/totalConvictionAlpha*100:null);
   const lockHealth=readSubnetHealth(selected).lock?.value||{};
   const lockAuto=typeof lockHealth.owner_cut_auto_lock_enabled==='boolean'?(lockHealth.owner_cut_auto_lock_enabled?'Activé':'Désactivé'):'Non vérifié';
   const lockMode=typeof lockHealth.owner_lock_decaying==='boolean'?(lockHealth.owner_lock_decaying?'Décroissant · sortie':'Perpétuel'):'Non vérifié';
@@ -1210,7 +1213,7 @@ function renderConviction(conv,econ){
   }else{
     convictionChart='<section class="owner-conviction-chart"><strong>Répartition de la Conviction · subnet entier</strong><div class="notice">Graphique indisponible : les valeurs agrégées verrouillées et déverrouillées ne sont pas toutes disponibles ou valides.</div></section>';
   }
-  $('convictionstats').innerHTML=convictionChart+'<div class="sectionhead"><h3>Informations complémentaires sur le propriétaire</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('')+'<div class="small">Simulation de vente isolée, calculée avec les réserves TAO/Alpha du pool et la formule de prix d’un pool à produit constant. Les tokens verrouillés supposent un déverrouillage préalable. Les deux scénarios sont indépendants et ne représentent pas une vente simultanée. « — » signifie que le solde owner ou les réserves nécessaires ne sont pas publiés.</div>';
+  $('convictionstats').innerHTML=convictionChart+'<div class="sectionhead"><h3>Informations complémentaires sur le propriétaire</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
 }
 function ownerTradeCards(trades,ownerKey){
   const own=(trades||[]).filter(t=>{const w=chainVal(t,['wallet','coldkey','source_coldkey','actor_coldkey']);return ownerKey&&w&&String(w).toLowerCase()===String(ownerKey).toLowerCase()});
