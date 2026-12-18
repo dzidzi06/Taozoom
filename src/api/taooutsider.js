@@ -73,13 +73,13 @@ module.exports = async function handler(req, res) {
     for (const result of feedResults) {
       if (result.status !== "fulfilled") continue;
       const xml = result.value;
-      const blocks=[...xml.matchAll(/<(item|entry)(?:\\s[^>]*)?>([\\s\\S]*?)<\\/\\1>/gi)];
+      const blocks=[...xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi)];
       for(const match of blocks){
         const block=match[2];
-        const title=(block.match(/<title(?:\\s[^>]*)?>([\\s\\S]*?)<\\/title>/i)||[])[1]||"";
-        const link=(block.match(/<link[^>]*href=["']([^"']+)["'][^>]*>/i)||[])[1]||(block.match(/<link(?:\\s[^>]*)?>([\\s\\S]*?)<\\/link>/i)||[])[1]||"";
-        const excerpt=(block.match(/<(?:description|summary|content:encoded)(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:description|summary|content:encoded)>/i)||[])[1]||"";
-        const date=(block.match(/<(?:pubDate|published|updated|dc:date)>([\\s\\S]*?)<\\//i)||[])[1]||"";
+        const title=(block.match(/<title(?:\s[^>]*)?>([\s\S]*?)<\/title>/i)||[])[1]||"";
+        const link=(block.match(/<link[^>]*href=["']([^"']+)["'][^>]*>/i)||[])[1]||(block.match(/<link(?:\s[^>]*)?>([\s\S]*?)<\/link>/i)||[])[1]||"";
+        const excerpt=(block.match(/<(?:description|summary|content:encoded)(?:\s[^>]*)?>([\s\S]*?)<\/(?:description|summary|content:encoded)>/i)||[])[1]||"";
+        const date=(block.match(/<(?:pubDate|published|updated|dc:date)>([\s\S]*?)<\//i)||[])[1]||"";
         add({title,link:decode(link.trim()),excerpt,date:decode(date.trim())});
       }
     }
