@@ -111,12 +111,7 @@ module.exports = async function handler(req, res) {
     }
     const result=[...items.values()].sort((a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0)).slice(0,8);
     result.forEach(item => { item.evidence = classifyEvidence(item); });
-    await Promise.all(result.map(async item=>{
-      const [titleFr,excerptFr]=await Promise.all([translate(item.title),translate(item.excerpt)]);
-      item.titleFr=titleFr||item.title;
-      item.excerptFr=excerptFr||item.excerpt;
-      item.translationStatus=titleFr&&(!item.excerpt||excerptFr)?"fr":"partial";
-    }));
+    result.forEach(item=>{ item.titleFr=item.title; item.excerptFr=item.excerpt; item.translationStatus="original"; });
     res.setHeader("Content-Type","application/json; charset=utf-8");
     res.setHeader("Cache-Control","s-maxage=1800, stale-while-revalidate=3600, stale-if-error=86400");
     return res.status(200).json({items:result,count:result.length,netuid,source:"Tao Outsider",fetchedAt:new Date().toISOString()});
