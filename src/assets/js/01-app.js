@@ -1178,6 +1178,9 @@ function renderConviction(conv,econ){
   const ownerTotal=metricNumber(lockHealth.owner_total_alpha);
   const lockAmount=ownerLocked!==null?fmt(ownerLocked,0)+' α':'—';
   const ownerAmount=ownerTotal!==null?fmt(ownerTotal,0)+' α':'—';
+  const ownerAlphaTaoPrice=Number((all||[]).find(row=>Number(row.netuid)===Number(selected))?.price);
+  const ownerTotalTao=ownerTotal!==null&&Number.isFinite(ownerAlphaTaoPrice)&&ownerAlphaTaoPrice>0?ownerTotal*ownerAlphaTaoPrice:null;
+  const ownerAmountWithTao=ownerAmount+(ownerTotalTao!==null?' · '+fmt(ownerTotalTao,3)+' τ':' · TAO indisponible');
   const ownerUnlocked=ownerTotal!==null&&ownerLocked!==null&&ownerTotal>=ownerLocked?ownerTotal-ownerLocked:null;
   const ownerImpactPool=(pools||[]).find(row=>normPool(row)===Number(selected))||{};
   const lockedSellImpact=ownerLocked!==null?ownerSellImpactPercent(ownerImpactPool,ownerLocked):null;
@@ -1191,8 +1194,7 @@ function renderConviction(conv,econ){
   const ownerSupplyShare=ownerTotal!==null&&subnetSupply>0?ownerTotal/subnetSupply*100:null;
   const convictionAsOf=conv.as_of_time||conv.updated_at||conv.timestamp||null;
   const items=[
-    ['Conviction attribuée au hotkey owner',owner===null?'—':fmt(owner,0)+' α'+alphaTaoLabel(owner)],
-    ['Solde Alpha total du coldkey owner',ownerAmount],
+    ['Solde Alpha total du coldkey owner',ownerAmountWithTao],
     ['Part de la supply totale détenue par l’owner',ownerSupplyShare===null?'—':fmt(ownerSupplyShare,3)+'%'],
     ['Impact prix si vente de 100 % des tokens verrouillés',impactLabel(lockedSellImpact)],
     ['Impact prix si vente de 100 % des tokens non verrouillés',impactLabel(unlockedSellImpact)],
@@ -1209,9 +1211,8 @@ function renderConviction(conv,econ){
   if(ownerChartBase!==null&&ownerChartBase>0){
     const ratio=ownerChartLocked/ownerChartBase,available=ownerChartUnlocked,circ=2*Math.PI*42;
     const lockedLength=circ*ratio,availableLength=circ-lockedLength;
-    const alphaTaoPrice=Number((all||[]).find(s=>Number(s.netuid)===Number(selected))?.price);
-    const lockedTao=Number.isFinite(alphaTaoPrice)&&alphaTaoPrice>0?ownerChartLocked*alphaTaoPrice:null;
-    const availableTao=Number.isFinite(alphaTaoPrice)&&alphaTaoPrice>0?available*alphaTaoPrice:null;
+    const lockedTao=Number.isFinite(ownerAlphaTaoPrice)&&ownerAlphaTaoPrice>0?ownerChartLocked*ownerAlphaTaoPrice:null;
+    const availableTao=Number.isFinite(ownerAlphaTaoPrice)&&ownerAlphaTaoPrice>0?available*ownerAlphaTaoPrice:null;
     const taoValue=v=>v===null?'TAO indisponible':fmt(v,3)+' τ';
     const lockedAlphaLabel=fmt(ownerChartLocked,0)+' α';
     const availableAlphaLabel=fmt(available,0)+' α';
