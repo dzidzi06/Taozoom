@@ -623,11 +623,11 @@ async function loadEconomics(id){
    if(unit.includes('τ'))return primary+' · ≈ '+fmt(n/subnetPrice,0)+' α (dTAO)';
    return primary;
   };
-  const chainRow=readSubnetHealth(id).burn||null,chain=chainRow?.value||{};
+  const healthBurn=readSubnetHealth(id).burn||null,apiBurn=d.burn&&typeof d.burn==='object'?d.burn:null,chainRow=healthBurn||null,chain=chainRow?.value||apiBurn||{};
   const coverage=({complete:'Complète',partial:'Partielle',stale:'Dernière mesure conservée',none:'Aucune donnée exploitable',unavailable:'Sources indisponibles'})[chain.coverage]||'Non documentée';
   const verified=chainRow?.at?new Date(chainRow.at).toLocaleString('fr-FR'):'Horodatage non disponible';
-  const burn=chain.alpha_burn_30d,buyTao=chain.buybacks_30d,buyAlpha=chain.buyback_alpha_30d,poolTao=chain.owner_pool_buys_tao_30d,poolAlpha=chain.owner_pool_buys_alpha_30d;
-  const canNet=Number.isFinite(Number(burn))&&burn!==null&&Number.isFinite(Number(buyAlpha))&&buyAlpha!==null;
+  const burn=chain.alpha_burn_30d??d.alphaBurn30d?.value,buyTao=chain.buybacks_30d??d.buybacks30d?.value,buyAlpha=chain.buyback_alpha_30d??d.buybacks30d?.alpha_value,poolTao=chain.owner_pool_buys_tao_30d,poolAlpha=chain.owner_pool_buys_alpha_30d;
+  const canNet=burn!==null&&burn!==undefined&&buyAlpha!==null&&buyAlpha!==undefined&&Number.isFinite(Number(burn))&&Number.isFinite(Number(buyAlpha));
   const netAlpha=canNet?Number(burn)+Number(buyAlpha):null;
   const card=(tone,label,value,note)=>'<article class="tz-econ-card tz-econ-'+tone+'"><div class="tz-econ-label">'+label+'</div><strong>'+value+'</strong><p>'+note+'</p></article>';
   const owner= d.ownerEconomics||null, split=d.emissionSplit||null, ol=owner&&(owner.latest||(owner.points||[])[0]),sp=split&&(split.points||[])[0];
