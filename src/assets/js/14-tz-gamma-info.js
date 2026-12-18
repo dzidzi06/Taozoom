@@ -21,29 +21,38 @@ async function loadEmissionDirectory(force=false){
  if(!force&&Array.isArray(emissionDirectory)&&Date.now()-emissionDirectoryAt<4*60*60*1000)return emissionDirectory;
  if(emissionDirectoryPromise)return emissionDirectoryPromise;
  emissionDirectoryPromise=request('taoswap/v2/subnets',force).then(payload=>{
-  const list=Array.isArray(payload?.results)?payload.results:(Array.isArray(payload?.data?.results)?payload.data.results:[]);
-  if(!list.length)throw new Error('Répartition Gamma Taoswap vide');
-  emissionDirectory=list.filter(x=>Number.isInteger(Number(x?.id))&&Number(x.id)>0);
+  const list=Array.isArray(payload)?payload:Array.isArray(payload?.results)?payload.results:Array.isArray(payload?.data?.results)?payload.data.results:Array.isArray(payload?.data)?payload.data:[];
+  const normalized=list.filter(x=>x&&Number.isInteger(Number(x.id))&&Number(x.id)>0).map(x=>({...x,id:Number(x.id),gamma_emission_shares:Array.isArray(x.gamma_emission_shares)?x.gamma_emission_shares:[]}));
+  if(!normalized.length)throw new Error('Aucun subnet reçu depuis le répertoire Gamma Taoswap');
+  emissionDirectory=normalized;
   emissionDirectoryAt=Date.now();
   return emissionDirectory;
  }).finally(()=>{emissionDirectoryPromise=null;});
  return emissionDirectoryPromise;
 }
-function subnetName(row){return row?.name||row?.identity?.name||('Subnet '+Number(row?.id));}
+function subnetName(row,id){
+ const value=row?.name||row?.identity?.name;
+ return value?String(value):'Subnet '+Number(id);
+}
 function emissionRows(rows,kind,names,taoUsd){
- if(!rows.length)return '<div class="small">Aucune part Gamma active publiée.</div>';
- return '<div class="tz-gamma-table-wrap"><table><thead><tr><th>Subnet '+(kind==='in'?'payeur':'cible')+'</th><th>Part de l’émission</th><th>Gamma estimés / jour</th><th>TAO estimés / jour</th></tr></thead><tbody>'+
- rows.map(row=>'<tr><td><strong>'+esc(subnetName(names.get(Number(row.id))))+'</strong><small>SN'+Number(row.id)+'</small></td><td>'+fmt(Number(row.share)*100,2)+' %</td><td>'+(taoUsd>0?fmt(Number(row.tao_per_day)*taoUsd,3)+' Γ / j':'Non publié')+'</td><td>'+tao(Number(row.tao_per_day))+' / j</td></tr>').join('')+
+ if(!rows.length)return '<div class="small tz-gamma-empty">Aucune allocation Gamma '+(kind==='in'?'entrante':'sortante')+' active publiée pour ce subnet.</div>';
+ return '<div class="tz-gamma-table-wrap"><table><thead><tr><th>Subnet '+(kind==='in'?'payeur':'cible')+'</th><th>Part de l’émission</th><th>TAO estimés / jour</th><th>Alpha cible</th></tr></thead><tbody>'+
+ rows.map(row=>{
+  const target=names.get(Number(row.id)),share=Number(row.share),daily=Number(row.tao_per_day);
+  return '<tr><td><strong>'+esc(subnetName(target,row.id))+'</strong><small>SN'+Number(row.id)+'</small></td><td>'+(Number.isFinite(share)?fmt(share*100,2)+' %':'Non publié')+'</td><td>'+(Number.isFinite(daily)&&daily>=0?tao(daily)+' / j':'Non publié')+'</td><td>'+(target?.symbol?esc(target.symbol):'α SN'+Number(row.id))+'</td></tr>';
+ }).join('')+
  '</tbody></table></div>';
 }
 function renderEmissionFlows(id,directory,taoUsd){
  const rows=Array.isArray(directory)?directory:[];
+ if(!rows.length)return '<section class="tz-gamma-emission-flow"><strong>Circulation Gamma</strong><p class="small">Répertoire Taoswap indisponible : les allocations ne peuvent pas être vérifiées actuellement.</p></section>';
  const names=new Map(rows.map(row=>[Number(row.id),row]));
  const current=names.get(Number(id));
- if(!current)return '<div class="notice">Répartition Gamma Taoswap indisponible pour ce subnet.</div>';
- const outbound=(Array.isArray(current.gamma_emission_shares)?current.gamma_emission_shares:[]).map(x=>({id:Number(x.netuid),share:x.share,tao_per_day:x.tao_per_day})).sort((a,b)=>Number(b.tao_per_day)-Number(a.tao_per_day));
- const inbound=rows.flatMap(payer=>(Array.isArray(payer.gamma_emission_shares)?payer.gamma_emission_shares:[]).filter(x=>Number(x.netuid)===Number(id)).map(x=>({id:Number(payer.id),share:x.share,tao_per_day:x.tao_per_day}))).sort((a,b)=>Number(b.tao_per_day)-Number(a.tao_per_day));
- return '<section class="tz-gamma-emission-flow"><div class="tz-gamma-events-head"><strong>Circulation des émissions via Gamma</strong><span>Taoswap · état actuel</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px"><article class="tz-gamma-events"><strong>Émissions reçues · qui achète et brûle cet Alpha ?</strong><p class="small">Ces subnets vendent une part de leur propre émission pour acheter et brûler l’Alpha de SN'+Number(id)+'.</p>'+emissionRows(inbound,'in',names,taoUsd)+'</article><article class="tz-gamma-events"><strong>Émissions envoyées · quel Alpha ce subnet achète-t-il ?</strong><p class="small">Ce subnet vend une part de son émission pour acheter et brûler l’Alpha des cibles indiquées.</p>'+emissionRows(outbound,'out',names,taoUsd)+'</article></div><p class="tz-gamma-foot">La part est un pourcentage de l’émission Alpha du subnet payeur. « TAO estimés / jour » est l’estimation actuelle Taoswap de la valeur convertie dans les pools, pas un montant fixe ni un paiement au propriétaire. Les événements « Gamma reçu par émission » ci-dessous confirment les conversions effectivement indexées et précisent l’Alpha brûlé.</p></section>';
+ if(!current)return '<div class="notice">Subnet SN'+Number(id)+' absent du répertoire Gamma Taoswap ('+rows.length+' subnets reçus).</div>';
+ const outbound=current.gamma_emission_shares.map(x=>({id:Number(x.netuid),share:x.share,tao_per_day:x.tao_per_day})).filter(x=>Number.isInteger(x.id)&&x.id>0).sort((a,b)=>(Number(b.tao_per_day)||0)-(Number(a.tao_per_day)||0));
+ const inbound=rows.flatMap(payer=>payer.gamma_emission_shares.filter(x=>Number(x.netuid)===Number(id)).map(x=>({id:Number(payer.id),share:x.share,tao_per_day:x.tao_per_day}))).sort((a,b)=>(Number(b.tao_per_day)||0)-(Number(a.tao_per_day)||0));
+ const state=current.gamma_enabled===false||current.gamma_emission_whitelisted===false?'Gamma désactivé ou non autorisé pour ce subnet':(outbound.length?'Allocations sortantes actives · '+outbound.length+' cible(s)':'Aucune allocation sortante publiée actuellement');
+ return '<section class="tz-gamma-emission-flow"><div class="tz-gamma-events-head"><strong>Circulation des émissions via Gamma</strong><span>Taoswap · '+rows.length+' subnets vérifiés</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px"><article class="tz-gamma-events"><strong>Émissions reçues · qui achète et brûle cet Alpha ?</strong><p class="small">Ces subnets vendent une part de leur propre émission pour acheter et brûler l’Alpha de SN'+Number(id)+'.</p>'+emissionRows(inbound,'in',names,taoUsd)+'</article><article class="tz-gamma-events"><strong>Émissions envoyées · quel Alpha ce subnet achète-t-il ?</strong><p class="small">'+esc(state)+'. Ce subnet vend une part de son émission pour acheter et brûler l’Alpha des cibles indiquées.</p>'+emissionRows(outbound,'out',names,taoUsd)+'</article></div><p class="tz-gamma-foot">La part est un pourcentage de l’émission Alpha du subnet payeur. Les TAO / jour correspondent à la valeur actuelle publiée par Taoswap, pas à un paiement au propriétaire. Les événements « Gamma reçu par émission » ci-dessous confirment les conversions effectivement indexées et précisent l’Alpha brûlé.</p></section>';
 }
 function metric(label,value,note=''){return '<article class="tz-gamma-metric"><span>'+label+'</span><strong>'+value+'</strong>'+(note?'<small>'+note+'</small>':'')+'</article>'}
 function eventLabel(e){
