@@ -633,6 +633,7 @@ async function loadEconomics(id){
   const netAlpha=canNet?Number(burn)+Number(buyAlpha):null;
   const card=(tone,label,value,note)=>'<article class="tz-econ-card tz-econ-'+tone+'"><div class="tz-econ-label">'+label+'</div><strong>'+value+'</strong><p>'+note+'</p></article>';
   const owner=d.ownerEconomics||null,ol=owner&&(owner.latest||(owner.points||[])[0]);
+  const pct=v=>v===null||v===undefined||v===''?'Non publié':Number.isFinite(Number(v))?fmt(Number(v)*100,2)+' %':'Non publié';
   const ownerCards=ol?[
    ['Cut protocole owner',pct(ol.owner_cut_share),'Part reconstruite du budget d’émission'],
    ['Cut owner estimé',ol.owner_cut_alpha==null?'Non publié':pairedMetric(ol.owner_cut_alpha,' α')+' /j','Montant reconstruit, pas un revenu net'],
