@@ -68,21 +68,20 @@ module.exports = async function handler(req, res) {
   };
   try {
     const feeds=["https://www.taooutsider.com/feed/","https://taooutsider.com/feed/","https://www.taooutsider.com/rss.xml","https://www.taooutsider.com/feed.xml"];
-    for(const url of feeds){
-      try{
-        const xml=await fetchText(url);
-        const blocks=[...xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi)];
-        if(!blocks.length) continue;
-        for(const match of blocks){
-          const block=match[2];
-          const title=(block.match(/<title(?:\s[^>]*)?>([\s\S]*?)<\/title>/i)||[])[1]||"";
-          const link=(block.match(/<link[^>]*href=["']([^"']+)["'][^>]*>/i)||[])[1]||(block.match(/<link(?:\s[^>]*)?>([\s\S]*?)<\/link>/i)||[])[1]||"";
-          const excerpt=(block.match(/<(?:description|summary|content:encoded)(?:\s[^>]*)?>([\s\S]*?)<\/(?:description|summary|content:encoded)>/i)||[])[1]||"";
-          const date=(block.match(/<(?:pubDate|published|updated|dc:date)>([\s\S]*?)<\//i)||[])[1]||"";
-          add({title,link:decode(link.trim()),excerpt,date:decode(date.trim())});
-        }
-        if(items.size) break;
-      }catch(_){}
+    // Interroger les variantes RSS en parallèle pour éviter quatre délais réseau successifs.
+    const feedResults = await Promise.allSettled(feeds.map(url => fetchText(url)));
+    for (const result of feedResults) {
+      if (result.status !== "fulfilled") continue;
+      const xml = result.value;
+      const blocks=[...xml.matchAll(/<(item|entry)(?:\\s[^>]*)?>([\\s\\S]*?)<\\/\\1>/gi)];
+      for(const match of blocks){
+        const block=match[2];
+        const title=(block.match(/<title(?:\\s[^>]*)?>([\\s\\S]*?)<\\/title>/i)||[])[1]||"";
+        const link=(block.match(/<link[^>]*href=["']([^"']+)["'][^>]*>/i)||[])[1]||(block.match(/<link(?:\\s[^>]*)?>([\\s\\S]*?)<\\/link>/i)||[])[1]||"";
+        const excerpt=(block.match(/<(?:description|summary|content:encoded)(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:description|summary|content:encoded)>/i)||[])[1]||"";
+        const date=(block.match(/<(?:pubDate|published|updated|dc:date)>([\\s\\S]*?)<\\//i)||[])[1]||"";
+        add({title,link:decode(link.trim()),excerpt,date:decode(date.trim())});
+      }
     }
     if(!items.size){
       const base="https://www.taooutsider.com/wp-json/wp/v2/posts";
