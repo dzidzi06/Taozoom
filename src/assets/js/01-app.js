@@ -663,7 +663,14 @@ async function loadEconomics(id){
   '<div class="tz-econ-section"><h4>Économie du propriétaire</h4>'+grid(ownerCards)+'<p class="tz-econ-note">'+esc(owner?.interpretation||'Données owner non disponibles ou attribution incomplète')+' · '+esc(owner?.point_count??0)+' point(s) historique(s) · '+esc(owner?.updated_at||'horodatage non communiqué')+'</p></div>'+
   '<div class="tz-econ-section"><h4>Répartition des émissions</h4>'+grid(splitCards)+'<p class="tz-econ-note">'+esc(split?.detail||'Données de répartition non disponibles')+' · '+esc(split?.point_count??0)+' point(s) · '+esc(split?.updated_at||'horodatage non communiqué')+'</p></div>'+
   (revenues?'<div class="tz-econ-section"><h4>Revenus externes publiés</h4><div class="tz-econ-detail-grid">'+revenues+'</div></div>':'')+
+  '<div class="tz-econ-section tz-econ-gamma-section"><h4>Gamma · allocations vers les subnets</h4><div id="tz-econ-gamma-source"><p class="tz-econ-note">Chargement des allocations Gamma publiées…</p></div><p class="tz-econ-note">Ces allocations d’émission Alpha sont distinctes du burn et des buybacks. Elles ne représentent pas un solde de crédits Gamma.</p></div>'+
   '<p class="tz-econ-note">Sources économiques du subnet · '+esc(d.updated||'Horodatage non communiqué')+'. Aucune donnée manquante n’est remplacée par zéro. Les graphiques temporels ne sont pas simulés : ils seront affichés lorsqu’une série historique Burn / Buyback fiable sera disponible.</p></div>';
+  const gammaTarget=box.querySelector('#tz-econ-gamma-source');
+  const syncGamma=()=>{if(!gammaTarget)return;const source=document.querySelector('#emissionsplit .emission-gamma-block');if(source){gammaTarget.innerHTML='';gammaTarget.appendChild(source.cloneNode(true));}else{gammaTarget.innerHTML='<p class="tz-econ-note">Aucune allocation Gamma publiée pour ce subnet. Consultez l’onglet Émission pour les données détaillées lorsqu’elles sont disponibles.</p>';}};
+  syncGamma();
+  if(window.__tzEconGammaObserver)window.__tzEconGammaObserver.disconnect();
+  const emissionBox=$('emissionsplit');
+  if(emissionBox&&typeof MutationObserver!=='undefined'){window.__tzEconGammaObserver=new MutationObserver(syncGamma);window.__tzEconGammaObserver.observe(emissionBox,{childList:true,subtree:true});}
  }catch(error){if(selected!==id)return;box.innerHTML='<div class="small">Les données économiques on-chain sont temporairement indisponibles. Aucun chiffre n’est remplacé par zéro.</div>'}
 }
 
