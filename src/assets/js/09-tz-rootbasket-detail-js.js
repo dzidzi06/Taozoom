@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id),
  esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let loadedFor=null,loading=false,requestId=0,activePeriod='24h',currentData=null,seriesCache=new Map(),seriesPromises=new Map();
 function panel(){return $('tz-detail-panel-rootbasket')}
-function currentNetuid(){const m=($('detailtitle')?.textContent||'').match(/SN\s*(\d+)/i);return m?Number(m[1]):null}
+function currentNetuid(){const selected=Number(window.__tzSelectedSubnet);if(Number.isInteger(selected)&&selected>=0)return selected;const m=($('detailtitle')?.textContent||'').match(/SN\s*(\d+)/i);return m?Number(m[1]):null}
 function signed(n,d=2){if(n==null||!Number.isFinite(Number(n)))return '—';const v=Number(n);return (v>0?'+':'')+fmt(v,d)}
 function tao(v){return Number.isFinite(v)?fmt(v,3)+' τ':'—'}
 function deltaMarkup(now,base){
@@ -114,7 +114,7 @@ async function loadSeries(period,netuid,latestFlows){
  const task=(async()=>{
   const currentAt=Date.parse(latestFlows?.captured_at||'');
   if(!Number.isFinite(currentAt))throw Error('Date du snapshot Root Basket indisponible');
-  const cfg=periodConfig(period,currentAt),price=typeof window.tzGetSubnetAlphaPrice==='function'?Number(window.tzGetSubnetAlphaPrice(netuid)):null;
+  const cfg=periodConfig(period,currentAt),aggregate=(latestFlows?.payload?.subnet_aggregates||[]).find(x=>Number(x.netuid)===netuid),price=Number(aggregate?.alpha)>0&&Number(aggregate?.spot_tao)>0?Number(aggregate.spot_tao)/Number(aggregate.alpha):(typeof window.tzGetSubnetAlphaPrice==='function'?Number(window.tzGetSubnetAlphaPrice(netuid)):null);
   const targets=[];
   for(let i=cfg.count;i>=1;i--)targets.push(currentAt-i*cfg.step);
   const snapshots=await Promise.all(targets.map(target=>fetchBaseline(target,cfg.tolerance).catch(()=>null)));
@@ -198,5 +198,7 @@ if(host&&!host.dataset.rbBound){
   if(currentData)renderSeries(activePeriod,currentData.netuid,currentData.flows);
  });
 }
-window.addEventListener('tz-subnet-selected',()=>{loadedFor=null;requestId++;loading=false;currentData=null;seriesCache.clear();setTimeout(load,0)});
+window.tzLoadRootBasketDetail=()=>{loadedFor=null;requestId++;loading=false;currentData=null;seriesCache.clear();setTimeout(load,0)};
+window.addEventListener('tz-subnet-selected',()=>{window.tzLoadRootBasketDetail();setTimeout(load,250);setTimeout(load,900)});
+document.addEventListener('click',event=>{if(event.target.closest('[data-chain-tab="holders"], [data-detail-tab="rootbasket"], [data-subnet-tab="rootbasket"]')){if(!loadedFor)setTimeout(load,50)}});
 })();
