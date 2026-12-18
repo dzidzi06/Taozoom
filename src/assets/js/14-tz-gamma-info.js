@@ -82,6 +82,9 @@ function eventDetails(e){
 }
 function render(host,summary,activity,emissionDirectory){
  const data=summary?.data||{},life=data.current_life||data.lifetime||{},isCurrent=!!data.current_life;
+ host.classList.add('tz-gamma-organized');
+ if(!document.getElementById('tz-gamma-organized-style')){const st=document.createElement('style');st.id='tz-gamma-organized-style';st.textContent='.tz-gamma-organized{display:grid;gap:12px}.tz-gamma-category{display:flex;align-items:center;gap:10px;padding:4px 0}.tz-gamma-category>span{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--surface);font-size:12px;font-weight:700}.tz-gamma-category strong,.tz-gamma-category small{display:block}.tz-gamma-category strong{font-size:14px}.tz-gamma-category small{font-size:11px;color:var(--muted);margin-top:2px}.tz-gamma-activity-chart{display:grid;gap:10px;padding:13px}.tz-gamma-activity-row{display:grid;grid-template-columns:110px minmax(50px,1fr) 82px;gap:9px;align-items:center;font-size:11px}.tz-gamma-activity-row>div{height:11px;border-radius:10px;background:var(--surface);overflow:hidden}.tz-gamma-activity-row i{display:block;height:100%;border-radius:10px}.tz-gamma-activity-row b{text-align:right;font-size:11px}@media(max-width:520px){.tz-gamma-activity-row{grid-template-columns:88px minmax(35px,1fr) 70px;gap:6px}}';document.head.appendChild(st);}
+
  const lifeLabel=isCurrent?'Vie actuelle':'Cumul historique (aucune vie actuelle documentée)';
  const metrics=[
   metric('Gamma créé avec TAO',fmt(amount(life.minted_from_tao_gamma_rao))+' Γ','Alpha acheté puis brûlé'),
@@ -110,8 +113,23 @@ function render(host,summary,activity,emissionDirectory){
  ].join('')+'</div></details>':'';
  const events=Array.isArray(activity)?activity:(Array.isArray(activity?.data)?activity.data:[]);
  const eventRows=events.map(e=>'<tr><td>'+date(e.block_time)+'</td><td>'+esc(eventLabel(e))+'</td><td>'+eventDetails(e)+'</td></tr>').join('');
+ const eventGroups=[
+  {label:'Création',match:e=>['minted','emission_minted'].includes(e.kind),tone:'#4e9f91'},
+  {label:'Dépense',match:e=>e.kind==='spent',tone:'#c65a62'},
+  {label:'Transfert',match:e=>['moved','transferred'].includes(e.kind),tone:'#658ac8'},
+  {label:'Dépôt / retrait',match:e=>['deposited','withdrawn','deposit_closed'].includes(e.kind),tone:'#b38b4e'},
+  {label:'Paramètres',match:e=>['spender_set','daily_spend_cap_set','spend_skipped'].includes(e.kind),tone:'#9b83c9'}
+ ].map(x=>({...x,count:events.filter(x.match).length})).filter(x=>x.count>0);
+ const eventTotal=eventGroups.reduce((n,x)=>n+x.count,0);
+ const eventChart=eventTotal?'<section class="tz-gamma-events"><div class="tz-gamma-events-head"><strong>Répartition des opérations observées</strong><span>'+events.length+' événements reçus</span></div><div class="tz-gamma-activity-chart">'+eventGroups.map(x=>'<div class="tz-gamma-activity-row"><span>'+x.label+'</span><div><i style="width:'+Math.max(2,x.count/eventTotal*100)+'%;background:'+x.tone+'"></i></div><b>'+x.count+' · '+fmt(x.count/eventTotal*100,0)+' %</b></div>').join('')+'</div><p class="tz-gamma-foot">Comptage des opérations retournées par la source, pas une estimation de l’activité totale du subnet.</p></section>':'<section class="tz-gamma-events"><strong>Répartition des opérations observées</strong><p class="small">Aucune opération classifiable dans la réponse de la source.</p></section>';
  const flows=renderEmissionFlows(activeId,emissionDirectory,taoUsd||null);
- host.innerHTML='<div class="tz-gamma-intro"><div><strong>'+lifeLabel+'</strong><span>Gamma est un crédit de service valorisé à 1 USD lors de sa création. Ce n’est ni un solde TAO ni un revenu automatiquement encaissé par le subnet.</span></div><button class="btn" id="tz-gamma-refresh" type="button">↻ Actualiser Gamma</button></div>'+flows+gammaBars+'<div class="tz-gamma-metrics">'+metrics.join('')+'</div>'+historical+'<div class="tz-gamma-events"><div class="tz-gamma-events-head"><strong>Dernières opérations Gamma</strong><span>'+(events.length?events.length+' événements':'Aucun événement retourné')+'</span></div>'+(eventRows?'<div class="tz-gamma-table-wrap"><table><thead><tr><th>Date</th><th>Opération</th><th>Détail</th></tr></thead><tbody>'+eventRows+'</tbody></table></div>':'<div class="small">Aucun événement récent publié par la source.</div>')+'</div><div class="tz-gamma-foot">La valeur « Alpha brûlé » est une quantité de tokens ; la valeur TAO indicative d’un événement d’émission n’est pas un paiement reçu. Les dépenses Gamma brûlent des crédits : elles ne constituent pas une preuve de versement on-chain au fournisseur de service.</div>';
+ host.innerHTML='<div class="tz-gamma-intro"><div><strong>'+lifeLabel+'</strong><span>Gamma est un crédit de service valorisé à 1 USD lors de sa création. Il ne constitue ni un solde TAO ni un revenu automatiquement encaissé par le subnet.</span></div><button class="btn" id="tz-gamma-refresh" type="button">↻ Actualiser Gamma</button></div>'+
+ '<div class="tz-gamma-category"><span>03</span><div><strong>Circulation des émissions</strong><small>Quels subnets financent ou reçoivent des conversions Gamma.</small></div></div>'+flows+
+ '<div class="tz-gamma-category"><span>04</span><div><strong>Origine des crédits</strong><small>Création par TAO, staking ou émission d’un autre subnet.</small></div></div>'+gammaBars+
+ '<div class="tz-gamma-category"><span>05</span><div><strong>Solde et utilisation</strong><small>Crédits créés, consommés et encore présents dans les dépôts.</small></div></div>'+
+ '<div class="tz-gamma-metrics">'+metrics.join('')+'</div>'+historical+
+ '<div class="tz-gamma-category"><span>06</span><div><strong>Activité Gamma</strong><small>Nature des opérations effectivement retournées par la source.</small></div></div>'+eventChart+
+ '<div class="tz-gamma-events"><div class="tz-gamma-events-head"><strong>Journal des opérations</strong><span>'+(events.length?events.length+' événements':'Aucun événement retourné')+'</span></div>'+(eventRows?'<div class="tz-gamma-table-wrap"><table><thead><tr><th>Date</th><th>Opération</th><th>Détail</th></tr></thead><tbody>'+eventRows+'</tbody></table></div>':'<div class="small">Aucun événement récent publié par la source.</div>')+'</div><div class="tz-gamma-foot">Les dépenses Gamma consomment des crédits : elles ne prouvent pas un versement on-chain au fournisseur. Les valeurs TAO indicatives ne sont pas des paiements reçus.</div>';
 }
 async function load(id,force=false){
  const host=$('tz-gamma-info');if(!host)return;
