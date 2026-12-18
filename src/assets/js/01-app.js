@@ -1146,9 +1146,13 @@ function emissionAlphaMetric(row,key){
   if(raw===null)return null;const n=Number(raw);return Number.isFinite(n)?n/1e9:null;
 }
 function renderEmissionMix(rows,meta){
-  const labels={miner:'Miners',validator:'Validators',owner:'Owner',unknown:'Rôle non classé'};
-  const groups={miner:[],validator:[],owner:[],unknown:[]};
-  for(const row of rows||[]){const role=String(row.role||'unknown').toLowerCase();(labels[role]?groups[role]:groups.unknown).push(row)}
+  const labels={miner:'Miners',validator:'Validators',owner:'Owner',staker:'Stakers / délégateurs',unknown:'Rôle non classé'};
+  const groups={miner:[],validator:[],owner:[],staker:[],unknown:[]};
+  for(const row of rows||[]){
+    const raw=String(row.role||row.neuron_role||row.account_role||'unknown').toLowerCase();
+    const role=/^(staker|delegator|nominator|nominee)$/.test(raw)?'staker':raw;
+    (labels[role]?groups[role]:groups.unknown).push(row);
+  }
   const metrics={};
   for(const [role,list] of Object.entries(groups)){
     let epoch=0,daily=0,epochKnown=0,dailyKnown=0,positive=0;
@@ -1162,10 +1166,12 @@ function renderEmissionMix(rows,meta){
   const total=Object.values(metrics).reduce((a,m)=>({count:a.count+m.count,epoch:a.epoch+m.epoch,daily:a.daily+m.daily,epochKnown:a.epochKnown+m.epochKnown,dailyKnown:a.dailyKnown+m.dailyKnown,positive:a.positive+m.positive}),{count:0,epoch:0,daily:0,epochKnown:0,dailyKnown:0,positive:0});
   const val=(v,n)=>n?fmt(v,0)+' α'+alphaTaoLabel(v):'—';
   const pct=(v)=>total.epochKnown&&total.epoch!==0?(v/total.epoch*100).toFixed(1)+'%':'—';
-  const card=(label,m)=>'<div class="emission-role-card"><div class="emission-role-head"><b>'+label+'</b><span>'+fmt(m.count)+' UID</span></div><div class="emission-role-metrics"><div><label>Émission snapshot</label><strong>'+val(m.epoch,m.epochKnown)+'</strong></div><div><label>Part du total</label><strong>'+pct(m.epoch)+'</strong></div><div><label>Alpha / jour publié</label><strong>'+val(m.daily,m.dailyKnown)+'</strong></div></div><div class="small">'+(m.epochKnown?m.positive+' / '+m.epochKnown+' UID avec émission positive':'Émission non publiée')+'</div></div>';
+  const card=(label,m)=>'<div class="emission-role-card"><div class="emission-role-head"><b>'+label+'</b><span>'+fmt(m.count)+' UID</span></div><div class="emission-role-metrics"><div><label>Émission snapshot</label><strong>'+val(m.epoch,m.epochKnown)+'</strong></div><div><label>Part du total Alpha</label><strong>'+pct(m.epoch)+'</strong></div><div><label>Alpha / jour publié</label><strong>'+val(m.daily,m.dailyKnown)+'</strong></div></div><div class="small">'+(m.epochKnown?m.positive+' / '+m.epochKnown+' UID avec émission positive':(m.count?'Rôle identifié, mais émission Alpha non publiée':'Aucun UID de ce rôle dans la source'))+'</div></div>';
   const cards=Object.entries(labels).map(([role,label])=>card(label,metrics[role])).join('');
   const totalCard='<div class="emission-role-card total"><div class="emission-role-head"><b>Total metagraph</b><span>'+fmt(total.count)+' UID</span></div><div class="emission-role-metrics"><div><label>Émission snapshot</label><strong>'+val(total.epoch,total.epochKnown)+'</strong></div><div><label>Alpha / jour publié</label><strong>'+val(total.daily,total.dailyKnown)+'</strong></div></div><div class="small">'+total.positive+' UID avec émission positive · '+(meta&&meta.as_of_block?'Bloc '+esc(meta.as_of_block):'Bloc non publié')+' · '+(meta&&meta.as_of_time?esc(new Date(meta.as_of_time).toLocaleString('fr-FR')):'horodatage non publié')+'</div></div>';
-  const box=$('emissionmix');if(box)box.innerHTML=cards+totalCard+'<div class="small" style="grid-column:1/-1">Lecture du snapshot metagraph : emission_alpha et daily_alpha sont des quantités d’Alpha, pas des revenus commerciaux ni des TAO. Les mesures « Émissions · 30 jours » de tao.eco restent séparées et exprimées en TAO. Une ligne sans valeur publiée n’est pas comptée comme zéro.</div>';
+  const staker=metrics.staker;
+  const stakerNote=staker.epochKnown?'Part stakers mesurée sur le total Alpha du snapshot : '+pct(staker.epoch):'Part stakers indisponible : la source metagraph ne publie pas de montant d’émission distinct pour les délégateurs.';
+  const box=$('emissionmix');if(box)box.innerHTML=cards+totalCard+'<div class="small" style="grid-column:1/-1">'+stakerNote+' Les parts sont calculées sur le même total d’émission Alpha du snapshot. Elles ne doivent pas être comparées directement à la répartition économique tao.eco en TAO / 30 jours. Les achats Gamma par d’autres subnets sont des flux d’achat distincts, pas une émission Alpha supplémentaire. Une donnée absente n’est jamais assimilée à zéro.</div>';
 }
 function chainVal(o,keys){return pick(o,keys)}
 function chainNum(o,keys,scale=1){const v=chainVal(o,keys);if(v===null)return null;const n=Number(v);return Number.isFinite(n)?n/scale:null}
