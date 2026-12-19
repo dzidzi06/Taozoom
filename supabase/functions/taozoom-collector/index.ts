@@ -63,6 +63,50 @@ function ownerAlphaFromHolder(row: any): number | null {
 }
 
 
+
+async function readOwnerConcentrationMetagraphed(netuid: number, ownerColdkey: string): Promise<any> {
+  const response = await fetchJson("https://api.metagraph.sh/api/v1/subnets/" + netuid + "/holders?limit=100", 15000);
+  const envelope = response.data && typeof response.data === "object" ? response.data : {};
+  const data = envelope.data && typeof envelope.data === "object" ? envelope.data : envelope;
+  if (envelope.ok === false || data.ok === false) throw new Error("Réponse Metagraphed non valide");
+  const degraded = data.degraded ?? envelope.degraded ?? null;
+  if (degraded) {
+    const reason = typeof degraded === "object" ? String(degraded.reason || "couverture incomplète") : String(degraded);
+    throw new Error("Classement Metagraphed suspendu : " + reason);
+  }
+  const holders = Array.isArray(data.holders) ? data.holders : [];
+  const holderCount = Number(data.holder_count);
+  const totalAlpha = Number(data.total_alpha);
+  if (!Number.isInteger(holderCount) || holderCount < 1 || !Number.isFinite(totalAlpha) || totalAlpha <= 0) {
+    throw new Error("Agrégats holder_count / total_alpha absents ou invalides");
+  }
+  if (holders.length < Math.min(20, holderCount)) {
+    throw new Error("Classement Metagraphed incomplet · lignes=" + holders.length + " · détenteurs=" + holderCount);
+  }
+  const parsed = holders.map((row: any, index: number) => {
+    const coldkey = String(row?.coldkey || "");
+    if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(coldkey)) throw new Error("Coldkey holder invalide au rang " + (index + 1));
+    const explicitPct = row.share_pct ?? row.share_percent ?? null;
+    const rawShare = explicitPct !== null ? Number(explicitPct) : Number(row.share);
+    let pct = Number.isFinite(rawShare) ? (explicitPct !== null ? rawShare : rawShare <= 1 ? rawShare * 100 : rawShare) : null;
+    if (pct === null && row.alpha !== undefined && Number.isFinite(Number(row.alpha))) pct = Number(row.alpha) / totalAlpha * 100;
+    if (pct === null || pct < 0 || pct > 100.0001) throw new Error("Part Alpha holder invalide au rang " + (index + 1));
+    const rank = row.rank === undefined || row.rank === null ? index + 1 : Number(row.rank);
+    if (rank !== index + 1) throw new Error("Classement holder non séquentiel");
+    return { coldkey, pct, rank };
+  });
+  const unique = new Set(parsed.map((row: any) => row.coldkey.toLowerCase()));
+  if (unique.size !== parsed.length) throw new Error("Coldkeys dupliquées dans le classement Metagraphed");
+  const owner = parsed.find((row: any) => row.coldkey.toLowerCase() === ownerColdkey.toLowerCase());
+  if (!owner) throw new Error("Owner absent du Top 100 Metagraphed · part exacte non déductible");
+  const top5 = parsed.slice(0, 5).reduce((sum: number, row: any) => sum + row.pct, 0);
+  const top10 = parsed.slice(0, 10).reduce((sum: number, row: any) => sum + row.pct, 0);
+  const top20 = parsed.slice(0, 20).reduce((sum: number, row: any) => sum + row.pct, 0);
+  if (top5 > 100.01 || top10 > 100.01 || top20 > 100.01) throw new Error("Somme des parts holders supérieure à 100%");
+  return { ownerColdkey, ownerPct: owner.pct, ownerAlpha: totalAlpha * owner.pct / 100, totalAlpha,
+    ownerRank: owner.rank, holderCount, top5, top10, top20, provider: "Metagraphed · holders chain-direct" };
+}
+
 async function readOwnerConcentrationBittensor(netuid: number, apiKeys: string[]): Promise<any> {
   const fetchBittensor = (target: string, timeout = 15000) =>
     fetchBittensorWithKeyRotation(target, apiKeys, timeout);
@@ -1268,6 +1312,7 @@ Deno.serve(async (req: Request) => {
           throw new Error("Coldkey owner absente ou invalide dans le détail on-chain");
         }
 
+        try {
         const holdersBase = "https://api.taomarketcap.com/public/v1/accounts/subnet-holders/" + netuid + "/";
         const topResponse = await fetchJson(holdersBase + "?limit=100&offset=0&order_by=total_alpha&sort=desc");
         const topPayload = topResponse.data;
@@ -1366,6 +1411,35 @@ Deno.serve(async (req: Request) => {
         });
         }
       }
+
+        } catch (taoMarketCapError) {
+          const concentration = await readOwnerConcentrationMetagraphed(netuid, ownerColdkey);
+          const ownerStatus = concentration.ownerPct > 30 ? "red" : concentration.ownerPct > 11 ? "yellow" : "green";
+          metrics.push({
+            indicator: "owner",
+            status: ownerStatus,
+            value: {
+              detail: "Owner " + concentration.ownerPct.toFixed(2) + "% de la supply Alpha · rang " +
+                concentration.ownerRank + "/" + concentration.holderCount + " · Top 5 " +
+                concentration.top5.toFixed(2) + "% · Top 10 " + concentration.top10.toFixed(2) +
+                "% · Top 20 " + concentration.top20.toFixed(2) + "%",
+              owner_pct: concentration.ownerPct,
+              owner_alpha: concentration.ownerAlpha,
+              total_alpha: concentration.totalAlpha,
+              owner_rank: concentration.ownerRank,
+              owner_coldkey: concentration.ownerColdkey,
+              holders_count: concentration.holderCount,
+              top5_pct: concentration.top5,
+              top10_pct: concentration.top10,
+              top20_pct: concentration.top20,
+              percentage_basis: "Part Alpha du coldkey owner / total_alpha · classement chain-direct Metagraphed",
+              thresholds: { green_max_inclusive: 11, yellow_min_exclusive: 11, yellow_max_inclusive: 30, red_min_exclusive: 30 },
+              threshold_defined: true
+            },
+            source: concentration.provider,
+            verified_at: nowIso
+          });
+        }
     } catch (e) {
       errors.push("SN " + netuid + " owner concentration: " + String(e).slice(0, 220));
       // Preserve the last verified owner snapshot; never replace it with a false zero.
