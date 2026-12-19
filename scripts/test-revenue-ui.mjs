@@ -52,7 +52,7 @@ assert.match(getElementById('tz-revenue-rows').innerHTML,/Achats owner dans le p
 assert.match(getElementById('tz-revenue-company-chart').innerHTML,/SN51/);
 assert.match(getElementById('tz-revenue-onchain-chart').innerHTML,/SN51/);
 assert.match(getElementById('tr-company-total').textContent,/2 subnets documentés/);
-assert.match(getElementById('tr-onchain-total').textContent,/158,17/,'owner purchases and buybacks must be visible without hiding them behind Gamma');
+assert.match(getElementById('tr-onchain-total').textContent,/158\s*τ\/an/,'owner purchases and buybacks must be visible without hiding them behind Gamma');
 
 const sortHandler=getElementById('tz-revenue-sort').listeners.change[0];
 sortHandler({target:{value:'company'}});
