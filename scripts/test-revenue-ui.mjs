@@ -46,7 +46,7 @@ assert.match(root.innerHTML,/TaoPill/);
 assert.doesNotMatch(root.innerHTML,/Part owner distribuée|Dividendes validators|Émissions participants/);
 assert.equal(window.tzRevenueDiagnostics.rows,3);
 assert.equal(window.tzRevenueDiagnostics.companyReported,2);
-assert.equal(window.tzRevenueDiagnostics.onchainComplete,3);
+assert.equal(window.tzRevenueDiagnostics.ownerCoverage,3);
 assert.equal(window.tzRevenueDiagnostics.phase,'ready');
 assert.equal(calls.filter(x=>x.path.startsWith('bittensor-ai/subnets?')).length,1);
 assert.equal(calls.filter(x=>x.path.startsWith('taoswap/v1/gamma/')).length,3,'Gamma history is checked even when the subnet currently has Gamma disabled');
