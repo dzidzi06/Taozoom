@@ -168,15 +168,15 @@ async function translateSubnetDescriptionToFrench(value){
 }
 function simplifySubnetFrench(value){
  return String(value||'')
-  .replace(/\\borchestration\\b/gi,'coordination')
-  .replace(/\\binférence\\b/gi,'réponse générée par l’IA')
-  .replace(/\\bbenchmark(s)?\\b/gi,'test$1')
-  .replace(/\\boptimisation\\b/gi,'amélioration')
-  .replace(/\\bimplémentation\\b/gi,'mise en place')
-  .replace(/\\bécosystème\\b/gi,'réseau')
-  .replace(/\\barchitecture\\b/gi,'fonctionnement')
-  .replace(/\\bà grande échelle\\b/gi,'pour beaucoup d’utilisateurs')
-  .replace(/[ \\t]+/g,' ').replace(/\\n{3,}/g,'\\n\\n').trim();
+  .replace(/orchestration/gi,'coordination')
+  .replace(/inférence/gi,'réponse générée par l’IA')
+  .replace(/benchmarks?/gi,'test')
+  .replace(/optimisation/gi,'amélioration')
+  .replace(/implémentation/gi,'mise en place')
+  .replace(/écosystème/gi,'réseau')
+  .replace(/architecture/gi,'fonctionnement')
+  .replace(/à grande échelle/gi,'pour beaucoup d’utilisateurs')
+  .replace(/[ \\t]+/g,' ').trim();
 }
 async function loadSubnetDescription(netuid,onChainDescription,onChainRepo){
  const id=Number(netuid),key='taozoom:subnet-description:v4:'+id,ttl=7*86400000;
