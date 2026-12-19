@@ -1040,6 +1040,7 @@ async function tmcGet(path,ttl=300000){
 }
 function chainRows(obj,keys){
   if(!obj)return [];
+  if(Array.isArray(obj))return obj;
   const sources=[obj,obj.data,obj._embedded,obj.data?._embedded];
   for(const source of sources){if(!source)continue;for(const k of [...keys,'results']){if(Array.isArray(source[k]))return source[k]}}
   for(const source of sources){if(source)for(const v of Object.values(source)){if(Array.isArray(v))return v}}
@@ -1204,6 +1205,16 @@ function renderEmissionMix(rows,meta){
   const stakerNote=staker.epochKnown?'Part stakers mesurée sur le total Alpha du snapshot : '+pct(staker.epoch):'Part stakers indisponible : la source metagraph ne publie pas de montant d’émission distinct pour les délégateurs.';
   const box=$('emissionmix');if(box)box.innerHTML=visualStyle+cards+totalCard+pieHtml+roleTable+'<div class="small" style="grid-column:1/-1">'+stakerNote+' Les parts sont calculées sur le même total d’émission Alpha du snapshot. Elles ne doivent pas être comparées directement à la répartition économique tao.eco en TAO / 30 jours. Les achats Gamma par d’autres subnets sont des flux d’achat distincts, pas une émission Alpha supplémentaire. Une donnée absente n’est jamais assimilée à zéro.</div>';
 }
+
+function renderEmissionMixSafely(rows,meta){
+ const box=$('emissionmix');if(!box)return;
+ try{renderEmissionMix(Array.isArray(rows)?rows:[],meta||{});}
+ catch(error){
+  console.error('TaoZoom emission role renderer failed',error);
+  box.innerHTML='<div class="notice">Affichage des émissions Alpha indisponible : '+esc(error?.message||'erreur de calcul')+'. Les autres sections du subnet restent accessibles.</div>';
+ }
+}
+
 function chainVal(o,keys){return pick(o,keys)}
 function chainNum(o,keys,scale=1){const v=chainVal(o,keys);if(v===null)return null;const n=Number(v);return Number.isFinite(n)?n/scale:null}
 function chainName(n){return chainVal(n,['name','identity_name','display_name','validator_name'])||'—'}
@@ -1630,7 +1641,7 @@ async function loadChainDetail(id){
   $('chainstamp').textContent='Connexion TaoMarketCap…';
   $('holder-content').innerHTML='<div class="notice">Chargement des données publiques TaoMarketCap…</div>';
   const cached=chainCache[id];
-  if(cached&&Date.now()-(chainCacheAt[id]||0)<300000){chainState[id]=cached;$('chainstamp').textContent=cached.stamp||'Snapshot API';$('chainstats').innerHTML=cached.stats;renderMinerValidatorInsights(id,cached.miners||[],cached.validators||[]);renderEmissionMix(cached.neurons||[],cached.emissionMeta||{});renderConviction(cached.conviction||{},cached.economics||{});const cachedOwner=chainVal(cached.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);ownerTradeCards(cached.trades||[],cachedOwner);showChainTab(id,'holders');return}
+  if(cached&&Date.now()-(chainCacheAt[id]||0)<300000){chainState[id]=cached;$('chainstamp').textContent=cached.stamp||'Snapshot API';$('chainstats').innerHTML=cached.stats;renderMinerValidatorInsights(id,cached.miners||[],cached.validators||[]);renderEmissionMixSafely(cached.neurons||[],cached.emissionMeta||{});renderConviction(cached.conviction||{},cached.economics||{});const cachedOwner=chainVal(cached.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);ownerTradeCards(cached.trades||[],cachedOwner);showChainTab(id,'holders');return}
   const q=encodeURIComponent(id);
   // Chargement initial limité pour éviter les appels redondants et lourds sur mobile.
   const tmcRequests=await Promise.allSettled([
@@ -1722,9 +1733,13 @@ async function loadChainDetail(id){
   const stamp='TaoMarketCap via TaoZoom · '+new Date().toLocaleString('fr-FR')+(tmcSuccessCount===0?' · source secondaire utilisée':tmcStale?' · cache ancien / repli':tmcSuccessCount<2?' · source partielle':' · données récentes');
 
   const state={miners,validators:validatorRows,neurons,emissionMeta:metagraphData||fallbackMeta,holders,holderRaw,trades:chainTrades,owner,stamp,stats,source:'TAO Public API + TaoMarketCap',conviction:convObj,economics:econObj};
-  chainState[id]=state;chainCache[id]=state;chainCacheAt[id]=Date.now();renderOwnerQuick(id,state);
-  $('chainstats').innerHTML=stats;renderMinerValidatorInsights(id,miners,validatorRows);$('chainstamp').textContent=stamp;
-  renderEmissionMix(neurons,metagraphData||fallbackMeta);
+  chainState[id]=state;chainCache[id]=state;chainCacheAt[id]=Date.now();
+  // Le rendu Émission est indépendant des autres panneaux : une erreur dans une autre analyse ne doit pas le bloquer.
+  renderEmissionMixSafely(neurons,metagraphData||fallbackMeta);
+  try{renderOwnerQuick(id,state)}catch(error){console.warn('Owner quick panel unavailable',error)}
+  $('chainstats').innerHTML=stats;
+  try{renderMinerValidatorInsights(id,miners,validatorRows)}catch(error){console.warn('Miner/validator insights unavailable',error)}
+  $('chainstamp').textContent=stamp;
   state.neurons=neurons;
   if(!neurons.length&&!miners.length&&!holders.length&&!validatorRows.length){
     const errors=tmcRequests.map((r,i)=>r.status==='rejected'?['Neurons','Holders','Subnet owner'][i]+': '+r.reason.message:null).filter(Boolean);
