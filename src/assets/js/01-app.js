@@ -133,6 +133,40 @@ function chainPoolRows(chain){
  }).filter(x=>Number.isInteger(x.netuid)&&Number.isFinite(x.tao_in_tao)&&Number.isFinite(x.alpha_in_tao));
 }
 function readSaved(path){try{const raw=localStorage.getItem('taozoom:v1:'+path);return raw?JSON.parse(raw):null}catch(e){return null}}
+const subnetDescriptionPromises=new Map();
+const SUBNET_DOCS_BASE='https://raw.githubusercontent.com/General-Tao-Ventures/subnet-docs/main/data/';
+function shortSubnetDescription(value){
+ const clean=String(value||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim();
+ if(clean.length<=260)return clean;
+ const cut=clean.slice(0,250),end=cut.lastIndexOf(' ');
+ return (end>150?cut.slice(0,end):cut).replace(/[.,;:!?-]+$/,'')+'…';
+}
+async function loadSubnetDescription(netuid,onChainDescription){
+ const id=Number(netuid),key='taozoom:subnet-description:'+id,ttl=30*86400000;
+ try{
+  const saved=JSON.parse(localStorage.getItem(key)||'null');
+  if(saved&&Date.now()-Number(saved.at||0)<ttl&&saved.text)return {text:saved.text,source:saved.source||'docs'};
+ }catch(e){}
+ if(subnetDescriptionPromises.has(id))return subnetDescriptionPromises.get(id);
+ const task=(async()=>{
+  try{
+   const response=await fetch(SUBNET_DOCS_BASE+id+'/subnet.json',{headers:{accept:'application/json'},cache:'force-cache',signal:AbortSignal.timeout(7000)});
+   if(!response.ok)throw Error('Subnet docs HTTP '+response.status);
+   const doc=await response.json(),summary=shortSubnetDescription(doc.summary||'');
+   if(summary){
+    const result={text:summary,source:'docs'};
+    try{localStorage.setItem(key,JSON.stringify({...result,at:Date.now()}))}catch(e){}
+    return result;
+   }
+  }catch(e){/* Fall back to the public on-chain identity without blocking the subnet view. */}
+  const fallback=shortSubnetDescription(onChainDescription||'');
+  const result={text:fallback,source:fallback?'chain':'none'};
+  if(fallback){try{localStorage.setItem(key,JSON.stringify({...result,at:Date.now()}))}catch(e){}}
+  return result;
+ })();
+ subnetDescriptionPromises.set(id,task);
+ try{return await task}finally{subnetDescriptionPromises.delete(id)}
+}
 function saveGood(path,data){apiMemory.set(path,{data,at:Date.now()});if(CACHEABLE.includes(path)){try{localStorage.setItem('taozoom:v1:'+path,JSON.stringify({data,at:Date.now()}))}catch(e){}}}
 async function get(path){
   const mem=apiMemory.get(path),saved=mem||readSaved(path);
@@ -1007,7 +1041,7 @@ async function renderSubnetMarketLiquidity(id,x,p,requestId){
   }catch(_){if(window.__tzDetailRequestId===requestId){const cell=box.querySelector('[data-subnet-change="'+key+'"]');if(cell)cell.textContent='Non disponible'}}
  }));
 }
-async function openDetail(id){id=Number(id);if(!Number.isInteger(id)||id<0)return;selected=id;window.__tzSelectedSubnet=id;const detailRequestId=(window.__tzDetailRequestId||0)+1;window.__tzDetailRequestId=detailRequestId;const x=all.find(s=>Number(s.netuid)===id);if(!x){const modal=$('modal');if(modal){modal.classList.add('open');$('detailtitle').textContent='SN '+id;$('detaildesc').textContent='Données du subnet momentanément indisponibles';$('detailgrid').innerHTML='<div class="notice">Ce subnet ne figure pas dans le dernier relevé. Actualisez les données puis réessayez.</div>';}return}const p=pools.find(p=>normPool(p)===id)||{},r=reserve(p),lp=Number(pick(p,['price_tao','alpha_price_tao','price'])),hc=Number.isFinite(lp)&&x.price>0?(lp/x.price-1)*100:null,v=volumeData(id),em=emissionFields(emissionData(id));$('modal').classList.add('open');$('detailtitle').textContent='SN '+id+' · '+x.name;window.dispatchEvent(new Event('tz-subnet-selected'));setTimeout(()=>{if(window.__tzDetailRequestId===detailRequestId)loadSubnetHealth(id)},100);setTimeout(()=>{if(window.__tzDetailRequestId===detailRequestId)loadMarketActivity(id,'24h')},220);if($('socialarea'))$('socialarea').innerHTML='<div class="bubble-empty">Chargement des liens publics…</div>';if($('emissionsplit'))$('emissionsplit').innerHTML='<div class="bubble-empty">Chargement de la répartition…</div>';setTimeout(()=>{if(window.__tzDetailRequestId===detailRequestId)loadTaoswapSubnet(id)},350);$('detaildesc').textContent='Symbole '+x.symbol+' · Prix Alpha '+window.tzFormatAlphaPrice(x.price,6);const bioBox=$('tz-subnet-bio'),bioText=$('tz-subnet-bio-text');if(bioBox&&bioText){const bio=typeof x.description==='string'?x.description.replace(/\\s+/g,' ').trim():'';bioText.textContent=bio;bioBox.hidden=!bio;}if(window.__tzDetailRequestId!==detailRequestId)return;$('repoarea').innerHTML='<div class="repo"><div><strong>GitHub</strong><div class="small">Chargement…</div></div></div>';if(window.__tzDetailRequestId!==detailRequestId)return;$('gitgrid').innerHTML='<div class="detail"><span class="klabel">Commits · 7 jours</span><strong>…</strong></div><div class="detail"><span class="klabel">Commits · 30 jours</span><strong>…</strong></div><div class="detail"><span class="klabel">Big Commit (5 derniers)</span><strong>…</strong></div><div class="detail"><span class="klabel">Avg Lines (5 derniers)</span><strong>…</strong></div><div class="detail"><span class="klabel">Lines / Day (5 derniers)</span><strong>…</strong></div>';$('flowgrid').innerHTML=progressBar(null,'Miner burn')+progressBar(null,'Root proportion');$('econarea').innerHTML='<div class="small">Chargement des données économiques publiques…</div>';setTimeout(()=>{if(window.__tzDetailRequestId===detailRequestId)loadEconomics(id)},480);renderSubnetMarketLiquidity(id,x,p,detailRequestId);void (async()=>{if(x.repo){
+async function openDetail(id){id=Number(id);if(!Number.isInteger(id)||id<0)return;selected=id;window.__tzSelectedSubnet=id;const detailRequestId=(window.__tzDetailRequestId||0)+1;window.__tzDetailRequestId=detailRequestId;const x=all.find(s=>Number(s.netuid)===id);if(!x){const modal=$('modal');if(modal){modal.classList.add('open');$('detailtitle').textContent='SN '+id;$('detaildesc').textContent='Données du subnet momentanément indisponibles';$('detailgrid').innerHTML='<div class="notice">Ce subnet ne figure pas dans le dernier relevé. Actualisez les données puis réessayez.</div>';}return}const p=pools.find(p=>normPool(p)===id)||{},r=reserve(p),lp=Number(pick(p,['price_tao','alpha_price_tao','price'])),hc=Number.isFinite(lp)&&x.price>0?(lp/x.price-1)*100:null,v=volumeData(id),em=emissionFields(emissionData(id));$('modal').classList.add('open');$('detailtitle').textContent='SN '+id+' · '+x.name;window.dispatchEvent(new Event('tz-subnet-selected'));setTimeout(()=>{if(window.__tzDetailRequestId===detailRequestId)loadSubnetHealth(id)},100);setTimeout(()=>{if(window.__tzDetailRequestId===detailRequestId)loadMarketActivity(id,'24h')},220);if($('socialarea'))$('socialarea').innerHTML='<div class="bubble-empty">Chargement des liens publics…</div>';if($('emissionsplit'))$('emissionsplit').innerHTML='<div class="bubble-empty">Chargement de la répartition…</div>';setTimeout(()=>{if(window.__tzDetailRequestId===detailRequestId)loadTaoswapSubnet(id)},350);$('detaildesc').textContent='Symbole '+x.symbol+' · Prix Alpha '+window.tzFormatAlphaPrice(x.price,6);const bioBox=$('tz-subnet-bio'),bioText=$('tz-subnet-bio-text'),bioSource=$('tz-subnet-bio-source');if(bioBox&&bioText){bioBox.hidden=false;bioText.textContent='Chargement de la présentation…';if(bioSource)bioSource.textContent='';loadSubnetDescription(id,x.description).then(result=>{if(window.__tzDetailRequestId!==detailRequestId)return;bioText.textContent=result.text||'Présentation non disponible dans les sources publiques consultées.';bioBox.hidden=!result.text;if(bioSource)bioSource.textContent=result.source==='docs'?'Source : documentation publique des subnets (General Tao Ventures).':result.source==='chain'?'Source : identité publiée sur la blockchain Bittensor.':'Aucune description publique trouvée.';}).catch(()=>{if(window.__tzDetailRequestId!==detailRequestId)return;bioBox.hidden=true;});}if(window.__tzDetailRequestId!==detailRequestId)return;$('repoarea').innerHTML='<div class="repo"><div><strong>GitHub</strong><div class="small">Chargement…</div></div></div>';if(window.__tzDetailRequestId!==detailRequestId)return;$('gitgrid').innerHTML='<div class="detail"><span class="klabel">Commits · 7 jours</span><strong>…</strong></div><div class="detail"><span class="klabel">Commits · 30 jours</span><strong>…</strong></div><div class="detail"><span class="klabel">Big Commit (5 derniers)</span><strong>…</strong></div><div class="detail"><span class="klabel">Avg Lines (5 derniers)</span><strong>…</strong></div><div class="detail"><span class="klabel">Lines / Day (5 derniers)</span><strong>…</strong></div>';$('flowgrid').innerHTML=progressBar(null,'Miner burn')+progressBar(null,'Root proportion');$('econarea').innerHTML='<div class="small">Chargement des données économiques publiques…</div>';setTimeout(()=>{if(window.__tzDetailRequestId===detailRequestId)loadEconomics(id)},480);renderSubnetMarketLiquidity(id,x,p,detailRequestId);void (async()=>{if(x.repo){
  const gh=readSubnetHealth(id).github?.value||{};
  try{
   let stats={d7:numericValue(gh.commits_7d),d30:numericValue(gh.commits_30d)};
