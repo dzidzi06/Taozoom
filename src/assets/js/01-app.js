@@ -2071,4 +2071,5 @@ document.querySelectorAll('[data-tz-currency]').forEach(b=>b.addEventListener('c
 window.tzReloadExplorer=()=>load();
 window.tzRenderExplorer=()=>{if(all.length)render();return all.length};
 window.tzGetExplorerStatus=()=>({subnets:all.length,rows:document.querySelectorAll('#rows tr[data-id]').length,loading:apiLoading,lastSuccess:lastSuccessfulLoad});
+window.tzOpenSubnetDetail=id=>openDetail(Number(id));
 window.tzGetHomeData=()=>({subnets:all.map(x=>({netuid:x.netuid,name:x.name,symbol:x.symbol,price:x.price,change24:x.change24,change7:x.change7,change30:x.change30})),taoUsd:Number(window.__tzTaoUsd)||null});
