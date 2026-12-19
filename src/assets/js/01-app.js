@@ -176,7 +176,7 @@ function simplifySubnetFrench(value){
   .replace(/\\bécosystème\\b/gi,'réseau')
   .replace(/\\barchitecture\\b/gi,'fonctionnement')
   .replace(/\\bà grande échelle\\b/gi,'pour beaucoup d’utilisateurs')
-  .replace(/\\s+/g,' ').replace(/\\s*\\n\\s*/g,'\\n\\n').trim();
+  .replace(/[ \\t]+/g,' ').replace(/\\n{3,}/g,'\\n\\n').trim();
 }
 async function loadSubnetDescription(netuid,onChainDescription,onChainRepo){
  const id=Number(netuid),key='taozoom:subnet-description:v4:'+id,ttl=7*86400000;
