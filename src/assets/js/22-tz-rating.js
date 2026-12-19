@@ -56,6 +56,30 @@ async function load(){
    const x=items.find(v=>v.key===key);x.score=result.score;x.detail=result.detail;x.source=result.source;x.at=result.at;x.status=result.status;
   }
  }catch(e){}})());
+ tasks.push((async()=>{try{
+  if(typeof window.tzReadRootBasketSnapshotData!=='function')return;
+  const chain=await window.tzReadRootBasketSnapshotData();if(run!==seq)return;
+  const snapshot=chain?.rootBasket,payload=snapshot?.payload;
+  const aggregate=(payload?.subnet_aggregates||[]).find(x=>Number(x.netuid)===id);
+  const holders=(payload?.validators||[]).map(v=>({hotkey:v.hotkey,holding:(v.holdings||[]).find(h=>Number(h.netuid)===id)})).filter(x=>x.holding);
+  const providers=Number(snapshot?.provider_count??snapshot?.providers??0);
+  const captured=snapshot?.captured_at||'';
+  if(!payload||!captured||providers<2||!holders.length)return;
+  const amounts=holders.map(x=>Number(x.holding.realizable_tao??x.holding.spot_tao??0)).filter(x=>Number.isFinite(x)&&x>0);
+  const capital=amounts.reduce((s,x)=>s+x,0),count=Number(aggregate?.validators_count??holders.length);
+  if(!(capital>0)||!Number.isFinite(count)||count<1)return;
+  const hhi=amounts.reduce((s,x)=>s+(x/capital)**2,0);
+  const breadth=Math.min(100,count>=16?100:count>=8?80:count>=4?60:count>=2?40:20);
+  const dispersion=Math.max(0,Math.min(100,(1-hhi)*100));
+  const score=Math.round(breadth*.7+dispersion*.3);
+  const x=items.find(v=>v.key==='root');x.score=score;x.detail=count+' validateur(s) · '+fmt(capital)+' τ de capital estimé · concentration HHI '+fmt(hhi*100)+' %';x.source='Snapshot Root Basket on-chain · '+providers+' fournisseurs';x.at=captured;x.status='measured';
+ }catch(e){}})());
+ tasks.push((async()=>{try{
+  if(typeof window.tzGetRealizationSummary!=='function')return;
+  const data=await window.tzGetRealizationSummary(id);if(run!==seq||!data?.complete)return;
+  const points=Number(data.launches||0)+Number(data.partnerships||0)*2;
+  const x=items.find(v=>v.key==='delivery');x.score=Math.round(Math.min(6,points)/6*100);x.detail=data.launches+' développement(s)/lancement(s) et '+data.partnerships+' partenariat(s) recensé(s) sur 90 jours';x.source=data.source;x.at=data.at;x.status='measured';
+ }catch(e){}})());
  await Promise.allSettled(tasks);
  if(run!==seq||id!==Number(window.__tzSelectedSubnet))return;
  const available=items.filter(x=>x.score!==null),weight=available.reduce((a,x)=>a+x.weight,0),score=weight?available.reduce((a,x)=>a+x.score*x.weight,0)/weight:null,coverage=weight;
@@ -63,7 +87,7 @@ async function load(){
  document.getElementById('tz-rating-status').textContent=score===null?'Données insuffisantes':coverage<60?'Partielle · '+available.length+'/8 critères':score>=90?'Excellent':score>=70?'Sain':score>=50?'Moyen':score>=30?'Fragile':'Critique';
  document.getElementById('tz-rating-coverage').textContent=coverage+' % des poids';
  document.getElementById('tz-rating-coverage-bar').style.width=coverage+'%';
- document.getElementById('tz-rating-coverage-note').textContent=available.length+' critère(s) mesuré(s) sur 8. Les critères Root Basket et Réalisations restent indisponibles tant qu’une mesure structurée et vérifiable n’est pas raccordée.';
+ document.getElementById('tz-rating-coverage-note').textContent=available.length+' critère(s) mesuré(s) sur 8. Root Basket exige un snapshot confirmé par au moins deux fournisseurs. Réalisations agrège les publications uniques sur 90 jours ; les partenariats comptent double, sans prouver qu’un contrat est exécuté.';
  renderRows();document.getElementById('tz-rating-radar').innerHTML=radar(items);
  if(score!==null){try{const key=historyKey(id),hist=JSON.parse(localStorage.getItem(key)||'[]'),last=hist[hist.length-1];if(!last||Date.now()-last.at>6*3600000){hist.push({at:Date.now(),score,coverage});localStorage.setItem(key,JSON.stringify(hist.slice(-90)))}}catch(e){}renderHistory(id)}
 }
