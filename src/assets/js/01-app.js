@@ -846,7 +846,9 @@ function renderTaoswapEmissionSplit(data){
  const main=[
   {key:'validator',label:'Validators',pct:validatorShare,tao:roleAmount('validator'),cls:'validator'},
   {key:'miner',label:'Miners',pct:minerShare,tao:roleAmount('miner'),cls:'miner'},
-  {key:'owner',label:'Owner',pct:ownerShare,tao:ownerTaoDay,cls:'owner'}
+  {key:'owner',label:'Owner',pct:ownerShare,tao:ownerTaoDay,cls:'owner'},
+  {key:'staker',label:'Stakers / délégateurs',pct:null,tao:null,cls:'staker'},
+  {key:'unknown',label:'Rôle non classé',pct:null,tao:null,cls:'unknown'}
  ];
  // Lorsque le metagraph fournit une émission Alpha complète pour chaque UID,
  // les deux panneaux utilisent exactement le même snapshot et le même dénominateur.
@@ -1162,8 +1164,11 @@ function renderEmissionMix(rows,meta){
   const labels={miner:'Miners',validator:'Validators',owner:'Owner',staker:'Stakers / délégateurs',unknown:'Rôle non classé'};
   const groups={miner:[],validator:[],owner:[],staker:[],unknown:[]};
   for(const row of rows||[]){
-    const raw=String(row.role||row.neuron_role||row.account_role||'unknown').toLowerCase();
-    const role=/^(staker|delegator|nominator|nominee)$/.test(raw)?'staker':raw;
+    const raw=String(row.role||row.neuron_role||row.account_role||'').toLowerCase();
+    const role=/^(staker|delegator|nominator|nominee)$/.test(raw)?'staker':
+      (raw==='owner'||row.is_owner===true||row.owner===true)?'owner':
+      (raw==='validator'||row.is_validator===true||row.validator_permit===true)?'validator':
+      (raw==='miner'||row.is_miner===true||row.validator_permit===false)?'miner':'unknown';
     (labels[role]?groups[role]:groups.unknown).push(row);
   }
   const metrics={};
