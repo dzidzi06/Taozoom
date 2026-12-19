@@ -97,7 +97,8 @@ async function readOwnerConcentrationMetagraphed(netuid: number, ownerColdkey: s
     const coldkey = String(row?.coldkey || "");
     if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(coldkey)) throw new Error("Coldkey holder invalide au rang " + (index + 1));
     const alpha = Number(row?.alpha);
-    const share = Number(row?.share_of_total);
+    const rawShare = row?.share_of_total;
+    const share = rawShare === null || rawShare === undefined ? Number.NaN : Number(rawShare);
     if (!Number.isFinite(alpha) || alpha < 0 || !Number.isFinite(share) || share < 0 || share > 1.000001) {
       throw new Error("Solde ou part Alpha holder invalide au rang " + (index + 1));
     }
@@ -105,20 +106,33 @@ async function readOwnerConcentrationMetagraphed(netuid: number, ownerColdkey: s
   });
   const unique = new Set(parsed.map((row: any) => row.coldkey.toLowerCase()));
   if (unique.size !== parsed.length) throw new Error("Coldkeys dupliquées dans le classement Metagraphed");
+  for (let i = 1; i < parsed.length; i++) {
+    if (parsed[i].alpha > parsed[i - 1].alpha + 1e-8) throw new Error("Classement Alpha Metagraphed non décroissant");
+  }
   const owner = parsed.find((row: any) => row.coldkey.toLowerCase() === ownerColdkey.toLowerCase());
   if (!owner) throw new Error("Owner absent du Top 100 Metagraphed · part exacte non déductible");
   const concentration = data.concentration && typeof data.concentration === "object" ? data.concentration : {};
-  const topShare = (key: string) => {
-    const ratio = Number(concentration[key]);
+  const topShare = (key: string, rank: number) => {
+    const raw = concentration[key];
+    if ((raw === null || raw === undefined) && holderCount < rank && holders.length === holderCount) {
+      return parsed.slice(0, holderCount).reduce((sum: number, row: any) => sum + row.pct, 0);
+    }
+    const ratio = raw === null || raw === undefined ? Number.NaN : Number(raw);
     if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1.000001) {
       throw new Error("Agrégat " + key + " absent ou invalide");
     }
     return ratio * 100;
   };
+  const top5 = topShare("top5_share", 5);
+  const top10 = topShare("top10_share", 10);
+  const top20 = topShare("top20_share", 20);
+  if (top5 > top10 + 0.01 || top10 > top20 + 0.01 || top20 > 100.01) {
+    throw new Error("Agrégats de concentration incohérents");
+  }
   return {
     ownerColdkey, ownerPct: owner.pct, ownerAlpha: owner.alpha, totalAlpha,
     ownerRank: owner.rank, holderCount,
-    top5: topShare("top5_share"), top10: topShare("top10_share"), top20: topShare("top20_share"),
+    top5, top10, top20,
     observedBlock, capturedAt: new Date(capturedAt).toISOString(),
     positionsCapturedAt: new Date(positionsCapturedAt).toISOString(),
     provider: "Metagraphed · holders chain-direct"
