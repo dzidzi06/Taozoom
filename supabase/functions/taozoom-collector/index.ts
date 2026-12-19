@@ -1479,50 +1479,58 @@ Deno.serve(async (req: Request) => {
     // Owner economics: protocol cut (L1) and owner-held UID emission (L2).
     // This is attribution/capture, NOT proof of what the operator ultimately keeps.
     try {
-      let ownerRaw: any = null;
-      let ownerEndpoint = "owner-cut";
-      try {
-        ownerRaw = (await fetchJson("https://api.metagraph.sh/api/v1/subnets/" + netuid + "/owner-cut?window=30d", 15000)).data;
-      } catch (_) {
-        ownerEndpoint = "owner-capture";
-        ownerRaw = (await fetchJson("https://api.metagraph.sh/api/v1/subnets/" + netuid + "/owner-capture?window=30d", 15000)).data;
-      }
+      const ownerEndpoint = "owner-capture";
+      const ownerRaw = (await fetchJson("https://api.metagraph.sh/api/v1/subnets/" + netuid + "/owner-capture?window=30d", 15000)).data;
       const ownerPayload = ownerRaw?.data && typeof ownerRaw.data === "object" ? ownerRaw.data : ownerRaw;
       if (!ownerPayload || typeof ownerPayload !== "object") throw new Error("Owner capture payload invalid");
       const ownerPoints = Array.isArray(ownerPayload.points) ? ownerPayload.points : [];
       const ownerPointCount = Number(ownerPayload.point_count ?? ownerPoints.length);
-      const ownerColdkey = ownerPayload.owner_coldkey ?? null;
+      const ownerColdkeyRaw = typeof ownerPayload.owner_coldkey === "string" ? ownerPayload.owner_coldkey : "";
+      const ownerColdkey = /^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkeyRaw) ? ownerColdkeyRaw : null;
       const blindSpots = Array.isArray(ownerPayload.blind_spots) ? ownerPayload.blind_spots : [];
       const latestOwnerPoint = ownerPoints[0] ?? null;
-      // The protocol owner cut is the intended owner allocation. Emission paid to
-      // UIDs held by the owner's coldkey is an additional capture from participant
-      // emissions (validator/miner leg), and is flagged red per the health rule.
-      const ownerUidAlpha30d = ownerPoints.reduce((sum: number, point: any) => {
-        const amount = Number(point?.owner_uid_alpha ?? 0);
-        return sum + (Number.isFinite(amount) && amount > 0 ? amount : 0);
-      }, 0);
-      const ownerAttributedShare30d = ownerPoints.reduce((sum: number, point: any) => {
-        const share = Number(point?.owner_attributed_share ?? 0);
-        return sum + (Number.isFinite(share) && share > 0 ? share : 0);
-      }, 0);
-      const ownerExtraEmissionDetected = ownerUidAlpha30d > 1e-12 || ownerAttributedShare30d > 1e-12;
-      const ownerCutAlpha30d = ownerPoints.reduce((sum: number, point: any) => {
-        const amount = Number(point?.owner_cut_alpha ?? 0);
-        return sum + (Number.isFinite(amount) && amount > 0 ? amount : 0);
-      }, 0);
+      const completeOwnerSeries = Number.isInteger(ownerPointCount) && ownerPointCount > 0 && ownerPoints.length === ownerPointCount;
+      const hasNumericField = (point: any, field: string) =>
+        point?.[field] !== null && point?.[field] !== undefined &&
+        Number.isFinite(Number(point[field])) && Number(point[field]) >= 0;
+      // A null owner coldkey or a null daily field is NOT a measured zero.
+      // Keep the indicator unknown until every daily owner-UID field is present.
+      const ownerUidCoverageComplete = Boolean(ownerColdkey && completeOwnerSeries &&
+        ownerPoints.every((point: any) =>
+          hasNumericField(point, "owner_uid_alpha") &&
+          hasNumericField(point, "owner_attributed_share")
+        ));
+      const ownerCutCoverageComplete = Boolean(completeOwnerSeries &&
+        ownerPoints.every((point: any) => hasNumericField(point, "owner_cut_alpha")));
+      const ownerUidAlpha30d = ownerUidCoverageComplete
+        ? ownerPoints.reduce((sum: number, point: any) => sum + Number(point.owner_uid_alpha), 0)
+        : null;
+      const ownerAttributedShare30d = ownerUidCoverageComplete
+        ? ownerPoints.reduce((sum: number, point: any) => sum + Number(point.owner_attributed_share), 0)
+        : null;
+      const ownerExtraEmissionDetected = ownerUidCoverageComplete
+        ? (ownerUidAlpha30d > 1e-12 || ownerAttributedShare30d > 1e-12)
+        : null;
+      const ownerCutAlpha30d = ownerCutCoverageComplete
+        ? ownerPoints.reduce((sum: number, point: any) => sum + Number(point.owner_cut_alpha), 0)
+        : null;
+      const ownerExtraEmissionText = ownerExtraEmissionDetected === null
+        ? "Capture supplémentaire Owner non vérifiable : coldkey ou couverture quotidienne incomplète"
+        : ownerExtraEmissionDetected
+          ? "ALERTE : émission supplémentaire attribuée à des UID détenus par l'owner, en plus de son cut protocolaire"
+          : "Aucune émission supplémentaire détectée sur les UID détenus par l'owner";
       metrics.push({
         indicator: "owner_economics",
-        status: ownerExtraEmissionDetected ? "red" : ownerPointCount > 0 ? "green" : "unknown",
+        status: ownerExtraEmissionDetected === null ? "unknown" : ownerExtraEmissionDetected ? "red" : "green",
         value: {
-          detail: ownerExtraEmissionDetected
-            ? "ALERTE : émission supplémentaire attribuée à des UID détenus par l'owner, en plus de son cut protocolaire"
-            : ownerPointCount > 0
-              ? ownerPointCount + " point(s) mesuré(s) · aucune émission supplémentaire détectée sur les UID détenus par l'owner"
-              : "Aucun historique d'émission owner mesuré sur cette fenêtre",
+          detail: ownerExtraEmissionText,
+          health_has_measured_owner_amount: ownerUidCoverageComplete,
           owner_extra_emission_detected: ownerExtraEmissionDetected,
           owner_extra_emission_alpha_30d: ownerUidAlpha30d,
           owner_extra_emission_share_sum_30d: ownerAttributedShare30d,
           owner_protocol_cut_alpha_30d: ownerCutAlpha30d,
+          owner_cut_coverage_complete: ownerCutCoverageComplete,
+          owner_uid_coverage_complete: ownerUidCoverageComplete,
           window: ownerPayload.window ?? "30d",
           point_count: ownerPointCount,
           owner_coldkey: ownerColdkey,
@@ -1538,8 +1546,8 @@ Deno.serve(async (req: Request) => {
           endpoint: ownerEndpoint,
           interpretation: "L1 owner cut + L2 emission vers UID détenus; ne mesure pas le montant finalement conservé par l'équipe (L3/L4)."
         },
-        source: "Metagraphed · owner capture · " + ownerEndpoint,
-        verified_at: nowIso
+        source: "Metagraphed · owner-capture",
+        verified_at: ownerUidCoverageComplete ? nowIso : null
       });
     } catch (e) {
       errors.push("SN " + netuid + " owner economics: " + String(e).slice(0, 140));
