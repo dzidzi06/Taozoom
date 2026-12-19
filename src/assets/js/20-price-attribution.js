@@ -8,7 +8,7 @@
   const fmt = (value, digits=2) => Number(value).toLocaleString('fr-FR',{maximumFractionDigits:digits});
   const signed = (value, digits=2) => (Number(value)>0?'+':'')+fmt(value,digits);
   const taoRate=()=>window.__tzCurrencyMode==='usd'&&Number(window.__tzTaoUsd)>0?Number(window.__tzTaoUsd):1;
-  const fmtTao=(value,digits=3)=>window.tzFormatTao?window.tzFormatTao(Number(value)*taoRate(),digits):fmt(Number(value)*taoRate(),digits)+(window.__tzCurrencyMode==='usd'?' 
+  const fmtTao=(value,digits=3)=>window.tzFormatTao?window.tzFormatTao(Number(value),digits):fmt(Number(value)*taoRate(),digits)+(window.__tzCurrencyMode==='usd'?' 
   const periodConfig = {
     '24h': {ms:86400000, grain:'hour', label:'24 heures'},
     '7d': {ms:7*86400000, grain:'hour', label:'7 jours'},
