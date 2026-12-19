@@ -8,6 +8,15 @@ const date=v=>{if(!v)return "Date non précisée";const d=new Date(v);return Num
 const category=x=>{const s=(x.title+" "+x.summary+" "+x.status).toLowerCase();if(/parten|partner|alliance|joint venture|collaboration/.test(s))return "Partenariats";if(/launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(s))return "Lancements";if(/annonce|announc|roadmap|plan|prévoit|prévu/.test(s))return "Annonces";return "Développements"};
 async function getFeed(id,source,n){const key=id+":"+source;if(cache.has(key))return cache.get(key);const pms=new URLSearchParams({netuid:source==="outsider"?"outsider:"+id:String(id),name:n||""});const p=fetch(endpoint+"?"+pms,{headers:{accept:"application/json"}}).then(async r=>{const j=await r.json();if(!r.ok)throw Error(j.detail||j.error||"Source indisponible");return j.items||[]}).catch(e=>{cache.delete(key);throw e});cache.set(key,p);return p}
 function norm(rows,source){return (rows||[]).map(x=>({title:x.titleFr||x.title||"Publication sans titre",summary:x.excerptFr||x.excerpt||"Résumé non disponible. Consultez la publication originale.",status:x.evidence?.label||x.relevance?.label||"Publication détectée",date:x.date||"",link:x.link||"",source})).filter(x=>/^https:\/\//i.test(x.link))}
+window.tzGetRealizationSummary=async function(id){
+ const n=nameNow(),[daily,outsider]=await Promise.all([getFeed(Number(id),"daily",n),getFeed(Number(id),"outsider",n)]);
+ const rows=[...norm(daily,"TAO Daily"),...norm(outsider,"Tao Outsider")];
+ const unique=new Map();for(const row of rows){const key=row.link.replace(/\/$/,"").toLowerCase();if(!unique.has(key))unique.set(key,row)}
+ const list=[...unique.values()].filter(x=>!x.date||Date.now()-Date.parse(x.date)<=90*86400000);
+ const launches=list.filter(x=>["Lancements","Développements"].includes(category(x))).length;
+ const partnerships=list.filter(x=>category(x)==="Partenariats").length;
+ return {count:list.length,launches,partnerships,source:"TAO Daily + Tao Outsider",at:new Date().toISOString(),complete:true};
+};
 function style(){if($("tzrd-style"))return;const s=document.createElement("style");s.id="tzrd-style";s.textContent=[
 "#tz-detail-panel-realisations .tzrd{display:grid;gap:12px;color:var(--text,#e8eefb)}",
 "#tz-detail-panel-realisations .tzrd-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}",
