@@ -77,8 +77,18 @@ async function readOwnerConcentrationMetagraphed(netuid: number, ownerColdkey: s
   const holders = Array.isArray(data.holders) ? data.holders : [];
   const holderCount = Number(data.holder_count);
   const totalAlpha = Number(data.total_alpha);
+  const observedBlock = Number(data.observed_block);
+  const capturedAt = Date.parse(String(data.captured_at || ""));
+  const positionsCapturedAt = Date.parse(String(data.positions_captured_at || ""));
+  const freshnessLimit = 24 * 60 * 60 * 1000;
   if (!Number.isInteger(holderCount) || holderCount < 1 || !Number.isFinite(totalAlpha) || totalAlpha <= 0) {
     throw new Error("Agrégats holder_count / total_alpha absents ou invalides");
+  }
+  if (!Number.isSafeInteger(observedBlock) || observedBlock <= 0) throw new Error("Bloc observé Metagraphed absent");
+  if (!Number.isFinite(capturedAt) || !Number.isFinite(positionsCapturedAt) ||
+      Date.now() - capturedAt < -5 * 60 * 1000 || Date.now() - positionsCapturedAt < -5 * 60 * 1000 ||
+      Date.now() - capturedAt > freshnessLimit || Date.now() - positionsCapturedAt > freshnessLimit) {
+    throw new Error("Snapshot holders Metagraphed absent ou trop ancien (24 h maximum)");
   }
   if (holders.length < Math.min(20, holderCount)) {
     throw new Error("Classement Metagraphed incomplet · lignes=" + holders.length + " · détenteurs=" + holderCount);
@@ -86,25 +96,33 @@ async function readOwnerConcentrationMetagraphed(netuid: number, ownerColdkey: s
   const parsed = holders.map((row: any, index: number) => {
     const coldkey = String(row?.coldkey || "");
     if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(coldkey)) throw new Error("Coldkey holder invalide au rang " + (index + 1));
-    const explicitPct = row.share_pct ?? row.share_percent ?? null;
-    const rawShare = explicitPct !== null ? Number(explicitPct) : Number(row.share);
-    let pct = Number.isFinite(rawShare) ? (explicitPct !== null ? rawShare : rawShare <= 1 ? rawShare * 100 : rawShare) : null;
-    if (pct === null && row.alpha !== undefined && Number.isFinite(Number(row.alpha))) pct = Number(row.alpha) / totalAlpha * 100;
-    if (pct === null || pct < 0 || pct > 100.0001) throw new Error("Part Alpha holder invalide au rang " + (index + 1));
-    const rank = row.rank === undefined || row.rank === null ? index + 1 : Number(row.rank);
-    if (rank !== index + 1) throw new Error("Classement holder non séquentiel");
-    return { coldkey, pct, rank };
+    const alpha = Number(row?.alpha);
+    const share = Number(row?.share_of_total);
+    if (!Number.isFinite(alpha) || alpha < 0 || !Number.isFinite(share) || share < 0 || share > 1.000001) {
+      throw new Error("Solde ou part Alpha holder invalide au rang " + (index + 1));
+    }
+    return { coldkey, alpha, pct: share * 100, rank: index + 1 };
   });
   const unique = new Set(parsed.map((row: any) => row.coldkey.toLowerCase()));
   if (unique.size !== parsed.length) throw new Error("Coldkeys dupliquées dans le classement Metagraphed");
   const owner = parsed.find((row: any) => row.coldkey.toLowerCase() === ownerColdkey.toLowerCase());
   if (!owner) throw new Error("Owner absent du Top 100 Metagraphed · part exacte non déductible");
-  const top5 = parsed.slice(0, 5).reduce((sum: number, row: any) => sum + row.pct, 0);
-  const top10 = parsed.slice(0, 10).reduce((sum: number, row: any) => sum + row.pct, 0);
-  const top20 = parsed.slice(0, 20).reduce((sum: number, row: any) => sum + row.pct, 0);
-  if (top5 > 100.01 || top10 > 100.01 || top20 > 100.01) throw new Error("Somme des parts holders supérieure à 100%");
-  return { ownerColdkey, ownerPct: owner.pct, ownerAlpha: totalAlpha * owner.pct / 100, totalAlpha,
-    ownerRank: owner.rank, holderCount, top5, top10, top20, provider: "Metagraphed · holders chain-direct" };
+  const concentration = data.concentration && typeof data.concentration === "object" ? data.concentration : {};
+  const topShare = (key: string) => {
+    const ratio = Number(concentration[key]);
+    if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1.000001) {
+      throw new Error("Agrégat " + key + " absent ou invalide");
+    }
+    return ratio * 100;
+  };
+  return {
+    ownerColdkey, ownerPct: owner.pct, ownerAlpha: owner.alpha, totalAlpha,
+    ownerRank: owner.rank, holderCount,
+    top5: topShare("top5_share"), top10: topShare("top10_share"), top20: topShare("top20_share"),
+    observedBlock, capturedAt: new Date(capturedAt).toISOString(),
+    positionsCapturedAt: new Date(positionsCapturedAt).toISOString(),
+    provider: "Metagraphed · holders chain-direct"
+  };
 }
 
 async function readOwnerConcentrationBittensor(netuid: number, apiKeys: string[]): Promise<any> {
