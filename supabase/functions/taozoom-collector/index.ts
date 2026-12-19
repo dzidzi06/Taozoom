@@ -1243,8 +1243,16 @@ Deno.serve(async (req: Request) => {
         });
       }
     } catch (e) {
-      errors.push("SN " + netuid + " GitHub: " + String(e).slice(0, 120));
-      metrics.push({ indicator: "github", status: "unknown", value: { detail: "Comptage GitHub temporairement indisponible" }, source: "GitHub API", verified_at: null });
+      const githubError = String(e);
+      const repositoryMissing = githubError.includes("GitHub HTTP 404");
+      if (!repositoryMissing) errors.push("SN " + netuid + " GitHub: " + githubError.slice(0, 120));
+      metrics.push({
+        indicator: "github",
+        status: "unknown",
+        value: { detail: repositoryMissing ? "Dépôt GitHub référencé introuvable ou déplacé · lien officiel à confirmer" : "Comptage GitHub temporairement indisponible" },
+        source: "GitHub API",
+        verified_at: null
+      });
     }
 
     // Count distinct coldkeys with positive miner incentive; dual-role neurons still count as miners.
