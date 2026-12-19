@@ -513,12 +513,24 @@ function renderGlobalMarket(data,period){
   volume.innerHTML=data.total!==null?'<div class="tz-global-market-meta">Volume total communiqué : <strong>'+window.tzFormatTao(data.total,0)+'</strong> · '+data.totalCovered+'/'+data.subnets+' subnets renseignés. La séparation achats / ventes n’est pas disponible.</div>':'<div class="bubble-empty">Volume non communiqué pour cette période par les sources consultées.</div>';
  }
 }
+let tzGlobalMarketRenderRequest=0;
 async function loadGlobalMarket(period=tzGlobalMarketPeriod){
  const flow=$('tz-global-flow-chart'),volume=$('tz-global-volume-chart');if(!flow||!volume||!all.length)return;
+ const requestId=++tzGlobalMarketRenderRequest;
  flow.innerHTML='<div class="bubble-empty">Agrégation des flux des '+all.length+' subnets…</div>';
  volume.innerHTML='<div class="bubble-empty">Agrégation des volumes des '+all.length+' subnets…</div>';
- try{const data=await fetchGlobalMarket(period);renderGlobalMarket(data,period)}
- catch(error){flow.innerHTML='<div class="bubble-empty">Impossible de charger le flux global : '+esc(error.message)+'</div>';volume.innerHTML='<div class="bubble-empty">Impossible de charger le volume global.</div>'}
+ try{
+  const data=await fetchGlobalMarket(period);
+  // Plusieurs chargements peuvent se chevaucher au démarrage (snapshot rapide,
+  // snapshot complet, changement de période). Seule la demande la plus récente
+  // a le droit de modifier l’interface.
+  if(requestId!==tzGlobalMarketRenderRequest||period!==tzGlobalMarketPeriod)return;
+  renderGlobalMarket(data,period);
+ }catch(error){
+  if(requestId!==tzGlobalMarketRenderRequest)return;
+  flow.innerHTML='<div class="bubble-empty">Impossible de charger le flux global : '+esc(error.message)+'</div>';
+  volume.innerHTML='<div class="bubble-empty">Impossible de charger le volume global.</div>';
+ }
 }
 function loadVolumes(){
  volumes=new Map();
