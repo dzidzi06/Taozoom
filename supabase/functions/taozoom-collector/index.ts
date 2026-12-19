@@ -984,7 +984,7 @@ Deno.serve(async (req: Request) => {
     if (state.lock_bulk_backfill_v2_done !== true &&
         (!Number.isFinite(lockBackfillRetryAt) || Date.now() >= lockBackfillRetryAt)) {
       try {
-        const refreshed = await backfillAllOwnerLocks(db, subnets, new Date().toISOString());
+        const refreshed = await backfillAllOwnerLocks(db, subnets, new Date().toISOString(), validBittensorApiKeys);
         state.lock_bulk_backfill_v2_done = true;
         state.lock_bulk_backfill_v2_at = new Date().toISOString();
         state.lock_bulk_backfill_v2_count = refreshed;
