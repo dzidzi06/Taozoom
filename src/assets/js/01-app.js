@@ -135,34 +135,49 @@ function chainPoolRows(chain){
 function readSaved(path){try{const raw=localStorage.getItem('taozoom:v1:'+path);return raw?JSON.parse(raw):null}catch(e){return null}}
 const subnetDescriptionPromises=new Map();
 const SUBNET_DOCS_BASE='https://raw.githubusercontent.com/General-Tao-Ventures/subnet-docs/main/data/';
-function shortSubnetDescription(value){
- const clean=String(value||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim();
- if(clean.length<=260)return clean;
- const cut=clean.slice(0,250),end=cut.lastIndexOf(' ');
- return (end>150?cut.slice(0,end):cut).replace(/[.,;:!?-]+$/,'')+'…';
+function subnetDescriptionText(value){
+ return String(value||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/\\s+/g,' ').trim().slice(0,1800);
+}
+async function translateSubnetDescriptionToFrench(value){
+ const source=subnetDescriptionText(value);
+ if(!source)return '';
+ // Keep already-French descriptions unchanged; translate public project documentation in the browser.
+ if(/[àâçéèêëîïôùûüÿœ]/i.test(source)&&!/[a-z]{3,}/i.test(source.slice(0,80)))return source;
+ const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t&q='+encodeURIComponent(source);
+ const response=await fetch(url,{headers:{accept:'application/json'},cache:'force-cache',signal:AbortSignal.timeout(9000)});
+ if(!response.ok)throw Error('Traduction indisponible');
+ const data=await response.json();
+ const translated=Array.isArray(data?.[0])?data[0].map(part=>part?.[0]||'').join('').trim():'';
+ if(!translated)throw Error('Traduction vide');
+ return translated;
 }
 async function loadSubnetDescription(netuid,onChainDescription){
  const id=Number(netuid),key='taozoom:subnet-description:'+id,ttl=30*86400000;
  try{
   const saved=JSON.parse(localStorage.getItem(key)||'null');
-  if(saved&&Date.now()-Number(saved.at||0)<ttl&&saved.text)return {text:saved.text,source:saved.source||'docs'};
+  if(saved&&Date.now()-Number(saved.at||0)<ttl&&saved.text&&saved.language==='fr')return {text:saved.text,source:saved.source||'docs'};
  }catch(e){}
  if(subnetDescriptionPromises.has(id))return subnetDescriptionPromises.get(id);
  const task=(async()=>{
+  let original='';
   try{
    const response=await fetch(SUBNET_DOCS_BASE+id+'/subnet.json',{headers:{accept:'application/json'},cache:'force-cache',signal:AbortSignal.timeout(7000)});
-   if(!response.ok)throw Error('Subnet docs HTTP '+response.status);
-   const doc=await response.json(),summary=shortSubnetDescription(doc.summary||'');
-   if(summary){
-    const result={text:summary,source:'docs'};
-    try{localStorage.setItem(key,JSON.stringify({...result,at:Date.now()}))}catch(e){}
-    return result;
-   }
-  }catch(e){/* Fall back to the public on-chain identity without blocking the subnet view. */}
-  const fallback=shortSubnetDescription(onChainDescription||'');
-  const result={text:fallback,source:fallback?'chain':'none'};
-  if(fallback){try{localStorage.setItem(key,JSON.stringify({...result,at:Date.now()}))}catch(e){}}
-  return result;
+   if(!response.ok)throw Error('Documentation publique indisponible');
+   const doc=await response.json();
+   // Prefer the full project description when available, otherwise use the detailed subnet summary.
+   original=subnetDescriptionText(doc.description||doc.summary||'');
+  }catch(e){}
+  if(!original)original=subnetDescriptionText(onChainDescription||'');
+  if(!original)return {text:'Présentation détaillée non disponible dans les sources publiques consultées.',source:'none'};
+  try{
+   const french=await translateSubnetDescriptionToFrench(original);
+   const result={text:french,source:'docs',language:'fr'};
+   try{localStorage.setItem(key,JSON.stringify({...result,at:Date.now()}))}catch(e){}
+   return result;
+  }catch(e){
+   // Do not display an English description as if it were French.
+   return {text:'La présentation française est momentanément indisponible. Réessayez lors de votre prochaine consultation.',source:'translation-unavailable'};
+  }
  })();
  subnetDescriptionPromises.set(id,task);
  try{return await task}finally{subnetDescriptionPromises.delete(id)}
