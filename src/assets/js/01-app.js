@@ -136,12 +136,12 @@ function readSaved(path){try{const raw=localStorage.getItem('taozoom:v1:'+path);
 const subnetDescriptionPromises=new Map();
 const SUBNET_DOCS_BASE='https://raw.githubusercontent.com/General-Tao-Ventures/subnet-docs/main/data/';
 function subnetDescriptionText(value,max=3400){
- return String(value||'').replace(/<picture[\\s\\S]*?<\\/picture>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/\\r/g,'').replace(/\\n{3,}/g,'\\n\\n').replace(/[ \\t]+/g,' ').trim().slice(0,max);
+ return String(value||'').replace(/<picture[\s\S]*?<\/picture>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').replace(/[ \t]+/g,' ').trim().slice(0,max);
 }
 function compactSubnetDescription(value,max=1050,maxSentences=6){
- const clean=String(value||'').replace(/\\s+/g,' ').trim();
+ const clean=String(value||'').replace(/\s+/g,' ').trim();
  if(!clean)return '';
- const sentences=clean.match(/[^.!?]+[.!?]+(?:[”’"')\\]]*)|[^.!?]+$/g)||[clean];
+ const sentences=clean.match(/[^.!?]+[.!?]+(?:[”’"')\]]*)|[^.!?]+$/g)||[clean];
  const kept=[];let size=0;
  for(const raw of sentences){
   const sentence=raw.trim();if(!sentence)continue;
@@ -152,17 +152,17 @@ function compactSubnetDescription(value,max=1050,maxSentences=6){
  if(kept.length)return kept.join(' ').trim();
  const first=sentences[0].trim();
  if(first.length<=max)return first;
- const words=first.split(/\\s+/);let out='';
+ const words=first.split(/\s+/);let out='';
  for(const word of words){if((out+' '+word).trim().length>max-1)break;out=(out+' '+word).trim()}
- return out?out.replace(/[,:;\\-]+$/,'').trim()+'…':'';
+ return out?out.replace(/[,:;\-]+$/,'').trim()+'…':'';
 }
 function subnetReadmeText(value){
- let text=String(value||'').replace(/<picture[\\s\\S]*?<\\/picture>/gi,' ').replace(/<[^>]*>/g,' ').replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g,' ').replace(/\\[([^\\]]+)\\]\\([^)]*\\)/g,'$1').replace(/!\\[[^\\]]*\\]/g,' ').replace(/\\[!\\[[^\\]]*\\]\\([^)]*\\)\\]\\([^)]*\\)/g,' ').replace(/\\x60{3}[\\s\\S]*?\\x60{3}/g,' ').replace(/\\x60([^\\x60]+)\\x60/g,'$1').replace(/https?:\\/\\/[^\\s)]+/g,' ').replace(/\\r/g,'');
- const lines=text.split('\\n').map(line=>line.replace(/^\\s{0,3}#{1,6}\\s*/,'').replace(/^\\s*[-*+]\\s+/,'').replace(/[*_]{1,3}/g,'').trim()).filter(line=>line.length>45&&!/^([|:=-]+|badge|license|table of contents)$/i.test(line)&&!/shields\\.io|^https?:/i.test(line));
+ let text=String(value||'').replace(/<picture[\s\S]*?<\/picture>/gi,' ').replace(/<[^>]*>/g,' ').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/!\[[^\]]*\]/g,' ').replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g,' ').replace(/\x60{3}[\s\S]*?\x60{3}/g,' ').replace(/\x60([^\x60]+)\x60/g,'$1').replace(/https?:\/\/[^\s)]+/g,' ').replace(/\r/g,'');
+ const lines=text.split('\n').map(line=>line.replace(/^\s{0,3}#{1,6}\s*/,'').replace(/^\s*[-*+]\s+/,'').replace(/[*_]{1,3}/g,'').trim()).filter(line=>line.length>45&&!/^([|:=-]+|badge|license|table of contents)$/i.test(line)&&!/shields\.io|^https?:/i.test(line));
  return compactSubnetDescription(lines.slice(0,7).join(' '),850,5);
 }
 function subnetGithubRepo(value){
- try{const u=new URL(String(value||''));if(!/github\\.com$/i.test(u.hostname))return null;const p=u.pathname.split('/').filter(Boolean);if(p.length<2)return null;return {owner:p[0],repo:p[1].replace(/\\.git$/,'')}}catch(e){return null}
+ try{const u=new URL(String(value||''));if(!/github\.com$/i.test(u.hostname))return null;const p=u.pathname.split('/').filter(Boolean);if(p.length<2)return null;return {owner:p[0],repo:p[1].replace(/\.git$/,'')}}catch(e){return null}
 }
 async function loadSubnetReadme(repoUrl){
  const repo=subnetGithubRepo(repoUrl);if(!repo)return '';
@@ -174,7 +174,7 @@ async function loadSubnetReadme(repoUrl){
 async function translateSubnetDescriptionToFrench(value){
  const source=subnetDescriptionText(value,1300);
  if(!source)return '';
- const frenchWords=(source.match(/\\b(?:le|la|les|des|une|un|dans|pour|avec|est|sont|sur|qui|que|du|de|et|au|aux|par|plus|leur|notre|votre|projet|réseau|permet)\\b/gi)||[]).length;
+ const frenchWords=(source.match(/\b(?:le|la|les|des|une|un|dans|pour|avec|est|sont|sur|qui|que|du|de|et|au|aux|par|plus|leur|notre|votre|projet|réseau|permet)\b/gi)||[]).length;
  if(frenchWords>=8)return source;
  const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t&q='+encodeURIComponent(source);
  const response=await fetch(url,{headers:{accept:'application/json'},cache:'force-cache',signal:AbortSignal.timeout(12000)});
@@ -194,7 +194,7 @@ function simplifySubnetFrench(value){
   .replace(/écosystème/gi,'réseau')
   .replace(/architecture/gi,'fonctionnement')
   .replace(/à grande échelle/gi,'pour beaucoup d’utilisateurs')
-  .replace(/[ \\t]+/g,' ').trim();
+  .replace(/[ \t]+/g,' ').trim();
 }
 async function loadSubnetDescription(netuid,onChainDescription,onChainRepo){
  const id=Number(netuid),key='taozoom:subnet-description:v5:'+id,ttl=7*86400000;
