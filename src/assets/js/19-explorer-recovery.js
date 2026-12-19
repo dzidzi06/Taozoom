@@ -1,57 +1,49 @@
 /* TaoZoom Explorer recovery.
-   Reuse the main application's API/cache/state and renderer; never duplicate market requests or table markup. */
+   Reuses the primary loader and renderer; keeps subnet detail modules untouched. */
 (()=>{
  const $=id=>document.getElementById(id);
- let running=false;
- async function recover(){
+ let running=false,lastAttempt=0;
+ async function recover(force=false){
   const body=$("rows");
-  if(!body||running)return;
-  // The primary renderer is the source of truth. If its data already exists,
-  // simply restore its complete 15-column table.
-  if(typeof render==="function"&&Array.isArray(all)&&all.length){
-   if(body.querySelectorAll("tr[data-id]").length===0)render();
-   const scroll=body.closest(".scroll");
-   if(scroll){scroll.style.overflowX="auto";scroll.style.overflowY="visible";scroll.style.webkitOverflowScrolling="touch";scroll.style.touchAction="pan-x pan-y";}
-   return;
-  }
-  if(typeof get!=="function"||typeof embedded!=="function"||typeof normSub!=="function"||typeof render!=="function")return;
-  running=true;
+  if(!body||running||Date.now()-lastAttempt<3000)return;
+  running=true;lastAttempt=Date.now();
   const count=$("count");
+  const hasRows=()=>body.querySelectorAll("tr[data-id]").length>0;
   try{
-   // Use the exact same API client as the rest of TaoZoom: browser memory,
-   // persisted snapshots, shared Vercel cache, and chain fallback.
-   const [subnetsResult,poolsResult,emissionsResult]=await Promise.allSettled([
-    get("/subnets/latest"),
-    get("/subnet-pools/latest"),
-    get("/subnet-emissions/latest")
-   ]);
-   const unwrap=(result)=>result.status==="fulfilled"?result.value:null;
-   const subnetRows=embedded(unwrap(subnetsResult));
-   const poolRows=embedded(unwrap(poolsResult));
-   const emissionRows=embedded(unwrap(emissionsResult));
-   if(!Array.isArray(all)||!all.length){
-    all=subnetRows.map(normSub).filter(x=>Number.isInteger(x.netuid)&&x.netuid>=1);
+   // Prefer the canonical application loader: it merges public API, local cache,
+   // chain snapshot and TaoMarketCap fallback exactly as the other screens expect.
+   if(typeof load==="function"&&(!Array.isArray(all)||!all.length||!hasRows()||force)){
+    await load();
    }
-   if(poolRows.length)pools=poolRows;
-   if(emissionRows.length)emissions=emissionRows;
-   if(!all.length)throw Error("Aucune donnée subnet disponible dans les caches existants");
-   const byPool=new Map(pools.map(row=>[normPool(row),row]));
-   all.forEach(subnet=>{
-    const pool=byPool.get(subnet.netuid)||{};
-    for(const [key,field] of [["change24","price_change_percent_24h"],["change7","price_change_percent_1w"],["change30","price_change_percent_30d"]]){
-     const value=pool[field];
-     if(value!==null&&value!==undefined&&Number.isFinite(Number(value)))subnet[key]=Number(value);
+   if(Array.isArray(all)&&all.length&&typeof render==="function"&&!hasRows()){
+    render();
+   }
+   if(Array.isArray(all)&&all.length&&hasRows()){
+    const scroll=body.closest(".scroll");
+    if(scroll){scroll.style.overflowX="auto";scroll.style.overflowY="visible";scroll.style.webkitOverflowScrolling="touch";scroll.style.touchAction="pan-x pan-y";}
+    if(count&&/Connexion|Source indisponible|Mise à jour|en attente/i.test(count.textContent||"")){
+     count.textContent=all.length+" subnets chargés · sélectionnez un subnet pour ouvrir sa fiche";
     }
-   });
-   if(typeof loadVolumes==="function")await loadVolumes();
-   render();
-   const scroll=body.closest(".scroll");
-   if(scroll){scroll.style.overflowX="auto";scroll.style.overflowY="visible";scroll.style.webkitOverflowScrolling="touch";scroll.style.touchAction="pan-x pan-y";}
-   if(count)count.textContent=all.length+" / "+all.length+" subnets · données centralisées restaurées";
+    return;
+   }
+   // Last independent recovery path uses the same API client and only fills
+   // missing shared state; it does not duplicate table markup or detail panels.
+   if(typeof get==="function"&&typeof embedded==="function"&&typeof normSub==="function"){
+    const [s,p,e]=await Promise.allSettled([get("/subnets/latest"),get("/subnet-pools/latest"),get("/subnet-emissions/latest")]);
+    const rows=s.status==="fulfilled"?embedded(s.value):[];
+    if((!Array.isArray(all)||!all.length)&&rows.length)all=rows.map(normSub).filter(x=>Number.isInteger(x.netuid)&&x.netuid>=1);
+    if(p.status==="fulfilled"){const v=embedded(p.value);if(v.length)pools=v}
+    if(e.status==="fulfilled"){const v=embedded(e.value);if(v.length)emissions=v}
+    if(Array.isArray(all)&&all.length&&typeof render==="function")render();
+    if(Array.isArray(all)&&all.length&&hasRows()&&count)count.textContent=all.length+" subnets chargés · données restaurées";
+   }
   }catch(error){
-   console.warn("Récupération Explorateur via API centrale impossible",error);
-   if(count)count.textContent="Données de l’Explorateur en attente · "+String(error.message||error);
+   console.error("TaoZoom Explorer recovery failed",error);
+   if(count)count.textContent="Explorateur indisponible · " + String(error?.message||error);
   }finally{running=false}
  }
- window.addEventListener("load",()=>setTimeout(recover,5000),{once:true});
+ window.addEventListener("load",()=>setTimeout(()=>recover(true),1800),{once:true});
+ window.addEventListener("online",()=>setTimeout(()=>recover(true),500));
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!document.hidden)setTimeout(()=>recover(),700)});
+ window.tzRecoverExplorer=()=>recover(true);
 })();
