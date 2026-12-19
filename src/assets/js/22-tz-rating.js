@@ -3,7 +3,7 @@ const modal=document.getElementById('modal'),dialog=modal?.querySelector('.dialo
 if(!dialog||!nav||!panels||nav.querySelector('[data-tab="notation"]'))return;
 const labels={commits:'Activité du projet (commits)',owner:'Comportement de l’Owner',conviction:'Conviction et capital verrouillé',root:'Exposition Root Basket',health:'Santé du réseau',community:'Communauté',delivery:'Réalisations et intégrations',economy:'Économie · Burn & Gamma'};
 const weights={commits:15,owner:15,conviction:15,root:10,health:15,community:10,delivery:10,economy:10};
-const rules={commits:'0 commit = 0 · 1–5 = 20 · 6–10 = 40 · 11–20 = 70 · 21–29 = 90 · 30 ou plus = 100',owner:'Flux net Owner sur 30 jours : ventes nettes pénalisées, stabilité neutre, achats nets valorisés. Les transferts sont isolés.',conviction:'Part Alpha verrouillée : moins de 10 % = 0 · 10–24 % = 25 · 25–49 % = 50 · 50–74 % = 75 · 75 % ou plus = 100.',root:'Nombre de validateurs et capital Root identifiés, avec bonus de progression et pénalité de concentration.',health:'Disponibilité des données, activité des validateurs, stabilité et qualité des indicateurs on-chain.',community:'Activité publique X et engagement observable sur 30 jours. Discord seulement si données publiques accessibles.',delivery:'Partenariats, intégrations et livrables vérifiables. Une annonce seule ne vaut pas une intégration livrée.',economy:'Burn, buyback et utilisation de Gamma. Une donnée absente n’est jamais assimilée à zéro.'};
+const rules={commits:'0 commit = 0 · 1–5 = 20 · 6–10 = 40 · 11–20 = 70 · 21–29 = 90 · 30 ou plus = 100',owner:'Indicateur de statut publié dans le registre santé. Ce n’est pas encore un calcul du flux net d’achats et de ventes de l’Owner.',conviction:'Statut du verrouillage publié dans le registre santé. Le pourcentage exact d’Alpha verrouillée n’est pas recalculé dans cette note.',root:'Indicateur expérimental de largeur et de concentration des positions Root Basket observées ; il ne mesure pas la qualité globale du subnet.',health:'Statut de santé publié dans le registre santé TaoZoom ; indisponible si aucune mesure correspondante n’est publiée.',community:'Statut de présence communautaire publié dans le registre santé ; ce n’est pas un décompte exhaustif des interactions.',delivery:'Publications TAO Daily et Tao Outsider classées par thème sur 90 jours. Une publication ne prouve pas qu’un livrable ou partenariat est exécuté.',economy:'Statut Burn publié dans le registre santé ; ne constitue pas à lui seul une mesure complète du burn, du buyback ou de l’utilisation de Gamma.'};
 const navButton=document.createElement('button');navButton.type='button';navButton.textContent='Notation';navButton.dataset.tab='notation';navButton.setAttribute('aria-selected','false');nav.appendChild(navButton);
 const panel=document.createElement('section');panel.className='tz-detail-panel';panel.id='tz-detail-panel-notation';panels.appendChild(panel);
 const fmt=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:1});
@@ -66,7 +66,7 @@ async function load(){
   const captured=snapshot?.captured_at||'';
   if(!payload||!captured||providers<2||!holders.length)return;
   const amounts=holders.map(x=>Number(x.holding.realizable_tao??x.holding.spot_tao??0)).filter(x=>Number.isFinite(x)&&x>0);
-  const capital=amounts.reduce((s,x)=>s+x,0),count=Number(aggregate?.validators_count??holders.length);
+  const fallbackCapital=amounts.reduce((s,x)=>s+x,0),aggregateCapital=Number(aggregate?.realizable_tao),capital=Number.isFinite(aggregateCapital)&&aggregateCapital>0?aggregateCapital:fallbackCapital,count=Number(aggregate?.validators_count??holders.length);
   if(!(capital>0)||!Number.isFinite(count)||count<1)return;
   const hhi=amounts.reduce((s,x)=>s+(x/capital)**2,0);
   const breadth=Math.min(100,count>=16?100:count>=8?80:count>=4?60:count>=2?40:20);
@@ -78,7 +78,7 @@ async function load(){
   if(typeof window.tzGetRealizationSummary!=='function')return;
   const data=await window.tzGetRealizationSummary(id);if(run!==seq||!data?.complete)return;
   const points=Number(data.launches||0)+Number(data.partnerships||0)*2;
-  const x=items.find(v=>v.key==='delivery');x.score=Math.round(Math.min(6,points)/6*100);x.detail=data.launches+' développement(s)/lancement(s) et '+data.partnerships+' partenariat(s) recensé(s) sur 90 jours';x.source=data.source;x.at=data.at;x.status='measured';
+  const x=items.find(v=>v.key==='delivery');x.score=Math.round(Math.min(6,points)/6*100);x.detail=data.launches+' publication(s) classée(s) développement/lancement et '+data.partnerships+' publication(s) classée(s) partenariat sur 90 jours';x.source=data.source;x.at=data.at;x.status='measured';
  }catch(e){}})());
  await Promise.allSettled(tasks);
  if(run!==seq||id!==Number(window.__tzSelectedSubnet))return;
