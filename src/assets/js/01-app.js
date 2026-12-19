@@ -2067,4 +2067,8 @@ function setCurrencyMode(mode){if(!['tao','usd'].includes(mode))return;window.__
 document.querySelectorAll('[data-tz-currency]').forEach(b=>b.addEventListener('click',()=>setCurrencyMode(b.dataset.tzCurrency)));updateCurrencyButtons();window.tzSetCurrencyMode=setCurrencyMode;
 
 
+// Public, narrowly scoped hooks for the Explorer recovery module.
+window.tzReloadExplorer=()=>load();
+window.tzRenderExplorer=()=>{if(all.length)render();return all.length};
+window.tzGetExplorerStatus=()=>({subnets:all.length,rows:document.querySelectorAll('#rows tr[data-id]').length,loading:apiLoading,lastSuccess:lastSuccessfulLoad});
 window.tzGetHomeData=()=>({subnets:all.map(x=>({netuid:x.netuid,name:x.name,symbol:x.symbol,price:x.price,change24:x.change24,change7:x.change7,change30:x.change30})),taoUsd:Number(window.__tzTaoUsd)||null});
