@@ -20,7 +20,7 @@ const fmt=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:1});
 const clamp=n=>Math.max(0,Math.min(100,n));
 const num=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);
 const shortNames={commits:'GitHub',owner:'Owner',conviction:'Lock',root:'Root',health:'API',community:'X',delivery:'Travaux',economy:'Burn',miners:'Mineurs'};
-panel.innerHTML='<div class="tz-rating-head"><div><div class="eyebrow">ÉVALUATION DU SUBNET</div><h2>Notation globale</h2><p>Score de structure et d’activité, calculé à partir de données on-chain et de sources publiques vérifiées.</p></div><div class="tz-rating-total"><strong id="tz-rating-score">—</strong><span>/ 100</span><small id="tz-rating-status">Collecte des données</small></div></div><div class="tz-rating-coverage"><div><span>Couverture des données</span><strong id="tz-rating-coverage">0 %</strong></div><div class="tz-rating-track"><i id="tz-rating-coverage-bar"></i></div><p id="tz-rating-coverage-note">Les critères non vérifiés ou trop anciens sont exclus du calcul.</p></div><div class="tz-rating-grid"><article class="tz-rating-card"><h3>Profil de notation</h3><div id="tz-rating-radar" class="tz-rating-radar"></div><p class="tz-rating-note">Le radar affiche uniquement les critères disposant d’une mesure fiable.</p></article><article class="tz-rating-card"><h3>Méthode de notation</h3><div id="tz-rating-method"></div></article></div><article class="tz-rating-card tz-rating-detail"><h3>Détail des scores</h3><div id="tz-rating-rows"></div></article><article class="tz-rating-card"><h3>Règles de conversion</h3><div id="tz-rating-rules"></div></article><article class="tz-rating-card"><h3>Évolution de la notation</h3><p id="tz-rating-history">L’historique commence lorsque la couverture permet de calculer une note suffisamment fiable. Il est conservé sur cet appareil.</p><div id="tz-rating-history-chart"></div></article><article class="tz-rating-card"><h3>Comprendre la note</h3><p>La note est une moyenne pondérée des critères réellement disponibles. Les données manquantes, non vérifiées ou trop anciennes ne sont jamais remplacées par zéro.</p><p><strong>90–100 :</strong> Très solide · <strong>70–89 :</strong> Solide · <strong>50–69 :</strong> Intermédiaire · <strong>30–49 :</strong> Fragile · <strong>0–29 :</strong> Faible.</p><p>La note reste descriptive : elle ne prédit pas le prix de l’Alpha et ne constitue pas une recommandation d’investissement.</p><button id="tz-rating-refresh" class="btn" type="button">↻ Actualiser la notation</button></article>';
+panel.innerHTML='<div class="tz-rating-head"><div><div class="eyebrow">ÉVALUATION DU SUBNET</div><h2>Notation globale</h2><p>Score de structure et d’activité, calculé à partir de données on-chain et de sources publiques vérifiées.</p></div><div class="tz-rating-total"><strong id="tz-rating-score">—</strong><span>/ 100</span><small id="tz-rating-status">Collecte des données</small></div></div><div class="tz-rating-coverage"><div><span>Indicateurs avec un état enregistré</span><strong id="tz-rating-records">0/9</strong></div><p>Chaque indicateur possède un état de collecte. « Inconnu » signifie que la source ne fournit pas une mesure vérifiable.</p><div><span>Poids réellement évaluables dans la note</span><strong id="tz-rating-coverage">0 %</strong></div><div class="tz-rating-track"><i id="tz-rating-coverage-bar"></i></div><p id="tz-rating-coverage-note">Les critères non vérifiés ou trop anciens sont exclus du calcul.</p></div><div class="tz-rating-grid"><article class="tz-rating-card"><h3>Profil de notation</h3><div id="tz-rating-radar" class="tz-rating-radar"></div><p class="tz-rating-note">Le radar affiche uniquement les critères disposant d’une mesure fiable.</p></article><article class="tz-rating-card"><h3>Méthode de notation</h3><div id="tz-rating-method"></div></article></div><article class="tz-rating-card tz-rating-detail"><h3>Détail des scores</h3><div id="tz-rating-rows"></div></article><article class="tz-rating-card"><h3>Règles de conversion</h3><div id="tz-rating-rules"></div></article><article class="tz-rating-card"><h3>Évolution de la notation</h3><p id="tz-rating-history">L’historique commence lorsque la couverture permet de calculer une note suffisamment fiable. Il est conservé sur cet appareil.</p><div id="tz-rating-history-chart"></div></article><article class="tz-rating-card"><h3>Comprendre la note</h3><p>La note est une moyenne pondérée des critères réellement disponibles. Les données manquantes, non vérifiées ou trop anciennes ne sont jamais remplacées par zéro.</p><p><strong>90–100 :</strong> Très solide · <strong>70–89 :</strong> Solide · <strong>50–69 :</strong> Intermédiaire · <strong>30–49 :</strong> Fragile · <strong>0–29 :</strong> Faible.</p><p>La note reste descriptive : elle ne prédit pas le prix de l’Alpha et ne constitue pas une recommandation d’investissement.</p><button id="tz-rating-refresh" class="btn" type="button">↻ Actualiser la notation</button></article>';
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function commitScore(n){return n===0?0:n<=5?20:n<=10?40:n<=20?70:n<=29?90:100}
 function communityScore(n){return n===0?0:n<=2?25:n<=5?50:n<=15?75:100}
@@ -97,19 +97,20 @@ async function load(){
  if(loadingFor===id)return;
  const run=++seq;loadingFor=id;
  const items=Object.keys(weights).map(key=>({key,label:labels[key],short:shortNames[key],weight:weights[key],score:null,detail:'Aucune mesure récente et vérifiée disponible',source:'—',at:'',freshness:'',ageSeconds:null,status:'unknown'}));
- const scoreEl=document.getElementById('tz-rating-score'),statusEl=document.getElementById('tz-rating-status'),coverageEl=document.getElementById('tz-rating-coverage'),bar=document.getElementById('tz-rating-coverage-bar'),coverageNote=document.getElementById('tz-rating-coverage-note');
+ const scoreEl=document.getElementById('tz-rating-score'),statusEl=document.getElementById('tz-rating-status'),coverageEl=document.getElementById('tz-rating-coverage'),recordsEl=document.getElementById('tz-rating-records'),bar=document.getElementById('tz-rating-coverage-bar'),coverageNote=document.getElementById('tz-rating-coverage-note');
  document.getElementById('tz-rating-radar').innerHTML='<p class="tz-rating-empty">Calcul des critères mesurés…</p>';document.getElementById('tz-rating-history-chart').innerHTML='';document.getElementById('tz-rating-history').textContent='Historique en attente d’une couverture suffisante pour SN'+id+'.';
  const method=document.getElementById('tz-rating-method'),rules=document.getElementById('tz-rating-rules');
- scoreEl.textContent='—';statusEl.textContent='Collecte des données';coverageEl.textContent='0 %';bar.style.width='0%';
+ scoreEl.textContent='—';statusEl.textContent='Collecte des données';coverageEl.textContent='0 %';if(recordsEl)recordsEl.textContent='0/9';bar.style.width='0%';
  coverageNote.textContent='Lecture des indicateurs vérifiés pour SN'+id+'…';
  method.innerHTML='<p>La note combine neuf critères mesurés : code, concentration Owner, verrouillage, Root Basket, disponibilité, communauté, réalisations, burn/rachats et mineurs rémunérés.</p><p>Les données sont contrôlées par date et par source. Les indicateurs absents, incomplets, périmés ou non vérifiés sont exclus. Le score global n’apparaît qu’avec au moins quatre critères et 50 % du poids total disponibles.</p>';
  rules.innerHTML=Object.keys(weights).map(k=>'<div class="tz-rating-rule"><strong>'+esc(labels[k])+' · '+weights[k]+' %</strong><p>'+esc(rulesText(k))+'</p></div>').join('');
  renderRows(items);
- let healthError='';
+ let healthError='',healthCount=0;
  const tasks=[];
  tasks.push((async()=>{
   try{
    const health=await getHealthRows(id);if(run!==seq)return;
+   healthCount=new Set(health.map(x=>x.indicator)).size;
    const row=k=>verifiedRow(health,k),value=k=>row(k)?.value||null;
    const gh=row('github'),gv=value('github');
    if(gh){
@@ -196,6 +197,7 @@ async function load(){
  })());
  await Promise.allSettled(tasks);
  if(run!==seq||id!==Number(window.__tzSelectedSubnet)){if(run===seq)loadingFor=null;return;}
+ if(recordsEl)recordsEl.textContent=Math.min(9,healthCount)+'/9'+(healthCount>=9?' · 100 %':'');
  const available=items.filter(x=>x.score!==null),weight=available.reduce((a,x)=>a+x.weight,0),enough=available.length>=4&&weight>=50;
  const score=enough?available.reduce((a,x)=>a+x.score*x.weight,0)/weight:null;
  scoreEl.textContent=score===null?'—':fmt(score);
@@ -203,7 +205,7 @@ async function load(){
  coverageEl.textContent=weight+' % des poids';
  bar.style.width=weight+'%';
  const aging=available.filter(x=>x.freshness==='aging').length;
- coverageNote.textContent=available.length+' critère(s) mesuré(s) sur 9 · '+aging+' donnée(s) vieillissante(s). La note apparaît à partir de 4 critères et 50 % de couverture.'+(healthError?' Registre santé indisponible : '+healthError+'.':'');
+ coverageNote.textContent=available.length+' critère(s) réellement noté(s) sur 9 · '+aging+' donnée(s) vieillissante(s). Les états inconnus ou les sources indisponibles ne comptent pas comme mesures. La note apparaît à partir de 4 critères et 50 % du poids.'+(healthError?' Registre santé indisponible : '+healthError+'.':'');
  renderRows(items);document.getElementById('tz-rating-radar').innerHTML=radar(items);
  if(score!==null){
   try{const key=historyKey(id),hist=JSON.parse(localStorage.getItem(key)||'[]'),last=hist[hist.length-1];if(!last||Date.now()-last.at>6*3600000){hist.push({at:Date.now(),score,coverage:weight});localStorage.setItem(key,JSON.stringify(hist.slice(-90)))}}catch(e){}
