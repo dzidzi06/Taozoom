@@ -68,6 +68,7 @@ module.exports = async (req, res) => {
     if (netuid && !/^\d{1,3}$/.test(netuid)) return res.status(400).json({ error: "netuid invalide" });
     const url = new URL("https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-health");
     if (netuid) url.searchParams.set("netuid", netuid);
+    if (req.query && String(req.query.detail || "") === "1") url.searchParams.set("detail", "1");
     const upstream = await fetch(url.toString(), {
       headers: { accept: "application/json", apikey: "sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen" },
       signal: AbortSignal.timeout(9000)
