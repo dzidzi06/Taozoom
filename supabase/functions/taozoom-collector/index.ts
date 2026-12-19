@@ -1209,7 +1209,9 @@ Deno.serve(async (req: Request) => {
     try {
       const match = String(subnet.repo || "").match(/^https?:\/\/github\.com\/([^/]+)\/([^/#?]+)/i);
       if (!match) {
-        metrics.push({ indicator: "github", status: "red", value: { detail: "Aucun dépôt GitHub officiel communiqué dans les fiches publiques vérifiées (Bittensor.ai, Tao.com, TaoMarketCap et profil metagraph)" }, source: "Répertoires publics · identité subnet", verified_at: nowIso });
+        // A missing repository link is not evidence of inactivity. New subnets may
+        // not have published their public development links yet.
+        metrics.push({ indicator: "github", status: "unknown", value: { detail: "Dépôt GitHub officiel non communiqué ou pas encore identifié" }, source: "Répertoires publics · identité subnet", verified_at: null });
       } else {
         const countCommits = async (days: number): Promise<number> => {
           const since = new Date(now.getTime() - days * 86400000).toISOString();
@@ -1678,7 +1680,9 @@ Deno.serve(async (req: Request) => {
     }catch(e){
       const noOfficialAccount=String(e).includes("aucun compte X officiel attribuable");
       if(!noOfficialAccount)errors.push("SN "+netuid+" X RSS: "+String(e).slice(0,120));
-      metrics.push({indicator:"x",status:noOfficialAccount?"red":"unknown",value:{detail:noOfficialAccount?"Aucun compte X officiel communiqué dans les fiches publiques vérifiées ni attribuable dans le flux Taosis":"Compte ou flux X non vérifiable actuellement · "+String(e).slice(0,90),account_verified:false,account_url:null,window_days:30,absence_confirmed:noOfficialAccount},source:"Répertoires publics + Taosis RSS · X",verified_at:noOfficialAccount?nowIso:null});
+      // No published/attributable account is not proof that the subnet has no
+      // X presence. Keep it neutral until an official account is actually verified.
+      metrics.push({indicator:"x",status:"unknown",value:{detail:noOfficialAccount?"Compte X officiel non communiqué ou pas encore identifié":"Compte ou flux X non vérifiable actuellement · "+String(e).slice(0,90),account_verified:false,account_url:null,window_days:30,absence_confirmed:false},source:"Répertoires publics + Taosis RSS · X",verified_at:null});
     }
     const oldRows = await db("taozoom_health_current?netuid=eq." + netuid + "&select=indicator,status,value,source,observed_at,verified_at");
     const oldByIndicator = new Map((oldRows || []).map((r: any) => [r.indicator, r]));
