@@ -142,7 +142,8 @@ async function translateSubnetDescriptionToFrench(value){
  const source=subnetDescriptionText(value);
  if(!source)return '';
  // Keep already-French descriptions unchanged; translate public project documentation in the browser.
- const frenchWords=(source.match(/\\b(?:le|la|les|des|une|un|dans|pour|avec|est|sont|sur|qui|que|du|de|et|au|aux|par|plus|leur|notre|votre|projet|réseau|permet)\\b/gi)||[]).length;\n if(frenchWords>=3)return source;
+ const frenchWords=(source.match(/\b(?:le|la|les|des|une|un|dans|pour|avec|est|sont|sur|qui|que|du|de|et|au|aux|par|plus|leur|notre|votre|projet|réseau|permet)\b/gi)||[]).length;
+ if(frenchWords>=3)return source;
  const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t&q='+encodeURIComponent(source);
  const response=await fetch(url,{headers:{accept:'application/json'},cache:'force-cache',signal:AbortSignal.timeout(9000)});
  if(!response.ok)throw Error('Traduction indisponible');
