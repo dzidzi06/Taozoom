@@ -848,6 +848,19 @@ function renderTaoswapEmissionSplit(data){
   {key:'miner',label:'Miners',pct:minerShare,tao:roleAmount('miner'),cls:'miner'},
   {key:'owner',label:'Owner',pct:ownerShare,tao:ownerTaoDay,cls:'owner'}
  ];
+ // Lorsque le metagraph fournit une émission Alpha complète pour chaque UID,
+ // les deux panneaux utilisent exactement le même snapshot et le même dénominateur.
+ const roleSnapshot=d._roleEmissionSnapshot||window.__tzEmissionRoleSnapshot;
+ const roleSnapshotApplied=!!(roleSnapshot&&roleSnapshot.epochComplete&&roleSnapshot.total.epoch>0);
+ if(roleSnapshotApplied){
+  for(const entry of main){
+   const metric=roleSnapshot.metrics[entry.key];
+   entry.pct=metric&&metric.epochKnown===metric.count&&metric.count>0?metric.epoch/roleSnapshot.total.epoch*100:null;
+   const alphaDay=metric&&metric.dailyKnown===metric.count&&metric.count>0?metric.daily:null;
+   entry.tao=alphaDay!==null&&tokenPrice!==null?alphaDay*tokenPrice:null;
+  }
+  protocolFallback=false;
+ }
  const chainUnallocated=chainWeights?(chainPercent(chainWeights.unallocated_percent)||0):0;
  const gamma=Array.isArray(d.gamma_emission_shares)?d.gamma_emission_shares:[];
  const gammaEntries=gamma.map((g,i)=>({key:'gamma-'+i,label:'Gamma · SN'+(g.netuid??'?'),pct:fraction(g.share),tao:numericValue(g.tao_per_day),cls:'gamma'}));
@@ -861,7 +874,9 @@ function renderTaoswapEmissionSplit(data){
  const mainTaoKnown=main.every(e=>e.tao!==null),mainTao=mainTaoKnown?main.reduce((s,e)=>s+e.tao,0):null;
  const gammaTaoKnown=gammaEntries.length>0&&gammaEntries.every(e=>e.tao!==null),gammaTao=gammaTaoKnown?gammaEntries.reduce((s,e)=>s+e.tao,0):null;
  const notes=[];
- if(d._sourceUnavailable&&!chainWeights)notes.push('La source détaillée ne répond pas pour ce subnet. La barre affiche uniquement la répartition protocolaire indicative 41 % / 41 % / 18 % ; les montants individuels non publiés restent indisponibles.');
+ if(roleSnapshotApplied)notes.push('Base commune aux deux panneaux : émissions Alpha du même metagraph et du même instantané. Les parts affichées ici correspondent aux parts du total Alpha par rôle ci-dessous ; les montants TAO/jour sont convertis depuis les émissions Alpha quotidiennes au prix spot.');
+ if(!roleSnapshotApplied&&d._sourceUnavailable&&!chainWeights)notes.push('La source détaillée ne répond pas pour ce subnet. La barre affiche uniquement la répartition protocolaire indicative 41 % / 41 % / 18 % ; les montants individuels non publiés restent indisponibles.');
+ if(!roleSnapshotApplied&&window.__tzEmissionRoleSnapshot)notes.push('Comparaison non alignée : le metagraph ne publie pas une émission Alpha complète pour chaque UID. La répartition runtime reste séparée et ne doit pas être interprétée comme identique à la part mesurée par rôle.');
  if(d._sourceUnavailable&&chainWeights)notes.push('La source complémentaire TaoSwap ne répond pas. La répartition ci-dessus reste lue directement sur la blockchain.');
  if(chainWeights)notes.push('Parts lues directement dans le runtime Subtensor au bloc '+(chainWeights.block_number??d.as_of_block??'—')+', avec accord de '+(chainWeights.provider_count??2)+' nœuds. La part non attribuée est conservée séparément ; aucun pourcentage n’est artificiellement redistribué.');
  if(!pctComplete)notes.push('Répartition principale incomplète : certaines parts ne sont pas publiées.');
@@ -1167,6 +1182,12 @@ function renderEmissionMix(rows,meta){
   const cards=Object.entries(labels).map(([role,label])=>card(label,metrics[role])).join('');
   const totalCard='<div class="emission-role-card total"><div class="emission-role-head"><b>Total metagraph</b><span>'+fmt(total.count)+' UID</span></div><div class="emission-role-metrics"><div><label>Émission snapshot</label><strong>'+val(total.epoch,total.epochKnown)+'</strong></div><div><label>Alpha / jour publié</label><strong>'+val(total.daily,total.dailyKnown)+'</strong></div></div><div class="small">'+total.positive+' UID avec émission positive · '+(meta&&meta.as_of_block?'Bloc '+esc(meta.as_of_block):'Bloc non publié')+' · '+(meta&&meta.as_of_time?esc(new Date(meta.as_of_time).toLocaleString('fr-FR')):'horodatage non publié')+'</div></div>';
   const staker=metrics.staker;
+  const epochComplete=total.count>0&&total.epochKnown===total.count;
+  const dailyComplete=total.count>0&&total.dailyKnown===total.count;
+  const snapshot={metrics,total,epochComplete,dailyComplete,asOfBlock:meta&&meta.as_of_block||null,asOfTime:meta&&meta.as_of_time||null};
+  window.__tzEmissionRoleSnapshot=snapshot;
+  const splitData=taoswapSubnetCache.get(Number(selected));
+  if(splitData&&typeof renderTaoswapEmissionSplit==='function')renderTaoswapEmissionSplit({...splitData,_roleEmissionSnapshot:snapshot});
   const stakerNote=staker.epochKnown?'Part stakers mesurée sur le total Alpha du snapshot : '+pct(staker.epoch):'Part stakers indisponible : la source metagraph ne publie pas de montant d’émission distinct pour les délégateurs.';
   const box=$('emissionmix');if(box)box.innerHTML=cards+totalCard+'<div class="small" style="grid-column:1/-1">'+stakerNote+' Les parts sont calculées sur le même total d’émission Alpha du snapshot. Elles ne doivent pas être comparées directement à la répartition économique tao.eco en TAO / 30 jours. Les achats Gamma par d’autres subnets sont des flux d’achat distincts, pas une émission Alpha supplémentaire. Une donnée absente n’est jamais assimilée à zéro.</div>';
 }
@@ -1596,7 +1617,7 @@ async function loadChainDetail(id){
   $('chainstamp').textContent='Connexion TaoMarketCap…';
   $('holder-content').innerHTML='<div class="notice">Chargement des données publiques TaoMarketCap…</div>';
   const cached=chainCache[id];
-  if(cached&&Date.now()-(chainCacheAt[id]||0)<300000){chainState[id]=cached;$('chainstamp').textContent=cached.stamp||'Snapshot API';$('chainstats').innerHTML=cached.stats;renderMinerValidatorInsights(id,cached.miners||[],cached.validators||[]);renderConviction(cached.conviction||{},cached.economics||{});const cachedOwner=chainVal(cached.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);ownerTradeCards(cached.trades||[],cachedOwner);showChainTab(id,'holders');return}
+  if(cached&&Date.now()-(chainCacheAt[id]||0)<300000){chainState[id]=cached;$('chainstamp').textContent=cached.stamp||'Snapshot API';$('chainstats').innerHTML=cached.stats;renderMinerValidatorInsights(id,cached.miners||[],cached.validators||[]);renderEmissionMix(cached.neurons||[],cached.emissionMeta||{});renderConviction(cached.conviction||{},cached.economics||{});const cachedOwner=chainVal(cached.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);ownerTradeCards(cached.trades||[],cachedOwner);showChainTab(id,'holders');return}
   const q=encodeURIComponent(id);
   // Chargement initial limité pour éviter les appels redondants et lourds sur mobile.
   const tmcRequests=await Promise.allSettled([
@@ -1687,10 +1708,11 @@ async function loadChainDetail(id){
   const tmcSuccessCount=tmcRequests.filter(result=>result.status==='fulfilled').length;
   const stamp='TaoMarketCap via TaoZoom · '+new Date().toLocaleString('fr-FR')+(tmcSuccessCount===0?' · source secondaire utilisée':tmcStale?' · cache ancien / repli':tmcSuccessCount<2?' · source partielle':' · données récentes');
 
-  const state={miners,validators:validatorRows,holders,holderRaw,trades:chainTrades,owner,stamp,stats,source:'TAO Public API + TaoMarketCap',conviction:convObj,economics:econObj};
+  const state={miners,validators:validatorRows,neurons,emissionMeta:metagraphData||fallbackMeta,holders,holderRaw,trades:chainTrades,owner,stamp,stats,source:'TAO Public API + TaoMarketCap',conviction:convObj,economics:econObj};
   chainState[id]=state;chainCache[id]=state;chainCacheAt[id]=Date.now();renderOwnerQuick(id,state);
   $('chainstats').innerHTML=stats;renderMinerValidatorInsights(id,miners,validatorRows);$('chainstamp').textContent=stamp;
   renderEmissionMix(neurons,metagraphData||fallbackMeta);
+  state.neurons=neurons;
   if(!neurons.length&&!miners.length&&!holders.length&&!validatorRows.length){
     const errors=tmcRequests.map((r,i)=>r.status==='rejected'?['Neurons','Holders','Subnet owner'][i]+': '+r.reason.message:null).filter(Boolean);
     $('holder-content').innerHTML='<div class="chain-empty">TaoMarketCap et la source secondaire sont indisponibles. '+esc(errors.join(' · '))+'</div>';return;
