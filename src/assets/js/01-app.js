@@ -224,7 +224,7 @@ async function loadSubnetDescription(netuid,onChainDescription,onChainRepo){
 function saveGood(path,data){apiMemory.set(path,{data,at:Date.now()});if(CACHEABLE.includes(path)){try{localStorage.setItem('taozoom:v1:'+path,JSON.stringify({data,at:Date.now()}))}catch(e){}}}
 async function get(path){
   const mem=apiMemory.get(path),saved=mem||readSaved(path);
-  const controllerTimeout=8000;
+  const controllerTimeout=15000;
   let lastError;
   if(CENTRAL_SNAPSHOT_DATASETS[path]){
     const centralTtl=CENTRAL_SNAPSHOT_TTL_MS[path]||0;
