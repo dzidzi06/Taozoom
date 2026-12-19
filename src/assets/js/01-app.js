@@ -337,7 +337,7 @@ async function load(){
         cachedChain.priceMap?.forEach((price,id)=>{const row=all.find(x=>x.netuid===id);if(row&&Number.isFinite(price))row.price=price});
       }
       if(all.length){
-        $('subcount').textContent=all.length;
+        if($('subcount'))$('subcount').textContent=all.length;
         loadVolumes();
         render();
         if($('count'))$('count').textContent='Affichage du dernier cache · actualisation en cours…';
@@ -367,7 +367,7 @@ async function load(){
        // Afficher le répertoire dès que sa source principale répond.
        if(!all.length){
         const quick=embedded(data).map(normSub).filter(x=>Number.isInteger(x.netuid)&&x.netuid>=1);
-        if(quick.length){all=quick;$('subcount').textContent=all.length;loadVolumes();render();if($('count'))$('count').textContent='Subnets affichés · finalisation des indicateurs…'}
+        if(quick.length){all=quick;if($('subcount'))$('subcount').textContent=all.length;loadVolumes();render();if($('count'))$('count').textContent='Subnets affichés · finalisation des indicateurs…'}
        }
        return data;
      });
@@ -412,7 +412,7 @@ async function load(){
     }
     const pm=new Map(pools.map(p=>[normPool(p),p]));
     all.forEach(x=>{const p=pm.get(x.netuid)||{};for(const [k,keys] of [['change24',['price_change_percent_24h']],['change7',['price_change_percent_1w']],['change30',['price_change_percent_30d']]]){const z=pick(p,keys);if(z!==null)x[k]=Number(z)}});window.dispatchEvent(new Event('tz-subnet-prices-updated'));
-    $('subcount').textContent=all.length||'—';await loadVolumes();render();lastSuccessfulLoad=Date.now();
+    if($('subcount'))$('subcount').textContent=all.length||'—';await loadVolumes();render();lastSuccessfulLoad=Date.now();
     const failed=results.filter(x=>x.status==='rejected').length;
     const stale=apiStaleCount>0||failed>0||!sr||!pr||(!tr&&!chainUsdFresh);
     const ageLabel=apiStaleAgeMs<3600000?Math.max(1,Math.round(apiStaleAgeMs/60000))+' min':Math.round(apiStaleAgeMs/3600000)+' h';$('updated').textContent=(stale?' · CACHE '+ageLabel:' · '+new Date().toLocaleTimeString('fr-FR'));
