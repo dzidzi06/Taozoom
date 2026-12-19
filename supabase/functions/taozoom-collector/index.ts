@@ -1004,6 +1004,7 @@ Deno.serve(async (req: Request) => {
         netuid: Number(row.netuid ?? row.subnet_id ?? row.id),
         name: String(row.name ?? row.subnet_name ?? ("Subnet " + (row.netuid ?? row.id))),
         repo: String(row.repo_url ?? row.github_repo ?? row.github_url ?? ""),
+        registration_date: String(row.registration_date ?? row.created_at ?? row.creation_date ?? ""),
       })).filter((row: any) => Number.isInteger(row.netuid) && row.netuid >= 1 && row.netuid <= 999);
       if (fresh.length) {
         subnets = fresh.sort((a: any, b: any) => { const pa = a.netuid === 0 ? 1 : 0; const pb = b.netuid === 0 ? 1 : 0; return pa - pb || a.netuid - b.netuid; });
@@ -1155,6 +1156,16 @@ Deno.serve(async (req: Request) => {
       if (Array.isArray(state.subnets) && state.subnets[index]) state.subnets[index].repo = subnet.repo;
     }
 
+    // Subnet maturity is based on the authoritative registration date, not first-seen time.
+    const registrationRaw = subnet.registration_date ||
+      deepValue(subnetDetail, ["registration_date", "created_at", "creation_date"]) ||
+      deepValue(metagraphProfile, ["registration_date", "created_at", "creation_date"]) || "";
+    const registrationMs = Date.parse(String(registrationRaw));
+    const subnetAgeDays = Number.isFinite(registrationMs) && registrationMs > 0
+      ? Math.floor((now.getTime() - registrationMs) / 86400000)
+      : null;
+    const subnetOver30Days = subnetAgeDays !== null && subnetAgeDays > 30;
+
     // Public surface health: independently probed by Metagraphed every 15 minutes.
     // This measures reachable subnet APIs/docs, not product quality or social activity.
     try {
@@ -1211,7 +1222,9 @@ Deno.serve(async (req: Request) => {
       if (!match) {
         // A missing repository link is not evidence of inactivity. New subnets may
         // not have published their public development links yet.
-        metrics.push({ indicator: "github", status: "unknown", value: { detail: "Dépôt GitHub officiel non communiqué ou pas encore identifié" }, source: "Répertoires publics · identité subnet", verified_at: null });
+        metrics.push({ indicator: "github", status: subnetOver30Days ? "red" : "unknown", value: { detail: subnetOver30Days
+          ? "Aucun dépôt GitHub officiel identifié après " + subnetAgeDays + " jours · seuil de 30 jours dépassé"
+          : "Dépôt GitHub officiel non communiqué ou pas encore identifié", subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null }, source: "Répertoires publics · identité subnet", verified_at: null });
       } else {
         const countCommits = async (days: number): Promise<number> => {
           const since = new Date(now.getTime() - days * 86400000).toISOString();
@@ -1248,8 +1261,10 @@ Deno.serve(async (req: Request) => {
       if (!repositoryMissing) errors.push("SN " + netuid + " GitHub: " + githubError.slice(0, 120));
       metrics.push({
         indicator: "github",
-        status: "unknown",
-        value: { detail: repositoryMissing ? "Dépôt GitHub référencé introuvable ou déplacé · lien officiel à confirmer" : "Comptage GitHub temporairement indisponible" },
+        status: repositoryMissing && subnetOver30Days ? "red" : "unknown",
+        value: { detail: repositoryMissing
+          ? (subnetOver30Days ? "Dépôt GitHub introuvable après " + subnetAgeDays + " jours · seuil de 30 jours dépassé" : "Dépôt GitHub référencé introuvable ou déplacé · lien officiel à confirmer")
+          : "Comptage GitHub temporairement indisponible", subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null },
         source: "GitHub API",
         verified_at: null
       });
@@ -1690,7 +1705,11 @@ Deno.serve(async (req: Request) => {
       if(!noOfficialAccount)errors.push("SN "+netuid+" X RSS: "+String(e).slice(0,120));
       // No published/attributable account is not proof that the subnet has no
       // X presence. Keep it neutral until an official account is actually verified.
-      metrics.push({indicator:"x",status:"unknown",value:{detail:noOfficialAccount?"Compte X officiel non communiqué ou pas encore identifié":"Compte ou flux X non vérifiable actuellement · "+String(e).slice(0,90),account_verified:false,account_url:null,window_days:30,absence_confirmed:false},source:"Répertoires publics + Taosis RSS · X",verified_at:null});
+      const missingAccountExpired = noOfficialAccount && subnetOver30Days;
+      metrics.push({indicator:"x",status:missingAccountExpired?"red":"unknown",value:{detail:missingAccountExpired
+        ? "Aucun compte X officiel identifié après "+subnetAgeDays+" jours · seuil de 30 jours dépassé"
+        : noOfficialAccount?"Compte X officiel non communiqué ou pas encore identifié":"Compte ou flux X non vérifiable actuellement · "+String(e).slice(0,90),
+        account_verified:false,account_url:null,window_days:30,absence_confirmed:false,subnet_age_days:subnetAgeDays,registration_date:registrationRaw||null},source:"Répertoires publics + Taosis RSS · X",verified_at:null});
     }
     const oldRows = await db("taozoom_health_current?netuid=eq." + netuid + "&select=indicator,status,value,source,observed_at,verified_at");
     const oldByIndicator = new Map((oldRows || []).map((r: any) => [r.indicator, r]));
