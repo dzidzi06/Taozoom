@@ -97,6 +97,7 @@ async function load(){
  const run=++seq;loadingFor=id;
  const items=Object.keys(weights).map(key=>({key,label:labels[key],short:shortNames[key],weight:weights[key],score:null,detail:'Aucune mesure récente et vérifiée disponible',source:'—',at:'',freshness:'',ageSeconds:null,status:'unknown'}));
  const scoreEl=document.getElementById('tz-rating-score'),statusEl=document.getElementById('tz-rating-status'),coverageEl=document.getElementById('tz-rating-coverage'),bar=document.getElementById('tz-rating-coverage-bar'),coverageNote=document.getElementById('tz-rating-coverage-note');
+ document.getElementById('tz-rating-radar').innerHTML='<p class="tz-rating-empty">Calcul des critères mesurés…</p>';document.getElementById('tz-rating-history-chart').innerHTML='';document.getElementById('tz-rating-history').textContent='Historique en attente d’une couverture suffisante pour SN'+id+'.';
  const method=document.getElementById('tz-rating-method'),rules=document.getElementById('tz-rating-rules');
  scoreEl.textContent='—';statusEl.textContent='Collecte des données';coverageEl.textContent='0 %';bar.style.width='0%';
  coverageNote.textContent='Lecture des indicateurs vérifiés pour SN'+id+'…';
