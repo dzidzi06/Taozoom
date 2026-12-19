@@ -1639,3 +1639,32 @@ body>header .status{display:none!important;}
 .emission-role-focus-track{height:11px;margin:7px 0;border-radius:99px;background:rgba(130,155,185,.16);overflow:hidden}
 .emission-role-focus-track i{display:block;height:100%;border-radius:99px}
 .emission-role-focus-values{font-size:11px;color:var(--muted,#9eafc4);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+
+/* Harmonisation du thème clair sur tous les composants statiques et injectés. */
+body[data-theme="light"]{
+ --bg:#f3f6fa;--panel:#ffffff;--line:#d7e0ea;--muted:#58677c;--txt:#182638;
+}
+body[data-theme="light"] :is(.tablebox,.tz-panel,.tz-metrics-card,.tz-revenue-panel,.tz-kpi,.tz-rb-analytics,.tz-status,.tz-rb-summary>div,.global-lookup,.owner-ranking,.owner-activity,.owner-history,.owner-quick,.emission-visual-card,.emission-role-card,.emission-split-panel,.tz-gamma-info,.tz-price-attribution,.tz-holder-rootbasket){
+ background:#fff!important;color:#182638!important;border-color:#d7e0ea!important;
+}
+body[data-theme="light"] :is(.detail,.chartstat,.chartwrap,.repo,.chain-empty,.chain-table-wrap,.owner-flow-card,.owner-bubble,.owner-flow-stat,.owner-ranking-box,.owner-activity-stat,.owner-network-table,.holder-concentration,.emission-split-top,.emission-gamma-block,.tz-pa-stat,.tz-gamma-events,.tz-gamma-category>span){
+ background:#f7f9fc!important;color:#182638!important;border-color:#dce4ed!important;
+}
+body[data-theme="light"] :is(.emission-visual-card h4,.emission-role-table td,.emission-role-table th,.tz-gamma-info strong,.tz-price-attribution strong,.tz-detail-panel,.tz-detail-panel h3,.owner-history-current,.owner-history-title,.owner-ranking-row,.tz-rb-flows-section,.tz-rb-flows-head){
+ color:#26364b;
+}
+body[data-theme="light"] :is(.emission-role-table th,.emission-role-table td,.tz-table th,.tz-table td,.owner-event-row,.owner-ranking-row){
+ border-color:#dce4ed!important;
+}
+body[data-theme="light"] :is(.tz-muted,.muted,.small,.foot,.kfoot,.meta,.owner-event-date,.owner-event-block,.bubble-empty,.emission-split-note,.tz-gamma-foot,.tz-pa-method){
+ color:#58677c!important;
+}
+body[data-theme="light"] :is(.tz-candle-tooltip,#tz-candle-tooltip,.tz-candle-legend,#tz-candle-legend){
+ color:#40536a!important;background:#f7f9fc!important;border-color:#d7e0ea!important;
+}
+body[data-theme="light"] :is(.tz-detail-panel,.tz-detail-panel.active){background:transparent}
+body[data-theme="light"] .tz-tab:not(.active),body[data-theme="light"] .tz-period-btn:not(.is-active){color:#334155!important}
+body[data-theme="light"] .notice{background:#fff8e8!important;color:#72551c!important;border-color:#dfc783!important}
+body[data-theme="light"] .owner-flow-card.buy,body[data-theme="light"] .owner-bubble.buy{background:#eaf8f1!important;color:#185b43!important}
+body[data-theme="light"] .owner-flow-card.sell,body[data-theme="light"] .owner-bubble.sell{background:#fff0f2!important;color:#7a2638!important}
