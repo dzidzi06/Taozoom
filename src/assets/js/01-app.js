@@ -141,7 +141,7 @@ function subnetDescriptionText(value,max=3400){
 function subnetReadmeText(value){
  let text=String(value||'').replace(/<picture[\s\S]*?<\/picture>/gi,' ').replace(/<[^>]*>/g,' ').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/!\[[^\]]*\]/g,' ').replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g,' ').replace(/\x60{3}[\s\S]*?\x60{3}/g,' ').replace(/\x60([^\x60]+)\x60/g,'$1').replace(/https?:\/\/[^\s)]+/g,' ').replace(/\r/g,'');
  const lines=text.split('\n').map(line=>line.replace(/^\s{0,3}#{1,6}\s*/,'').replace(/^\s*[-*+]\s+/,'').replace(/[*_]{1,3}/g,'').trim()).filter(line=>line.length>45&&!/^([|:=-]+|badge|license|table of contents)$/i.test(line)&&!/shields\.io|^https?:/i.test(line));
- return lines.slice(0,24).join('\n\n').replace(/[ \t]+/g,' ').trim().slice(0,2600);
+ return lines.slice(0,12).join('\n\n').replace(/[ \t]+/g,' ').trim().slice(0,1500);
 }
 function subnetGithubRepo(value){
  try{const u=new URL(String(value||''));if(!/github\.com$/i.test(u.hostname))return null;const p=u.pathname.split('/').filter(Boolean);if(p.length<2)return null;return {owner:p[0],repo:p[1].replace(/\.git$/,'')}}catch(e){return null}
@@ -154,7 +154,7 @@ async function loadSubnetReadme(repoUrl){
  return '';
 }
 async function translateSubnetDescriptionToFrench(value){
- const source=subnetDescriptionText(value,3400);
+ const source=subnetDescriptionText(value,1900);
  if(!source)return '';
  const frenchWords=(source.match(/\b(?:le|la|les|des|une|un|dans|pour|avec|est|sont|sur|qui|que|du|de|et|au|aux|par|plus|leur|notre|votre|projet|réseau|permet)\b/gi)||[]).length;
  if(frenchWords>=8)return source;
@@ -167,19 +167,19 @@ async function translateSubnetDescriptionToFrench(value){
  return translated;
 }
 async function loadSubnetDescription(netuid,onChainDescription,onChainRepo){
- const id=Number(netuid),key='taozoom:subnet-description:v3:'+id,ttl=7*86400000;
+ const id=Number(netuid),key='taozoom:subnet-description:v4:'+id,ttl=7*86400000;
  try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved&&Date.now()-Number(saved.at||0)<ttl&&saved.text&&saved.language==='fr')return {text:saved.text,source:saved.source||'docs'};}catch(e){}
  if(subnetDescriptionPromises.has(id))return subnetDescriptionPromises.get(id);
  const task=(async()=>{
   let doc={},summary='',repoUrl=onChainRepo||'';
   try{const response=await fetch(SUBNET_DOCS_BASE+id+'/subnet.json',{headers:{accept:'application/json'},cache:'no-cache',signal:AbortSignal.timeout(7000)});if(response.ok)doc=await response.json();}catch(e){}
-  summary=subnetDescriptionText(doc.description||doc.summary||onChainDescription||'',1200);
+  summary=subnetDescriptionText(doc.description||doc.summary||onChainDescription||'',650);
   if(!repoUrl&&Array.isArray(doc.github))repoUrl=doc.github.find(x=>typeof x==='string'&&x.includes('github.com'))||'';
   let detail='';
-  if(summary.length<850)detail=await loadSubnetReadme(repoUrl);
+  if(summary.length<550)detail=await loadSubnetReadme(repoUrl);
   let original=summary;
   if(detail&&!original.toLowerCase().includes(detail.slice(0,100).toLowerCase()))original=[original,detail].filter(Boolean).join('\n\n');
-  original=subnetDescriptionText(original,3400);
+  original=subnetDescriptionText(original,1900);
   if(!original)return {text:'Présentation détaillée non disponible dans les sources publiques consultées.',source:'none'};
   try{
    const french=await translateSubnetDescriptionToFrench(original);
