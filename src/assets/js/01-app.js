@@ -141,7 +141,7 @@ function subnetDescriptionText(value,max=3400){
 function subnetReadmeText(value){
  let text=String(value||'').replace(/<picture[\s\S]*?<\/picture>/gi,' ').replace(/<[^>]*>/g,' ').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/!\[[^\]]*\]/g,' ').replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g,' ').replace(/\x60{3}[\s\S]*?\x60{3}/g,' ').replace(/\x60([^\x60]+)\x60/g,'$1').replace(/https?:\/\/[^\s)]+/g,' ').replace(/\r/g,'');
  const lines=text.split('\n').map(line=>line.replace(/^\s{0,3}#{1,6}\s*/,'').replace(/^\s*[-*+]\s+/,'').replace(/[*_]{1,3}/g,'').trim()).filter(line=>line.length>45&&!/^([|:=-]+|badge|license|table of contents)$/i.test(line)&&!/shields\.io|^https?:/i.test(line));
- return lines.slice(0,24).join(' ').replace(/\s+/g,' ').trim().slice(0,2600);
+ return lines.slice(0,24).join('\n\n').replace(/[ \t]+/g,' ').trim().slice(0,2600);
 }
 function subnetGithubRepo(value){
  try{const u=new URL(String(value||''));if(!/github\.com$/i.test(u.hostname))return null;const p=u.pathname.split('/').filter(Boolean);if(p.length<2)return null;return {owner:p[0],repo:p[1].replace(/\.git$/,'')}}catch(e){return null}
