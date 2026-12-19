@@ -860,8 +860,9 @@ function renderTaoswapEmissionSplit(data){
    entry.tao=alphaDay!==null&&tokenPrice!==null?alphaDay*tokenPrice:null;
   }
   protocolFallback=false;
+  chainUnallocated=0;
  }
- const chainUnallocated=chainWeights?(chainPercent(chainWeights.unallocated_percent)||0):0;
+ let chainUnallocated=chainWeights?(chainPercent(chainWeights.unallocated_percent)||0):0;
  const gamma=Array.isArray(d.gamma_emission_shares)?d.gamma_emission_shares:[];
  const gammaEntries=gamma.map((g,i)=>({key:'gamma-'+i,label:'Gamma · SN'+(g.netuid??'?'),pct:fraction(g.share),tao:numericValue(g.tao_per_day),cls:'gamma'}));
  const pctSum=main.reduce((s,e)=>s+(e.pct??0),0),pctComplete=main.every(e=>e.pct!==null),barValid=pctComplete&&(chainWeights?Math.abs(pctSum+chainUnallocated-100)<=0.5:pctSum>=99.5&&pctSum<=100.5);
@@ -878,7 +879,7 @@ function renderTaoswapEmissionSplit(data){
  if(!roleSnapshotApplied&&d._sourceUnavailable&&!chainWeights)notes.push('La source détaillée ne répond pas pour ce subnet. La barre affiche uniquement la répartition protocolaire indicative 41 % / 41 % / 18 % ; les montants individuels non publiés restent indisponibles.');
  if(!roleSnapshotApplied&&window.__tzEmissionRoleSnapshot)notes.push('Comparaison non alignée : le metagraph ne publie pas une émission Alpha complète pour chaque UID. La répartition runtime reste séparée et ne doit pas être interprétée comme identique à la part mesurée par rôle.');
  if(d._sourceUnavailable&&chainWeights)notes.push('La source complémentaire TaoSwap ne répond pas. La répartition ci-dessus reste lue directement sur la blockchain.');
- if(chainWeights)notes.push('Parts lues directement dans le runtime Subtensor au bloc '+(chainWeights.block_number??d.as_of_block??'—')+', avec accord de '+(chainWeights.provider_count??2)+' nœuds. La part non attribuée est conservée séparément ; aucun pourcentage n’est artificiellement redistribué.');
+ if(chainWeights&&!roleSnapshotApplied)notes.push('Parts lues directement dans le runtime Subtensor au bloc '+(chainWeights.block_number??d.as_of_block??'—')+', avec accord de '+(chainWeights.provider_count??2)+' nœuds. La part non attribuée est conservée séparément ; aucun pourcentage n’est artificiellement redistribué.');
  if(!pctComplete)notes.push('Répartition principale incomplète : certaines parts ne sont pas publiées.');
  if(pctComplete&&!barValid)notes.push('Les parts Owner, Validators et Miners ne totalisent pas 100 % ; la barre proportionnelle est masquée.');
  if(!mainTaoKnown)notes.push('Montants TAO/jour partiels : une ou plusieurs récompenses de rôle ne sont pas disponibles.');
