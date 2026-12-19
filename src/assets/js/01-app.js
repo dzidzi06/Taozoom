@@ -136,7 +136,7 @@ function readSaved(path){try{const raw=localStorage.getItem('taozoom:v1:'+path);
 const subnetDescriptionPromises=new Map();
 const SUBNET_DOCS_BASE='https://raw.githubusercontent.com/General-Tao-Ventures/subnet-docs/main/data/';
 function subnetDescriptionText(value){
- return String(value||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/\\s+/g,' ').trim().slice(0,1800);
+ return String(value||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/\s+/g,' ').trim().slice(0,1800);
 }
 async function translateSubnetDescriptionToFrench(value){
  const source=subnetDescriptionText(value);
@@ -153,7 +153,7 @@ async function translateSubnetDescriptionToFrench(value){
  return translated;
 }
 async function loadSubnetDescription(netuid,onChainDescription){
- const id=Number(netuid),key='taozoom:subnet-description:'+id,ttl=30*86400000;
+ const id=Number(netuid),key='taozoom:subnet-description:v2:'+id,ttl=7*86400000;
  try{
   const saved=JSON.parse(localStorage.getItem(key)||'null');
   if(saved&&Date.now()-Number(saved.at||0)<ttl&&saved.text&&saved.language==='fr')return {text:saved.text,source:saved.source||'docs'};
@@ -162,7 +162,7 @@ async function loadSubnetDescription(netuid,onChainDescription){
  const task=(async()=>{
   let original='';
   try{
-   const response=await fetch(SUBNET_DOCS_BASE+id+'/subnet.json',{headers:{accept:'application/json'},cache:'force-cache',signal:AbortSignal.timeout(7000)});
+   const response=await fetch(SUBNET_DOCS_BASE+id+'/subnet.json',{headers:{accept:'application/json'},cache:'no-cache',signal:AbortSignal.timeout(7000)});
    if(!response.ok)throw Error('Documentation publique indisponible');
    const doc=await response.json();
    // Prefer the full project description when available, otherwise use the detailed subnet summary.
