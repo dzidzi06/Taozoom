@@ -1688,3 +1688,21 @@ header{gap:16px}.tz-primary-nav{display:flex;align-items:center;gap:6px;flex:0 0
 
 /* TaoZoom rating coverage note */
 .tz-home-rating-coverage{display:block;color:var(--muted);font-size:10px;font-weight:450;margin-top:3px}.tz-home-rating-list small{display:block}
+
+/* Home: global market flow and volume bars */
+.tz-home-market-flow{display:grid;grid-template-columns:1fr;gap:13px;margin:0 0 13px}
+.tz-home-periods{display:flex;gap:5px;flex-wrap:wrap}
+.tz-home-periods button{border:1px solid #35415a;background:#111a2b;color:var(--muted);border-radius:7px;padding:7px 11px;font-size:11px;font-weight:700;cursor:pointer}
+.tz-home-periods button.is-active{background:#34205b;border-color:#8b5bd4;color:#fff}
+.tz-global-market-chart{width:100%;min-width:0}
+.tz-global-bar-block{padding:10px 0 13px}
+.tz-global-bar-labels{display:flex;justify-content:space-between;gap:12px;margin-bottom:10px}
+.tz-global-bar-labels>span{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tz-global-bar-labels>span:last-child{text-align:right;align-items:flex-end}
+.tz-global-bar-labels b{font-size:12px;color:var(--muted);font-weight:500}
+.tz-global-bar-labels strong{font-size:18px;color:var(--txt);font-variant-numeric:tabular-nums}
+.tz-global-bar-track{display:flex;width:100%;height:24px;overflow:hidden;border-radius:5px;background:#293344}
+.tz-global-bar-a{height:100%;background:#08c99a;min-width:0}
+.tz-global-bar-b{height:100%;background:#f05d69;min-width:0}
+.tz-global-market-meta{font-size:11px;color:var(--muted);line-height:1.55;margin-top:8px}
+@media(min-width:900px){.tz-home-market-flow{grid-template-columns:1fr 1fr}}
