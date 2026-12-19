@@ -447,9 +447,15 @@ async function load(){
 let tzGlobalMarketPeriod='24h';
 const tzGlobalMarketCache=new Map(),tzGlobalMarketInflight=new Map();
 function globalPeriodValues(raw){
- const buy=activityValue(raw,['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']);
- const sell=activityValue(raw,['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']);
- const total=activityValue(raw,['volume_tao_rao','total_volume_tao_rao','volume_rao','total_volume_rao','volume_tao','total_volume','volume']);
+ // L’API trading-volume renvoie les agrégats dans raw.current (et non à la racine).
+ // Lire ce bloc en priorité évite de considérer les 128 réponses comme vides.
+ const current=raw?.current||raw?.data?.current||raw?.result?.current||raw;
+ const buy=activityValue(current,['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao'])
+  ??activityValue(raw,['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']);
+ const sell=activityValue(current,['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao'])
+  ??activityValue(raw,['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']);
+ const total=activityValue(current,['total_volume_tao_rao','volume_tao_rao','total_volume_rao','volume_rao','total_volume_tao','volume_tao','total_volume','volume'])
+  ??activityValue(raw,['total_volume_tao_rao','volume_tao_rao','total_volume_rao','volume_rao','total_volume_tao','volume_tao','total_volume','volume']);
  return {buy,sell,total:total??(buy!==null&&sell!==null?buy+sell:null)};
 }
 function globalMarketTotals(rows){
