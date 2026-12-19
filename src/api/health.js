@@ -64,20 +64,25 @@ module.exports = async (req, res) => {
     const url = new URL("https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-health");
     if (netuid) url.searchParams.set("netuid", netuid);
     if (req.query && String(req.query.detail || "") === "1") url.searchParams.set("detail", "1");
-    const upstream = await fetch(url.toString(), { headers: { accept: "application/json", apikey: "sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen" }, signal: AbortSignal.timeout(9000) });
-    const raw = await upstream.text();
-    if (upstream.ok) {
-      const payload = JSON.parse(raw);
-      if (Array.isArray(payload.data) && payload.data.length) {
-        payload.data = payload.data.map(compactHealthRow);
-        res.setHeader("Cache-Control", "public, s-maxage=600, stale-while-revalidate=1800, stale-if-error=86400");
-        res.setHeader("Content-Type", "application/json; charset=utf-8");
-        const body = JSON.stringify(payload);
-        res.setHeader("X-TaoZoom-Health-Compact", "1");
-        res.setHeader("X-TaoZoom-Health-Original-Chars", String(raw.length));
-        res.setHeader("X-TaoZoom-Health-Compact-Chars", String(body.length));
-        return res.status(200).send(body);
+    let livePayload = null;
+    try {
+      const upstream = await fetch(url.toString(), { headers: { accept: "application/json", apikey: "sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen" }, signal: AbortSignal.timeout(9000) });
+      if (upstream.ok) {
+        const payload = await upstream.json();
+        if (Array.isArray(payload.data) && payload.data.length) livePayload = payload;
       }
+    } catch (liveError) {
+      // Continue to the repository snapshot if Supabase is unreachable or times out.
+    }
+    if (livePayload) {
+      livePayload.data = livePayload.data.map(compactHealthRow);
+      res.setHeader("Cache-Control", "public, s-maxage=600, stale-while-revalidate=1800, stale-if-error=86400");
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      const body = JSON.stringify(livePayload);
+      res.setHeader("X-TaoZoom-Health-Compact", "1");
+      res.setHeader("X-TaoZoom-Health-Original-Chars", String(body.length));
+      res.setHeader("X-TaoZoom-Health-Compact-Chars", String(body.length));
+      return res.status(200).send(body);
     }
     const backup = await loadRepositoryBackup();
     const rows = backup.data.filter(row => !netuid || Number(row.netuid) === Number(netuid)).map(row => {
