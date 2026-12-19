@@ -1641,7 +1641,7 @@ async function loadChainDetail(id){
   $('chainstamp').textContent='Connexion TaoMarketCap…';
   $('holder-content').innerHTML='<div class="notice">Chargement des données publiques TaoMarketCap…</div>';
   const cached=chainCache[id];
-  if(cached&&Date.now()-(chainCacheAt[id]||0)<300000){chainState[id]=cached;$('chainstamp').textContent=cached.stamp||'Snapshot API';$('chainstats').innerHTML=cached.stats;renderMinerValidatorInsights(id,cached.miners||[],cached.validators||[]);renderEmissionMixSafely(cached.neurons||[],cached.emissionMeta||{});renderConviction(cached.conviction||{},cached.economics||{});const cachedOwner=chainVal(cached.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);ownerTradeCards(cached.trades||[],cachedOwner);showChainTab(id,'holders');return}
+  if(cached&&Date.now()-(chainCacheAt[id]||0)<300000){chainState[id]=cached;$('chainstamp').textContent=cached.stamp||'Snapshot API';$('chainstats').innerHTML=cached.stats;renderEmissionMixSafely(cached.neurons||[],cached.emissionMeta||{});try{renderMinerValidatorInsights(id,cached.miners||[],cached.validators||[])}catch(error){console.warn('Miner/validator insights unavailable',error)}try{renderConviction(cached.conviction||{},cached.economics||{})}catch(error){console.warn('Conviction panel unavailable',error)}const cachedOwner=chainVal(cached.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);ownerTradeCards(cached.trades||[],cachedOwner);showChainTab(id,'holders');return}
   const q=encodeURIComponent(id);
   // Chargement initial limité pour éviter les appels redondants et lourds sur mobile.
   const tmcRequests=await Promise.allSettled([
