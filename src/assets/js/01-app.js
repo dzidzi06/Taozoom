@@ -434,13 +434,16 @@ function globalPeriodValues(raw,period){
  return {buy,sell,total:total??(buy!==null&&sell!==null?buy+sell:null)};
 }
 function globalMarketTotals(period){
- let buy=0,sell=0,total=0,covered=0,totalCovered=0;
+ let buy=0,sell=0,total=0,inflow=0,outflow=0,covered=0,totalCovered=0;
  for(const subnet of all){
   const values=globalPeriodValues(subnet.raw||{},period);
-  if(values.buy!==null&&values.sell!==null){buy+=values.buy;sell+=values.sell;covered++}
-  else if(values.total!==null){total+=values.total;totalCovered++}
+  if(values.buy!==null&&values.sell!==null){
+   buy+=values.buy;sell+=values.sell;total+=values.buy+values.sell;covered++;
+   const net=values.buy-values.sell;
+   if(net>0)inflow+=net;else if(net<0)outflow+=Math.abs(net);
+  }else if(values.total!==null){total+=values.total;totalCovered++}
  }
- return {buy:covered?buy:null,sell:covered?sell:null,total:covered?buy+sell:(totalCovered?total:null),covered,totalCovered,subnets:all.length};
+ return {buy:covered?buy:null,sell:covered?sell:null,total:covered?total:(totalCovered?total:null),inflow:covered?inflow:null,outflow:covered?outflow:null,net:covered?inflow-outflow:null,covered,totalCovered,subnets:all.length};
 }
 function globalBarMarkup(labelA,valueA,labelB,valueB,kind){
  const a=Number(valueA),b=Number(valueB),valid=Number.isFinite(a)&&Number.isFinite(b),sum=valid?a+b:0;
