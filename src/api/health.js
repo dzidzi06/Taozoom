@@ -60,7 +60,7 @@ module.exports = async (req, res) => {
   if (req.method !== "GET") return res.status(405).json({ error: "Méthode non autorisée" });
   try {
     const netuid = req.query && req.query.netuid !== undefined ? String(req.query.netuid) : "";
-    if (netuid && !/^\\d{1,3}$/.test(netuid)) return res.status(400).json({ error: "netuid invalide" });
+    if (netuid && !/^\d{1,3}$/.test(netuid)) return res.status(400).json({ error: "netuid invalide" });
     const url = new URL("https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-health");
     if (netuid) url.searchParams.set("netuid", netuid);
     if (req.query && String(req.query.detail || "") === "1") url.searchParams.set("detail", "1");
