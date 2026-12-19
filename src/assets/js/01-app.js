@@ -864,7 +864,7 @@ function renderTaoswapEmissionSplit(data){
    const metric=roleSnapshot.metrics[entry.key];
    entry.pct=metric&&metric.epochKnown===metric.count&&metric.count>0?metric.epoch/roleSnapshot.total.epoch*100:null;
    const alphaDay=metric&&metric.dailyKnown===metric.count&&metric.count>0?metric.daily:null;
-   entry.tao=alphaDay!==null&&tokenPrice!==null?alphaDay*tokenPrice:null;
+   entry.tao=alphaDay!==null&&tokenPrice!==null?alphaDay*tokenPrice:amountFromShare(entry.pct);
   }
   protocolFallback=false;
   chainUnallocated=0;
