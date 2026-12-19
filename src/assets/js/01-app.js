@@ -425,18 +425,16 @@ async function load(){
   }finally{apiLoading=false}
 }
 let tzGlobalMarketPeriod='24h';
-const tzGlobalPeriodDays={24h:1,'7d':7,'30d':30};
-function globalPeriodValues(raw,period){
- const suffix=period==='24h'?'24h':period;
- const buy=activityValue(raw,['buy_volume_'+suffix+'_tao_rao','buy_volume_'+suffix+'_rao','buy_volume_'+suffix+'_tao']);
- const sell=activityValue(raw,['sell_volume_'+suffix+'_tao_rao','sell_volume_'+suffix+'_rao','sell_volume_'+suffix+'_tao']);
- const total=activityValue(raw,['volume_'+suffix+'_tao_rao','volume_'+suffix+'_rao','volume_'+suffix+'_tao','total_volume_'+suffix+'_tao_rao','total_volume_'+suffix+'_tao']);
+const tzGlobalMarketCache=new Map(),tzGlobalMarketInflight=new Map();
+function globalPeriodValues(raw){
+ const buy=activityValue(raw,['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']);
+ const sell=activityValue(raw,['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']);
+ const total=activityValue(raw,['volume_tao_rao','total_volume_tao_rao','volume_rao','total_volume_rao','volume_tao','total_volume','volume']);
  return {buy,sell,total:total??(buy!==null&&sell!==null?buy+sell:null)};
 }
-function globalMarketTotals(period){
+function globalMarketTotals(rows){
  let buy=0,sell=0,total=0,inflow=0,outflow=0,covered=0,totalCovered=0;
- for(const subnet of all){
-  const values=globalPeriodValues(subnet.raw||{},period);
+ for(const values of rows){
   if(values.buy!==null&&values.sell!==null){
    buy+=values.buy;sell+=values.sell;total+=values.buy+values.sell;covered++;
    const net=values.buy-values.sell;
@@ -445,24 +443,54 @@ function globalMarketTotals(period){
  }
  return {buy:covered?buy:null,sell:covered?sell:null,total:covered?total:(totalCovered?total:null),inflow:covered?inflow:null,outflow:covered?outflow:null,net:covered?inflow-outflow:null,covered,totalCovered,subnets:all.length};
 }
-function globalBarMarkup(labelA,valueA,labelB,valueB,kind){
+function globalBarMarkup(labelA,valueA,labelB,valueB){
  const a=Number(valueA),b=Number(valueB),valid=Number.isFinite(a)&&Number.isFinite(b),sum=valid?a+b:0;
  const left=valid&&sum>0?a/sum*100:0,right=valid&&sum>0?b/sum*100:0;
  const shownA=valid?window.tzFormatTao(a,0):'—',shownB=valid?window.tzFormatTao(b,0):'—';
  return '<div class="tz-global-bar-block"><div class="tz-global-bar-labels"><span><b>'+labelA+'</b><strong>'+shownA+'</strong></span><span><b>'+labelB+'</b><strong>'+shownB+'</strong></span></div><div class="tz-global-bar-track" role="img" aria-label="'+labelA+' '+shownA+' ; '+labelB+' '+shownB+'"><span class="tz-global-bar-a" style="width:'+left+'%"></span><span class="tz-global-bar-b" style="width:'+right+'%"></span></div></div>';
 }
-function renderGlobalMarket(period){
+async function fetchGlobalMarket(period){
+ const cached=tzGlobalMarketCache.get(period);
+ if(cached&&Date.now()-cached.at<4*3600000)return cached.data;
+ if(tzGlobalMarketInflight.has(period))return tzGlobalMarketInflight.get(period);
+ const days=period==='24h'?1:period==='7d'?7:30,end=new Date(),start=new Date(end.getTime()-days*86400000);
+ const params=new URLSearchParams({start:start.toISOString(),end:end.toISOString(),resolution:period==='24h'?'1h':'1d'});
+ const subnets=all.slice();
+ const results=new Array(subnets.length);let cursor=0;
+ const worker=async()=>{while(true){const index=cursor++;if(index>=subnets.length)return;const subnet=subnets[index];try{
+  const raw=await get('/bittensor/subnets/'+subnet.netuid+'/trading-volume?'+params.toString());
+  results[index]=globalPeriodValues(raw);
+ }catch(error){
+  const fallback=period==='24h'?marketActivityFallback(subnet.netuid,'24h'):null;
+  results[index]=fallback?{buy:fallback.buy,sell:fallback.sell,total:fallback.total}: {buy:null,sell:null,total:null};
+ }}};
+ const task=Promise.all(Array.from({length:Math.min(6,subnets.length)},worker)).then(()=>{
+  const data=globalMarketTotals(results.filter(Boolean));
+  tzGlobalMarketCache.set(period,{at:Date.now(),data});
+  return data;
+ }).finally(()=>tzGlobalMarketInflight.delete(period));
+ tzGlobalMarketInflight.set(period,task);
+ return task;
+}
+function renderGlobalMarket(data,period){
  const flow=$('tz-global-flow-chart'),volume=$('tz-global-volume-chart');if(!flow||!volume)return;
- const data=globalMarketTotals(period),label=period==='24h'?'24 dernières heures':period==='7d'?'7 derniers jours':'30 derniers jours';
+ const label=period==='24h'?'24 dernières heures':period==='7d'?'7 derniers jours':'30 derniers jours';
  $('tz-global-volume-period').textContent=label;
  if(data.buy!==null&&data.sell!==null){
-  const net=data.buy-data.sell,positive=Math.max(0,net),negative=Math.max(0,-net);
-  flow.innerHTML=globalBarMarkup('Flux acheteur net',positive,'Flux vendeur net',negative,'flow')+'<div class="tz-global-market-meta">Flux net : <strong class="'+(net>=0?'positive':'negative')+'">'+(net>0?'+':'')+window.tzFormatTao(net,0)+'</strong> · '+data.covered+'/'+data.subnets+' subnets avec achats et ventes disponibles</div>';
-  volume.innerHTML=globalBarMarkup('Achats',data.buy,'Ventes',data.sell,'volume')+'<div class="tz-global-market-meta">Volume cumulé : <strong>'+window.tzFormatTao(data.buy+data.sell,0)+'</strong> · '+data.covered+'/'+data.subnets+' subnets avec achats et ventes disponibles</div>';
+  const net=data.net;
+  flow.innerHTML=globalBarMarkup('Entrées nettes',data.inflow,'Sorties nettes',data.outflow)+'<div class="tz-global-market-meta">Solde net : <strong class="'+(net>=0?'positive':'negative')+'">'+(net>0?'+':'')+window.tzFormatTao(net,0)+'</strong> · '+data.covered+'/'+data.subnets+' subnets avec achats et ventes disponibles</div>';
+  volume.innerHTML=globalBarMarkup('Achats',data.buy,'Ventes',data.sell)+'<div class="tz-global-market-meta">Volume cumulé : <strong>'+window.tzFormatTao(data.buy+data.sell,0)+'</strong> · '+data.covered+'/'+data.subnets+' subnets avec achats et ventes disponibles</div>';
  }else{
-  flow.innerHTML='<div class="bubble-empty">Flux net non disponible pour cette période : les achats et ventes ne sont pas publiés pour un nombre suffisant de subnets.</div>';
-  volume.innerHTML=data.total!==null?'<div class="tz-global-market-meta">Volume total communiqué : <strong>'+window.tzFormatTao(data.total,0)+'</strong> · couverture partielle '+data.totalCovered+'/'+data.subnets+' subnets. La séparation achats / ventes n’est pas disponible.</div>':'<div class="bubble-empty">Volume non communiqué pour cette période. Aucune valeur n’est estimée.</div>';
+  flow.innerHTML='<div class="bubble-empty">Flux net non disponible pour cette période : achats et ventes séparés non disponibles.</div>';
+  volume.innerHTML=data.total!==null?'<div class="tz-global-market-meta">Volume total communiqué : <strong>'+window.tzFormatTao(data.total,0)+'</strong> · '+data.totalCovered+'/'+data.subnets+' subnets renseignés. La séparation achats / ventes n’est pas disponible.</div>':'<div class="bubble-empty">Volume non communiqué pour cette période par les sources consultées.</div>';
  }
+}
+async function loadGlobalMarket(period=tzGlobalMarketPeriod){
+ const flow=$('tz-global-flow-chart'),volume=$('tz-global-volume-chart');if(!flow||!volume||!all.length)return;
+ flow.innerHTML='<div class="bubble-empty">Agrégation des flux des '+all.length+' subnets…</div>';
+ volume.innerHTML='<div class="bubble-empty">Agrégation des volumes des '+all.length+' subnets…</div>';
+ try{const data=await fetchGlobalMarket(period);renderGlobalMarket(data,period)}
+ catch(error){flow.innerHTML='<div class="bubble-empty">Impossible de charger le flux global : '+esc(error.message)+'</div>';volume.innerHTML='<div class="bubble-empty">Impossible de charger le volume global.</div>'}
 }
 function loadVolumes(){
  volumes=new Map();
@@ -470,34 +498,10 @@ function loadVolumes(){
   const raw=x.raw||{},v={buy_volume_24h_tao:activityValue(raw,['buy_volume_24h_tao_rao','buy_volume_24h_tao']),sell_volume_24h_tao:activityValue(raw,['sell_volume_24h_tao_rao','sell_volume_24h_tao'])};
   volumes.set(x.netuid,v);
  }
- renderGlobalMarket(tzGlobalMarketPeriod);
+ loadGlobalMarket(tzGlobalMarketPeriod);
 }
+function updateBreadth(){loadGlobalMarket(tzGlobalMarketPeriod)}
 
-function volumeData(id){const v=volumes.get(id);if(!v)return {buy:null,sell:null,total:null,net:null};const b=metric(v,['buy_volume_24h_tao']),s=metric(v,['sell_volume_24h_tao']);return {buy:b,sell:s,total:b!==null&&s!==null?b+s:null,net:b!==null&&s!==null?b-s:null,raw:v}}
-function emissionData(id){return emissions.find(e=>Number(pick(e,['netuid','subnet_id']))===id)||null}
-function emissionFields(e){
- if(!e)return {tao:null,share:null};
- const tao=metric(e,['emissions_per_day_tao']);
- const raw=numericValue(e.emission_percent);
- let share=raw===null?null:(raw>1?raw/100:raw);
- if(share===null&&tao!==null){
-  const total=emissions.reduce((sum,row)=>sum+(numericValue(row?.emissions_per_day_tao)||0),0);
-  if(total>0)share=tao/total;
- }
- return {tao,share};
-}
-
-function updateBreadth(){renderGlobalMarket(tzGlobalMarketPeriod);}
-const subnetHealth=new Map();
-const sharedHealth=new Map();const localHealthCache=new Map();let sharedHealthLoading=false;
-function hydrateSharedHealthCache(){
- try{
-  const cached=JSON.parse(localStorage.getItem('taozoom:health:all')||'null');
-  if(!cached||!Array.isArray(cached.entries)||Date.now()-Number(cached.savedAt||0)>7*86400000)return;
-  for(const entry of cached.entries){if(!Array.isArray(entry)||!Number.isInteger(Number(entry[0])))continue;const id=Number(entry[0]),items=entry[1]&&typeof entry[1]==='object'?entry[1]:{};sharedHealth.set(id,items);localHealthCache.set(id,items)}
- }catch(error){console.warn('Cache santé groupé indisponible',error)}
-}
-hydrateSharedHealthCache();
 function healthFreshness(row){
  const explicit=String(row?.freshness||"").toLowerCase();
  if(["fresh","aging","stale","unverified"].includes(explicit))return explicit;
@@ -1996,7 +2000,7 @@ window.ensureChartJs=window.ensureChartJs||function(){
  return __tzChartJsPromise;
 };
 async function drawChart(period){try{await window.ensureChartJs()}catch(e){$('chartnote').textContent='Bibliothèque graphique indisponible : '+e.message;return}document.querySelectorAll('[data-chart]').forEach(b=>b.classList.toggle('active',b.dataset.chart===period));$('chartnote').textContent='Chargement des prix et volumes…';$('chartstats').innerHTML='<div class="chartstat"><span>Dernier prix</span><strong>—</strong></div><div class="chartstat"><span>Variation période</span><strong>—</strong></div><div class="chartstat"><span>Plus haut / bas</span><strong>—</strong></div><div class="chartstat"><span>Volume cumulé</span><strong>—</strong></div>';try{const interval=period==='24h'?'5m':period==='7d'?'1h':'1d',limit=period==='24h'?288:period==='7d'?168:30,raw=await get('/bittensor/subnets/'+selected+'/prices?interval='+interval+'&currency=tao&limit='+limit),data=embedded(raw),pts=data.map(p=>{const dt=chartDate(pick(p,['time','timestamp','created_at','date']));const y=Number(pick(p,['close_tao','close_usd','close','price_tao','price','value']));const v=Number(pick(p,['volume_tao','volume_usd','volume']));return {x:dt,y,volume:Number.isFinite(v)&&v>=0?v:null}}).filter(p=>p.x&&Number.isFinite(p.y)).sort((a,b)=>a.x-b.x);if(!pts.length)throw Error('Aucun point historique renvoyé.');loadOwnerChartEvents(period,pts).catch(()=>{});if(chart)chart.destroy();const labels=pts.map(p=>p.x.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:period==='30d'?undefined:'2-digit',minute:period==='30d'?undefined:'2-digit'}));const first=pts[0].y,last=pts[pts.length-1].y,low=Math.min(...pts.map(p=>p.y)),high=Math.max(...pts.map(p=>p.y)),vols=pts.map(p=>p.volume),hasVolume=vols.some(v=>v!==null),totalVol=hasVolume?vols.reduce((a,v)=>a+(v||0),0):null;const change=first!==0?(last/first-1)*100:null;$('chartstats').innerHTML='<div class="chartstat"><span>Dernier prix · TAO</span><strong>'+fmt(last,6)+'</strong></div><div class="chartstat"><span>Variation période</span><strong style="color:'+(change>=0?'#55d6a0':'#ff7185')+'">'+signed(change,2)+'%</strong></div><div class="chartstat"><span>Plus haut / bas · TAO</span><strong>'+fmt(high,5)+' / '+fmt(low,5)+'</strong></div><div class="chartstat"><span>Volume cumulé · TAO</span><strong>'+(totalVol===null?'—':fmt(totalVol,2))+'</strong></div>';const datasets=[{type:'line',label:'Prix Alpha (TAO)',data:pts.map(p=>p.y),yAxisID:'y',borderColor:'#55d6a0',backgroundColor:'#55d6a022',fill:true,tension:.22,pointRadius:0,borderWidth:2,order:1}];if(hasVolume)datasets.push({type:'bar',label:'Volume (TAO)',data:vols.map(v=>v||0),yAxisID:'y1',backgroundColor:'#5c83ad55',borderColor:'#5c83ad88',borderWidth:0,barPercentage:.9,categoryPercentage:.95,order:2});chart=new Chart($('pricechart').getContext('2d'),{type:'bar',data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,labels:{color:'#91a2b9',boxWidth:10,font:{size:10}}},tooltip:{callbacks:{label:c=>{if(c.dataset.ownerEventsByIndex){const evs=c.dataset.ownerEventsByIndex[c.dataIndex]||[];return evs.slice(0,5).map(e=>(e.direction==='buy'||e.direction==='stake'?'ACHAT':'VENTE')+' · '+(e.amount===null?'—':fmt(e.amount,0)+' τ')+' · bloc '+(e.block??'—')+(e.extrinsic?' · '+String(e.extrinsic).slice(0,16):''))}return c.dataset.yAxisID==='y1'?'Volume : '+fmt(c.parsed.y,4)+' TAO':'Prix : '+fmt(c.parsed.y,7)+' TAO'}}}},scales:{x:{ticks:{color:'#91a2b9',maxTicksLimit:8},grid:{color:'#223248'}},y:{position:'left',ticks:{color:'#91a2b9'},grid:{color:'#223248'},title:{display:true,text:'Prix Alpha · TAO',color:'#91a2b9'}},y1:{position:'right',display:hasVolume,grid:{drawOnChartArea:false},ticks:{display:false},title:{display:false}}}}});$('chartnote').textContent=pts.length+' points historiques · '+interval+' · prix et volumes exprimés en TAO'+(hasVolume?'':' · volume non fourni par la source')}catch(e){$('chartnote').textContent='Historique indisponible : '+e.message;if(chart){chart.destroy();chart=null}}}
-document.querySelectorAll('[data-tz-global-period]').forEach(b=>b.addEventListener('click',()=>{tzGlobalMarketPeriod=b.dataset.tzGlobalPeriod;document.querySelectorAll('[data-tz-global-period]').forEach(x=>{const active=x===b;x.classList.toggle('is-active',active);x.setAttribute('aria-pressed',active?'true':'false')});renderGlobalMarket(tzGlobalMarketPeriod)}));
+document.querySelectorAll('[data-tz-global-period]').forEach(b=>b.addEventListener('click',()=>{tzGlobalMarketPeriod=b.dataset.tzGlobalPeriod;document.querySelectorAll('[data-tz-global-period]').forEach(x=>{const active=x===b;x.classList.toggle('is-active',active);x.setAttribute('aria-pressed',active?'true':'false')});loadGlobalMarket(tzGlobalMarketPeriod)}));
 document.querySelectorAll('[data-market-period]').forEach(b=>b.onclick=()=>loadMarketActivity(selected,b.dataset.marketPeriod));document.querySelectorAll('[data-chart]').forEach(b=>b.onclick=()=>drawChart(b.dataset.chart));const closeSubnetDetail=()=>{$('modal').classList.remove('open');window.__tzSelectedSubnet=null;window.__tzDetailRequestId=(window.__tzDetailRequestId||0)+1};$('close').onclick=closeSubnetDetail;$('modal').onclick=e=>{if(e.target===$('modal'))closeSubnetDetail()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('modal').classList.contains('open'))closeSubnetDetail()});window.addEventListener('error',()=>{const s=document.querySelector('header .status');if(s){s.style.color='#e7b45b';s.firstChild.textContent='● AFFICHAGE PROTÉGÉ '}});window.addEventListener('unhandledrejection',()=>{const s=document.querySelector('header .status');if(s){s.style.color='#e7b45b';s.firstChild.textContent='● SOURCE EN RETARD '}});load();
 const scheduleHealthRefresh=()=>{if(document.visibilityState!=='visible')return;loadSharedHealth()};
 scheduleHealthRefresh();
