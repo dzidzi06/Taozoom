@@ -1685,3 +1685,6 @@ header{gap:16px}.tz-primary-nav{display:flex;align-items:center;gap:6px;flex:0 0
 
 /* TaoZoom home navigation button */
 .tz-primary-nav #tz-home-tab{color:#d7c3ff}.tz-primary-nav #tz-home-tab.active{background:#34205b;border-color:#8b5bd4;color:#fff}
+
+/* TaoZoom rating coverage note */
+.tz-home-rating-coverage{display:block;color:var(--muted);font-size:10px;font-weight:450;margin-top:3px}.tz-home-rating-list small{display:block}
