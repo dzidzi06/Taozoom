@@ -166,6 +166,18 @@ async function translateSubnetDescriptionToFrench(value){
  if(!translated)throw Error('Traduction vide');
  return translated;
 }
+function simplifySubnetFrench(value){
+ return String(value||'')
+  .replace(/\\borchestration\\b/gi,'coordination')
+  .replace(/\\binférence\\b/gi,'réponse générée par l’IA')
+  .replace(/\\bbenchmark(s)?\\b/gi,'test$1')
+  .replace(/\\boptimisation\\b/gi,'amélioration')
+  .replace(/\\bimplémentation\\b/gi,'mise en place')
+  .replace(/\\bécosystème\\b/gi,'réseau')
+  .replace(/\\barchitecture\\b/gi,'fonctionnement')
+  .replace(/\\bà grande échelle\\b/gi,'pour beaucoup d’utilisateurs')
+  .replace(/\\s+/g,' ').replace(/\\s*\\n\\s*/g,'\\n\\n').trim();
+}
 async function loadSubnetDescription(netuid,onChainDescription,onChainRepo){
  const id=Number(netuid),key='taozoom:subnet-description:v4:'+id,ttl=7*86400000;
  try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved&&Date.now()-Number(saved.at||0)<ttl&&saved.text&&saved.language==='fr')return {text:saved.text,source:saved.source||'docs'};}catch(e){}
@@ -182,7 +194,7 @@ async function loadSubnetDescription(netuid,onChainDescription,onChainRepo){
   original=subnetDescriptionText(original,1900);
   if(!original)return {text:'Présentation détaillée non disponible dans les sources publiques consultées.',source:'none'};
   try{
-   const french=await translateSubnetDescriptionToFrench(original);
+   const french=simplifySubnetFrench(await translateSubnetDescriptionToFrench(original));
    const result={text:french,source:detail?'docs+github':'docs',language:'fr'};
    try{localStorage.setItem(key,JSON.stringify({...result,at:Date.now()}))}catch(e){}
    return result;
