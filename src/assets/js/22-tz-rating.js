@@ -144,7 +144,7 @@ async function load(){
    const burnRow=row('burn'),burn=value('burn'),coverage=burn?.field_coverage||{};
    const required=['alpha_burn_30d','buyback_tao_30d','buyback_alpha_30d','owner_pool_buys_tao_30d','owner_pool_buys_alpha_30d'];
    const dataAt=Date.parse(burn?.data_time||'');
-   const complete=burnRow&&burn?.coverage==='complete'&&burn?.stale!==true&&burn?.zero_is_measured===true&&required.every(k=>coverage[k]===true)&&Number.isFinite(dataAt)&&Date.now()-dataAt<=45*86400000;
+   const complete=burnRow&&burn?.coverage==='complete'&&burn?.stale!==true&&required.every(k=>coverage[k]===true)&&Number.isFinite(dataAt)&&Date.now()-dataAt<=45*86400000;
    const alphaBurn=num(burn?.alpha_burn_30d),buyback=num(burn?.buyback_alpha_30d);
    if(complete&&alphaBurn!==null&&buyback!==null){
     const active=(alphaBurn>0?1:0)+(buyback>0?1:0),score=active===2?100:active===1?75:50;
