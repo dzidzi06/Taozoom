@@ -270,6 +270,7 @@ async function githubCommitCount(repo,days){
  })().catch(e=>{delete analysisCache[key];throw e});
  return analysisCache[key];
 }
+window.tzGetGithubCommitCount=(repo,days=30)=>githubCommitCount(repo,days);
 async function commitWindowStats(repo){
  const [d7,d30]=await Promise.all([githubCommitCount(repo,7),githubCommitCount(repo,30)]);
  return {d7,d30};
