@@ -25,13 +25,9 @@ async function fetchMock(url,options={}){
  const parsed=new URL(url,'https://taozoom.test'),path=parsed.searchParams.get('path')||'';
  calls.push({path,cache:options.cache||'default'});
  if(path.startsWith('bittensor-ai/subnets?'))return{ok:true,status:200,json:async()=>({data:directory,meta:{tao_usd:'150',at:{height:9710000,time:'2026-12-13T10:00:00Z'}}})};
- if(path.startsWith('taoswap/v1/gamma/')){
-  const netuid=Number(new URLSearchParams(path.split('?')[1]).get('netuid'));
-  return{ok:true,status:200,json:async()=>({results:netuid===132?[]:[
-   {id:'mint-'+netuid,kind:'mint',timestamp:new Date().toISOString(),tao_rao:'3000000000'},
-   {id:'spend-'+netuid,kind:'spend',timestamp:new Date().toISOString(),tao_rao:null}
-  ],pagination:{has_next:false}})};
- }
+ if(path==='tao/price/latest')return{ok:true,status:200,json:async()=>({price_usd:150})};
+ if(path==='bittensor-ai/gamma?days=30')return{ok:true,status:200,json:async()=>({data:{totals:{paid_tao_rao:'3000000000',minted_gamma_rao:'5000000000',minted_from_tao_gamma_rao:'3000000000',minted_from_stake_gamma_rao:'1000000000',minted_from_emission_gamma_rao:'1000000000',spent_gamma_rao:'2000000000',outstanding_gamma_rao:'3000000000',mint_count:3},daily:[]}})};
+ if(path==='taoswap/v2/subnets')return{ok:true,status:200,json:async()=>({results:[]})};
  throw new Error('Unexpected API route: '+path);
 }
 const window={addEventListener(){}},document={getElementById,querySelectorAll:()=>[]};
@@ -47,10 +43,10 @@ assert.doesNotMatch(root.innerHTML,/Part owner distribuée|Dividendes validators
 assert.equal(window.tzRevenueDiagnostics.rows,3);
 assert.equal(window.tzRevenueDiagnostics.companyReported,2);
 assert.equal(window.tzRevenueDiagnostics.ownerCoverage,3);
-assert.equal(window.tzRevenueDiagnostics.phase,'partial');
-assert.equal(window.tzRevenueDiagnostics.gammaNetwork,false,'missing Gamma network aggregate must be reported as partial, not ready');
+assert.equal(window.tzRevenueDiagnostics.phase,'ready');
+assert.equal(window.tzRevenueDiagnostics.gammaNetwork,true,'the mocked Gamma network aggregate must load');
 assert.equal(calls.filter(x=>x.path.startsWith('bittensor-ai/subnets?')).length,1);
-assert.equal(calls.filter(x=>x.path.startsWith('taoswap/v1/gamma/')).length,3,'Gamma history is checked even when the subnet currently has Gamma disabled');
+assert.equal(calls.filter(x=>x.path==='bittensor-ai/gamma?days=30').length,1,'Gamma is loaded once as a network aggregate');
 assert.match(getElementById('tz-revenue-rows').innerHTML,/Non publié/);
 assert.match(getElementById('tz-revenue-rows').innerHTML,/Achats owner dans le pool/);
 assert.match(getElementById('tz-revenue-company-chart').innerHTML,/SN51/);
