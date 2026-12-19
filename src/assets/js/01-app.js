@@ -377,7 +377,27 @@ async function load(){
      ]);
     chain=chainResult||chainSnapshotCache||chain;
     const val=i=>results[i].status==='fulfilled'?results[i].value:null;
-    const sr=val(0),pr=val(1),tr=val(2),er=val(3);
+    let sr=val(0);const pr=val(1),tr=val(2),er=val(3);
+    // Fallback indépendant : le répertoire TaoMarketCap permet de garder l’Explorateur utilisable
+    // lorsque le snapshot central /subnets/latest ou son fournisseur principal est indisponible.
+    if(!sr){
+      try{
+        const directory=await tmcGet('/subnets/table/',0);
+        const rows=Array.isArray(directory)?directory:chainRows(directory,['subnets','items']);
+        const fallbackRows=rows.map(row=>({
+          ...row,
+          netuid:Number(row.subnet??row.netuid??row.subnet_id??row.id),
+          name:row.name||row.subnet_name||row.subnet_data?.name,
+          symbol:row.symbol||row.token_symbol||row.subnet_data?.symbol,
+          price_tao:row.price_tao??row.alpha_price_tao??row.price??row.subnet_data?.price_tao
+        })).filter(row=>Number.isInteger(row.netuid)&&row.netuid>=1);
+        if(fallbackRows.length){
+          sr={_embedded:{subnets:fallbackRows}};
+          apiStaleCount++;
+          console.warn('Explorateur : répertoire de secours TaoMarketCap utilisé',fallbackRows.length);
+        }
+      }catch(fallbackError){console.warn('Explorateur : répertoire de secours indisponible',fallbackError)}
+    }
     if(sr){const next=embedded(sr).map(normSub).filter(x=>Number.isFinite(x.netuid));if(next.length)all=next.filter(x=>Number.isInteger(x.netuid)&&x.netuid>=1)}
     if(pr){const next=embedded(pr);if(next.length)pools=next}
     if(er)emissions=embedded(er);
