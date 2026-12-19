@@ -15,7 +15,58 @@ function radar(items){const valid=items.filter(x=>x.score!==null);if(valid.lengt
 async function repoCommits(id,request){const links=[...document.querySelectorAll('#repoarea a[href*="github.com/"]')];const url=links.map(a=>a.href).find(h=>/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+(?:\/|$)/.test(h));if(!url)return null;const m=url.match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)/);if(!m)return null;const since=new Date(Date.now()-30*86400000).toISOString();const api='https://api.github.com/repos/'+m[1]+'/'+m[2]+'/commits?since='+encodeURIComponent(since)+'&per_page=100';const res=await fetch(api,{headers:{accept:'application/vnd.github+json'},cache:'no-store',signal:AbortSignal.timeout(9000)});if(!res.ok)throw Error('GitHub '+res.status);const rows=await res.json();if(!Array.isArray(rows))throw Error('Réponse GitHub invalide');return rows.length}
 function historyKey(id){return 'taozoom:rating-history:'+id}
 function renderHistory(id){try{const rows=JSON.parse(localStorage.getItem(historyKey(id))||'[]').slice(-30);if(rows.length<2)return;const max=Math.max(100,...rows.map(x=>x.score));document.getElementById('tz-rating-history-chart').innerHTML='<div class="tz-rating-history-bars">'+rows.map(x=>'<span title="'+esc(new Date(x.at).toLocaleDateString('fr-FR')+' · '+fmt(x.score)+'/100')+'" style="height:'+Math.max(3,x.score/max*100)+'%"></span>').join('')+'</div><small>'+rows.length+' relevés enregistrés sur cet appareil</small>'}catch(e){}}
-async function load(){const id=Number(window.__tzSelectedSubnet);if(!Number.isInteger(id)||id<1)return;const run=++seq;const items=Object.keys(weights).map(k=>({key:k,label:labels[k],short:({commits:'Commits',owner:'Owner',conviction:'Conviction',root:'Root',health:'Santé',community:'Communauté',delivery:'Réalisations',economy:'Économie'})[k],weight:weights[k],score:null,detail:'Données en cours de connexion'}));const rows=document.getElementById('tz-rating-rows');rows.innerHTML=items.map(x=>'<div class="tz-rating-row"><div><strong>'+esc(x.label)+'</strong><small>'+x.weight+' % du score</small></div><b>Non disponible</b><span>Source en cours de vérification</span></div>').join('');const method=document.getElementById('tz-rating-method');method.innerHTML='<p>Le calcul est transparent : chaque critère est noté sur 100, puis pondéré.</p><p><strong>Score global = somme (score du critère × poids) / somme des poids disponibles.</strong></p><p>Un critère sans source exploitable reste « Non disponible » : il n’est jamais remplacé par zéro.</p>';document.getElementById('tz-rating-rules').innerHTML=Object.keys(weights).map(k=>'<div class="tz-rating-rule"><strong>'+esc(labels[k])+' · '+weights[k]+' %</strong><p>'+esc(rules[k])+'</p></div>').join('');let n=null;try{n=await repoCommits(id,run)}catch(e){}if(run!==seq||id!==Number(window.__tzSelectedSubnet))return;if(n!==null){const x=items.find(v=>v.key==='commits');x.score=commitScore(n);x.detail=n+' commit(s) public(s) détecté(s) sur 30 jours';}const available=items.filter(x=>x.score!==null),weight=available.reduce((a,x)=>a+x.weight,0),score=weight?available.reduce((a,x)=>a+x.score*x.weight,0)/weight:null,coverage=weight;document.getElementById('tz-rating-score').textContent=score===null?'—':fmt(score);document.getElementById('tz-rating-status').textContent=score===null?'Données insuffisantes':score>=90?'Excellent':score>=70?'Sain':score>=50?'Moyen':score>=30?'Fragile':'Critique';document.getElementById('tz-rating-coverage').textContent=coverage+' % des poids';document.getElementById('tz-rating-coverage-bar').style.width=coverage+'%';document.getElementById('tz-rating-coverage-note').textContent=available.length+' critère(s) mesuré(s) sur 8. La note est provisoire tant que la couverture est incomplète.';rows.innerHTML=items.map(x=>'<div class="tz-rating-row"><div><strong>'+esc(x.label)+'</strong><small>'+x.weight+' % du score</small></div><b>'+(x.score===null?'Non disponible':x.score+' / 100')+'</b><span>'+esc(x.detail)+'</span></div>').join('');document.getElementById('tz-rating-radar').innerHTML=radar(items);if(score!==null){try{const key=historyKey(id),hist=JSON.parse(localStorage.getItem(key)||'[]'),last=hist[hist.length-1];if(!last||Date.now()-last.at>6*3600000){hist.push({at:Date.now(),score});localStorage.setItem(key,JSON.stringify(hist.slice(-90)))}}catch(e){}renderHistory(id)}}
+const healthCache={at:0,rows:null,promise:null};
+async function getHealthRows(){
+ if(healthCache.rows&&Date.now()-healthCache.at<300000)return healthCache.rows;
+ if(healthCache.promise)return healthCache.promise;
+ healthCache.promise=fetch('/api/health',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(9000)}).then(async response=>{
+  if(!response.ok)throw Error('Registre santé HTTP '+response.status);
+  const payload=await response.json(),rows=Array.isArray(payload.data)?payload.data:[];
+  healthCache.rows=rows;healthCache.at=Date.now();return rows;
+ }).finally(()=>{healthCache.promise=null});
+ return healthCache.promise;
+}
+function statusResult(row){
+ if(!row)return null;
+ const raw=String(row.status||'').toLowerCase();
+ const score=raw==='green'?100:raw==='yellow'?50:raw==='red'?0:null;
+ if(score===null)return null;
+ const value=row.value&&typeof row.value==='object'?row.value:{};
+ const when=row.verified_at||row.updated_at||row.observed_at||'';
+ const age=when?Math.max(0,Date.now()-Date.parse(when)):null;
+ return {score,detail:String(value.detail||'Mesure de santé publiée'),source:String(row.source||'Registre santé TaoZoom'),at:when,ageMs:Number.isFinite(age)?age:null,status:raw};
+}
+async function load(){
+ const id=Number(window.__tzSelectedSubnet);if(!Number.isInteger(id)||id<1)return;
+ const run=++seq;
+ const items=Object.keys(weights).map(k=>({key:k,label:labels[k],short:({commits:'Commits',owner:'Owner',conviction:'Conviction',root:'Root',health:'Santé',community:'Communauté',delivery:'Réalisations',economy:'Économie'})[k],weight:weights[k],score:null,detail:'Aucune mesure vérifiée disponible',source:'—',at:'',status:'unknown'}));
+ const rows=document.getElementById('tz-rating-rows');
+ const renderRows=()=>{rows.innerHTML=items.map(x=>'<div class="tz-rating-row"><div><strong>'+esc(x.label)+'</strong><small>'+x.weight+' % du score</small></div><b>'+(x.score===null?'Non disponible':fmt(x.score)+'/100')+'</b><span>'+esc(x.detail)+' · '+esc(x.source)+(x.at?' · '+esc(new Date(x.at).toLocaleString('fr-FR')):'')+'</span></div>').join('')};
+ document.getElementById('tz-rating-method').innerHTML='<p>Chaque critère mesuré est converti sur 100 puis pondéré. Pour les indicateurs du registre santé, vert = 100, jaune = 50, rouge = 0. Cette première version est une notation par paliers, pas une mesure de performance financière.</p><p><strong>Score global = somme (score × poids) / somme des poids réellement disponibles.</strong> Les critères sans donnée vérifiable sont exclus et affichés comme indisponibles.</p>';
+ document.getElementById('tz-rating-rules').innerHTML=Object.keys(weights).map(k=>'<div class="tz-rating-rule"><strong>'+esc(labels[k])+' · '+weights[k]+' %</strong><p>'+esc(rules[k])+'</p></div>').join('');
+ renderRows();
+ const tasks=[];
+ tasks.push((async()=>{try{const n=await repoCommits(id,run);if(run!==seq)return;if(n!==null){const x=items.find(v=>v.key==='commits');x.score=commitScore(n);x.detail=n+' commit(s) public(s) sur 30 jours';x.source='GitHub API · commits';x.at=new Date().toISOString();x.status='measured'}}catch(e){}})());
+ tasks.push((async()=>{try{
+  const health=await getHealthRows();if(run!==seq)return;
+  const byIndicator=new Map(health.filter(row=>Number(row.netuid)===id).map(row=>[String(row.indicator),row]));
+  const map={owner:'owner',conviction:'lock',health:'api',community:'x',economy:'burn'};
+  for(const [key,indicator] of Object.entries(map)){
+   const row=byIndicator.get(indicator),result=statusResult(row);if(!result)continue;
+   const x=items.find(v=>v.key===key);x.score=result.score;x.detail=result.detail;x.source=result.source;x.at=result.at;x.status=result.status;
+  }
+ }catch(e){}})());
+ await Promise.allSettled(tasks);
+ if(run!==seq||id!==Number(window.__tzSelectedSubnet))return;
+ const available=items.filter(x=>x.score!==null),weight=available.reduce((a,x)=>a+x.weight,0),score=weight?available.reduce((a,x)=>a+x.score*x.weight,0)/weight:null,coverage=weight;
+ document.getElementById('tz-rating-score').textContent=score===null?'—':fmt(score);
+ document.getElementById('tz-rating-status').textContent=score===null?'Données insuffisantes':coverage<60?'Partielle · '+available.length+'/8 critères':score>=90?'Excellent':score>=70?'Sain':score>=50?'Moyen':score>=30?'Fragile':'Critique';
+ document.getElementById('tz-rating-coverage').textContent=coverage+' % des poids';
+ document.getElementById('tz-rating-coverage-bar').style.width=coverage+'%';
+ document.getElementById('tz-rating-coverage-note').textContent=available.length+' critère(s) mesuré(s) sur 8. Les critères Root Basket et Réalisations restent indisponibles tant qu’une mesure structurée et vérifiable n’est pas raccordée.';
+ renderRows();document.getElementById('tz-rating-radar').innerHTML=radar(items);
+ if(score!==null){try{const key=historyKey(id),hist=JSON.parse(localStorage.getItem(key)||'[]'),last=hist[hist.length-1];if(!last||Date.now()-last.at>6*3600000){hist.push({at:Date.now(),score,coverage});localStorage.setItem(key,JSON.stringify(hist.slice(-90)))}}catch(e){}renderHistory(id)}
+}
 nav.addEventListener('click',e=>{if(e.target.closest('[data-tab="notation"]'))load()});
 const obs=new MutationObserver(()=>{if(modal?.classList.contains('open')&&panel.classList.contains('active'))load()});obs.observe(modal,{attributes:true,attributeFilter:['class']});
 })();
