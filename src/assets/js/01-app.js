@@ -458,7 +458,7 @@ function globalPeriodValues(raw){
   ??activityValue(raw,['total_volume_tao_rao','volume_tao_rao','total_volume_rao','volume_rao','total_volume_tao','volume_tao','total_volume','volume']);
  return {buy,sell,total:total??(buy!==null&&sell!==null?buy+sell:null)};
 }
-function globalMarketTotals(rows){
+function globalMarketTotals(rows,subnetCount){
  let buy=0,sell=0,total=0,inflow=0,outflow=0,covered=0,totalCovered=0;
  for(const values of rows){
   if(values.buy!==null&&values.sell!==null){
@@ -467,7 +467,7 @@ function globalMarketTotals(rows){
    if(net>0)inflow+=net;else if(net<0)outflow+=Math.abs(net);
   }else if(values.total!==null){total+=values.total;totalCovered++}
  }
- return {buy:covered?buy:null,sell:covered?sell:null,total:covered?total:(totalCovered?total:null),inflow:covered?inflow:null,outflow:covered?outflow:null,net:covered?inflow-outflow:null,covered,totalCovered,subnets:all.length};
+ return {buy:covered?buy:null,sell:covered?sell:null,total:covered?total:(totalCovered?total:null),inflow:covered?inflow:null,outflow:covered?outflow:null,net:covered?inflow-outflow:null,covered,totalCovered,subnets:subnetCount};
 }
 function globalBarMarkup(labelA,valueA,labelB,valueB){
  const a=Number(valueA),b=Number(valueB),valid=Number.isFinite(a)&&Number.isFinite(b),sum=valid?a+b:0;
@@ -476,12 +476,14 @@ function globalBarMarkup(labelA,valueA,labelB,valueB){
  return '<div class="tz-global-bar-block"><div class="tz-global-bar-labels"><span><b>'+labelA+'</b><strong>'+shownA+'</strong></span><span><b>'+labelB+'</b><strong>'+shownB+'</strong></span></div><div class="tz-global-bar-track" role="img" aria-label="'+labelA+' '+shownA+' ; '+labelB+' '+shownB+'"><span class="tz-global-bar-a" style="width:'+left+'%"></span><span class="tz-global-bar-b" style="width:'+right+'%"></span></div></div>';
 }
 async function fetchGlobalMarket(period){
- const cached=tzGlobalMarketCache.get(period);
+ const subnets=all.slice().filter(x=>Number.isInteger(Number(x.netuid))).sort((a,b)=>Number(a.netuid)-Number(b.netuid));
+ const signature=subnets.map(x=>x.netuid).join(',');
+ const cacheKey=period+'|'+signature;
+ const cached=tzGlobalMarketCache.get(cacheKey);
  if(cached&&Date.now()-cached.at<4*3600000)return cached.data;
- if(tzGlobalMarketInflight.has(period))return tzGlobalMarketInflight.get(period);
+ if(tzGlobalMarketInflight.has(cacheKey))return tzGlobalMarketInflight.get(cacheKey);
  const days=period==='24h'?1:period==='7d'?7:30,end=new Date(),start=new Date(end.getTime()-days*86400000);
  const params=new URLSearchParams({start:start.toISOString(),end:end.toISOString(),resolution:period==='24h'?'1h':'1d'});
- const subnets=all.slice();
  const results=new Array(subnets.length);let cursor=0;
  const worker=async()=>{while(true){const index=cursor++;if(index>=subnets.length)return;const subnet=subnets[index];try{
   const raw=await get('/bittensor/subnets/'+subnet.netuid+'/trading-volume?'+params.toString());
@@ -490,12 +492,12 @@ async function fetchGlobalMarket(period){
   const fallback=period==='24h'?marketActivityFallback(subnet.netuid,'24h'):null;
   results[index]=fallback?{buy:fallback.buy,sell:fallback.sell,total:fallback.total}: {buy:null,sell:null,total:null};
  }}};
- const task=Promise.all(Array.from({length:Math.min(6,subnets.length)},worker)).then(()=>{
-  const data=globalMarketTotals(results.filter(Boolean));
-  tzGlobalMarketCache.set(period,{at:Date.now(),data});
+ const task=Promise.all(Array.from({length:Math.min(18,subnets.length)},worker)).then(()=>{
+  const data=globalMarketTotals(results.filter(Boolean),subnets.length);
+  tzGlobalMarketCache.set(cacheKey,{at:Date.now(),data});
   return data;
- }).finally(()=>tzGlobalMarketInflight.delete(period));
- tzGlobalMarketInflight.set(period,task);
+ }).finally(()=>tzGlobalMarketInflight.delete(cacheKey));
+ tzGlobalMarketInflight.set(cacheKey,task);
  return task;
 }
 function renderGlobalMarket(data,period){
