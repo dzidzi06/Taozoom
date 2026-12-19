@@ -933,6 +933,15 @@ Deno.serve(async (req: Request) => {
     if (!validBittensorApiKeys.length) throw new Error("Aucune clé Bittensor.ai disponible dans Supabase Vault");
     const bittensorApiKey = validBittensorApiKeys[0];
 
+    if (body?.mode === "owner_metagraphed_test") {
+      const testNetuid = Number(body?.netuid);
+      const ownerColdkey = String(body?.owner_coldkey || "");
+      if (!Number.isInteger(testNetuid) || testNetuid < 1 || testNetuid > 65535) throw new Error("Netuid test invalide");
+      if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey)) throw new Error("Coldkey owner test invalide");
+      const concentration = await readOwnerConcentrationMetagraphed(testNetuid, ownerColdkey);
+      return Response.json({ ok: true, mode: "owner_metagraphed_test", ...concentration });
+    }
+
     if (body?.mode === "lock_test") {
       const testNetuid = Number(body?.netuid);
       if (!Number.isInteger(testNetuid) || testNetuid < 1 || testNetuid > 65535) throw new Error("Netuid test invalide");
