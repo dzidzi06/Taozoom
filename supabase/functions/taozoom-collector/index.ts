@@ -1410,8 +1410,6 @@ Deno.serve(async (req: Request) => {
           verified_at: nowIso
         });
         }
-      }
-
         } catch (taoMarketCapError) {
           const concentration = await readOwnerConcentrationMetagraphed(netuid, ownerColdkey);
           const ownerStatus = concentration.ownerPct > 30 ? "red" : concentration.ownerPct > 11 ? "yellow" : "green";
@@ -1440,6 +1438,7 @@ Deno.serve(async (req: Request) => {
             verified_at: nowIso
           });
         }
+      }
     } catch (e) {
       errors.push("SN " + netuid + " owner concentration: " + String(e).slice(0, 220));
       // Preserve the last verified owner snapshot; never replace it with a false zero.
