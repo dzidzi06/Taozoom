@@ -51,7 +51,7 @@ async function getHealthRows(id){
  if(cached&&cached.rows&&Date.now()-cached.at<60000)return cached.rows;
  if(cached?.promise)return cached.promise;
  const entry={at:0,rows:null,promise:null};
- entry.promise=fetch('/api/health?netuid='+encodeURIComponent(id),{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000)}).then(async response=>{
+ entry.promise=fetch('/api/health?netuid='+encodeURIComponent(id)+'&detail=1',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000)}).then(async response=>{
   if(!response.ok)throw Error('Registre santé HTTP '+response.status);
   const payload=await response.json();
   if(payload?.ok!==true||!Array.isArray(payload.data))throw Error('Réponse du registre santé incomplète');
@@ -68,6 +68,7 @@ function verifiedRow(rows,key){
  const row=rows.find(x=>x&&x.indicator===key);if(!row)return null;
  const freshness=String(row.freshness||'').toLowerCase();
  if(freshness!=='fresh'&&freshness!=='aging')return null;
+ if(String(row.status||'').toLowerCase()==='unknown')return null;
  const verified=Date.parse(row.verified_at||'');
  if(!Number.isFinite(verified)||Date.now()-verified>48*3600000)return null;
  return row;
