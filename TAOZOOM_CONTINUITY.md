@@ -72,6 +72,8 @@ Dernière mise à jour : 20 décembre 2026 (correctif décodeur runtime 509)
 - Commit code : `2a1828a91f2535a39bddc09c24aac746082b50c9`.
 - Commit workflow : `1d7a08f40dbaa5f5056e358d806c65de211713b6` ; le contrôle Deno s'exécute désormais aussi sur `main`.
 - Validation GitHub Actions : run 50610298324, tous les contrôles Deno terminés avec succès, y compris le décodeur mis à jour.
-- Déploiement Supabase : fonction `taozoom-chain-decoder` version 18, état ACTIVE, verify_jwt=false conservé.
-- Vérification post-déploiement : à confirmer au prochain passage du cron (job 14, toutes les 5 minutes). Ne déclarer le rattrapage effectif qu'après constat d'une progression du dataset `chain_activity` au-delà du bloc 9750432.
+- Déploiement Supabase : fonction `taozoom-chain-decoder` version 19, état ACTIVE, verify_jwt=false conservé. La version 18 a d'abord été déployée avec le runtime 17.0.2 ; la version 19 ajoute des délais de lecture plus tolérants (45 s pour curseur/blocs) et précise le contexte des erreurs.
+- Vérification post-déploiement : non validée à cette heure. Une invocation après la v18 a renvoyé un timeout à 12 s ; les logs montrent aussi des lectures PostgREST d'autres fonctions durant 31–34 s, signe de latence Supabase. Une nouvelle invocation après la v19 est en attente/non confirmée. Ne déclarer le rattrapage effectif qu'après constat d'une progression du dataset `chain_activity` au-delà du bloc 9750432.
 - Le flux X Taosis RSS HTTP 503 est une panne indépendante du décodeur ; aucune modification de ce collecteur n'a été faite.
+
+- Dernier commit de correction décodeur : `ca62142ab2dd9373fd0d1822aafca4fc2b451276` (tolérance latence + diagnostic de phase). La validation Deno du commit précédent `2a1828a` a réussi sur les quatre fonctions testées ; attendre/vérifier le run déclenché par `ca62142`.
