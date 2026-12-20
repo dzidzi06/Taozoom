@@ -107,3 +107,15 @@ Vercel recense plusieurs alias historiques. Conserver l'alias public `taozoom.ve
 - Commit de production : `21fdeabcee33b751e7e5f167db2db299cf3b6f85`.
 - Déploiement production : `dpl_9RGVMjxjv1gyJgi7EdDzZznjefXA`, état `READY`.
 - Alias officiel `taozoom.vercel.app` réassigné et vérifié sur ce déploiement. La propriété `gitBranch` du domaine reste encore `health-candidate` dans les métadonnées Vercel ; l'alias est toutefois explicitement attaché à la production `main`. Corriger cette association de branche dans les paramètres de domaine Vercel lors d'une opération dédiée, car aucune action de modification de domaine n'est disponible ici.
+
+
+## Correction du Fear & Greed sur l’accueil — 20 décembre 2026
+
+- Diagnostic : la fonction de rendu général de l’accueil réinitialisait systématiquement `tz-home-sentiment` à `N/D` lors de chaque actualisation des données subnet. Cela pouvait effacer l’indice même après son chargement réussi.
+- Correction : suppression de cette réinitialisation concurrente. Le chargement Fear & Greed conserve désormais son propre état.
+- Résilience : lecture du cache récent, conservation d’une dernière valeur valide jusqu’à 24 heures pendant une panne, tentative du proxy TaoZoom puis de la source publique Alternative.me, et correction de la correspondance des classes de sentiment.
+- Cache navigateur du script d’accueil invalidé avec la version `20261220-home-fng-fix1`.
+- Validation : syntaxe JavaScript vérifiée ; préversion Vercel `dpl_9hedwxjLzE51gKu1cLVuT9czvnJX` READY ; PR #10 fusionnée.
+- Commit main : `37f8adc3fa1bc7c5f2a404e26d4e197c6f17155c`.
+- Production : déploiement `dpl_5FhocmdKSr1mTEUA3KXcsjytAUbc` READY ; alias officiel `taozoom.vercel.app` réassigné à ce déploiement.
+- Limite de validation : le build et l’alias sont vérifiés côté Vercel ; l’affichage visuel en navigateur et la réponse réelle du fournisseur n’ont pas pu être inspectés dans cette session.
