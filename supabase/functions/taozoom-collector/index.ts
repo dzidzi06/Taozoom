@@ -1646,6 +1646,10 @@ Deno.serve(async (req: Request) => {
     // X activity: use Taosis' current documented JSON API, not the retired RSS URL.
     // Taosis API base is https://taosis.com/api/backend; /news?types=twitter
     // returns indexed posts with source_category provenance (official/community/etc.).
+    const socialMapRows=await db("taozoom_social_account_map?select=x_url,x_handle,x_source_url,x_verified&netuid=eq."+netuid+"&limit=1");
+    const socialMap=socialMapRows?.[0]??null;
+    const xc=(socialMap?.x_verified&&socialMap?.x_url)?socialMap.x_url:deepValue(metagraphProfile,["x_url","twitter_url","x_profile","twitter"]) || deepValue(taoMarketDetail,["x_url","twitter_url","x_profile","twitter","x"]) || deepValue(subnetDetail,["x_url","twitter_url","x_profile","twitter","x"]) || readmeXUrl;
+    const xUrl=typeof xc==="string"?xc:xc&&typeof xc==="object"?String(xc.url||xc.href||""):"";
     const handleFromUrl=String(xUrl||"").match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i)?.[1]?.toLowerCase()||"";
     const curatedRaw=String(socialMap?.x_handle||"").trim();
     const curatedHandle=socialMap?.x_verified
