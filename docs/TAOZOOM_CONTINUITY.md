@@ -421,3 +421,23 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - Aucun signal = 50 (neutre), un signal = 75, deux signaux = 100. Les seuils sont explicités dans les règles et le détail de la fiche.
 - Simulation sur les données du 20 décembre : 104 subnets avec burn réseau significatif, 15 avec rachat Owner significatif, 13 avec les deux, 91 burn uniquement, 2 rachat uniquement, 35 aucun des deux.
 - Les cinq champs de couverture restent obligatoires ; les sources, collecte, poids (10 %), fréquence, schéma et quotas ne changent pas.
+
+
+## Correction audit barème Notation — 20 décembre 2026
+
+Une estimation précédente du score Root Basket (89,8–96,7 ; moyenne 95,3) utilisait à tort un plafond de 30 validateurs. Le code actif de `src/assets/js/22-tz-rating.js` utilise bien `count / 100 * 100`, donc une progression jusqu'à 100 validateurs. Cette ancienne estimation est à ignorer.
+
+Recalcul SQL sur le snapshot Root confirmé du 20 décembre :
+- 138 subnets avec positions Root positives évaluables.
+- Scores Root : moyenne 68,18/100 ; minimum 60,56 ; maximum 95,14.
+- Un seul subnet atteint le plafond du sous-score de largeur (100 validateurs).
+- Aucun des 138 scores ne présente un HHI supérieur ou égal à 0,50.
+- Le seuil de 100 validateurs et la pondération 65 % largeur / 35 % dispersion restent inchangés.
+
+Distribution du critère Burn/rachats, sur 141 lignes complètes et vérifiées :
+- 13 subnets à 100 (burn réseau + signal de rachat Owner).
+- 93 subnets à 75 (un seul des deux signaux).
+- 35 subnets à 50 (aucun signal, explicitement neutre).
+Le seuil actuel est de 1 α de burn réseau ou 1 α / 1 τ pour le signal de rachat. Le critère est donc surtout un signal d'activité, pas une mesure de l'intensité économique relative. Aucun seuil n'a été changé.
+
+Owner : le code actuel confirme que le signal L2 est informatif uniquement et n'influence pas le score numérique Owner. Le score repose sur la concentration du coldkey Owner (100 − 2 × pourcentage Owner). Toute ancienne description indiquant que L2 ajoute un sous-score de 30 % est obsolète.
