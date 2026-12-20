@@ -786,10 +786,11 @@ Deno.serve(async (req: Request) => {
           subnetDetail?.subnet_data?.owner_coldkey ||
           deepValue(subnetDetail, ["owner_coldkey"]) ||
           deepValue(metagraphProfile, ["owner_coldkey"]) || ""
-        );
-        const ownerColdkey = /^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerCandidate) ? ownerCandidate.toLowerCase() : "";
+        ).trim();
+        // SS58 uses the case-sensitive Base58 alphabet: never lowercase addresses.
+        const ownerColdkey = /^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerCandidate) ? ownerCandidate : "";
         const ownerEvents = ownerColdkey
-          ? matchingEvents.filter((row: any) => String(row?.signer || "").toLowerCase() === ownerColdkey)
+          ? matchingEvents.filter((row: any) => String(row?.signer || "").trim() === ownerColdkey)
           : [];
         const ownerAmounts = ownerEvents.map((row: any) => parseRao(row?.args?.amount));
         const ownerAlphas = ownerEvents.map((row: any) => parseRao(row?.args?.alpha));
