@@ -197,3 +197,15 @@ Vercel recense plusieurs alias historiques. Conserver l'alias public `taozoom.ve
 - Enrichissement des comptes officiels : le snapshot réseau Bittensor.ai existant est demandé avec `include=buyback,meta`. Les liens X sont enregistrés seulement si `twitter_source` est `admin`, `chain` ou `github`. Le collecteur ne fait pas confiance à une URL X simplement trouvée dans une source non vérifiée.
 - Secret Edge Function requis : `GETXAPI_API_KEY`. Aucun secret GetXAPI n'existe actuellement dans le projet Supabase. Le code est prêt à lire cette variable, mais la collecte X ne sera réellement active qu'après ajout de la clé dans Supabase Edge Function Secrets.
 - Branche en cours : `fix/x-getxapi-provider`. Pas de migration SQL ; la table existante `taozoom_social_account_map` est enrichie via upsert des seuls liens à provenance vérifiée.
+
+
+### Publication du fournisseur X GetXAPI — 20 décembre 2026
+
+- PR #15 fusionnée : https://github.com/dzidzi06/Taozoom/pull/15.
+- Commit main : `31a4f10262d0c5310737d254884a6744112bfc9b`.
+- GitHub Actions : validation JavaScript/API, tests Revenue, TypeScript du collecteur et des fonctions associées réussis.
+- Supabase Edge Function `taozoom-collector` redéployée en version 123 ACTIVE.
+- Le collecteur est maintenant prêt à utiliser GetXAPI, avec cache X de 24 h et enrichissement des comptes officiels depuis les liens Bittensor.ai de provenance admin/chain/GitHub.
+- Configuration encore requise avant la collecte réelle : secret Edge Function `GETXAPI_API_KEY`. Aucun secret GetXAPI n'a été trouvé/configuré dans Supabase. Sans cette clé, le critère reste explicitement `unknown`, jamais noté à zéro.
+- Une fois la clé ajoutée, le cron existant (un subnet toutes les 3 minutes) mettra à jour le parc complet en environ 7 h. Le cache 24 h limite ensuite le volume à environ 113 appels/jour pour les comptes vérifiés actuels.
+- Aucun schéma SQL ni aucune donnée de notation existante n'ont été modifiés manuellement.
