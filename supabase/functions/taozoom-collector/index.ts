@@ -7,7 +7,7 @@ let bittensorApiKeysCache: { value: string[]; expiresAt: number } | null = null;
 function rowsFrom(payload: any): any[] {
   if (Array.isArray(payload)) return payload;
   if (!payload || typeof payload !== "object") return [];
-  for (const key of ["data", "results", "items", "entries", "news", "posts", "neurons", "subnets"]) {
+  for (const key of ["data", "results", "items", "entries", "news", "posts", "tweets", "neurons", "subnets"]) {
     if (Array.isArray(payload[key])) return payload[key];
   }
   if (payload.data && typeof payload.data === "object") {
@@ -700,7 +700,7 @@ async function refreshAllBurnMetrics(
   nowIso: string
 ): Promise<{ count: number; complete: number; partial: number; dataBlock: string | null; dataTime: string | null }> {
   const { data: payload } = await fetchBittensorWithKeyRotation(
-    "https://api.bittensor.ai/api/v2/subnets?include=buyback",
+    "https://api.bittensor.ai/api/v2/subnets?include=buyback,meta",
     apiKeys,
     25000
   );
@@ -720,6 +720,33 @@ async function refreshAllBurnMetrics(
   const dataBlock = meta?.at?.height == null ? null : String(meta.at.height);
   const dataTime = typeof meta?.at?.time === "string" ? meta.at.time : null;
   const dataVersion = typeof meta?.data_version === "string" ? meta.data_version : null;
+  // Bittensor.ai publishes the source of each subnet's X handle. Persist only
+  // links whose provenance is explicit (admin, chain or GitHub), never guesses.
+  const socialRows = liveRows.flatMap((row: any) => {
+    const links = row?.meta?.links && typeof row.meta.links === "object" ? row.meta.links : row?.links && typeof row.links === "object" ? row.links : {};
+    const raw = links.twitter ?? row?.twitter ?? row?.identity?.twitter;
+    const source = String(links.twitter_source ?? row?.twitter_source ?? "").toLowerCase();
+    if (!raw || !["admin", "chain", "github"].includes(source)) return [];
+    const rawValue = typeof raw === "string" ? raw : String(raw.url || raw.href || raw.handle || raw.username || "");
+    const match = rawValue.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i);
+    const handle = (match?.[1] || rawValue.replace(/^@/, "").trim()).toLowerCase();
+    if (!/^[A-Za-z0-9_]{1,15}$/.test(handle)) return [];
+    return [{
+      netuid: Number(row.netuid),
+      x_url: "https://x.com/" + handle,
+      x_handle: handle,
+      x_source_url: "https://api.bittensor.ai/api/v2/subnets/" + Number(row.netuid),
+      x_verified: true,
+      updated_at: nowIso
+    }];
+  });
+  if (socialRows.length) {
+    await db("taozoom_social_account_map?on_conflict=netuid", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(socialRows)
+    });
+  }
 
   const currentRows = liveRows.map((row: any) => {
     const burnAlpha = toUnits(row.alpha_burned_30d_rao);
@@ -1643,129 +1670,99 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // X activity: use Taosis' current documented JSON API, not the retired RSS URL.
-    // Taosis API base is https://taosis.com/api/backend; /news?types=twitter
-    // returns indexed posts with source_category provenance (official/community/etc.).
+    // X activity uses GetXAPI's documented public-user timeline endpoint.
+    // The endpoint returns ~20 authored posts per $0.001 call; one page is
+    // sufficient to decide the 0/1-3/4+ thresholds over a 30-day window.
     const socialMapRows=await db("taozoom_social_account_map?select=x_url,x_handle,x_source_url,x_verified&netuid=eq."+netuid+"&limit=1");
     const socialMap=socialMapRows?.[0]??null;
-    const xc=(socialMap?.x_verified&&socialMap?.x_url)?socialMap.x_url:deepValue(metagraphProfile,["x_url","twitter_url","x_profile","twitter"]) || deepValue(taoMarketDetail,["x_url","twitter_url","x_profile","twitter","x"]) || deepValue(subnetDetail,["x_url","twitter_url","x_profile","twitter","x"]) || readmeXUrl;
-    const xUrl=typeof xc==="string"?xc:xc&&typeof xc==="object"?String(xc.url||xc.href||""):"";
-    const handleFromUrl=String(xUrl||"").match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i)?.[1]?.toLowerCase()||"";
-    const curatedRaw=String(socialMap?.x_handle||"").trim();
-    const curatedHandle=socialMap?.x_verified
-      ? (curatedRaw.split("/").filter(Boolean).pop()?.split("?")[0]||"").replace(/^@/,"").toLowerCase()
-      : handleFromUrl;
+    const rawBittensorSource=String(deepValue(taoMarketDetail,["twitter_source"])??"").toLowerCase();
+    const rawReadme=String(readmeXUrl||"");
+    const rawX=socialMap?.x_verified?(socialMap.x_handle||socialMap.x_url):rawReadme||deepValue(metagraphProfile,["x_url","twitter_url","x_profile","twitter"])||deepValue(taoMarketDetail,["x_url","twitter_url","x_profile","twitter","x"])||deepValue(subnetDetail,["x_url","twitter_url","x_profile","twitter","x"]);
+    const rawXString=typeof rawX==="string"?rawX:rawX&&typeof rawX==="object"?String(rawX.url||rawX.href||rawX.handle||rawX.username||""):"";
+    const handleMatch=rawXString.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i);
+    const handleCandidate=(handleMatch?.[1]||rawXString.replace(/^@/,"").trim()).toLowerCase();
+    const xHandle=/^[A-Za-z0-9_]{1,15}$/.test(handleCandidate)?handleCandidate:"";
+    const readmeMatch=rawReadme.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i)?.[1]?.toLowerCase()||"";
+    const xIdentityVerified=Boolean(socialMap?.x_verified)||(["admin","chain","github"].includes(rawBittensorSource))||(Boolean(readmeMatch)&&readmeMatch===xHandle);
+    const xUrl=xHandle?"https://x.com/"+xHandle:"";
     const cutoff=now.getTime()-30*86400000;
-    const parsePostDate=(item:any):Date|null=>{
-      const raw=item?.published_at??item?.publishedAt??item?.created_at??item?.createdAt??item?.date??item?.timestamp??item?.pubDate??item?.time;
+    const parseXDate=(tweet:any):Date|null=>{
+      const raw=tweet?.createdAt??tweet?.created_at??tweet?.timestamp??tweet?.date;
       if(raw===null||raw===undefined||raw==="")return null;
       if(typeof raw==="number"||(typeof raw==="string"&&/^\d{10,13}$/.test(raw))){
         const n=Number(raw);const d=new Date(n<1e12?n*1000:n);return Number.isFinite(d.getTime())?d:null;
       }
       const d=new Date(String(raw));return Number.isFinite(d.getTime())?d:null;
     };
-    const itemHandle=(item:any):string=>{
-      const raw=[item?.author,item?.creator,item?.username,item?.handle,item?.source_name,item?.source_url,item?.url,item?.permalink,item?.link]
-        .map(v=>typeof v==="string"?v:(v&&typeof v==="object"?String(v.username||v.handle||v.name||v.url||""):"")).join(" ");
-      return raw.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i)?.[1]?.toLowerCase()
-        ||raw.match(/@([A-Za-z0-9_]{1,15})/)?.[1]?.toLowerCase()||"";
-    };
-    const uniquePosts=(rows:any[])=>{
-      const unique=new Map<string,any>();
-      for(const item of rows){const key=String(item?.id??item?.guid??item?.permalink??item?.url??item?.link??parsePostDate(item)?.toISOString()??"");if(key)unique.set(key,item);}
-      return [...unique.values()];
-    };
-    const itemIsOfficial=(item:any):boolean=>{
-      const category=String(item?.source_category??item?.category??"").toLowerCase();
-      const categories=Array.isArray(item?.categories)?item.categories.map((v:any)=>String(typeof v==="object"?(v.name||v.slug||""):v).toLowerCase()):[];
-      return category==="official"||categories.includes("official")||(Boolean(curatedHandle)&&itemHandle(item)===curatedHandle);
-    };
-    const taosisUrl="https://taosis.com/api/backend/news?netuid="+netuid+"&types=twitter&limit=100&offset=0";
-    let xRows:any[]=[];
-    let xProvider="Taosis API JSON · /news";
-    let xSourceUrl=taosisUrl;
-    let xCoverageComplete=false;
-    let xFailure="";
-    try{
-      const first=await fetchJson(taosisUrl,15000);
-      xRows=rowsFrom(first.data);
-      let dates=xRows.map(parsePostDate).filter((d:any)=>d instanceof Date) as Date[];
-      let oldest=dates.length?Math.min(...dates.map(d=>d.getTime())):null;
-      // The endpoint caps pages at 100. Fetch one additional page only when
-      // the first page is saturated and has not yet crossed the 30-day cutoff.
-      if(xRows.length===100&&oldest!==null&&oldest>cutoff){
-        const secondUrl="https://taosis.com/api/backend/news?netuid="+netuid+"&types=twitter&limit=100&offset=100";
-        const second=await fetchJson(secondUrl,15000);
-        const secondRows=rowsFrom(second.data);
-        xRows=xRows.concat(secondRows);
-        dates=xRows.map(parsePostDate).filter((d:any)=>d instanceof Date) as Date[];
-        oldest=dates.length?Math.min(...dates.map(d=>d.getTime())):null;
-        xSourceUrl=secondUrl;
-      }
-      const allDatesValid=xRows.every((row:any)=>parsePostDate(row)!==null);
-      xCoverageComplete=allDatesValid&&(xRows.length<100||(oldest!==null&&oldest<=cutoff));
-      if(xRows.length===0) xCoverageComplete=true;
-    }catch(e){
-      xFailure=String(e).slice(0,160);
-    }
-    let officialPosts=uniquePosts(xRows.filter(itemIsOfficial)).map((item:any)=>({item,date:parsePostDate(item)}))
-      .filter((row:any)=>row.date&&row.date.getTime()>=cutoff&&row.date.getTime()<=now.getTime());
-    let xHandles:string[]=[...(curatedHandle?[curatedHandle]:[])];
-    for(const row of officialPosts){const h=itemHandle(row.item);if(h&&!xHandles.includes(h))xHandles.push(h);}
-    let xProviderLabel=xProvider;
-    const mappedHandleVerified=Boolean(socialMap?.x_verified&&curatedHandle);
-    let xVerified=mappedHandleVerified||officialPosts.length>0;
-    let xOldest=xRows.map(parsePostDate).filter((d:any)=>d instanceof Date).sort((a:Date,b:Date)=>a.getTime()-b.getTime())[0]||null;
-
-    // Independent fallback: x.md reads public timelines via FxTwitter/syndication.
-    // Use it only for a subnet account already verified in TaoZoom's curated map.
-    if((!xRows.length||Boolean(xFailure)||officialPosts.length===0)&&socialMap?.x_verified&&curatedHandle){
-      try{
-        const fallbackUrl="https://mdfromx.com/"+encodeURIComponent(curatedHandle)+"/posts?since="+new Date(cutoff).toISOString().slice(0,10)+"&max_posts=100&format=json";
-        const fallback=await fetchJson(fallbackUrl,18000);
-        const fallbackRows=rowsFrom(fallback.data);
-        const fallbackDates=fallbackRows.map(parsePostDate).filter((d:any)=>d instanceof Date) as Date[];
-        const fallbackOldest=fallbackDates.length?Math.min(...fallbackDates.map(d=>d.getTime())):null;
-        const fallbackValid=fallbackRows.every((row:any)=>parsePostDate(row)!==null);
-        const fallbackComplete=fallbackValid&&(fallbackRows.length<100||(fallbackOldest!==null&&fallbackOldest<=cutoff));
-        const fallbackPosts=uniquePosts(fallbackRows).map((item:any)=>({item,date:parsePostDate(item)}))
-          .filter((row:any)=>row.date&&row.date.getTime()>=cutoff&&row.date.getTime()<=now.getTime());
-        if(fallbackValid){
-          xRows=fallbackRows;
-          officialPosts=fallbackPosts;
-          xOldest=fallbackDates.sort((a:Date,b:Date)=>a.getTime()-b.getTime())[0]||null;
-          xCoverageComplete=fallbackComplete;
-          xProviderLabel="x.md · FxTwitter/syndication (secours)";
-          xSourceUrl=fallbackUrl;
-          xVerified=true;
-          xHandles=[curatedHandle];
-          xFailure="";
+    const xCacheRows=await db("taozoom_health_current?netuid=eq."+netuid+"&indicator=eq.x&select=status,value,source,verified_at&limit=1");
+    const xCache=xCacheRows?.[0]??null;
+    const xCacheAt=xCache?.verified_at?Date.parse(xCache.verified_at):0;
+    const xCacheFresh=xCache?.source==="GetXAPI · X timeline"&&Number.isFinite(xCacheAt)&&Date.now()-xCacheAt<24*60*60*1000;
+    if(xCacheFresh){
+      metrics.push({indicator:"x",status:xCache.status,value:xCache.value,source:xCache.source,verified_at:xCache.verified_at});
+    }else if(!xIdentityVerified||!xHandle){
+      metrics.push({indicator:"x",status:"unknown",value:{
+        detail:"Aucun compte X officiel vérifié pour ce subnet",
+        account_verified:false,account_url:xUrl||null,window_days:30,coverage:"unknown"
+      },source:"Identité subnet · liens officiels",verified_at:null});
+    }else{
+      const getXApiKey=(Deno.env.get("GETXAPI_API_KEY")||"").trim();
+      if(!getXApiKey){
+        metrics.push({indicator:"x",status:"unknown",value:{
+          detail:"Source X prête · clé GETXAPI_API_KEY à ajouter dans les secrets Supabase",
+          x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"not_configured"
+        },source:"GetXAPI · configuration requise",verified_at:null});
+      }else{
+        const endpoint="https://api.getxapi.com/twitter/user/tweets?userName="+encodeURIComponent(xHandle);
+        try{
+          const {data:payload}=await fetchJson(endpoint,18000,{Authorization:"Bearer "+getXApiKey});
+          const rawTweets=Array.isArray(payload?.tweets)?payload.tweets:rowsFrom(payload);
+          if(!Array.isArray(payload?.tweets)&&!rawTweets.length)throw new Error("Réponse GetXAPI sans tableau tweets");
+          const responseHandle=String(payload?.userName||rawTweets[0]?.author?.userName||"").toLowerCase();
+          if(responseHandle&&responseHandle!==xHandle)throw new Error("Handle X retourné différent du compte officiel attendu");
+          const unique=new Map<string,any>();
+          for(const tweet of rawTweets){
+            if(tweet?.isReply===true)continue;
+            const key=String(tweet?.id||tweet?.url||tweet?.twitterUrl||"");
+            if(key)unique.set(key,tweet);
+          }
+          const tweets=[...unique.values()];
+          const dates=tweets.map(parseXDate);
+          const datesValid=dates.every((d:any)=>d instanceof Date);
+          const validDates=dates.filter((d:any)=>d instanceof Date) as Date[];
+          const oldest=validDates.length?Math.min(...validDates.map(d=>d.getTime())):null;
+          const recent=tweets.map((tweet:any)=>({tweet,date:parseXDate(tweet)}))
+            .filter((row:any)=>row.date&&row.date.getTime()>=cutoff&&row.date.getTime()<=now.getTime());
+          const hasMore=payload?.has_more===true;
+          const coverageComplete=datesValid&&(payload?.has_more===false||(oldest!==null&&oldest<=cutoff));
+          const lowerBoundGreen=!coverageComplete&&recent.length>=4;
+          const complete=coverageComplete||lowerBoundGreen;
+          const count=recent.length;
+          const last=recent.map((row:any)=>row.date.toISOString()).sort().slice(-1)[0]||null;
+          const status=!complete?"unknown":count===0?"red":count<=3?"yellow":"green";
+          const detail=!complete
+            ?"Historique X incomplet · "+count+" publication(s) confirmée(s) au minimum"
+            :(lowerBoundGreen?"Au moins ":"")+count+" publication(s) sur 30 jours · @"+xHandle;
+          metrics.push({indicator:"x",status,value:{
+            detail,posts_30d:count,posts_30d_lower_bound:lowerBoundGreen,last_post_at:last,
+            x_handle:xHandle,x_handles:[xHandle],account_verified:true,account_url:xUrl,
+            account_source_url:endpoint,feed_items:tweets.length,
+            oldest_feed_item_at:oldest!==null?new Date(oldest).toISOString():null,
+            coverage:complete?(lowerBoundGreen?"minimum":"complete"):"partial",
+            window_days:30,thresholds:{red:0,yellow_min:1,yellow_max:3,green_min:4},
+            provider:"GetXAPI · user/tweets",has_more:hasMore
+          },source:"GetXAPI · X timeline",verified_at:complete?nowIso:null});
+          if(!complete)errors.push("SN "+netuid+" X: historique GetXAPI incomplet");
+        }catch(e){
+          const message=String(e).slice(0,180);
+          metrics.push({indicator:"x",status:"unknown",value:{
+            detail:"Compte X identifié · collecte GetXAPI indisponible · "+message,
+            x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"unavailable",error:message
+          },source:"GetXAPI · erreur de collecte",verified_at:null});
+          errors.push("SN "+netuid+" X GetXAPI: "+message);
         }
-      }catch(e){
-        xFailure=(xFailure?xFailure+" · ":"")+("x.md: "+String(e).slice(0,120));
       }
     }
-
-    if(!xVerified)xCoverageComplete=false;
-    const count=officialPosts.length;
-    const lowerBoundGreen=!xCoverageComplete&&count>=4;
-    const complete=xCoverageComplete||lowerBoundGreen;
-    const last=officialPosts.map((r:any)=>r.date.toISOString()).sort().slice(-1)[0]||null;
-    const status=!complete?"unknown":count===0?"red":count<=3?"yellow":"green";
-    const accountUrl=xUrl|| (curatedHandle?"https://x.com/"+curatedHandle:"");
-    const detail=!complete
-      ? "Flux X incomplet · "+count+" publication(s) officielle(s) confirmée(s) au minimum"
-      : (lowerBoundGreen?"Au moins ":"")+count+" publication(s) officielle(s) sur 30 jours"+(xHandles.length?" · "+xHandles.map(h=>"@"+h).join(", "):"");
-    metrics.push({indicator:"x",status,value:{
-      detail,posts_30d:count,posts_30d_lower_bound:lowerBoundGreen,last_post_at:last,
-      x_handle:xHandles[0]||null,x_handles:xHandles,account_verified:xVerified,
-      account_url:accountUrl||null,account_source_url:xSourceUrl,
-      feed_items:xRows.length,oldest_feed_item_at:xOldest?xOldest.toISOString():null,
-      coverage:complete?(lowerBoundGreen?"minimum":"complete"):"partial",window_days:30,
-      thresholds:{red:0,yellow_min:1,yellow_max:3,green_min:4},
-      provider:xProviderLabel,error:xFailure||null
-    },source:xProviderLabel,verified_at:complete?nowIso:null});
-    if(!complete&&xFailure)errors.push("SN "+netuid+" X: "+xFailure);
     const oldRows = await db("taozoom_health_current?netuid=eq." + netuid + "&select=indicator,status,value,source,observed_at,verified_at");
     const oldByIndicator = new Map((oldRows || []).map((r: any) => [r.indicator, r]));
     // Keep the last measured Burn/Buyback figures when the live economics endpoint temporarily returns no values.

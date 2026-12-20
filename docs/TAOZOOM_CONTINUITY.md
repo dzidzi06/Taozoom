@@ -186,3 +186,14 @@ Vercel recense plusieurs alias historiques. Conserver l'alias public `taozoom.ve
 - Si aucun compte officiel n'est établi, le critère reste inconnu : pas de faux zéro. Si un compte vérifié renvoie un historique complet sans publication sur 30 jours, le zéro est confirmé.
 - La fréquence du collecteur reste inchangée (une subnet toutes les 3 minutes) pour limiter les appels. Taosis autorise 1 000 requêtes/jour sans clé ; la pagination ne s'active que pour les subnets qui en ont besoin.
 - Branche de travail : `fix/x-json-api-fallback`. Aucun schéma ni aucune ligne de base de données modifiés manuellement.
+
+
+## X — remplacement par GetXAPI après tests d'accès réels — 20 décembre 2026
+
+- Test réel depuis Supabase : Taosis `/api/backend/news` répond HTTP 500 depuis l'environnement Edge, ses autres routes API sont bloquées par le challenge Cloudflare HTTP 403, et x.md répond HTTP 503. Le correctif Taosis/x.md seul ne peut donc pas assurer la production depuis Supabase.
+- Fournisseur retenu : GetXAPI, endpoint documenté `GET https://api.getxapi.com/twitter/user/tweets?userName={handle}`, authentification Bearer. Il renvoie environ 20 publications auteur par appel, avec `createdAt`, `id`, `url`, `author.userName` et `has_more`.
+- Le premier lot de 20 posts suffit à noter le seuil 4+ sans pagination : si au moins 4 publications récentes sont visibles, le vert est démontré ; pour 0 à 3, le statut n'est confirmé que si `has_more=false` ou si la page atteint une publication antérieure à la fenêtre de 30 jours. Sinon, le critère reste inconnu.
+- Cache X de 24 h par subnet pour éviter les appels répétés à chaque passage du collecteur (chaque subnet repasse environ toutes les 7 h). Sur les 113 comptes actuellement vérifiés dans la table, estimation d'environ 113 appels/jour, soit 0,113 USD/jour ou 3,39 USD/30 jours au tarif de 0,001 USD/appel. La page GetXAPI indique 0,10 USD de crédits gratuits à l'inscription et aucun compte développeur X requis.
+- Enrichissement des comptes officiels : le snapshot réseau Bittensor.ai existant est demandé avec `include=buyback,meta`. Les liens X sont enregistrés seulement si `twitter_source` est `admin`, `chain` ou `github`. Le collecteur ne fait pas confiance à une URL X simplement trouvée dans une source non vérifiée.
+- Secret Edge Function requis : `GETXAPI_API_KEY`. Aucun secret GetXAPI n'existe actuellement dans le projet Supabase. Le code est prêt à lire cette variable, mais la collecte X ne sera réellement active qu'après ajout de la clé dans Supabase Edge Function Secrets.
+- Branche en cours : `fix/x-getxapi-provider`. Pas de migration SQL ; la table existante `taozoom_social_account_map` est enrichie via upsert des seuls liens à provenance vérifiée.
