@@ -476,3 +476,5 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 ### Suivi collecte après correctif hybride
 - La rotation est actuellement au SN74 ; les passages SN73 et SN74 ont réussi et enregistré 7 indicateurs chacun. Les SN70–72 ont enregistré des erreurs GetXAPI HTTP 429, tandis que les autres indicateurs du subnet ont été enregistrés.
 - Ne pas accélérer la rotation ni traiter les erreurs 429 comme une absence d'activité. La couverture X doit être évaluée après un tour complet et selon les mesures vérifiées, pas selon les seules lignes historiques.
+
+- Validation HTTP après activation version 28 : les premiers appels PostgREST à `taozoom_health_public` (offset 0 et 1000) ont tous répondu HTTP 200 avec un temps origin observé de 386 à 458 ms. La lecture globale est ainsi passée d'environ 19,5 s en moyenne (et de nombreux 500/504) à moins de 0,5 s sur les premiers appels post-déploiement. Continuer à surveiller les journaux sous charge réelle.
