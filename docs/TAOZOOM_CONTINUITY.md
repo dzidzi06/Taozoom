@@ -332,3 +332,21 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - Audit à 16:18 UTC : 113 identifiants X on-chain récents, 113 comptes déjà marqués vérifiés dans le registre manuel. Cette correction renforce la découverte et le secours à partir de la chaîne ; elle ne signifie pas que 113 nouveaux comptes ont été ajoutés.
 - Les mesures GetXAPI fraîches observées restent partielles : SN25 (16 posts/30j), SN27 (9), SN28 (17), SN30 (7), SN32 (7), SN34 (10), SN35 (18), SN36 (4). Laisser la rotation continuer avant de juger la couverture globale.
 - Dernier run observé au moment du contrôle : SN36, succès. SN33 a subi un HTTP 429 isolé lors du cycle précédent ; aucun retry immédiat n'a été ajouté.
+
+
+## Mise à jour opérationnelle — 20 décembre 2026, 16:40 UTC
+
+### Rotation X / GetXAPI
+- Le curseur du collecteur a progressé jusqu'au subnet 43. Les derniers runs SN39, SN40, SN41 et SN43 ont réussi ; SN42 a été partiel en raison d'un HTTP 429 GetXAPI. Le run SN43 a réussi trois minutes plus tard, ce qui confirme que la collecte générale continue.
+- 13 subnets ont désormais une observation réelle GetXAPI dans `taozoom_health_current` : SN25, 27, 28, 30, 32, 34, 35, 36, 37, 38, 39, 40 et 41, plus SN43 (soit 14 au total). Correction : la liste comporte 14 subnets. SN38 est jaune (3 publications/30j), SN40 et SN43 rouges (0 publication/30j) ; les autres sont verts selon les seuils actuels.
+- SN33 et SN42 ont connu des 429. Pour SN42, le corps de réponse assaini indique `Please try again shortly` avec `retry_after=null`. Pas de retry immédiat et pas d'accélération du Cron : le run suivant SN43 a réussi.
+- Les 7 lignes `GetXAPI · configuration requise` datent du passage effectué avant que la clé soit disponible ; les appels suivants prouvent que la clé fonctionne. Elles seront remplacées lors des prochains passages, sans réécriture manuelle.
+- Les anciennes lignes Taosis/RSS correspondent à des subnets pas encore repassés depuis le redéploiement. Ne pas supprimer le fallback avant un cycle complet et un audit d'usage.
+
+### Sauvegardes — état confirmé
+- Le workflow quotidien `TaoZoom daily recovery checkpoint` a échoué lors des 11 exécutions retrouvées du 10 au 20 décembre 2026. Le dernier run `50601204223` échoue au début de `backup-checkpoint.mjs` parce que `SUPABASE_SERVICE_ROLE_KEY` est vide ; aucun artefact n'est produit.
+- Le workflow principal sur `main` utilise désormais explicitement `ref: main` au checkout. Le run du 20 décembre a utilisé l'ancienne définition du workflow qui checkoutait `health-candidate`, mais a échoué avant l'export à cause du secret manquant.
+- Aucun run du workflow `TaoZoom encrypted full database backup` n'a été retrouvé dans les 1 000 dernières exécutions Actions examinées. Son exécution et son dépôt Cloudflare R2 ne sont donc pas validés.
+- Ce workflow complet exige six secrets GitHub Actions : `SUPABASE_DB_URL`, `BACKUP_ENCRYPTION_PASSPHRASE`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Ne jamais les exposer dans le dépôt ou une conversation.
+- Action propriétaire requise : vérifier/ajouter les secrets dans GitHub Settings → Secrets and variables → Actions, puis lancer manuellement les workflows et confirmer les artefacts GitHub et objets R2. Le connecteur disponible ne permet pas de lire ni d'écrire ces secrets.
+- Aucun changement de code, de schéma, de Cron ou de cadence n'a été effectué pendant cet audit.
