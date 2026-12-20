@@ -390,3 +390,9 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - Audit SQL du snapshot : les 138 agrégats concordent avec les positions validateurs pour le nombre de détenteurs et le capital total. Les quatre absences sont sans détenteur ni capital dans le snapshot confirmé.
 - Contrôle exploratoire du barème actuel : sur les 138 agrégats positifs, le score théorique Root Basket s'étend d'environ 89,8 à 96,7/100 (moyenne 95,3), car le sous-score de nombre de validateurs atteint déjà son plafond à 30 détenteurs alors que les subnets observés en ont 51 à 103. Cette forte concentration des notes est à garder en tête pour une revue future du barème ; aucun seuil ni poids n'a été changé ici.
 - Limite : la logique et les données SQL ont été vérifiées ; l'affichage interactif du score dans un navigateur n'a pas été testé visuellement pendant cet audit.
+
+
+### Précision sémantique du critère Owner — 20 décembre 2026
+- La documentation Metagraphed distingue le cut protocolaire L1 et les émissions L2 arrivant sur des UID détenus par l'Owner. L2 ne signifie pas que l'équipe conserve ces émissions : le stake des tiers derrière ces validateurs (L3), les retenues applicatives (L4) et la délégation Root (L5) restent hors mesure.
+- Le critère de notation conserve son barème actuel (70 % concentration du coldkey Owner, 30 % signal binaire d'émission L2), mais son libellé et sa règle affichée précisent explicitement cette limite. Aucun score numérique, statut de collecte ou poids n'est modifié.
+- Le texte de détail distingue désormais « émission L2 vers UID détenus par l'Owner » de la part effectivement conservée par l'équipe.
