@@ -3,6 +3,8 @@ name: TaoZoom production uptime monitor
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
@@ -28,7 +30,7 @@ jobs:
           mkdir -p /tmp/taozoom-probe
 
           curl -fsS --retry 2 --retry-all-errors --max-time 25 "$base/" -o /tmp/taozoom-probe/home.html
-          grep -q "TAOZOOM" /tmp/taozoom-probe/home.html
+          grep -qi "taozoom" /tmp/taozoom-probe/home.html
 
           curl -fsS --retry 2 --retry-all-errors --max-time 25 "$base/api/data?path=tao%2Fprice%2Flatest" -o /tmp/taozoom-probe/price.json
           curl -fsS --retry 2 --retry-all-errors --max-time 25 "$base/api/data?path=subnets%2Flatest" -o /tmp/taozoom-probe/subnets.json
@@ -36,22 +38,58 @@ jobs:
 
           node <<'NODE'
           const fs = require("node:fs");
-          const read = (name) => JSON.parse(fs.readFileSync("/tmp/taozoom-probe/" + name, "utf8"));
-          const price = read("price.json");
-          if (!(Number(price.price_usd) > 0)) throw new Error("TAO price payload is missing or invalid");
-          const stamp = Date.parse(price.updated_at || price.tao_price_as_of_time || "");
-          if (!Number.isFinite(stamp)) throw new Error("TAO price timestamp is missing");
-          const ageMinutes = (Date.now() - stamp) / 60000;
-          if (ageMinutes > 90 || ageMinutes < -10) throw new Error("TAO price is stale or has a future timestamp: " + Math.round(ageMinutes) + " min");
+          const dir = "/tmp/taozoom-probe/";
+          const errors = [];
+          const warnings = [];
+          const read = (name) => {
+            try {
+              return JSON.parse(fs.readFileSync(dir + name, "utf8"));
+            } catch (error) {
+              errors.push(name + " is not valid JSON: " + error.message);
+              return null;
+            }
+          };
+
           for (const name of ["subnets.json", "taoswap.json"]) {
             const value = read(name);
             if (!value || typeof value !== "object" || Object.keys(value).length === 0 || value.error) {
-              throw new Error(name + " returned an empty or invalid payload");
+              errors.push(name + " returned an empty or invalid payload");
             }
           }
-          console.log("TaoZoom uptime check OK; TAO price age: " + Math.round(ageMinutes) + " min.");
-          NODE
 
+          // Price freshness is a data-quality signal, not proof that the website is down.
+          // Keep the price endpoint reachable/parseable, but do not fail the whole probe
+          // when its upstream snapshot is delayed or its timestamp field changes.
+          const price = read("price.json");
+          if (!price || typeof price !== "object" || Array.isArray(price)) {
+            warnings.push("TAO price payload is unavailable or has an unexpected shape");
+          } else {
+            const rawPrice = price.price_usd ?? price.priceUsd ?? price.price ?? price.tao_price_usd;
+            if (!(Number(rawPrice) > 0)) {
+              warnings.push("TAO price value is missing or not positive; payload keys: " + Object.keys(price).join(", "));
+            }
+
+            const rawStamp = price.updated_at ?? price.tao_price_as_of_time ?? price.as_of ?? price.timestamp;
+            const stamp = typeof rawStamp === "number"
+              ? (rawStamp < 1e12 ? rawStamp * 1000 : rawStamp)
+              : Date.parse(rawStamp || "");
+            if (!Number.isFinite(stamp)) {
+              warnings.push("TAO price timestamp is missing or unrecognized");
+            } else {
+              const ageMinutes = (Date.now() - stamp) / 60000;
+              if (ageMinutes > 90 || ageMinutes < -10) {
+                warnings.push("TAO price snapshot is stale or future-dated (" + Math.round(ageMinutes) + " min)");
+              } else {
+                console.log("TAO price snapshot age: " + Math.round(ageMinutes) + " min");
+              }
+            }
+          }
+
+          for (const warning of warnings) console.warn("DATA WARNING: " + warning);
+          for (const error of errors) console.error("AVAILABILITY ERROR: " + error);
+          if (errors.length) process.exit(1);
+          console.log("TaoZoom availability OK: homepage, subnet API and Taoswap API respond with valid payloads.");
+          NODE
 
       - name: Open or update an incident on failure
         if: failure()
@@ -60,14 +98,14 @@ jobs:
           script: |
             const title = "[TaoZoom] Surveillance production en échec";
             const body = [
-              "Le contrôle automatique de TaoZoom a détecté une anomalie.",
+              "Le contrôle automatique de TaoZoom a détecté une indisponibilité ou une réponse API invalide.",
               "",
               "- Site : https://taozoom.vercel.app/",
               "- Branche surveillée : main (production)",
               "- Exécution : " + context.serverUrl + "/" + context.repo.owner + "/" + context.repo.repo + "/actions/runs/" + context.runId,
               "- Commit du moniteur : " + context.sha,
               "",
-              "Consulter les journaux de cette exécution, corriger la cause puis relancer le contrôle."
+              "Les retards de fraîcheur du prix TAO sont désormais des avertissements et ne déclenchent plus seuls un incident."
             ].join("\n");
             const open = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
@@ -98,6 +136,7 @@ jobs:
           {
             echo "## TaoZoom production probe"
             echo "- Site: https://taozoom.vercel.app/"
-            echo "- Checks: homepage, TAO price freshness, subnet list, Taoswap network metrics"
+            echo "- Blocking checks: homepage, subnet API, Taoswap API"
+            echo "- TAO price freshness: warning only (does not imply site outage)"
             echo "- Result: ${{ job.status }}"
           } >> "$GITHUB_STEP_SUMMARY"
