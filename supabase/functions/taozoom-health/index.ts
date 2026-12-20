@@ -143,9 +143,7 @@ Deno.serve(async (req: Request) => {
     const pageSize = 1000;
     let offset = 0;
     for (let page = 0; page < 10; page++) {
-      // The public view projects only fields needed by multi-subnet screens. This keeps
-      // the global health payload small; single-subnet detail mode retains full JSONB.
-      let query = supabase.from(detailedMode ? "taozoom_health_current" : "taozoom_health_public")
+      let query = supabase.from("taozoom_health_current")
         .select("netuid,indicator,status,value,source,observed_at,verified_at,updated_at")
         .order("netuid", { ascending: true }).order("indicator", { ascending: true })
         .range(offset, offset + pageSize - 1);
