@@ -872,12 +872,17 @@ async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<strin
       });
       if (response.ok) return { data: await response.json(), response };
       const responseText = await response.text().catch(() => "");
-      const responseDetail = [400, 404, 422].includes(response.status)
-        ? " · " + responseText.replace(/\s+/g, " ").slice(0, 180)
+      const safeResponseText = responseText
+        .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+        .replace(/(api[_-]?key|token|secret)\s*[:=]\s*["']?[^,\s"']+/gi, "$1=[redacted]")
+        .replace(/\s+/g, " ")
+        .slice(0, 180);
+      const responseDetail = [400, 404, 422, 429].includes(response.status) && safeResponseText
+        ? " · " + safeResponseText
         : "";
       const retryAfter = response.headers.get("Retry-After");
       const detail = response.status === 429
-        ? "HTTP 429 (Retry-After " + (retryAfter || "unknown") + ")"
+        ? "HTTP 429 (Retry-After " + (retryAfter || "unknown") + ")" + responseDetail
         : "HTTP " + response.status + responseDetail;
       if (!retryStatuses.has(response.status) || attempt === 2) throw new Error(detail);
       lastError = new Error(detail);
