@@ -53,3 +53,23 @@ Le workflow de dump complet chiffré R2 attend six secrets GitHub Actions : `SUP
 - L'alias officiel `taozoom.vercel.app` a été réassigné à ce déploiement et relu pour confirmation.
 - Attention : dans la configuration des domaines du projet, `taozoom.vercel.app` conserve encore `gitBranch=health-candidate`. L'alias a été réassigné manuellement, mais cette association de branche doit être corrigée dans Vercel avant de supprimer `health-candidate` ou de laisser un futur déploiement de cette branche reprendre le domaine.
 - Le HEAD GitHub `main` est maintenant `c7ad387d2b533fd510fee0ff756795130b0b7975`. Les commits postérieurs au correctif CI concernent la documentation ; le déploiement de production utilise le dernier correctif applicatif validé.
+
+
+## Demande de nettoyage complémentaire de l'utilisateur
+
+L'utilisateur a confirmé que les trois branches suivantes étaient des essais de site de secours abandonnés et a explicitement demandé leur suppression :
+- `cloudflare-neon-migration`
+- `homepage-rebuild-stable`
+- `simple-home-working-explorer`
+
+La suppression n'a pas pu être exécutée depuis l'intégration GitHub disponible dans cette session : aucune opération de suppression de référence Git n'est exposée. Les branches restent donc présentes jusqu'à suppression manuelle depuis GitHub → Branches. Cette décision utilisateur remplace leur statut temporaire « conserver » dans l'audit précédent. Ne pas les utiliser comme source de production. Une fois supprimées, mettre à jour ce document et vérifier qu'aucune PR ni configuration externe ne les référence.
+
+## Sauvegarde R2 — état vérifié de l'automatisation
+
+Le workflow `.github/workflows/taozoom-full-db-backup.yml` existe sur `main`, contient un déclenchement hebdomadaire et un déclenchement manuel, vérifie la présence des six secrets, crée un dump PostgreSQL custom, le chiffre en AES-256/OpenPGP et téléverse le dump chiffré ainsi que son checksum dans R2. Il supprime ensuite les fichiers locaux du runner.
+
+Aucune exécution R2 réussie ni aucun test de restauration n'a été confirmé. L'intégration GitHub disponible ici ne permet ni de lire l'état de présence des secrets, ni de déclencher directement le workflow. L'activation reste donc en attente de configuration des six secrets et d'un lancement manuel dans l'onglet Actions. Ne jamais coller les valeurs de secrets dans le dépôt ou dans le chat.
+
+## Domaine Vercel — état de configuration
+
+L'alias `taozoom.vercel.app` pointe actuellement sur le déploiement `dpl_AdnJdWpyB8ZsrC9J4gkJy9gj9MMC` (commit applicatif `955068c1f5c9a060ccb2b10b42ff394e22d6d9d2`, `READY`). Cependant, l'objet domaine du projet Vercel conserve le champ `gitBranch=health-candidate`. La réassignation de l'alias ne modifie pas ce champ. Corriger la branche liée au domaine dans Vercel avant de supprimer `health-candidate`.
