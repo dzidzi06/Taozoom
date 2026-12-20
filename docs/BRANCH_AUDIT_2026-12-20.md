@@ -119,3 +119,39 @@ La PR #3 ajoute une migration qui modifie la cadence Cron à 5 minutes et une co
 - Le dernier commit de documentation `54ff2eeea7883801783f27e27018dbf929ad7ded` a été déployé en production : déploiement `dpl_8QeQNni4QDesiWDz3JauuVdvqAv7`, état `READY`.
 - L'alias officiel `taozoom.vercel.app` a été réassigné à ce dernier déploiement puis relu : il pointe maintenant vers `dpl_8QeQNni4QDesiWDz3JauuVdvqAv7`.
 - Le champ `gitBranch=health-candidate` du domaine reste un réglage distinct et n'a pas été modifié. Il doit encore être corrigé dans Vercel.
+
+
+## État vérifié après le nettoyage des branches — 20 décembre 2026
+
+Cette section remplace les états précédents lorsqu'ils sont contradictoires avec les contrôles ci-dessous.
+
+### Branches GitHub
+
+La liste GitHub a été relue après le nettoyage. Les trois branches de secours demandées par l'utilisateur ont bien été supprimées :
+- `cloudflare-neon-migration`
+- `homepage-rebuild-stable`
+- `simple-home-working-explorer`
+
+La liste restante comprend : `main`, `health-candidate`, `backend-recovery`, `bittensor-economics-candidate`, `burn-events-candidate`, `burn-events-main-candidate`, `feature/all-subnets-news`, `feature/taodaily-subnet-search`, `root-basket-homepage-analytics`, `smart-money-probe`.
+
+Ne pas supprimer `health-candidate) tant que le domaine `taozoom.vercel.app` conserve `gitBranch=health-candidate`. Les autres branches candidates restent à auditer avant suppression ; ne pas effacer de code unique.
+
+### Main, CI et Vercel
+
+- HEAD `main` relu : `bbab92fe29b240e57b92d480c678f64fa283c61f`.
+- Le déploiement Vercel de ce HEAD est `dpl_6PMs85uLaDUu7FhhvgEQkb1ZSakZ`, cible production, état `READY`.
+- Les workflows « TaoZoom health UI validation » et « TaoZoom production uptime monitor » ont tous deux terminé avec succès sur le commit applicatif `955068c1f5c9a060ccb2b10b42ff394e22d6d9d2`. Les commits ultérieurs contrôlés sur `main` sont des mises à jour de documentation.
+- Le domaine `taozoom.vercel.app` est toujours vérifié, mais sa configuration conserve `gitBranch=health-candidate`. Le déploiement prêt et l'association de branche du domaine sont deux réglages distincts. Corriger le domaine dans Vercel avant de supprimer `health-candidate`.
+- Ce contrôle ne constitue pas un test manuel de toutes les pages ni une validation des données API en direct.
+
+### PR #2 et PR #3
+
+Les deux PR sont encore ouvertes et en brouillon. Une comparaison avec le HEAD actuel `main` donne :
+- PR #2 `burn-events-main-candidate` : 4 commits en avance, 2 025 en retard ; un fichier modifié, `supabase/functions/taozoom-collector/index.ts` (+126 / -5).
+- PR #3 `bittensor-economics-candidate` : 24 commits en avance, 2 025 en retard ; quatre fichiers touchés : collecteur, API Santé, workflow de type-check et migration SQL de cadence.
+
+Les deux branches partagent une base historique ancienne (`82781052146c6c05acbaefb64bbbb7436a55df2d`). Ne pas fusionner ces PR en bloc. La PR #2 contient un fallback AddStakeBurn partiel ; la PR #3 modifie les métriques économiques et propose une cadence Cron de cinq minutes. Tester et extraire chaque changement séparément. La migration SQL de la PR #3 n'a pas été appliquée en production par cet audit.
+
+### Sauvegarde
+
+La sauvegarde R2 reste **non vérifiée** : l'existence du workflow ne prouve ni la présence des six secrets, ni une exécution réussie, ni la possibilité de restaurer le dump. Ne déclarer la sauvegarde opérationnelle qu'après exécution réussie et test de restauration isolé.
