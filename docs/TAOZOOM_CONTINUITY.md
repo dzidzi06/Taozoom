@@ -119,3 +119,16 @@ Vercel recense plusieurs alias historiques. Conserver l'alias public `taozoom.ve
 - Commit main : `37f8adc3fa1bc7c5f2a404e26d4e197c6f17155c`.
 - Production : déploiement `dpl_5FhocmdKSr1mTEUA3KXcsjytAUbc` READY ; alias officiel `taozoom.vercel.app` réassigné à ce déploiement.
 - Limite de validation : le build et l’alias sont vérifiés côté Vercel ; l’affichage visuel en navigateur et la réponse réelle du fournisseur n’ont pas pu être inspectés dans cette session.
+
+
+## Réparation de l’onglet Notation — 20 décembre 2026
+
+- Diagnostic des données : le registre `taozoom_health_current` contient des mesures récentes sur les critères, mais le compteur des mineurs était publié sous les clés `miners` / `distinct_rewarded_coldkeys` alors que les compacteurs API et le calcul attendaient d'autres alias. Ces champs étaient donc perdus avant le calcul.
+- Correction du module : l'initialisation de l'onglet est désormais idempotente et récupère un bouton déjà présent au lieu d'abandonner l'initialisation ; le panneau est créé s'il manque. Le chargement est protégé et affiche une erreur explicite plutôt qu'un contenu silencieusement vide.
+- Mode de secours Santé : la réponse de sauvegarde historique est maintenant reconnue ; ses mesures sont explicitement marquées périmées et exclues de la note. Les détails, sources et dates restent visibles pour expliquer les critères non notés.
+- Compteur mineurs : prise en charge des alias réellement utilisés par le collecteur dans `src/api/health.js`, `supabase/functions/taozoom-health/index.ts` et le calcul du score.
+- Validation : syntaxe JavaScript vérifiée ; préversion Vercel `dpl_9bn5Yakzvj8YjrihbKxRVc4Gakpk` READY ; PR #11 fusionnée.
+- Edge Function `taozoom-health` redéployée et vérifiée ACTIVE, version 25.
+- Commit main : `97663263092bb73bd7ac1f2c559b33f0ef9ae5ac`.
+- Production Vercel : `dpl_jhyVN6NFuLR16jfqdx1e2mU6AjT6` READY ; alias officiel `taozoom.vercel.app` réassigné et vérifié sur ce déploiement.
+- Aucun schéma ni aucune ligne de données Supabase modifiés. Le rendu visuel interactif dans un navigateur n'a pas été vérifié dans cette session ; contrôler l'onglet sur un subnet après rechargement complet.
