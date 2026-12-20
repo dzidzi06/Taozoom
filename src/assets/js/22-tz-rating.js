@@ -111,7 +111,7 @@ async function load(){
  const method=document.getElementById('tz-rating-method'),rules=document.getElementById('tz-rating-rules');
  scoreEl.textContent='—';statusEl.textContent='Collecte des données';coverageEl.textContent='0 %';if(recordsEl)recordsEl.textContent='0/9';bar.style.width='0%';
  coverageNote.textContent='Lecture des indicateurs vérifiés pour SN'+id+'…';
- method.innerHTML='<p>La note combine neuf critères mesurés : code, concentration Owner et signal d’émission vers ses UID (L2), verrouillage, Root Basket, disponibilité, communauté, réalisations, burn/rachats et mineurs rémunérés. Le signal L2 ne mesure pas le montant finalement conservé par l’équipe.</p><p>Les données sont contrôlées par date et par source. Les indicateurs absents, incomplets, périmés ou non vérifiés sont exclus. Le score global n’apparaît qu’avec au moins quatre critères et 50 % du poids total disponibles.</p>';
+ method.innerHTML='<p>La note combine neuf critères mesurés : code, concentration Owner, verrouillage, Root Basket, disponibilité, communauté, réalisations, burn/rachats et mineurs rémunérés. Le signal d’émission L2 vers les UID de l’Owner reste informatif et est exclu du calcul, car il ne mesure pas le montant finalement conservé par l’équipe.</p><p>Les données sont contrôlées par date et par source. Les indicateurs absents, incomplets, périmés ou non vérifiés sont exclus. Le score global n’apparaît qu’avec au moins quatre critères et 50 % du poids total disponibles.</p>';
  rules.innerHTML=Object.keys(weights).map(k=>'<div class="tz-rating-rule"><strong>'+esc(labels[k])+' · '+weights[k]+' %</strong><p>'+esc(rulesText(k))+'</p></div>').join('');
  renderRows(items);
  let healthError='';
