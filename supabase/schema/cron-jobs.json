@@ -1,88 +1,85 @@
 {
   "project_ref": "pathzbfbsgztwgdhkvxp",
-  "verified_at": "2026-12-09T12:45:00Z",
-  "source_of_truth": "Supabase pg_cron live inventory",
+  "verified_at": "2026-12-20T11:10:00Z",
+  "source_of_truth": "Live pg_cron inventory: cron.job",
   "jobs": [
     {
+      "jobid": 2,
       "name": "taozoom-health-collector",
       "schedule": "2-59/3 * * * *",
       "active": true,
-      "endpoint": "https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-collector",
-      "method": "POST",
-      "headers": {"Content-Type": "application/json", "apikey": "<SUPABASE_PUBLISHABLE_KEY_FROM_ENV>"},
-      "body_secrets": ["taozoom_collector_token", "tao_app_api_key"],
-      "notes": "Rotation des indicateurs de santé des subnets. Jetons lus dans Supabase Vault."
+      "description": "Collecteur santé, rotation des subnets."
     },
     {
+      "jobid": 3,
       "name": "taozoom-surface-health",
       "schedule": "9,24,39,54 * * * *",
       "active": true,
-      "endpoint": "https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-surface-health",
-      "method": "POST",
-      "headers": {"Content-Type": "application/json", "apikey": "<SUPABASE_PUBLISHABLE_KEY_FROM_ENV>"},
-      "body_secrets": ["taozoom_collector_token"],
-      "notes": "Contrôle périodique des surfaces et routes publiques."
+      "description": "Vérification périodique des surfaces publiques."
     },
     {
-      "name": "taozoom-chain-events",
-      "schedule": "0-57/3 * * * *",
-      "active": true,
-      "endpoint": "https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-chain-events",
-      "method": "POST",
-      "headers": {"Content-Type": "application/json", "apikey": "<SUPABASE_PUBLISHABLE_KEY_FROM_ENV>"},
-      "body_secrets": ["taozoom_collector_token"],
-      "notes": "Collecte continue des événements Subtensor avec consensus multi-RPC."
-    },
-    {
+      "jobid": 9,
       "name": "taozoom-market-cache-warmup",
       "schedule": "18,33,48,3 * * * *",
-      "active": true,
-      "endpoints": [
-        "https://taozoom.vercel.app/api/data?path=%2Fsubnets%2Flatest",
-        "https://taozoom.vercel.app/api/data?path=%2Fsubnet-pools%2Flatest",
-        "https://taozoom.vercel.app/api/data?path=%2Ftao%2Fprice%2Flatest",
-        "https://taozoom.vercel.app/api/data?path=%2Fsubnet-emissions%2Flatest"
-      ],
-      "method": "GET",
-      "notes": "Préchauffe le cache du proxy de marché ; ce job ne prouve pas à lui seul que les instantanés persistants sont enregistrés."
+      "active": false,
+      "description": "Ancien préchauffage API marché, actuellement désactivé."
     },
     {
-      "name": "taozoom-collector-run-watchdog",
-      "schedule": "21,36,51,6 * * * *",
-      "active": true,
-      "method": "SQL",
-      "notes": "Marque comme échouées les exécutions santé restées en cours plus de 20 minutes."
-    },
-    {
-      "name": "taozoom-chain-indexer",
-      "schedule": "31,46,1,16 * * * *",
-      "active": true,
-      "endpoint": "https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-chain-indexer",
-      "method": "POST",
-      "headers": {"Content-Type": "application/json", "apikey": "<SUPABASE_PUBLISHABLE_KEY_FROM_ENV>"},
-      "body_secrets": ["taozoom_collector_token"],
-      "notes": "Indexation des snapshots on-chain avec consensus multi-RPC."
-    },
-    {
-      "name": "taozoom-chain-decoder",
-      "schedule": "1-59/2 * * * *",
-      "active": true,
-      "endpoint": "https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-chain-decoder",
-      "method": "POST",
-      "headers": {"Content-Type": "application/json", "apikey": "<SUPABASE_PUBLISHABLE_KEY_FROM_ENV>"},
-      "body_secrets": ["taozoom_collector_token"],
-      "notes": "Décode les événements de chaîne persistés."
-    },
-    {
+      "jobid": 11,
       "name": "taozoom-market-snapshots",
       "schedule": "12,27,42,57 * * * *",
       "active": true,
-      "endpoint": "https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-snapshot-collector",
-      "method": "POST",
-      "headers": {"Content-Type": "application/json", "apikey": "<SUPABASE_PUBLISHABLE_KEY_FROM_ENV>"},
-      "body_secrets": ["taozoom_collector_token"],
-      "notes": "Instantanés persistants : prix TAO et métriques Taoswap toutes les 15 min, subnet metrics/pools/émissions toutes les 4 h, historique Taoswap 30 jours quotidien. Déclenchement selon l'âge réel en base."
+      "description": "Snapshots persistants marché."
+    },
+    {
+      "jobid": 12,
+      "name": "taozoom-chain-indexer",
+      "schedule": "31,46,1,16 * * * *",
+      "active": true,
+      "description": "Indexation chaîne."
+    },
+    {
+      "jobid": 13,
+      "name": "taozoom-chain-events",
+      "schedule": "0-57/3 * * * *",
+      "active": true,
+      "description": "Collecte événements chaîne."
+    },
+    {
+      "jobid": 14,
+      "name": "taozoom-chain-decoder",
+      "schedule": "0-55/5 * * * *",
+      "active": true,
+      "description": "Décodage des événements collectés."
+    },
+    {
+      "jobid": 15,
+      "name": "taozoom-collector-run-watchdog",
+      "schedule": "21,36,51,6 * * * *",
+      "active": true,
+      "description": "Marque les runs bloqués depuis plus de 20 minutes en échec."
+    },
+    {
+      "jobid": 16,
+      "name": "taozoom-health-history-retention",
+      "schedule": "17 3 * * *",
+      "active": true,
+      "description": "Suppression de l'historique santé de plus de 7 jours."
+    },
+    {
+      "jobid": 17,
+      "name": "taozoom-cron-log-retention",
+      "schedule": "27 3 * * *",
+      "active": true,
+      "description": "Suppression des logs Cron de plus de 7 jours."
+    },
+    {
+      "jobid": 19,
+      "name": "taozoom-chain-snapshot-retention",
+      "schedule": "37 3 * * *",
+      "active": true,
+      "description": "Suppression des snapshots chaîne de plus de 35 jours."
     }
   ],
-  "security": "Aucune valeur de clé, de jeton ou de secret n'est stockée dans ce fichier."
+  "security": "Aucune clé, URL secrète ou valeur Vault n'est stockée ici. Recréer les commandes depuis les migrations et le guide de reconstruction; vérifier les destinations et secrets avant activation."
 }
