@@ -12,10 +12,13 @@ window.tzGetRealizationSummary=async function(id){
  const n=nameNow(),[daily,outsider]=await Promise.all([getFeed(Number(id),"daily",n),getFeed(Number(id),"outsider",n)]);
  const rows=[...norm(daily,"TAO Daily"),...norm(outsider,"Tao Outsider")];
  const unique=new Map();for(const row of rows){const key=row.link.replace(/\/$/,"").toLowerCase();if(!unique.has(key))unique.set(key,row)}
- const list=[...unique.values()].filter(x=>!x.date||Date.now()-Date.parse(x.date)<=90*86400000);
+ const now=Date.now(),windowMs=90*86400000;
+ // A missing or invalid publication date is not evidence of recent activity.
+ const list=[...unique.values()].filter(x=>{const at=Date.parse(x.date||"");return Number.isFinite(at)&&at<=now&&now-at<=windowMs;});
  const launches=list.filter(x=>["Lancements","Développements"].includes(category(x))).length;
  const partnerships=list.filter(x=>category(x)==="Partenariats").length;
- return {count:list.length,launches,partnerships,source:"TAO Daily + Tao Outsider",at:new Date().toISOString(),complete:true};
+ const latestAt=list.reduce((latest,x)=>Math.max(latest,Date.parse(x.date)),0);
+ return {count:list.length,launches,partnerships,source:"TAO Daily + Tao Outsider",at:latestAt?new Date(latestAt).toISOString():null,complete:true};
 };
 function style(){if($("tzrd-style"))return;const s=document.createElement("style");s.id="tzrd-style";s.textContent=[
 "#tz-detail-panel-realisations .tzrd{display:grid;gap:12px;color:var(--text,#e8eefb)}",
