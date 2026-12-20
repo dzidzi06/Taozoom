@@ -54,7 +54,7 @@ Inventaire live vérifié :
 - `taozoom-snapshot-collector` v12
 - `taozoom-chain-decoder-test` v5
 
-Les sources suivies dans `supabase/functions/` ne couvrent pas encore les 13 fonctions : les sources de `taozoom-bittensor-diagnostic` et `taozoom-chain-decoder-test` sont absentes du dépôt à cette vérification. Il faut les exporter avant de déclarer le dépôt autonome.
+Les 13 fonctions actives ont désormais chacune un fichier `index.ts` versionné dans `supabase/functions/`. Les sources des deux endpoints retirés (`taozoom-bittensor-diagnostic` et `taozoom-chain-decoder-test`) ont été exportées ; elles répondent HTTP 410 et sont conservées uniquement pour reproduire l'état déployé. Les 11 autres fonctions ont été comparées à la source live ; le collecteur v120 a été resynchronisé depuis Supabase.
 
 ### Migrations
 
@@ -166,7 +166,7 @@ Ne pas supprimer les tables Arbos simplement parce qu'elles sont vides ; vérifi
 
 ## 9. Validation minimale avant de déclarer le site reconstructible
 
-- [ ] Toutes les sources des 13 Edge Functions sont versionnées.
+- [x] Sources `index.ts` des 13 Edge Functions versionnées ; les deux endpoints retirés répondent HTTP 410. Le collecteur v120 a été comparé et resynchronisé.
 - [ ] Les 49 migrations appliquées ont un équivalent SQL reproductible ou une procédure de reconstruction du schéma vérifiée.
 - [ ] Catalogue live comparé au schéma restauré : tables, index, contraintes, RLS, policies, vues, fonctions, triggers, séquences, extensions.
 - [ ] Cron live exporté sans secrets et recréé.
@@ -177,4 +177,4 @@ Ne pas supprimer les tables Arbos simplement parce qu'elles sont vides ; vérifi
 - [ ] Tests HTTP pour toutes les routes API et test navigateur des onglets Accueil, Explorateur, Panier Root, Metric, Revenue et fiche subnet.
 - [ ] Domaine de production basculé seulement après réussite de tous les contrôles.
 
-**État au 20 décembre 2026 :** le code frontend/API principal est versionné et le site public fonctionne, mais le dépôt n'est pas encore une sauvegarde autonome intégrale. Les sources de deux fonctions Edge, plusieurs migrations SQL, les secrets et le dump complet restent à récupérer ou valider.
+**État au 20 décembre 2026 :** le code frontend/API principal et les sources `index.ts` des 13 fonctions Edge sont versionnés ; le collecteur v120 est synchronisé avec la production. Le dépôt n'est pas encore une sauvegarde autonome intégrale : plusieurs migrations SQL manquent, certaines définitions SQL doivent être exportées intégralement, les secrets et le dump complet restent à récupérer ou valider.
