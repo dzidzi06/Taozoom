@@ -1646,7 +1646,7 @@ Deno.serve(async (req: Request) => {
     // X activity: use Taosis' current documented JSON API, not the retired RSS URL.
     // Taosis API base is https://taosis.com/api/backend; /news?types=twitter
     // returns indexed posts with source_category provenance (official/community/etc.).
-    const handleFromUrl=String(xUrl||"").match(/(?:x\\.com|twitter\\.com)\\/([A-Za-z0-9_]{1,15})/i)?.[1]?.toLowerCase()||"";
+    const handleFromUrl=String(xUrl||"").match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i)?.[1]?.toLowerCase()||"";
     const curatedRaw=String(socialMap?.x_handle||"").trim();
     const curatedHandle=socialMap?.x_verified
       ? (curatedRaw.split("/").filter(Boolean).pop()?.split("?")[0]||"").replace(/^@/,"").toLowerCase()
@@ -1655,7 +1655,7 @@ Deno.serve(async (req: Request) => {
     const parsePostDate=(item:any):Date|null=>{
       const raw=item?.published_at??item?.publishedAt??item?.created_at??item?.createdAt??item?.date??item?.timestamp??item?.pubDate??item?.time;
       if(raw===null||raw===undefined||raw==="")return null;
-      if(typeof raw==="number"||(typeof raw==="string"&&/^\\d{10,13}$/.test(raw))){
+      if(typeof raw==="number"||(typeof raw==="string"&&/^\d{10,13}$/.test(raw))){
         const n=Number(raw);const d=new Date(n<1e12?n*1000:n);return Number.isFinite(d.getTime())?d:null;
       }
       const d=new Date(String(raw));return Number.isFinite(d.getTime())?d:null;
@@ -1663,7 +1663,7 @@ Deno.serve(async (req: Request) => {
     const itemHandle=(item:any):string=>{
       const raw=[item?.author,item?.creator,item?.username,item?.handle,item?.source_name,item?.source_url,item?.url,item?.permalink,item?.link]
         .map(v=>typeof v==="string"?v:(v&&typeof v==="object"?String(v.username||v.handle||v.name||v.url||""):"")).join(" ");
-      return raw.match(/(?:x\\.com|twitter\\.com)\\/([A-Za-z0-9_]{1,15})/i)?.[1]?.toLowerCase()
+      return raw.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i)?.[1]?.toLowerCase()
         ||raw.match(/@([A-Za-z0-9_]{1,15})/)?.[1]?.toLowerCase()||"";
     };
     const uniquePosts=(rows:any[])=>{
