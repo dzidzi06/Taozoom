@@ -9,8 +9,8 @@ Dernière mise à jour : 20 décembre 2026 (UTC)
 - Site public canonique : https://taozoom.vercel.app/
 - Projet Vercel : `taozoom` (`prj_O44FN55dfGS58Hcxh2e0qFE39qM3`)
 - Projet Supabase : `pathzbfbsgztwgdhkvxp`
-- Déploiement de production vérifié côté Vercel : `dpl_BKEiWztAKVTeYmWWVbTZ3Ttjf8pp`
-- Commit contenu dans ce déploiement : `903ceb97f1237bd6893e1592ae78c0083ae3b907`
+- Déploiement de production vérifié côté Vercel : `dpl_iRuauXCfR96TGdvrfUKgGrDWFhFn`
+- Commit contenu dans ce déploiement : `0cea17c2f6a661b4304c9ee6052b0e95a4f7c0bc`
 - État du déploiement : `READY`. Cela valide le déploiement, pas le fonctionnement visuel de chaque onglet.
 
 ## Règles de sécurité
@@ -72,3 +72,16 @@ Vercel recense plusieurs alias historiques. Conserver l'alias public `taozoom.ve
 5. Vérifier les alias et domaines Vercel, puis supprimer seulement les anciennes références démontrées inutilisées.
 6. Effectuer un contrôle navigateur des principales pages et onglets avant de déclarer TaoZoom pleinement validé.
 
+
+## Point de contrôle — 20 décembre 2026, 10:30 UTC
+
+- L'alias `taozoom.vercel.app` résout toujours vers `dpl_iRuauXCfR96TGdvrfUKgGrDWFhFn`, état Vercel `READY`, cible `production`. Le commit déployé inclut le correctif de secours Panier Root.
+- Le statut combiné GitHub du commit de continuité `acbcb79c21d3a029bc33804398053b8d480953f0` est vert pour les deux contrôles Vercel.
+- Supabase reste `ACTIVE_HEALTHY`.
+- Décodeur `taozoom-chain-decoder` : le snapshot `chain_activity` est à 54 445 lignes, bloc 9 750 756, capture 10:30:14 UTC. Le traitement du lot 9 750 717–9 750 756 a répondu HTTP 200, 40 blocs, 1 018 événements pertinents, sans échec, en 13,3 s.
+- Une exécution précédente à 10:25 UTC a néanmoins répondu HTTP 502 (timeout). La récupération est donc réelle mais pas encore totalement stable ; continuer à vérifier le code HTTP et le curseur, pas uniquement le statut Cron.
+- Le collecteur `chain_events` est à 12 430 lignes, bloc 9 763 177, capture 10:30:07 UTC. La collecte brute reste en avance sur le décodage.
+- Les snapshots `root_baskets` et `root_basket_flows` sont tous deux au bloc 9 763 106, capturés à 10:16:03 UTC (191 validateurs / 5 fournisseurs confirmés au contrôle précédent). Surveiller leur prochaine actualisation ; ne pas modifier leur pipeline sans diagnostic.
+- Le Cron du décodeur (job 14) a des déclenchements réussis toutes les 5 minutes jusqu'à 10:30 UTC ; ce statut confirme la mise en file HTTP, pas à lui seul la réussite du décodage.
+- Le correctif Panier Root a été validé par les réponses HTTP et le chargement du script ; aucun test navigateur interactif n'a été effectué.
+- Le checkpoint de sauvegarde reste conditionné à l'ajout manuel du secret GitHub Actions `SUPABASE_SERVICE_ROLE_KEY` décrit plus haut.
