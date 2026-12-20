@@ -1,0 +1,61 @@
+# TAOZOOM — CONTINUITÉ DU PROJET
+
+Dernière mise à jour : 20 décembre 2026
+
+## Règle de reprise obligatoire
+À chaque nouvelle conversation consacrée à TaoZoom :
+1. Lire ce fichier depuis la branche `main` du dépôt `dzidzi06/Taozoom`.
+2. Vérifier l'état réel de GitHub, du dernier déploiement Vercel Production et des endpoints publics avant toute modification.
+3. Ne jamais repartir d'une ancienne branche, d'un ancien ZIP, d'un ancien aperçu ou d'un résumé non vérifié.
+4. Partir exclusivement de la version actuelle de `main`. Lire les fichiers concernés avant de les modifier.
+5. Préserver les fonctions existantes. Faire des changements ciblés, puis commit sur `main`.
+6. Vérifier le build/déploiement Vercel, l'URL officielle et les API concernées. Ne jamais annoncer une réussite sans vérification.
+7. Si une vérification ou une action est impossible, le dire clairement. Ne jamais inventer des données ou prétendre avoir supprimé des ressources.
+
+## Référence actuelle connue
+- Projet : TaoZoom, tableau de bord Bittensor en français.
+- Dépôt GitHub : https://github.com/dzidzi06/Taozoom
+- Branche de référence : `main`
+- Commit de référence connu au 20/12/2026 : `8bf80e80b30e072190e00f200b9a3dff167ae8f1`
+- Site officiel : https://taozoom.vercel.app/
+- Projet Vercel : `prj_O44FN55dfGS58Hcxh2e0qFE39qM3`
+- Équipe Vercel : `team_qHib07ZyM6ddsfMh1lws7DRg`
+- Projet Supabase : `pathzbfbsgztwgdhkvxp`
+
+## Dernier état vérifié
+- GitHub `main` a été alignée sur la version fonctionnelle auparavant située sur `smart-money-probe`.
+- Déploiement Vercel Production issu de `main` : `dpl_4N34QJzviz1iJRvzqUgyePycHGhn`, état `READY` lors de la dernière vérification.
+- Alias officiel attribué : https://taozoom.vercel.app/
+- La page d'accueil et `/api/health-fast` répondaient HTTP 200.
+- `/api/health-fast` renvoyait `mode: fast-live`, 1 269 indicateurs et 141 subnets (résultat daté du 20/12/2026 au matin ; à revérifier, ce n'est pas une garantie actuelle).
+- Fonction Supabase `taozoom-health` déployée en version 24.
+- Le correctif Explorateur Santé fait lire le endpoint rapide `/api/health-fast` au lieu de l'ancien endpoint lent.
+- Les indicateurs sans source fiable peuvent rester en état inconnu/bleu : ne pas fabriquer de statut vert ou rouge.
+- L'onglet Émission par subnet a été ajouté précédemment ; commit connu `db3f77e7213978d381c8f3801e06649beb56febe`.
+- Les données et fonctions Supabase de production ont été conservées.
+
+## Nettoyage et limites connus
+- La branche `main` est la seule branche de référence à utiliser pour les développements.
+- Plusieurs anciennes branches GitHub existaient encore lors du dernier inventaire. Elles n'ont pas été supprimées : l'intégration disponible ne fournissait pas d'action de suppression de branches.
+- Les anciens déploiements Vercel n'ont pas été supprimés : l'intégration disponible ne fournissait pas d'action de suppression.
+- Les déploiements Preview Vercel ont été désactivés dans les paramètres du projet lors de la dernière opération ; revérifier ce paramètre si nécessaire.
+- Aucun changement ni effacement de tables ou données Supabase n'a été effectué. Aucune branche de développement Supabase n'était listée.
+- Les 13 fonctions Edge Supabase actives étaient considérées comme potentiellement nécessaires : ne pas les supprimer sans audit des appels et dépendances.
+- Le dépôt GitHub ne contient pas les secrets Vercel ni les données vivantes de Supabase.
+
+## Contraintes permanentes
+- Priorité absolue : ne pas casser le site de production.
+- Utiliser uniquement des solutions gratuites et ne pas souscrire à des services payants sans demande explicite.
+- Conserver les données réelles ; aucun chiffre, indicateur, statut ou revenu inventé.
+- Privilégier les performances, le cache maîtrisé et la réduction des appels API/Supabase.
+- Interface et explications en français ; éviter d'afficher des messages techniques de cache aux visiteurs.
+- Après chaque évolution : sauvegarde GitHub, déploiement si sûr, tests réels et lien officiel.
+- L'utilisateur veut des explications simples et des actions concrètes, sans lui demander de répéter le contexte déjà disponible.
+
+## Points de vigilance
+- Supabase avait signalé un dépassement de quotas (notamment egress et logs) avec période de grâce annoncée jusqu'au 9 janvier 2027. Vérifier les quotas actuels avant d'ajouter des tâches fréquentes ou des requêtes lourdes.
+- Vercel a précédemment rencontré des limites d'utilisation et de déploiement ; vérifier l'état réel du compte avant de lancer de nombreux builds.
+- Les noms de branches et SHA indiqués ci-dessus sont des repères historiques. Toujours vérifier l'état actuel avant d'agir.
+
+## Première phrase de reprise recommandée
+« Je reprends TaoZoom depuis le fichier de continuité du dépôt GitHub, je vérifie d'abord la version réellement en production, puis je poursuis sans repartir d'une ancienne version. »
