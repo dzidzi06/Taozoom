@@ -779,26 +779,13 @@ Deno.serve(async (req: Request) => {
         const taoObserved = Number(taoObservedRao) / 1e9;
         const alphaObserved = Number(alphaObservedRao) / 1e9;
 
-        // Event rows also carry the signed extrinsic's top-level signer. Attribute
-        // an owner buyback only when that signer exactly matches the current owner
-        // coldkey from the subnet identity; never infer ownership from the event args.
-        const ownerCandidate = String(
-          subnetDetail?.subnet_data?.owner_coldkey ||
-          deepValue(subnetDetail, ["owner_coldkey"]) ||
-          deepValue(metagraphProfile, ["owner_coldkey"]) || ""
-        ).trim();
-        // SS58 uses the case-sensitive Base58 alphabet: never lowercase addresses.
-        const ownerColdkey = /^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerCandidate) ? ownerCandidate : "";
-        const ownerEvents = ownerColdkey
-          ? matchingEvents.filter((row: any) => String(row?.signer || "").trim() === ownerColdkey)
-          : [];
-        const ownerAmounts = ownerEvents.map((row: any) => parseRao(row?.args?.amount));
-        const ownerAlphas = ownerEvents.map((row: any) => parseRao(row?.args?.alpha));
-        const ownerFieldsValid = ownerEvents.length > 0 && ownerAmounts.every((v: any) => v !== null) && ownerAlphas.every((v: any) => v !== null);
-        const ownerTaoRao = ownerFieldsValid ? ownerAmounts.reduce((sum: bigint, value: any) => sum + value, 0n) : null;
-        const ownerAlphaRao = ownerFieldsValid ? ownerAlphas.reduce((sum: bigint, value: any) => sum + value, 0n) : null;
-        const ownerTao = ownerTaoRao === null ? null : Number(ownerTaoRao) / 1e9;
-        const ownerAlpha = ownerAlphaRao === null ? null : Number(ownerAlphaRao) / 1e9;
+        // The documented /events response does not expose the extrinsic signer.
+        // AddStakeBurn carries netuid, hotkey, amount and alpha only; do not infer
+        // the owner/coldkey from the hotkey or claim owner attribution here.
+        const ownerAttributed = false;
+        const ownerTao: number | null = null;
+        const ownerAlpha: number | null = null;
+        const ownerEvents: any[] = [];
         if (matchingEvents.length > 0) {
           const ownerAttributed = ownerFieldsValid && (ownerTao! > 0 || ownerAlpha! > 0);
           metrics.push({
@@ -809,7 +796,7 @@ Deno.serve(async (req: Request) => {
                 " · TAO observés : " + taoObserved + " τ · Alpha observé : " + alphaObserved +
                 " α · " + (ownerAttributed
                   ? "dont " + ownerEvents.length + " événement(s) signé(s) par le coldkey owner : " + ownerTao + " τ / " + ownerAlpha + " α"
-                  : "owner non attribué faute de correspondance exacte du signer") +
+                  : "attribution owner impossible : le flux Events ne fournit pas le signer de l’extrinsic") +
                 " · " + (exactEventWindow ? "historique complet pour cet événement" : "sous-total confirmé, couverture historique incomplète"),
               alpha_burn_30d: null,
               buybacks_30d: ownerAttributed ? ownerTao : null,
@@ -826,7 +813,7 @@ Deno.serve(async (req: Request) => {
               history_complete_from_genesis: completeHistory,
               pagination_complete: pageComplete,
               zero_is_measured: false,
-              actor_attribution: ownerAttributed ? "event_signer_matches_current_owner_coldkey" : "no_exact_owner_signer_match",
+              actor_attribution: "events_endpoint_does_not_expose_extrinsic_signer",
               owner_coldkey_matched: ownerAttributed,
               interpretation: "AddStakeBurn confirme un achat de TAO suivi d'un burn d'Alpha. L'attribution owner n'est retenue que si le signer de l'extrinsic correspond exactement au coldkey owner connu. Cette série ne remplace pas la mesure exhaustive des burns ni des buybacks."
             },
