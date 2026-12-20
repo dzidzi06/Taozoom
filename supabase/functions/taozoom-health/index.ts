@@ -160,6 +160,7 @@ Deno.serve(async (req: Request) => {
       const enriched = data.map(row => addFreshness(row, now.getTime()));
       const responseBody = {
         ok: true,
+        mode: "fast-live",
         count: enriched.length,
         generated_at: now.toISOString(),
         data: enriched.map(row => compactHealthRow(row)),
