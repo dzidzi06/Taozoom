@@ -46,7 +46,7 @@
   }).join(''):'<p class="tz-muted">Pas encore de comparaison 24 h disponible.</p>';
   const topAcc=entries.filter(x=>x.acc>0n).sort((a,b)=>a.acc===b.acc?0:(a.acc>b.acc?-1:1)).slice(0,10);
   const topDist=entries.filter(x=>x.dist>0n).sort((a,b)=>a.dist===b.dist?0:(a.dist>b.dist?-1:1)).slice(0,10);
-  host.innerHTML='<div class="tz-rb-flow-grid"><article class="tz-panel"><h3>Top 10 · subnets les plus accumulés</h3><p class="tz-muted">Hausse nette des quantités Alpha détenues par les mêmes fonds validateurs Root sur 24 h.</p>'+list(topAcc,'acc')+'</article><article class="tz-panel"><h3>Top 10 · subnets les plus vendus</h3><p class="tz-muted">Baisse nette des quantités Alpha détenues par les mêmes fonds validateurs Root sur 24 h.</p>'+list(topDist,'dist')+'</article></div><p class="tz-muted tz-rb-flow-method">Quantité Alpha comparée entre deux snapshots espacés d’environ 24 h, avec valorisation indicative en TAO au prix Alpha actuel du subnet. Les montants TAO ne sont pas des volumes de transactions exécutées. Les nouveaux fonds et les fonds absents d’un des deux relevés sont exclus. Une baisse de position est un signal de distribution, pas une preuve isolée d’une vente sur le marché.</p>';
+  host.innerHTML='<div class="tz-rb-flow-grid"><article class="tz-panel"><h3>Top 10 · subnets les plus accumulés</h3><p class="tz-muted">Hausse nette des quantités Alpha détenues par les mêmes fonds validateurs Root sur 24 h.</p>'+list(topAcc,'acc')+'</article><article class="tz-panel"><h3>Top 10 · subnets les plus vendus</h3><p class="tz-muted">Baisse nette des quantités Alpha détenues par les mêmes fonds validateurs Root sur 24 h.</p>'+list(topDist,'dist')+'</article></div>';
  }
  async function loadHistory(currentSnapshot=null,currentFlows=null){
   if(historyLoading)return;historyLoading=true;
@@ -112,7 +112,7 @@
    render();
    const validator24=[...validatorFlowBySubnet.values()].filter(x=>x.accumulators_24h!=null).length;
    const validator7=[...validatorFlowBySubnet.values()].filter(x=>x.accumulators_7d!=null).length;
-   if(el)el.textContent='Historique blockchain (snapshots environ toutes les 4 h) : comparaison 24 h '+(dayBase?'disponible':'en constitution')+' · comparaison 7 j '+(weekBase?'disponible':'en constitution (première fenêtre complète à partir du 13 décembre)')+' · subnets comparables : '+historyBySubnet.size+' · validateurs comparables : '+validator24+' (24 h), '+validator7+' (7 j). Les flux comparent les quantités Alpha des mêmes validateurs ; les entrées/sorties de fonds nouveaux sont exclues.';
+   if(el)el.textContent='';
   }catch(e){if(el)el.textContent='Historique on-chain en constitution ou indisponible : '+e.message+'. Les positions actuelles restent consultables.';}
   finally{historyLoading=false;}
  }
