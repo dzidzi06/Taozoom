@@ -129,3 +129,49 @@ Cette sauvegarde est un checkpoint de récupération et non un dump complet. Les
 
 - Le checkpoint du 9 décembre contient maintenant `taoswap-subnet-details.json` : 135 lignes, dernier payload compact par subnet, et le manifeste a été actualisé.
 - Test de restauration non destructif exécuté dans une table temporaire à partir du fichier GitHub : 135/135 lignes insérées, 135 payloads présents, 0 erreur ; transaction annulée ensuite, aucune table de test conservée.
+
+
+## Revue opérationnelle et sauvegarde complète — 20 décembre 2026
+
+### État Supabase mesuré
+
+Contrôle SQL en lecture seule sur le projet `pathzbfbsgztwgdhkvxp` :
+- PostgreSQL : 17.12 ; taille de base : environ 439 MB.
+- `taozoom_chain_snapshots` : 78 798 lignes.
+- `taozoom_health_history` : 127 748 lignes.
+- `taozoom_health_current` : 1 269 lignes.
+- `taozoom_market_snapshots` : 2 636 lignes.
+- `taozoom_collector_runs` : 14 933 lignes.
+- `taozoom_subnet_details` : 141 lignes.
+- Storage : 0 bucket et 0 objet.
+- 13 fonctions Edge actives recensées, dont les collecteurs chaîne, santé, Root Basket et snapshots.
+
+Ces comptages remplacent les estimations anciennes du présent document. Les tables volumineuses continuent d'évoluer ; un backup doit être cohérent et horodaté.
+
+### Workflow de dump complet ajouté
+
+Le workflow `.github/workflows/taozoom-full-db-backup.yml` a été ajouté sur `main`. Il prévoit un dump PostgreSQL custom, chiffré AES-256/OpenPGP, envoyé vers un bucket privé Cloudflare R2 chaque dimanche à 04:15 UTC.
+
+**Activation non confirmée.** Le workflow exige six secrets GitHub Actions : `SUPABASE_DB_URL`, `BACKUP_ENCRYPTION_PASSPHRASE`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Aucun dump R2 n'est confirmé avant la configuration de ces secrets et une première exécution réussie. Le secret de chiffrement doit aussi être conservé hors de GitHub et de R2.
+
+Le workflow ne publie pas le dump en clair dans GitHub Actions. Il supprime le fichier local non chiffré après chiffrement. Il ne supprime ni ne modifie aucune donnée de production.
+
+### Audit sécurité / nettoyage
+
+Le contrôle Supabase Security Advisor signale 8 tables avec RLS activé et sans policy : tables Arbos, cache/historique owner, root locks/funds et social map. L'absence de policy bloque l'accès via les rôles API concernés ; ne pas créer de policies publiques sans besoin fonctionnel. Les trois tables Arbos sont actuellement vides selon le contrôle des tables. Leur suppression n'est pas autorisée par le seul fait qu'elles sont vides : vérifier les références de fonctions et migrations avant toute suppression.
+
+Les trois variables Bittensor.ai de production sont présentes dans Vercel. Les variables Backprop, CRON_SECRET et SMART_MONEY_WRITE_TOKEN restantes sont limitées à des branches Preview liées à Smart Money désactivé ; leur suppression n'est pas disponible via les actions Vercel connectées et doit être faite dans les paramètres Vercel après vérification des branches concernées.
+
+Le dépôt compte encore 13 branches. Certaines ont des commits uniques et des fonctions/routes candidates ; aucune branche n'a été supprimée. Les anciens déploiements READY sont conservés comme points de retour. Deux déploiements de production issus des commits récents étaient encore en BUILDING au dernier contrôle.
+
+### Travaux restant obligatoires avant de déclarer TaoZoom sauvegardé intégralement
+
+1. Configurer les six secrets GitHub Actions sans les envoyer dans une conversation.
+2. Créer le bucket R2 privé et limiter la clé d'accès à ce bucket.
+3. Lancer manuellement le workflow et vérifier le dump, son checksum et sa présence dans R2.
+4. Effectuer un test de déchiffrement puis de restauration dans un projet Supabase distinct.
+5. Exporter séparément les paramètres de projet Supabase, Vault, secrets Edge Functions, Auth, DNS/domaines et variables Vercel ; ne jamais commiter les valeurs secrètes.
+6. Comparer les branches et les déploiements aux dépendances de production avant d'en supprimer.
+7. Réconcilier l'inventaire des migrations : l'historique Supabase actif et le dossier `supabase/migrations/` du dépôt ne sont pas strictement identiques ; ne pas rejouer toutes les migrations du dépôt sur la production.
+
+**État :** code et inventaires versionnés ; checkpoints historiques partiels présents ; workflow de dump complet ajouté mais en attente de secrets ; aucune restauration intégrale validée ; aucune suppression destructive effectuée.
