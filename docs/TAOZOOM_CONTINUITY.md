@@ -164,3 +164,14 @@ Vercel recense plusieurs alias historiques. Conserver l'alias public `taozoom.ve
 - Même correction pour X : si le flux RSS répond correctement et qu'aucun compte officiel n'est attribuable après 30 jours, l'absence est datée et confirmée. Une erreur HTTP 503 du flux Taosis reste inconnue et ne reçoit aucun score.
 - Le code de la fonction Edge est synchronisé depuis la version active Supabase, en conservant le correctif existant du fallback de concentration Owner, puis en ajoutant ces corrections. Aucun schéma ni aucune ligne de données n'est modifié manuellement ; le collecteur mettra à jour les lignes au prochain cycle.
 - Branche en cours : `fix/verified-absence-github-x`. Déploiement Supabase après validation CI et fusion.
+
+
+### Déploiement du correctif de couverture GitHub/X
+
+- PR #13 fusionnée : https://github.com/dzidzi06/Taozoom/pull/13.
+- Commit main : `e6f2ed303fba1ed6b27a4365ecfbcb37cd444800`.
+- GitHub Actions : validation JavaScript/API, tests Revenue, vérification TypeScript du collecteur et tests Owner Lock réussis.
+- Supabase Edge Function `taozoom-collector` redéployée, version 121 ACTIVE, avec le code synchronisé sur GitHub.
+- Cron `taozoom-health-collector` actif toutes les 3 minutes. Le collecteur mettra à jour les statuts vérifiés lors de ses prochains passages.
+- État avant le premier passage après déploiement : GitHub 49 vert vérifiés, 38 jaunes vérifiés, 34 rouges vérifiés et 13 rouges non vérifiés, plus 7 inconnus ; ces 20 lignes pourront être réévaluées par le nouveau code selon l'âge du subnet et le résultat HTTP. X : 141 inconnus non vérifiés, Taosis RSS HTTP 503.
+- Le score X ne sera calculé que lorsque le flux redeviendra vérifiable ; aucune activité n'est inventée.
