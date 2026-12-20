@@ -422,13 +422,13 @@ async function load(){
     const externalUsd=tr?Number(pick(tr,['price_usd','price','usd_price'])):null;window.__tzTaoUsd=chainUsdFresh?chainUsd:(Number.isFinite(externalUsd)&&externalUsd>0?externalUsd:(chainUsd>0?chainUsd:null));
     if(chainUsdFresh){
       if($('taoprice'))$('taoprice').textContent=money(chainUsd);
-      $('taoprice').title='Prix oracle TAO/USD lu sur la blockchain · bloc '+(chainUsdPayload.fed_at_block??'—');
+      if($('taoprice'))$('taoprice').title='Prix oracle TAO/USD lu sur la blockchain · bloc '+(chainUsdPayload.fed_at_block??'—');
     }else if(Number.isFinite(externalUsd)&&externalUsd>0){
       if($('taoprice'))$('taoprice').textContent=money(externalUsd);
-      $('taoprice').title='Prix externe de secours ; oracle blockchain périmé ou indisponible';
+      if($('taoprice'))$('taoprice').title='Prix externe de secours ; oracle blockchain périmé ou indisponible';
     }else if(chainUsd>0&&Number.isFinite(chainUsd)){
       if($('taoprice'))$('taoprice').textContent=money(chainUsd)+'*';
-      $('taoprice').title='Dernier prix oracle blockchain conservé · bloc '+(chainUsdPayload.fed_at_block??'—')+' · âge snapshot '+Math.round(chainUsdSnapshotAge/60000)+' min';
+      if($('taoprice'))$('taoprice').title='Dernier prix oracle blockchain conservé · bloc '+(chainUsdPayload.fed_at_block??'—')+' · âge snapshot '+Math.round(chainUsdSnapshotAge/60000)+' min';
     }
     const pm=new Map(pools.map(p=>[normPool(p),p]));
     all.forEach(x=>{const p=pm.get(x.netuid)||{};for(const [k,keys] of [['change24',['price_change_percent_24h']],['change7',['price_change_percent_1w']],['change30',['price_change_percent_30d']]]){const z=pick(p,keys);if(z!==null)x[k]=Number(z)}});window.dispatchEvent(new Event('tz-subnet-prices-updated'));
