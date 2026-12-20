@@ -131,8 +131,9 @@ Deno.serve(async (req: Request) => {
     if (netuidParam !== null && !/^\d{1,3}$/.test(netuidParam)) {
       return Response.json({ error: "Invalid netuid" }, { status: 400, headers: corsHeaders });
     }
+    const fastMode = url.searchParams.get("fast") === "1";
     const detailedMode = netuidParam !== null && url.searchParams.get("detail") === "1";
-    const cacheKey = (netuidParam === null ? "all" : netuidParam) + (detailedMode ? ":detail" : "");
+    const cacheKey = (netuidParam === null ? "all" : netuidParam) + (fastMode ? ":fast" : detailedMode ? ":detail" : "");
     const cached = healthResponseCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
       return jsonResponse(cached.body, req, { ...corsHeaders, "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400" });
@@ -154,6 +155,25 @@ Deno.serve(async (req: Request) => {
       if (batch.length < pageSize) break;
       offset += pageSize;
     }
+    if (fastMode) {
+      const now = new Date();
+      const enriched = data.map(row => addFreshness(row, now.getTime()));
+      const responseBody = {
+        ok: true,
+        count: enriched.length,
+        generated_at: now.toISOString(),
+        data: enriched.map(row => compactHealthRow(row)),
+      };
+      healthResponseCache.set(cacheKey, { expiresAt: Date.now() + 60_000, body: responseBody });
+      if (healthResponseCache.size > 20) {
+        for (const [key, value] of healthResponseCache) if (value.expiresAt <= Date.now()) healthResponseCache.delete(key);
+      }
+      return jsonResponse(responseBody, req, {
+        ...corsHeaders,
+        "Cache-Control": "public, max-age=15, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400",
+      });
+    }
+
     if (detailedMode) {
       const now = new Date();
       const detailedData = data.map(row => addFreshness(row, now.getTime())).map(row => compactHealthRow(row, true));
