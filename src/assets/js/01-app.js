@@ -289,6 +289,11 @@ async function drainOwnerHaircutQueue(){while(ownerHaircutActive<3&&ownerHaircut
 function repoParts(url){try{const u=new URL(url);if(u.hostname.toLowerCase()!=='github.com')return null;const p=u.pathname.split('/').filter(Boolean);if(p.length<2)return null;return {owner:p[0],name:p[1].replace(/\.git$/,'')}}catch{return null}}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function metric(obj,keys,scale=1){const v=pick(obj,keys);if(v===null)return null;const n=Number(v);return Number.isFinite(n)?n/scale:null}
+// Core Explorer adapters restored: the table renderer depends on these three lookups.
+function volumeData(id){const v=volumes.get(Number(id));if(!v)return {buy:null,sell:null,total:null,net:null};const buy=metric(v,['buy_volume_24h_tao']),sell=metric(v,['sell_volume_24h_tao']);return {buy,sell,total:buy!==null&&sell!==null?buy+sell:null,net:buy!==null&&sell!==null?buy-sell:null,raw:v}}
+function emissionData(id){return emissions.find(e=>Number(pick(e,['netuid','subnet_id']))===Number(id))||null}
+function emissionFields(e){if(!e)return {tao:null,share:null};return {tao:metric(e,['emissions_per_day_tao']),share:metric(e,['emission_percent'])}}
+
 async function ghRepo(repo){if(repoCache[repo])return repoCache[repo];const p=repoParts(repo);if(!p)return null;repoCache[repo]=fetch('https://api.github.com/repos/'+encodeURIComponent(p.owner)+'/'+encodeURIComponent(p.name),{headers:{accept:'application/vnd.github+json'}}).then(async r=>{if(!r.ok)throw Error('GitHub '+r.status);const j=await r.json();return {full:j.full_name,url:j.html_url,stars:j.stargazers_count,forks:j.forks_count,language:j.language,pushed:j.pushed_at,description:j.description}}).catch(e=>({error:e.message}));return repoCache[repo]}
 async function githubCommitCount(repo,days){
  const p=repoParts(repo);if(!p)throw Error('Dépôt GitHub invalide');
