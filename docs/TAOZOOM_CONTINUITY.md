@@ -209,3 +209,10 @@ Vercel recense plusieurs alias historiques. Conserver l'alias public `taozoom.ve
 - Configuration encore requise avant la collecte réelle : secret Edge Function `GETXAPI_API_KEY`. Aucun secret GetXAPI n'a été trouvé/configuré dans Supabase. Sans cette clé, le critère reste explicitement `unknown`, jamais noté à zéro.
 - Une fois la clé ajoutée, le cron existant (un subnet toutes les 3 minutes) mettra à jour le parc complet en environ 7 h. Le cache 24 h limite ensuite le volume à environ 113 appels/jour pour les comptes vérifiés actuels.
 - Aucun schéma SQL ni aucune donnée de notation existante n'ont été modifiés manuellement.
+
+
+### Production web après publication GetXAPI
+
+- Vercel production READY : `dpl_D28Fj2xkCXs1mG1qNPwwJWzqPb5r` (commit doc `69505ad41300fda0ee2c52f0e089ff80aac1cb9a`).
+- Alias `taozoom.vercel.app` réassigné et vérifié sur ce déploiement.
+- La partie serveur Supabase est déjà en version 123 ACTIVE. La collecte réelle via GetXAPI attend seulement l'ajout du secret `GETXAPI_API_KEY` par le propriétaire du projet.
