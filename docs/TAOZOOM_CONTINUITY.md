@@ -155,3 +155,12 @@ Vercel recense plusieurs alias historiques. Conserver l'alias public `taozoom.ve
 - Alias `taozoom.vercel.app` réassigné et vérifié sur ce déploiement.
 - Le build et les validations automatisées sont réussis. L'interface n'a pas été testée visuellement en navigateur ; les routes API de prévisualisation n'étaient pas accessibles via l'outil de consultation.
 - Limite de données confirmée : 141/141 lignes X sont actuellement `unknown` sans date de vérification, liées à l'indisponibilité Taosis RSS HTTP 503. Le critère X ne doit donc pas recevoir de score tant que la source n'est pas rétablie ou remplacée par une source officielle vérifiable. Les dépôts GitHub non identifiés restent aussi non notés.
+
+
+## Vérification des absences officielles pour la notation — 20 décembre 2026
+
+- Deux autres critères étaient bloqués par une date de vérification absente : le collecteur classait certains subnets de plus de 30 jours sans dépôt GitHub officiel comme rouges, mais écrivait `verified_at: null`. Le calcul les rejetait donc comme inconnus.
+- Correction du collecteur : une absence GitHub est maintenant vérifiée à la date du cycle uniquement lorsque le subnet a dépassé 30 jours et qu'aucun dépôt officiel n'est identifié, ou que le dépôt référencé répond 404. Les erreurs GitHub temporaires restent inconnues.
+- Même correction pour X : si le flux RSS répond correctement et qu'aucun compte officiel n'est attribuable après 30 jours, l'absence est datée et confirmée. Une erreur HTTP 503 du flux Taosis reste inconnue et ne reçoit aucun score.
+- Le code de la fonction Edge est synchronisé depuis la version active Supabase, en conservant le correctif existant du fallback de concentration Owner, puis en ajoutant ces corrections. Aucun schéma ni aucune ligne de données n'est modifié manuellement ; le collecteur mettra à jour les lignes au prochain cycle.
+- Branche en cours : `fix/verified-absence-github-x`. Déploiement Supabase après validation CI et fusion.

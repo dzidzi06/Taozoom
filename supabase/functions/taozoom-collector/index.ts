@@ -1224,7 +1224,7 @@ Deno.serve(async (req: Request) => {
         // not have published their public development links yet.
         metrics.push({ indicator: "github", status: subnetOver30Days ? "red" : "unknown", value: { detail: subnetOver30Days
           ? "Aucun dépôt GitHub officiel identifié après " + subnetAgeDays + " jours · seuil de 30 jours dépassé"
-          : "Dépôt GitHub officiel non communiqué ou pas encore identifié", subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null }, source: "Répertoires publics · identité subnet", verified_at: null });
+          : "Dépôt GitHub officiel non communiqué ou pas encore identifié", subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null }, source: "Répertoires publics · identité subnet", verified_at: subnetOver30Days ? nowIso : null });
       } else {
         const countCommits = async (days: number): Promise<number> => {
           const since = new Date(now.getTime() - days * 86400000).toISOString();
@@ -1266,7 +1266,7 @@ Deno.serve(async (req: Request) => {
           ? (subnetOver30Days ? "Dépôt GitHub introuvable après " + subnetAgeDays + " jours · seuil de 30 jours dépassé" : "Dépôt GitHub référencé introuvable ou déplacé · lien officiel à confirmer")
           : "Comptage GitHub temporairement indisponible", subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null },
         source: "GitHub API",
-        verified_at: null
+        verified_at: repositoryMissing && subnetOver30Days ? nowIso : null
       });
     }
 
@@ -1710,7 +1710,7 @@ Deno.serve(async (req: Request) => {
       metrics.push({indicator:"x",status:missingAccountExpired?"red":"unknown",value:{detail:missingAccountExpired
         ? "Aucun compte X officiel identifié après "+subnetAgeDays+" jours · seuil de 30 jours dépassé"
         : noOfficialAccount?"Compte X officiel non communiqué ou pas encore identifié":"Compte ou flux X non vérifiable actuellement · "+String(e).slice(0,90),
-        account_verified:false,account_url:null,window_days:30,absence_confirmed:false,subnet_age_days:subnetAgeDays,registration_date:registrationRaw||null},source:"Répertoires publics + Taosis RSS · X",verified_at:null});
+        account_verified:false,account_url:null,window_days:30,absence_confirmed:missingAccountExpired,subnet_age_days:subnetAgeDays,registration_date:registrationRaw||null},source:"Répertoires publics + Taosis RSS · X",verified_at:missingAccountExpired?nowIso:null});
     }
     const oldRows = await db("taozoom_health_current?netuid=eq." + netuid + "&select=indicator,status,value,source,observed_at,verified_at");
     const oldByIndicator = new Map((oldRows || []).map((r: any) => [r.indicator, r]));
