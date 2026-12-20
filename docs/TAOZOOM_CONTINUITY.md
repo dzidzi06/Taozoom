@@ -478,3 +478,9 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - Ne pas accélérer la rotation ni traiter les erreurs 429 comme une absence d'activité. La couverture X doit être évaluée après un tour complet et selon les mesures vérifiées, pas selon les seules lignes historiques.
 
 - Validation HTTP après activation version 28 : les premiers appels PostgREST à `taozoom_health_public` (offset 0 et 1000) ont tous répondu HTTP 200 avec un temps origin observé de 386 à 458 ms. La lecture globale est ainsi passée d'environ 19,5 s en moyenne (et de nombreux 500/504) à moins de 0,5 s sur les premiers appels post-déploiement. Continuer à surveiller les journaux sous charge réelle.
+
+
+### Couverture des indicateurs vérifiés après les derniers passages — 20 décembre 2026
+- Contrôle direct de `taozoom_health_current` : API 141/141 vérifiés ; Burn 141/141 ; Lock 141/141 ; Mineurs 141/141 ; Owner 137/141 ; GitHub 126/141 ; X 30/141.
+- Les 111 lignes X restantes sans `verified_at` restent inconnues et exclues de la note ; ne pas les convertir en rouges. La rotation GetXAPI est toujours le principal facteur limitant.
+- Les 15 lignes GitHub sans vérification et les 4 lignes Owner non vérifiées restent également exclues. Le critère Mineurs est désormais complet sur les 141 subnets dans le registre ; le correctif hybride se propage à chaque passage normal de la rotation.
