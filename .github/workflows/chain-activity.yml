@@ -2,7 +2,7 @@ name: TaoZoom chain activity validation
 
 on:
   push:
-    branches: [health-candidate, smart-money-probe]
+    branches: [main, health-candidate, smart-money-probe]
     paths:
       - ".github/workflows/chain-activity.yml"
       - "supabase/functions/taozoom-chain-events/**"
@@ -11,7 +11,7 @@ on:
       - "supabase/functions/taozoom-owner-events/**"
       - "supabase/migrations/**"
   pull_request:
-    branches: [health-candidate]
+    branches: [main, health-candidate]
     paths:
       - ".github/workflows/chain-activity.yml"
       - "supabase/functions/taozoom-chain-events/**"
