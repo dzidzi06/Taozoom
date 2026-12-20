@@ -421,3 +421,31 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - Aucun signal = 50 (neutre), un signal = 75, deux signaux = 100. Les seuils sont explicités dans les règles et le détail de la fiche.
 - Simulation sur les données du 20 décembre : 104 subnets avec burn réseau significatif, 15 avec rachat Owner significatif, 13 avec les deux, 91 burn uniquement, 2 rachat uniquement, 35 aucun des deux.
 - Les cinq champs de couverture restent obligatoires ; les sources, collecte, poids (10 %), fréquence, schéma et quotas ne changent pas.
+
+
+
+## Audit complémentaire GitHub / X / mineurs — 20 décembre 2026
+
+### GitHub
+- Lecture directe de `taozoom_health_current` : 141 subnets, 125 lignes avec `verified_at` (49 vertes, 36 jaunes, 40 rouges vérifiées) et 16 sans date de vérification (9 rouges non vérifiées et 7 inconnues).
+- Le calcul Notation exige une ligne fraîche/vieillissante avec date vérifiée ; les 16 lignes non datées restent donc exclues. Les commits utilisés pour le score sont ceux des 30 derniers jours ; le statut santé du collecteur garde son indicateur de récence sur 7 jours.
+- Aucun changement des seuils GitHub n'est justifié avant d'avoir examiné les 16 cas non vérifiés et la couverture de dépôts officiels.
+
+### X
+- Le registre contient 29 mesures GetXAPI vérifiées (23 vertes, 2 jaunes, 4 rouges) et 112 lignes inconnues.
+- La table `taozoom_social_account_map` contient 113 handles marqués vérifiés ; le snapshot on-chain direct contient également 113 `x_id` récents et fiables.
+- Au contrôle, le curseur du collecteur était à SN72. La rotation n'avait donc pas encore parcouru les 141 subnets depuis l'activation de GetXAPI. Les 7 statuts « configuration requise » sont antérieurs à l'ajout de la clé ; 16 tentatives récentes ont reçu HTTP 429. Les autres inconnues proviennent surtout d'anciens résultats RSS ou de liens non attribuables.
+- Le collecteur conserve les résultats GetXAPI réussis pendant 24 h et ne relance pas immédiatement les appels en échec. Ne pas augmenter la cadence ni ajouter de retries agressifs : cela augmenterait les appels et pourrait aggraver les 429.
+- Conclusion : la faible couverture X mesurée à cet instant ne prouve pas une absence d'activité. Laisser la rotation atteindre les subnets restants, puis auditer les erreurs 429 et les handles non attribués. Aucune note X n'est calculée sans preuve datée.
+
+### Mineurs rémunérés
+- Les 141 lignes sont datées et marquées complètes ; 111 rouges, 23 jaunes et 7 vertes selon le statut de collecte. Les valeurs observées couvrent 1–19 coldkeys rémunérées pour les rouges, 20–97 pour les jaunes et 105–251 pour les vertes.
+- Le collecteur déduplique les coldkeys et exige que chaque neurone avec incentive positif possède une coldkey valide ; les données actuelles indiquent `missing_coldkeys=0` et `complete=true` pour les 141 subnets.
+- Défaut de classification identifié : le code écartait un neurone avec `validator_permit=true` lorsque le champ `is_miner` était absent ou faux, même si son `incentive` était positif. Bittensor distingue l'`incentive` (récompense mineur) des `dividends` (récompense validateur), et un hotkey hybride peut cumuler les deux rôles. Le critère doit donc compter toute coldkey ayant un incentive strictement positif, sans exclure un hybride sur son seul permis validateur.
+- Correctif préparé sur la branche `fix/notation-miner-hybrid-method` : sélection des neurones par incentive positif, puis décompte des coldkeys distinctes. Les seuils de score, le poids (12 %), les sources, le schéma et la cadence restent inchangés. Le résultat doit être recalculé au prochain passage du collecteur après déploiement.
+- Point de cohérence à suivre : les statuts de santé du collecteur (rouge sous 20, jaune 20–100, vert au-dessus de 100) ne sont pas les mêmes paliers que le sous-score Notation (0, 20, 40, 60, 80, 100). Ils répondent actuellement à deux affichages différents ; ne pas les confondre.
+
+### Cohérence de l'interface Notation
+- Le texte de méthode mentionnait encore le signal L2 Owner comme s'il faisait partie des neuf critères calculés, alors que la PR #30 l'a retiré du calcul. Le texte a été corrigé pour préciser que L2 est uniquement informatif et hors score.
+- Le cache navigateur du module Notation est invalidé dans `src/index.html`.
+- Aucun déploiement de production de ces derniers changements n'est déclaré tant que la PR et ses contrôles ne sont pas terminés.
