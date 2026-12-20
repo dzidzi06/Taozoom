@@ -143,3 +143,15 @@ Vercel recense plusieurs alias historiques. Conserver l'alias public `taozoom.ve
 - Compteur de couverture : il comptabilise désormais les critères réellement notés parmi les neuf, et non le nombre de lignes d'indicateurs techniques du registre (qui inclut des mesures supplémentaires comme `emission_split` et `owner_economics`).
 - Aucun score n'est inventé pour les sources non vérifiées. Le critère X reste non noté tant que le flux Taosis RSS répond HTTP 503 ; les subnets sans dépôt GitHub officiel vérifié restent également non notés.
 - Modifications en cours sur la branche `fix/notation-all-subnets` : `src/assets/js/22-tz-rating.js`, invalidation du cache dans `src/index.html`. Les données et le schéma Supabase ne sont pas modifiés.
+
+
+### Publication production — notation tous subnets
+
+- PR #12 fusionnée : https://github.com/dzidzi06/Taozoom/pull/12.
+- Commit main : `b61a4ba2ecb39701db0ea28108c81f0cc221e9e5`.
+- Contrôle GitHub Actions : étapes de validation JavaScript, tests Revenue, vérifications TypeScript des collecteurs et de l'API Santé terminées avec succès.
+- Preview Vercel : `dpl_74maz7mbp9XRa1UGeUEA1knJkhp4` READY.
+- Production Vercel : `dpl_HL2yiJHNby7UzFo9mmGQmZP566H6` READY.
+- Alias `taozoom.vercel.app` réassigné et vérifié sur ce déploiement.
+- Le build et les validations automatisées sont réussis. L'interface n'a pas été testée visuellement en navigateur ; les routes API de prévisualisation n'étaient pas accessibles via l'outil de consultation.
+- Limite de données confirmée : 141/141 lignes X sont actuellement `unknown` sans date de vérification, liées à l'indisponibilité Taosis RSS HTTP 503. Le critère X ne doit donc pas recevoir de score tant que la source n'est pas rétablie ou remplacée par une source officielle vérifiable. Les dépôts GitHub non identifiés restent aussi non notés.
