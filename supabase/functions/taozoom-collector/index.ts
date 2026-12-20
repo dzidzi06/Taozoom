@@ -736,7 +736,8 @@ async function refreshAllBurnMetrics(
       x_url: "https://x.com/" + handle,
       x_handle: handle,
       x_source_url: "https://api.bittensor.ai/api/v2/subnets/" + Number(row.netuid),
-      x_verified: true
+      x_verified: true,
+      updated_at: nowIso
     }];
   });
   if (socialRows.length) {
