@@ -37,6 +37,18 @@
    <div id="tz-global-volume-chart" class="tz-global-market-chart"><div class="bubble-empty">Chargement du volume de l'ensemble des subnets…</div></div>
   </div>
  </section>
+ <section class="tz-home-treasury" aria-label="Réserves de TAO">
+  <article class="tz-home-card">
+   <div class="tz-home-card-head"><div><small>RÉSERVES DU RÉSEAU</small><h2>TAO dans les subnets</h2></div><span class="tz-home-tag">Hors Root · TAO</span></div>
+   <div id="tz-home-subnets-tao-value" class="tz-home-treasury-value">—</div>
+   <div class="tz-home-treasury-chart"><canvas id="tz-home-subnets-tao-chart" aria-label="Historique du TAO dans les pools des subnets"></canvas></div>
+  </article>
+  <article class="tz-home-card">
+   <div class="tz-home-card-head"><div><small>RÉSERVES DU RÉSEAU</small><h2>TAO sur Root</h2></div><span class="tz-home-tag">Root · TAO</span></div>
+   <div id="tz-home-root-tao-value" class="tz-home-treasury-value">—</div>
+   <div class="tz-home-treasury-chart"><canvas id="tz-home-root-tao-chart" aria-label="Historique du TAO sur Root"></canvas></div>
+  </article>
+ </section>
  <div class="tz-home-grid tz-home-rankings">
   <article class="tz-home-card tz-home-ranking"><div class="tz-home-card-head"><div><small>PERFORMANCE ALPHA</small><h2>Top 5 · Plus fortes hausses</h2></div><select id="tz-home-up-period" aria-label="Période des hausses"><option value="change24">24 h</option><option value="change7">7 jours</option><option value="change30">30 jours</option></select></div><div id="tz-home-up-list" class="tz-home-list"><p>Chargement des performances…</p></div></article>
   <article class="tz-home-card tz-home-ranking"><div class="tz-home-card-head"><div><small>PERFORMANCE ALPHA</small><h2>Top 5 · Plus fortes baisses</h2></div><select id="tz-home-down-period" aria-label="Période des baisses"><option value="change24">24 h</option><option value="change7">7 jours</option><option value="change30">30 jours</option></select></div><div id="tz-home-down-list" class="tz-home-list"><p>Chargement des performances…</p></div></article>
@@ -121,7 +133,7 @@
   <div class="tz-pa-method">Lecture : la ligne blanche représente le chemin du prix ; les points indiquent le prix Alpha de clôture de chaque intervalle. Les triangles jaunes signalent les achats Owner et les losanges magenta leurs ventes. Le volume TAO et le nombre d’opérations sont visibles au survol. L’API ne sépare pas encore leur impact exact en points de base des achats/ventes utilisateurs : les marqueurs Owner restent donc identifiés à part, sans double comptage. Les transferts Alpha ne sont pas des échanges de pool.</div>
 </section>
 </div></div>
-<script defer src="/assets/js/01-app.js?v=20261220-healthcachefix3"></script><script defer src="/assets/js/tz-home-dashboard.js?v=20261219-home1"></script>
+<script defer src="/assets/js/01-app.js?v=20261220-healthcachefix3"></script><script defer src="/assets/js/tz-home-dashboard.js?v=20261220-tao-reserves-fng1"></script>
 <script defer src="/assets/js/20-price-attribution.js?v=20261219-price-attribution-fix1"></script>
 <script defer src="/assets/js/19-explorer-recovery.js?v=20261220-explorer-independent-fallback2"></script><script defer  id="taozoom-investor-health-script" src="/assets/js/03-taozoom-investor-health-script.js?v=20261214-subnet-works2"></script>
 <script defer  id="taozoom-owner-flow-chart-script" src="/assets/js/04-taozoom-owner-flow-chart-script.js?v=20261207-fr1"></script>
