@@ -372,3 +372,21 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 
 - PR #25 fusionnée dans `main`, commit `51a1d525c8588f258a290346a3b3bc28cdf728b1`. Contrôles `probe` et `javascript-syntax` réussis. Déploiement Vercel production `dpl_EDnn2fbS14WhEpGatKCXQMWUXCRR` en état `READY`; alias `taozoom.vercel.app` vérifié sur ce déploiement.
 - Limite de validation : les contrôles CI confirment la syntaxe et les probes du dépôt, mais le rendu visuel réel dans le navigateur et les comptes de publications après filtrage n'ont pas été vérifiés dans cette session.
+
+
+## Audit Root Basket / Notation — garde de snapshot complet — 20 décembre 2026
+
+### Source active et fraîcheur
+- L'API active `src/api/root-basket.js` lit les datasets `root_baskets` et `root_basket_flows` dans `taozoom_chain_snapshots`, avec `netuid=-1`, en exigeant au moins deux fournisseurs. Elle ne lit pas `taozoom_root_funds_cache`.
+- Attention : `taozoom_root_funds_cache` et `taozoom_root_funds_history` sont des tables historiques de l'ancien flux Bittensor.ai. Leur dernière capture observée date du 6 décembre 2026 ; elles ne doivent pas être utilisées pour conclure que la source active Root Basket est périmée.
+- Snapshot actif observé le 20 décembre 2026 à 16:46:03 UTC : datasets `root_baskets` et `root_basket_flows`, bloc 9 765 056, 5 fournisseurs. Le dataset principal contient 191 validateurs, 138 agrégats et le dataset flux 8 051 positions Alpha.
+- `taozoom_subnet_details` contient 141 subnets (SN1 à SN141). Les quatre subnets sans agrégat Root dans le snapshot sont SN109, SN134, SN138 et SN140 ; aucune des 191 listes `holdings` ne contient de position pour ces quatre subnets.
+
+### Correctif de robustesse
+- PR #27 fusionnée dans `main`, commit `9f09cc6f1b506bf06dc92a2a2b66d3bb2808f5ae`.
+- Dans `src/assets/js/22-tz-rating.js`, le score Root Basket ne traite désormais l'absence d'agrégat et de position comme un zéro confirmé que si `payload.validator_count` est présent, correspond exactement à `payload.validators.length`, et que chaque validateur possède un tableau `holdings`.
+- Si le snapshot est tronqué ou incomplet, le critère reste non noté. Aucun schéma, collecteur, fournisseur, Cron, quota, cache ou poids n'a été modifié.
+- CI PR #27 : `probe` et `javascript-syntax` réussis.
+- Audit SQL du snapshot : les 138 agrégats concordent avec les positions validateurs pour le nombre de détenteurs et le capital total. Les quatre absences sont sans détenteur ni capital dans le snapshot confirmé.
+- Contrôle exploratoire du barème actuel : sur les 138 agrégats positifs, le score théorique Root Basket s'étend d'environ 89,8 à 96,7/100 (moyenne 95,3), car le sous-score de nombre de validateurs atteint déjà son plafond à 30 détenteurs alors que les subnets observés en ont 51 à 103. Cette forte concentration des notes est à garder en tête pour une revue future du barème ; aucun seuil ni poids n'a été changé ici.
+- Limite : la logique et les données SQL ont été vérifiées ; l'affichage interactif du score dans un navigateur n'a pas été testé visuellement pendant cet audit.
