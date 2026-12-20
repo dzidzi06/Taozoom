@@ -196,7 +196,7 @@ Contrôle effectué après la fusion de la PR #8.
 - Trois fichiers intégrés : `src/api/news.js`, `src/assets/js/23-tz-realizations-live-news.js` et le chargement du script dans `src/index.html`.
 - L'utilisateur a confirmé que la fonctionnalité fonctionne dans la préversion avant la fusion.
 - Déploiement Vercel production : `dpl_9AXjajZa7YR7fhAW64V49Hzd73hG`, état `READY`.
-- Alias `taozoom.vercel.app) réassigné au déploiement et relu avec succès.
+- Alias `taozoom.vercel.app` réassigné au déploiement et relu avec succès.
 - Workflows post-fusion « TaoZoom health UI validation » et « TaoZoom production uptime monitor » : `success`.
 - La branche `feature/live-news-integration` reste sur GitHub après fusion ; elle ne contient plus de travail non fusionné, mais l'outil GitHub disponible ne propose pas de suppression de branche.
 
@@ -204,7 +204,7 @@ Contrôle effectué après la fusion de la PR #8.
 Liste relue depuis GitHub :
 `main`, `backend-recovery`, `bittensor-economics-candidate`, `burn-events-candidate`, `burn-events-main-candidate`, `feature/all-subnets-news`, `feature/live-news-integration`, `feature/taodaily-subnet-search`, `health-candidate`, `root-basket-homepage-analytics`, `smart-money-probe`.
 
-Comparaisons relancées contre `main` HEAD `eaa2ba9182455e6825eb772ae4e43a55f19c127f) :
+Comparaisons relancées contre `main` HEAD `eaa2ba9182455e6825eb772ae4e43a55f19c127f` :
 - `smart-money-probe` : 0 commit en avance, 109 en retard, aucun fichier distinct dans la comparaison. Candidat de suppression après contrôle des références externes.
 - `health-candidate` : 0 en avance, 926 en retard, aucun fichier distinct. Ne pas supprimer avant correction du champ `gitBranch` du domaine Vercel.
 - `feature/live-news-integration` : 3 commits en avance et 1 en retard, mais son contenu a été fusionné par squash dans main. La différence de commits est normale après squash ; vérifier le contenu fusionné plutôt que recopier la branche.
