@@ -76,7 +76,7 @@ module.exports = async function handler(req, res) {
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=1800, stale-if-error=86400");
     res.setHeader("Vary", "Accept-Encoding");
-    if (/\\bgzip\\b/i.test(String(req.headers["accept-encoding"] || ""))) {
+    if (/\bgzip\b/i.test(String(req.headers["accept-encoding"] || ""))) {
       const compressed = gzipSync(body, { level: 6 });
       res.setHeader("Content-Encoding", "gzip");
       res.setHeader("Content-Length", String(compressed.length));
