@@ -25,9 +25,9 @@ La racine Vercel est `src/`. Elle contient directement :
 - `src/api/`
 - `src/vercel.json`
 
-Le frontend est statique. Les handlers API actifs sont versionnés dans `src/api/`; les routes ne doivent pas être redirigées en bloc vers un ancien déploiement backend. `src/vercel.json` contient actuellement les en-têtes de sécurité et aucune règle rewrite.
+Le frontend est statique. Les handlers API actifs sont versionnés dans `src/api/`; les routes ne doivent pas être redirigées en bloc vers un ancien déploiement backend. `src/vercel.json` contient actuellement les en-têtes de sécurité et aucune règle rewrite. L'ancien dossier repository-root `api/` a aussi été retiré : il contenait des versions plus anciennes des handlers, hors de la racine Vercel. Voir `docs/archive/LEGACY_ROOT_API_ARCHIVE.md`.
 
-Le dépôt contient aussi `src/src/`, copie historique imbriquée contenant d'anciens fichiers frontend/API et un ancien `vercel.json`. Elle n'est pas la racine de déploiement. Elle est conservée provisoirement comme archive de récupération ; ne pas la supprimer avant comparaison fichier par fichier et validation des dépendances.
+La copie historique `src/src/` a été retirée de `main` après vérification : l'index actif charge uniquement `/assets/...`, les handlers actifs sont dans `src/api/`, et l'ancien `src/src/vercel.json` redirigeait les API vers un déploiement historique. Les fichiers restent récupérables dans l'historique Git ; voir `docs/archive/LEGACY_NESTED_SRC_ARCHIVE.md`.
 
 ## 3. Supabase : état réel et composants
 
@@ -157,7 +157,7 @@ Aucune branche candidate ne doit être effacée tant que ses commits uniques n'o
 - audits qui contiennent des décisions techniques non reprises ailleurs.
 
 À nettoyer après vérification :
-- la copie obsolète `src/src/` ;
+- les copies historiques `src/src/` et `api/` ont été retirées de `main` et sont récupérables dans l'historique Git ;
 - anciens documents d'audit redondants, après consolidation de leurs faits dans les documents canoniques ;
 - branches sans commits uniques ;
 - variables Preview Smart Money / Backprop non utilisées, depuis les paramètres Vercel.
@@ -192,3 +192,25 @@ Ne pas supprimer les tables Arbos simplement parce qu'elles sont vides ; vérifi
 Ce déploiement contient des modifications de documentation et des sources Supabase versionnées ; il ne redéploie pas les Edge Functions dans Supabase. Aucune migration, table, policy, fonction de production ni fréquence Cron n'a été modifiée par ce travail.
 
 Le dépôt est plus complet, mais la reconstruction intégrale n'est toujours pas certifiée : les migrations SQL manquantes, l'export complet de certaines définitions SQL, les secrets et la sauvegarde chiffrée R2 restent à traiter.
+
+
+## 11. Nettoyage du dépôt — 20 décembre 2026, 12:20 UTC
+
+Actions réalisées sur `main` :
+- Retrait de 16 fichiers de l'ancienne copie imbriquée `src/src/`, qui contenait un ancien frontend et un rewrite API vers un ancien déploiement.
+- Retrait des trois handlers obsolètes du dossier repository-root `api/`. La racine Vercel est `src`, et les handlers actifs sont `src/api/`.
+- Déplacement des anciens audits datés du répertoire racine vers `docs/archive/legacy-audits/` pour réduire l'encombrement sans perdre les comptes rendus.
+- Mise à jour du `README.md` afin qu'il ne décrive plus le dossier imbriqué ni un proxy API inexistant.
+- Création des notes d'archive qui expliquent les raisons des suppressions et comment retrouver les anciens fichiers dans Git.
+
+Contrôles :
+- L'arbre Git ne contient plus de fichier sous `src/src/`.
+- Le site utilise toujours `src/index.html`, `src/assets/` et `src/api/`.
+- Aucun fichier de l'application active, aucune donnée Supabase, aucune migration, aucune fonction Edge, aucune tâche Cron, aucun secret ni aucune branche n'a été supprimé.
+- Le déploiement Vercel de la dernière révision de nettoyage est `READY` et l'alias `taozoom.vercel.app` lui a été réassigné.
+- Le dépôt racine ne contient plus les anciens audits datés ; ils sont rangés sous `docs/archive/legacy-audits/`.
+
+Limites :
+- Les branches candidates ne peuvent pas être supprimées avec les actions GitHub disponibles dans cette session. Certaines contiennent encore du code unique ; elles restent préservées.
+- Les anciens déploiements Vercel sont conservés comme points de retour. Aucun outil de suppression fiable n'est disponible ici.
+- Le workflow de dump complet R2 attend toujours ses six secrets et un premier test réussi. Il ne faut pas annoncer de sauvegarde intégrale tant qu'une restauration n'a pas été vérifiée.
