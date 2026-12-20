@@ -261,3 +261,18 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - Le secret `GETXAPI_API_KEY` est maintenant effectivement utilisé : les réponses réelles GetXAPI ont été enregistrées pour SN25 et SN27.
 - Le collecteur continue à traiter un subnet par passage, toutes les 3 minutes environ. Un cycle complet de 141 subnets demande environ 7 heures. Le cache X de 24 heures limite les appels répétés.
 - Ne pas forcer de notes pour les comptes officiels non identifiés, les sources indisponibles ou les historiques incomplets.
+
+
+
+### Mise en production du correctif Conviction — 20 décembre 2026
+
+- PR #16 fusionnée dans `main`, commit `62d85039cdb1a59d8b605d814879b1bb0d1622f3`.
+- CI PR #16 : toutes les étapes réussies (validation JavaScript, tests Revenue, vérifications TypeScript des Edge Functions et tests Owner Lock).
+- Déploiement Vercel production : `dpl_Dv1DnWJ7Y1BnpBVsTLbpf83cxt4T`, état `READY`.
+- Alias officiel `taozoom.vercel.app` réassigné et vérifié sur ce déploiement.
+- Le correctif distingue maintenant le cas vérifié « aucun Alpha Owner / aucun lock » du cas réellement inconnu. Le premier reçoit 0 ; le second reste non noté.
+- Le contrôle a identifié que le script de notation avait encore l'ancien paramètre de cache dans `src/index.html`. Branche `fix/notation-lock-cache-bust` : mise à jour du paramètre de version pour forcer le chargement du script corrigé après déploiement.
+- Root Basket : snapshot on-chain récent au contrôle (20 décembre, 15:31 UTC), bloc 9 764 681, 5 fournisseurs, 191 validateurs, 138 agrégats subnet et 8 050 positions Alpha. Le module de notation exige au moins 2 fournisseurs et un snapshot de moins de 2 heures.
+- Burn : 141/141 lignes ont une couverture complète des cinq champs requis, non périmées, données datées du 20 décembre à 14:24 UTC.
+- Mineurs : 141/141 lignes marquées `complete=true`.
+- Les données X continuent à progresser dans l'ordre du curseur : SN25 et SN27 ont des réponses GetXAPI réelles, avec 16 et 9 publications sur 30 jours. Les autres subnets seront mis à jour au fil du cycle.
