@@ -54,6 +54,15 @@ jobs:
           printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output backup-output/taozoom-full.dump.gpg backup-output/taozoom-full.dump
           rm -f backup-output/taozoom-full.dump
           sha256sum backup-output/taozoom-full.dump.gpg > backup-output/SHA256SUMS
+      - name: Verify encrypted dump can be decrypted and restored
+        env:
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --decrypt backup-output/taozoom-full.dump.gpg > backup-output/restore-test.dump
+          pg_restore --list backup-output/restore-test.dump > backup-output/restore-test-catalog.txt
+          test -s backup-output/restore-test-catalog.txt
+          rm -f backup-output/restore-test.dump backup-output/restore-test-catalog.txt
       - name: Upload encrypted backup to Cloudflare R2
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
@@ -69,7 +78,9 @@ jobs:
           PREFIX="taozoom/full/$(date -u +%Y/%m/%d)/${GITHUB_SHA}"
           aws s3 cp backup-output/taozoom-full.dump.gpg "s3://$R2_BUCKET/$PREFIX/taozoom-full.dump.gpg" --endpoint-url "$ENDPOINT" --only-show-errors
           aws s3 cp backup-output/SHA256SUMS "s3://$R2_BUCKET/$PREFIX/SHA256SUMS" --endpoint-url "$ENDPOINT" --only-show-errors
-          printf 'Encrypted backup uploaded: %s\n' "$PREFIX"
+          aws s3api head-object --bucket "$R2_BUCKET" --key "$PREFIX/taozoom-full.dump.gpg" --endpoint-url "$ENDPOINT" >/dev/null
+          aws s3api head-object --bucket "$R2_BUCKET" --key "$PREFIX/SHA256SUMS" --endpoint-url "$ENDPOINT" >/dev/null
+          printf 'Encrypted backup uploaded and both objects verified: %s\n' "$PREFIX"
       - name: Remove local plaintext and encrypted files
         if: always()
         run: rm -rf backup-output
