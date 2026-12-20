@@ -175,3 +175,20 @@ Le dépôt compte encore 13 branches. Certaines ont des commits uniques et des f
 7. Réconcilier l'inventaire des migrations : l'historique Supabase actif et le dossier `supabase/migrations/` du dépôt ne sont pas strictement identiques ; ne pas rejouer toutes les migrations du dépôt sur la production.
 
 **État :** code et inventaires versionnés ; checkpoints historiques partiels présents ; workflow de dump complet ajouté mais en attente de secrets ; aucune restauration intégrale validée ; aucune suppression destructive effectuée.
+
+
+## Contrôle de fonctionnement des collecteurs — 20 décembre 2026, 11:05 UTC
+
+Contrôle SQL en lecture seule sur les exécutions des dernières 24 heures :
+
+- `taozoom_collector_runs` : 579 exécutions, dont 201 `success`, 372 `partial` et 6 `failed`.
+- Les exécutions `success` ont enregistré 13 556 lignes ; les exécutions `partial` ont enregistré 2 721 lignes.
+- Les exécutions partielles comportent toutes au moins une erreur. Les erreurs les plus fréquentes observées sont des réponses HTTP 503 de Taosis RSS et d'autres sources externes subnet.
+- Les tâches Cron principales restent actives à des fréquences de 3 à 5 minutes pour plusieurs collecteurs, 15 minutes pour d'autres collectes, et quotidiennement pour la rétention. Quelques démarrages Cron ont échoué avec `job startup timeout` (3 à 5 occurrences selon la tâche contrôlée).
+- Les règles de rétention observées restent actives : historique santé 7 jours, détails Cron 7 jours, snapshots chaîne 35 jours.
+
+Aucune fréquence Cron, table, policy, fonction Edge ou donnée de production n'a été modifiée pendant ce contrôle. Il serait risqué de réduire ou d'augmenter les fréquences sans mesurer séparément le retard de chaîne et l'impact sur les onglets Explorateur et Panier Root.
+
+### Prochaine étape de sauvegarde intégrale
+
+Le workflow de dump complet est présent sur `main`, mais aucun backup R2 n'est confirmé. Il reste impossible de lancer un backup complet vérifiable tant que le bucket privé R2 et les six secrets requis ne sont pas configurés. Ne jamais transmettre les secrets dans une conversation.
