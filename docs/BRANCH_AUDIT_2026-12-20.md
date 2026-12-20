@@ -44,3 +44,12 @@ Le workflow de dump complet chiffré R2 attend six secrets GitHub Actions : `SUP
 2. Ne pas supprimer `health-candidate` tant que le domaine Vercel y reste lié.
 3. Ne pas fusionner les PR #2 et #3 sans résolution des conflits et validation des sources réelles.
 4. Ne pas supprimer de tables, fonctions, migrations ou données Supabase pour faire du ménage sans dump complet vérifié et inventaire des dépendances.
+
+
+## Mise à jour après correction CI et alias — 20 décembre 2026
+
+- Le contrôle GitHub Actions du correctif `955068c1f5c9a060ccb2b10b42ff394e22d6d9d2` est maintenant **réussi** : « TaoZoom health UI validation » et « TaoZoom production uptime monitor » sont tous deux terminés avec succès.
+- Vercel a publié ce commit en production : `dpl_AdnJdWpyB8ZsrC9J4gkJy9gj9MMC`, état `READY`.
+- L'alias officiel `taozoom.vercel.app` a été réassigné à ce déploiement et relu pour confirmation.
+- Attention : dans la configuration des domaines du projet, `taozoom.vercel.app` conserve encore `gitBranch=health-candidate`. L'alias a été réassigné manuellement, mais cette association de branche doit être corrigée dans Vercel avant de supprimer `health-candidate` ou de laisser un futur déploiement de cette branche reprendre le domaine.
+- Le HEAD GitHub `main` est maintenant `c7ad387d2b533fd510fee0ff756795130b0b7975`. Les commits postérieurs au correctif CI concernent la documentation ; le déploiement de production utilise le dernier correctif applicatif validé.
