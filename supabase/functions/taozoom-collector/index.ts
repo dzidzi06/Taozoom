@@ -1316,16 +1316,12 @@ Deno.serve(async (req: Request) => {
       sources.push({name:"Metagraphed metagraph",url:"https://api.metagraph.sh/api/v1/subnets/"+netuid+"/metagraph"});
       const findRows=(n:any,d=0):any[]=>{if(!n||d>8)return[];if(Array.isArray(n))return n;if(typeof n!=="object")return[];for(const k of ["neurons","results","items","data","metagraph","subnet","_embedded"]){if(n[k]!==undefined){const z=findRows(n[k],d+1);if(z.length)return z;}}for(const v of Object.values(n)){if(v&&typeof v==="object"){const z=findRows(v,d+1);if(z.length)return z;}}return[];};
       let neurons:any[]=[];let minerSource="";let payload:any=null;const failures:string[]=[];
-      for(const src of sources){try{const {data}=await fetchJson(src.url,12000,src.headers||{});const rows=findRows(data);const hi=rows.some((r:any)=>deepNumber(r,["incentive","incentive_ratio","incentive_alpha_rao","incentive_rao","miner_incentive"])!==null);const hc=rows.some((r:any)=>deepValue(r,["coldkey","cold_key","coldkey_ss58","coldkey_address","coldkey_address_ss58","owner"])!==null);const hasMinerRole=rows.some((r:any)=>deepValue(r,["is_miner","isMiner","validator_permit","validatorPermit"])!==null);if(!rows.length||!hi||!hc||!hasMinerRole)throw new Error("schéma sans incentive/coldkey/rôle mineur");neurons=rows;payload=data;minerSource=src.name;break;}catch(e){failures.push(src.name+": "+String(e).slice(0,80));}}
+      for(const src of sources){try{const {data}=await fetchJson(src.url,12000,src.headers||{});const rows=findRows(data);const hi=rows.some((r:any)=>deepNumber(r,["incentive","incentive_ratio","incentive_alpha_rao","incentive_rao","miner_incentive"])!==null);const hc=rows.some((r:any)=>deepValue(r,["coldkey","cold_key","coldkey_ss58","coldkey_address","coldkey_address_ss58","owner"])!==null);if(!rows.length||!hi||!hc)throw new Error("schéma sans incentive/coldkey");neurons=rows;payload=data;minerSource=src.name;break;}catch(e){failures.push(src.name+": "+String(e).slice(0,80));}}
       if(!neurons.length)throw new Error(failures.join(" | ")||"aucun metagraph exploitable");
       const inc=(r:any)=>deepNumber(r,["incentive","incentive_ratio","incentive_alpha_rao","incentive_rao","miner_incentive"]);
-      const rewarded=neurons.filter((r:any)=>{
-        if((inc(r)??0)<=0)return false;
-        const isMiner=deepValue(r,["is_miner","isMiner"]);
-        if(isMiner!==null)return isMiner===true||String(isMiner).toLowerCase()==="true";
-        const permit=deepValue(r,["validator_permit","validatorPermit"]);
-        return permit!==null&&(permit===false||String(permit).toLowerCase()==="false");
-      });
+      // `incentive` is the miner-reward allocation; `dividends` is the separate validator reward.
+      // A hybrid neuron can hold a validator permit and still earn miner incentive, so role flags must not exclude it.
+      const rewarded=neurons.filter((r:any)=>{const amount=inc(r);return amount!==null&&amount>0;});
       const keyOf=(r:any)=>{const k=String(deepValue(r,["coldkey","cold_key","coldkey_ss58","coldkey_address","coldkey_address_ss58","owner"])||"").trim();return /^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(k)?k:"";};
       const keys=rewarded.map(keyOf).filter(Boolean);const distinct=[...new Set(keys)];const missing=rewarded.length-keys.length;const complete=missing===0;const count=distinct.length;
       const status=!complete?"unknown":count>100?"green":count>=20?"yellow":"red";
