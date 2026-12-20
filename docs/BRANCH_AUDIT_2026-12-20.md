@@ -134,7 +134,7 @@ La liste GitHub a été relue après le nettoyage. Les trois branches de secours
 
 La liste restante comprend : `main`, `health-candidate`, `backend-recovery`, `bittensor-economics-candidate`, `burn-events-candidate`, `burn-events-main-candidate`, `feature/all-subnets-news`, `feature/taodaily-subnet-search`, `root-basket-homepage-analytics`, `smart-money-probe`.
 
-Ne pas supprimer `health-candidate) tant que le domaine `taozoom.vercel.app` conserve `gitBranch=health-candidate`. Les autres branches candidates restent à auditer avant suppression ; ne pas effacer de code unique.
+Ne pas supprimer `health-candidate` tant que le domaine `taozoom.vercel.app` conserve `gitBranch=health-candidate`. Les autres branches candidates restent à auditer avant suppression ; ne pas effacer de code unique.
 
 ### Main, CI et Vercel
 
@@ -155,3 +155,32 @@ Les deux branches partagent une base historique ancienne (`82781052146c6c05acbae
 ### Sauvegarde
 
 La sauvegarde R2 reste **non vérifiée** : l'existence du workflow ne prouve ni la présence des six secrets, ni une exécution réussie, ni la possibilité de restaurer le dump. Ne déclarer la sauvegarde opérationnelle qu'après exécution réussie et test de restauration isolé.
+
+
+## Audit complémentaire des branches restantes — 20 décembre 2026
+
+Comparaison relancée contre le HEAD `main` `318c8ff5a125482a42cd57ffd9a7868b0806b86b`. Les nombres « en retard » décrivent la divergence d'historique et ne sont pas un volume de changements à fusionner.
+
+| Branche | En avance / en retard | Fichiers uniques ou modifiés dans la comparaison | Décision |
+|---|---:|---|---|
+| `backend-recovery` | 27 / 2 026 | anciens handlers API, ajustements du collecteur, docs et configuration Vercel | Ne pas fusionner. Les endpoints `data`, `economics` et `health` existent déjà dans main ; les changements restants doivent être comparés au code actuel avant extraction. |
+| `burn-events-candidate` | 30 / 2 026 | mêmes changements historiques de handlers/docs que backend-recovery, plus 116 ajouts dans le collecteur | Candidat de récupération du code burn ; ne pas fusionner en bloc. Comparer les lignes uniques avec PR #2. |
+| `feature/all-subnets-news` | 11 / 2 026 | `src/api/news.js` et une version enrichie de `16-tz-realizations-coverage.js` | Fonctionnalité potentiellement utile : veille TAO Daily dynamique par subnet. Le endpoint `src/api/news.js` est absent de main ; le script de cette branche remplace toutefois l'intégration actuelle. Porter et tester séparément, ne pas fusionner la branche. |
+| `feature/taodaily-subnet-search` | 3 / 1 450 | ancienne variante de `src/api/taodaily.js`, ancien handler racine `api/taodaily.js`, ajustements RSS et workflow | Main possède déjà `src/api/taodaily.js` avec routage TAO Outsider. Ne pas remplacer cette version par l'ancienne branche ; comparer uniquement les améliorations de recherche manquantes. |
+| `health-candidate` | 0 / 924 | aucun fichier modifié dans la comparaison | Aucun commit unique en avance sur main. Suppression envisageable uniquement après correction de l'association du domaine Vercel `taozoom.vercel.app`. |
+| `root-basket-homepage-analytics` | 6 / 1 892 | ancienne variante du script Root Basket, CSS, HTML et workflow | Main possède déjà `11-tz-rootbasket-analytics.js`, mais avec une implémentation différente. Ne pas remplacer : l'ancienne branche lit des endpoints `/api/data?path=` et une source de trades distincte. |
+| `smart-money-probe` | 0 / 107 | aucun fichier modifié dans la comparaison | Branche strictement en retard, sans commit unique à reprendre selon Compare. Suppression possible après confirmation qu'aucune PR, automatisation ou intégration ne la référence. |
+
+### Vérification des fichiers de veille Réalisations
+
+- Main contient actuellement `src/assets/js/16-tz-realizations-coverage.js` et l'intègre dans la page existante via `21-tz-realizations-dashboard.js`.
+- Main ne contient pas `src/api/news.js`.
+- La branche `feature/all-subnets-news` apporte un collecteur RSS TAO Daily et une interface de veille dynamique, mais sa version du script ajoute elle-même un nouvel onglet et un nouveau panneau. Ne pas copier ce script tel quel : il pourrait entrer en conflit avec les onglets et le panneau Réalisations déjà présents dans main.
+- Recommandation : extraire uniquement le endpoint RSS, puis adapter l'affichage à l'onglet Réalisations existant dans une branche de test basée sur main. Aucun code de cette branche n'a été fusionné ni déployé pendant cet audit.
+
+### Nettoyage restant
+
+- `smart-money-probe` : candidat de suppression après vérification des références externes.
+- `health-candidate` : candidat de suppression après correction de `gitBranch` du domaine.
+- `backend-recovery`, `burn-events-candidate`, `burn-events-main-candidate`, `bittensor-economics-candidate`, `feature/all-subnets-news`, `feature/taodaily-subnet-search` et `root-basket-homepage-analytics` : conserver tant que les changements utiles n'ont pas été extraits ou explicitement abandonnés.
+- Aucune branche supplémentaire n'a été supprimée lors de cet audit.
