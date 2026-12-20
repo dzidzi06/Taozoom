@@ -64,6 +64,7 @@ module.exports = async (req, res) => {
     const url = new URL("https://pathzbfbsgztwgdhkvxp.supabase.co/functions/v1/taozoom-health");
     if (netuid) url.searchParams.set("netuid", netuid);
     if (req.query && String(req.query.detail || "") === "1") url.searchParams.set("detail", "1");
+    if (!netuid) url.searchParams.set("fast", "1");
     let livePayload = null;
     try {
       const upstream = await fetch(url.toString(), { headers: { accept: "application/json", apikey: "sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen" }, signal: AbortSignal.timeout(9000) });
