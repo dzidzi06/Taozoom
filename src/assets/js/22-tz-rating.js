@@ -1,6 +1,6 @@
 (()=>{
 const modal=document.getElementById('modal'),dialog=modal?.querySelector('.dialog'),nav=document.getElementById('tz-detail-tabs'),panels=document.getElementById('tz-detail-panels');
-if(!dialog||!nav||!panels||nav.querySelector('[data-tab="notation"]'))return;
+if(!dialog||!nav||!panels)return;
 const labels={commits:'Activité du code · GitHub',owner:'Concentration et émissions de l’Owner',conviction:'Verrouillage des Alpha de l’Owner',root:'Présence dans le Root Basket',health:'Disponibilité des interfaces',community:'Activité de la communauté · X',delivery:'Réalisations documentées',economy:'Burn et rachats mesurés',miners:'Mineurs réellement rémunérés'};
 const weights={commits:12,owner:12,conviction:12,root:10,health:12,community:10,delivery:10,economy:10,miners:12};
 const rules={
@@ -14,8 +14,12 @@ const rules={
  economy:'Activité mesurée sur 30 jours, uniquement si les champs burn et rachat sont tous vérifiés : aucun des deux = 50 (neutre), un des deux = 75, les deux = 100. Une donnée incomplète ou périmée est exclue.',
  miners:'Nombre de coldkeys distinctes ayant reçu une incentive mineure positive : 0 = 0 · 1–4 = 20 · 5–19 = 40 · 20–49 = 60 · 50–99 = 80 · 100 ou plus = 100. Le relevé doit être complet.'
 };
-const navButton=document.createElement('button');navButton.type='button';navButton.textContent='Notation';navButton.dataset.tab='notation';navButton.setAttribute('aria-selected','false');nav.appendChild(navButton);
-const panel=document.createElement('section');panel.className='tz-detail-panel';panel.id='tz-detail-panel-notation';panels.appendChild(panel);
+let navButton=nav.querySelector('[data-tab="notation"]');
+if(!navButton){navButton=document.createElement('button');navButton.type='button';navButton.textContent='Notation';navButton.dataset.tab='notation';navButton.setAttribute('aria-selected','false');nav.appendChild(navButton);}
+let panel=document.getElementById('tz-detail-panel-notation');
+if(!panel){panel=document.createElement('section');panel.className='tz-detail-panel';panel.id='tz-detail-panel-notation';panels.appendChild(panel);}
+if(panel.dataset.tzRatingReady==='1')return;
+panel.dataset.tzRatingReady='1';
 const fmt=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:1});
 const clamp=n=>Math.max(0,Math.min(100,n));
 const num=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);
@@ -54,11 +58,14 @@ async function getHealthRows(id){
  entry.promise=fetch('/api/health?netuid='+encodeURIComponent(id)+'&detail=1',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000)}).then(async response=>{
   if(!response.ok)throw Error('Registre santé HTTP '+response.status);
   const payload=await response.json();
-  if(payload?.ok!==true||!Array.isArray(payload.data))throw Error('Réponse du registre santé incomplète');
+  if(!Array.isArray(payload?.data)||(payload.ok!==true&&payload.backup!==true))throw Error('Réponse du registre santé incomplète');
+  const backup=payload.backup===true;
   const generated=Date.parse(payload.generated_at||'');
-  if(!Number.isFinite(generated)||Date.now()-generated>10*60*1000)throw Error('Registre santé trop ancien');
+  if(!backup&&(!Number.isFinite(generated)||Date.now()-generated>10*60*1000))throw Error('Registre santé trop ancien');
   const rows=payload.data.filter(row=>Number(row.netuid)===id);
   if(!rows.length)throw Error('Aucun indicateur publié pour ce subnet');
+  entry.backup=backup;
+  if(backup)rows.forEach(row=>{row.freshness='stale';row.status='unknown';row.backup_stale=true;const verified=Date.parse(row.verified_at||row.updated_at||'');row.age_seconds=Number.isFinite(verified)?Math.max(0,Math.floor((Date.now()-verified)/1000)):null;});
   entry.rows=rows;entry.at=Date.now();return rows;
  }).finally(()=>{entry.promise=null});
  healthCache.set(id,entry);
@@ -111,6 +118,19 @@ async function load(){
   try{
    const health=await getHealthRows(id);if(run!==seq)return;
    healthCount=new Set(health.map(x=>x.indicator)).size;
+   const healthBackup=healthCache.get(id)?.backup===true;
+   for(const item of items){
+    const raw=health.find(x=>x&&x.indicator===item.key);
+    if(raw){
+     const rawValue=raw.value&&typeof raw.value==='object'?raw.value:{};
+     item.detail=String(rawValue.detail||raw.detail||(healthBackup?'Donnée issue de la sauvegarde historique ; exclue du score':'Mesure non vérifiable actuellement'));
+     item.source=String(raw.source||'Registre Santé');
+     item.at=raw.verified_at||raw.observed_at||'';
+     item.freshness=raw.freshness||(healthBackup?'stale':'');
+     item.ageSeconds=num(raw.age_seconds);
+     item.status=raw.status||'unknown';
+    }
+   }
    const row=k=>verifiedRow(health,k),value=k=>row(k)?.value||null;
    const gh=row('github'),gv=value('github');
    if(gh){
@@ -155,7 +175,7 @@ async function load(){
     addMetric(items.find(x=>x.key==='economy'),score,'Burn 30 j : '+fmt(alphaBurn)+' α · rachat brûlé : '+fmt(buyback)+' α · couverture complète',burnRow.source||'Bittensor.ai · données vérifiées',burnRow);
    }
    const minerRow=row('miners'),miners=value('miners');
-   const minerCount=num(miners?.coldkeys_with_positive_incentive??miners?.rewarded_miners??miners?.miner_count);
+   const minerCount=num(miners?.coldkeys_with_positive_incentive??miners?.distinct_rewarded_coldkeys??miners?.miners??miners?.rewarded_miners??miners?.miner_count);
    if(minerRow&&miners?.complete===true&&minerCount!==null){
     addMetric(items.find(x=>x.key==='miners'),minerScore(minerCount),minerCount+' coldkey(s) distincte(s) avec incentive mineur positive',minerRow.source||'Metagraph · incentives',minerRow);
    }
@@ -205,7 +225,7 @@ async function load(){
  coverageEl.textContent=weight+' % des poids';
  bar.style.width=weight+'%';
  const aging=available.filter(x=>x.freshness==='aging').length;
- coverageNote.textContent=available.length+' critère(s) réellement noté(s) sur 9 · '+aging+' donnée(s) vieillissante(s). Les états inconnus ou les sources indisponibles ne comptent pas comme mesures. La note apparaît à partir de 4 critères et 50 % du poids.'+(healthError?' Registre santé indisponible : '+healthError+'.':'');
+ coverageNote.textContent=available.length+' critère(s) réellement noté(s) sur 9 · '+aging+' donnée(s) vieillissante(s). Les états inconnus ou les sources indisponibles ne comptent pas comme mesures. La note apparaît à partir de 4 critères et 50 % du poids.'+(healthCache.get(id)?.backup?' Sauvegarde historique utilisée : ses données ne sont pas notées.':'')+(healthError?' Registre santé indisponible : '+healthError+'.':'');
  renderRows(items);document.getElementById('tz-rating-radar').innerHTML=radar(items);
  if(score!==null){
   try{const key=historyKey(id),hist=JSON.parse(localStorage.getItem(key)||'[]'),last=hist[hist.length-1];if(!last||Date.now()-last.at>6*3600000){hist.push({at:Date.now(),score,coverage:weight});localStorage.setItem(key,JSON.stringify(hist.slice(-90)))}}catch(e){}
@@ -215,8 +235,18 @@ async function load(){
 }
 function rulesText(key){return rules[key]||''}
 let seq=0,loadingFor=null;
-nav.addEventListener('click',e=>{if(e.target.closest('[data-tab="notation"]'))load()});
-document.getElementById('tz-rating-refresh')?.addEventListener('click',()=>{const id=Number(window.__tzSelectedSubnet);if(Number.isInteger(id))healthCache.delete(id);loadingFor=null;load()});
-const obs=new MutationObserver(()=>{if(modal?.classList.contains('open')&&panel.classList.contains('active'))load()});
+function safeLoad(){
+ load().catch(error=>{
+  loadingFor=null;
+  const status=document.getElementById('tz-rating-status'),note=document.getElementById('tz-rating-coverage-note'),rows=document.getElementById('tz-rating-rows');
+  if(status)status.textContent='Erreur de calcul';
+  if(note)note.textContent='La notation n’a pas pu être calculée : '+String(error?.message||error).slice(0,180);
+  if(rows&&!rows.children.length)rows.innerHTML='<p class="tz-rating-empty">Le calcul a rencontré une erreur. Utilisez « Actualiser la notation » pour réessayer.</p>';
+ });
+}
+nav.addEventListener('click',e=>{if(e.target.closest('[data-tab="notation"]'))safeLoad()},true);
+document.getElementById('tz-rating-refresh')?.addEventListener('click',()=>{const id=Number(window.__tzSelectedSubnet);if(Number.isInteger(id))healthCache.delete(id);loadingFor=null;safeLoad()});
+const obs=new MutationObserver(()=>{if(modal?.classList.contains('open')&&panel.classList.contains('active'))safeLoad()});
 obs.observe(modal,{attributes:true,attributeFilter:['class']});
+window.addEventListener('tz-subnet-selected',()=>{loadingFor=null;if(modal?.classList.contains('open')&&panel.classList.contains('active'))setTimeout(safeLoad,0)});
 })();
