@@ -16,7 +16,8 @@ Dernière mise à jour : 20 décembre 2026 (correctif bulles Santé)
 - Projet : TaoZoom, tableau de bord Bittensor en français.
 - Dépôt GitHub : https://github.com/dzidzi06/Taozoom
 - Branche de référence : `main`
-- Commit de référence après correctif bulles Santé : `24ab36ab6ca12746993b939ec2ea66f8922ff072`
+- Dernier commit `main` (documentation de continuité) : `06a13b83712746c50534af7c6b13bc017fb3c5ce`
+- Dernier commit applicatif déployé : `24ab36ab6ca12746993b939ec2ea66f8922ff072`
 - Site officiel : https://taozoom.vercel.app/
 - Projet Vercel : `prj_O44FN55dfGS58Hcxh2e0qFE39qM3`
 - Équipe Vercel : `team_qHib07ZyM6ddsfMh1lws7DRg`
