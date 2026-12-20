@@ -178,3 +178,17 @@ Ne pas supprimer les tables Arbos simplement parce qu'elles sont vides ; vérifi
 - [ ] Domaine de production basculé seulement après réussite de tous les contrôles.
 
 **État au 20 décembre 2026 :** le code frontend/API principal et les sources `index.ts` des 13 fonctions Edge sont versionnés ; le collecteur v120 est synchronisé avec la production. Le dépôt n'est pas encore une sauvegarde autonome intégrale : plusieurs migrations SQL manquent, certaines définitions SQL doivent être exportées intégralement, les secrets et le dump complet restent à récupérer ou valider.
+
+
+## 10. Vérification après synchronisation — 20 décembre 2026, 11:15 UTC
+
+- Les sources `index.ts` des 13 fonctions Edge sont présentes dans GitHub.
+- Les sources live et GitHub ont été comparées pour les fonctions actives. Les fichiers sont identiques pour les fonctions contrôlées ; le collecteur `taozoom-collector` v120 a révélé une petite divergence de garde `netuid`, puis son fichier a été remplacé par le code exact déployé. Une comparaison finale confirme l'identité de son `index.ts` et le fichier auxiliaire `owner-lock-health.ts` est identique.
+- Le collecteur de snapshots v12 et les autres fonctions principales comparées sont identiques à leur source déployée. Les deux endpoints 410 sont également versionnés.
+- Dernier commit de documentation : `7bfbff82f1c8be0941efd233146a12c20510a2e6`.
+- Déploiement Vercel associé : `dpl_CJPfHpSs2AvkPwwQSd1uER4USiMi`, état `READY`, branche `main`.
+- L'alias officiel `taozoom.vercel.app` a été réassigné à ce déploiement et sa résolution Vercel confirme le commit ci-dessus.
+
+Ce déploiement contient des modifications de documentation et des sources Supabase versionnées ; il ne redéploie pas les Edge Functions dans Supabase. Aucune migration, table, policy, fonction de production ni fréquence Cron n'a été modifiée par ce travail.
+
+Le dépôt est plus complet, mais la reconstruction intégrale n'est toujours pas certifiée : les migrations SQL manquantes, l'export complet de certaines définitions SQL, les secrets et la sauvegarde chiffrée R2 restent à traiter.
