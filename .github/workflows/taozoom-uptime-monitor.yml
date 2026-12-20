@@ -2,7 +2,7 @@ name: TaoZoom production uptime monitor
 
 on:
   push:
-    branches: [health-candidate]
+    branches: [main]
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
