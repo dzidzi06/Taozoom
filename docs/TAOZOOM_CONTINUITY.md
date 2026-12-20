@@ -411,3 +411,13 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - Audit de distribution du snapshot : 138 subnets, 51 à 103 détenteurs, médiane 58,5 ; HHI médian 0,1282 (fourchette 0,0955–0,2911).
 - Aucun changement des poids globaux, des sources, du collecteur, des fréquences ou des quotas.
 - Limite : la formule est recalibrée sur la distribution observée ; elle devra être revue si la taille du Root Basket évolue fortement.
+
+
+## Calibration du critère Burn / rachats — 20 décembre 2026
+- Audit de 141 snapshots complets : 133 avaient un burn Alpha strictement positif, mais 35 subnets étaient sous 0,000001 % de leur supply et 39 sous 0,0001 %. Le simple test `> 0` attribuait donc une activité positive à de la poussière de quelques RAO.
+- Le score distingue maintenant deux signaux :
+  - Burn réseau : au moins 1 α brûlé sur 30 jours.
+  - Rachat Owner : au moins 1 α brûlé, ou 1 τ brûlé, ou 1 τ acheté dans le pool sur 30 jours.
+- Aucun signal = 50 (neutre), un signal = 75, deux signaux = 100. Les seuils sont explicités dans les règles et le détail de la fiche.
+- Simulation sur les données du 20 décembre : 104 subnets avec burn réseau significatif, 15 avec rachat Owner significatif, 13 avec les deux, 91 burn uniquement, 2 rachat uniquement, 35 aucun des deux.
+- Les cinq champs de couverture restent obligatoires ; les sources, collecte, poids (10 %), fréquence, schéma et quotas ne changent pas.
