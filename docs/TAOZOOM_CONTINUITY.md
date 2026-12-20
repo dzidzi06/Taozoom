@@ -1,0 +1,74 @@
+# TaoZoom — registre de continuité
+
+Dernière mise à jour : 20 décembre 2026 (UTC)
+
+## Références à ne pas confondre
+
+- Dépôt : https://github.com/dzidzi06/Taozoom
+- Branche de référence du code : `main`
+- Site public canonique : https://taozoom.vercel.app/
+- Projet Vercel : `taozoom` (`prj_O44FN55dfGS58Hcxh2e0qFE39qM3`)
+- Projet Supabase : `pathzbfbsgztwgdhkvxp`
+- Déploiement de production vérifié côté Vercel : `dpl_BKEiWztAKVTeYmWWVbTZ3Ttjf8pp`
+- Commit contenu dans ce déploiement : `903ceb97f1237bd6893e1592ae78c0083ae3b907`
+- État du déploiement : `READY`. Cela valide le déploiement, pas le fonctionnement visuel de chaque onglet.
+
+## Règles de sécurité
+
+1. Ne jamais supprimer une table, une migration, une fonction Edge, une route API ou un historique sans preuve d'absence de dépendance.
+2. Ne jamais supprimer une branche tant que ses commits spécifiques, PR, workflows et usages Vercel n'ont pas été réconciliés.
+3. Ne jamais retirer un alias de production avant d'avoir vérifié sa cible, les redirections et les usages externes.
+4. Ne jamais pousser un changement applicatif sur `main` sans validation des tests et possibilité de retour arrière.
+5. Les valeurs des secrets ne doivent jamais être copiées dans GitHub, les documents ou les messages.
+
+## Corrections opérationnelles réalisées
+
+- Le workflow `.github/workflows/taozoom-daily-recovery.yml` a été corrigé pour exporter la branche `main`, au lieu de `health-candidate`. Le checkpoint doit ainsi correspondre au code de référence.
+- Le workflow `.github/workflows/taozoom-uptime-monitor.yml` a été corrigé pour déclencher ses vérifications sur les mises à jour de `main`, au lieu de `health-candidate`.
+- Ces modifications portent uniquement sur les workflows GitHub Actions. Aucun fichier applicatif, endpoint public, paramètre Supabase ou domaine Vercel n'a été modifié.
+- Aucun alias, déploiement, branche, table ou fonction n'a été supprimé.
+
+## Sauvegarde : activation encore requise
+
+Le dernier échec de checkpoint (run GitHub Actions `50601204223`) indique explicitement que le secret GitHub Actions `SUPABASE_SERVICE_ROLE_KEY` est absent.
+
+Action requise dans GitHub :
+- Ouvrir Settings → Secrets and variables → Actions → New repository secret.
+- Nom exact : `SUPABASE_SERVICE_ROLE_KEY`.
+- Valeur : clé service-role du projet Supabase TaoZoom, récupérée dans le coffre/paramètres sécurisés Supabase.
+- Ne jamais publier cette valeur dans le dépôt ou une conversation.
+
+Après ajout, lancer manuellement `TaoZoom daily recovery checkpoint`, puis vérifier que l'exécution est verte et qu'un artefact `taozoom-recovery-*.tar.gz` est créé. L'export est un checkpoint de récupération, pas un dump complet : Auth, Storage, Vault et certains historiques complets restent exclus.
+
+L'intégration GitHub disponible ne permet pas de lire ou d'ajouter les secrets du dépôt. Leur valeur ne peut donc pas être récupérée ni configurée automatiquement ici.
+
+## Surveillance de production
+
+- Le workflow vérifie la page d'accueil, le prix TAO et son horodatage, la liste des subnets et les métriques réseau Taoswap.
+- Un contrôle du 20 décembre à 06:49 UTC a réussi ; le prix TAO avait 8 minutes.
+- Plusieurs contrôles précédents ont échoué. Le script peut échouer si le prix est périmé de plus de 90 minutes, si une route renvoie un contenu vide/invalide ou si une requête échoue. Un échec du probe ne prouve donc pas à lui seul que la page entière est inaccessible.
+- Le workflow ne valide pas encore les onglets Explorateur, Panier Root, Metric, Revenue ni les fiches subnet dans un vrai navigateur.
+
+## État Supabase observé
+
+- Projet : `ACTIVE_HEALTHY`.
+- 13 fonctions Edge actives au contrôle.
+- Les tables principales et snapshots étaient alimentés au contrôle.
+- Plusieurs tâches Cron ont retourné `job startup timeout` sur certaines exécutions récentes. Contrôler les réponses HTTP et la progression des horodatages, pas seulement le statut Cron.
+- Les fonctions, tables, politiques, migrations et données restent intactes.
+
+## Nettoyage différé
+
+Le dépôt comporte 13 branches recensées. Plusieurs branches ont des commits propres qui ne sont pas dans `main`; deux PR ouvertes et plusieurs workflows les référencent. Ne supprimer aucune branche avant examen des PR, différences, références Vercel et automatisations.
+
+Vercel recense plusieurs alias historiques. Conserver l'alias public `taozoom.vercel.app` et le déploiement de production ci-dessus. Ne supprimer les anciens alias/déploiements qu'après vérification explicite de leur cible et de leurs dépendances.
+
+## Prochaines étapes obligatoires
+
+1. Ajouter le secret GitHub Actions `SUPABASE_SERVICE_ROLE_KEY` et vérifier un checkpoint réel.
+2. Contrôler les nouvelles exécutions des workflows désormais rattachés à `main`.
+3. Réparer/clarifier les contrôles de disponibilité sans considérer un prix ancien comme une panne générale du site.
+4. Réconcilier les PR et branches spécifiques avant tout nettoyage.
+5. Vérifier les alias et domaines Vercel, puis supprimer seulement les anciennes références démontrées inutilisées.
+6. Effectuer un contrôle navigateur des principales pages et onglets avant de déclarer TaoZoom pleinement validé.
+
