@@ -184,3 +184,40 @@ Comparaison relancée contre le HEAD `main` `318c8ff5a125482a42cd57ffd9a7868b080
 - `health-candidate` : candidat de suppression après correction de `gitBranch` du domaine.
 - `backend-recovery`, `burn-events-candidate`, `burn-events-main-candidate`, `bittensor-economics-candidate`, `feature/all-subnets-news`, `feature/taodaily-subnet-search` et `root-basket-homepage-analytics` : conserver tant que les changements utiles n'ont pas été extraits ou explicitement abandonnés.
 - Aucune branche supplémentaire n'a été supprimée lors de cet audit.
+
+
+## Mise à jour après intégration TAO Daily — 20 décembre 2026
+
+Contrôle effectué après la fusion de la PR #8.
+
+### Veille TAO Daily
+- La PR #8 « feat: integrate dynamic TAO Daily subnet news » a été fusionnée dans `main` par squash.
+- Commit de fusion : `eaa2ba9182455e6825eb772ae4e43a55f19c127f`.
+- Trois fichiers intégrés : `src/api/news.js`, `src/assets/js/23-tz-realizations-live-news.js` et le chargement du script dans `src/index.html`.
+- L'utilisateur a confirmé que la fonctionnalité fonctionne dans la préversion avant la fusion.
+- Déploiement Vercel production : `dpl_9AXjajZa7YR7fhAW64V49Hzd73hG`, état `READY`.
+- Alias `taozoom.vercel.app) réassigné au déploiement et relu avec succès.
+- Workflows post-fusion « TaoZoom health UI validation » et « TaoZoom production uptime monitor » : `success`.
+- La branche `feature/live-news-integration` reste sur GitHub après fusion ; elle ne contient plus de travail non fusionné, mais l'outil GitHub disponible ne propose pas de suppression de branche.
+
+### Branches actuellement présentes
+Liste relue depuis GitHub :
+`main`, `backend-recovery`, `bittensor-economics-candidate`, `burn-events-candidate`, `burn-events-main-candidate`, `feature/all-subnets-news`, `feature/live-news-integration`, `feature/taodaily-subnet-search`, `health-candidate`, `root-basket-homepage-analytics`, `smart-money-probe`.
+
+Comparaisons relancées contre `main` HEAD `eaa2ba9182455e6825eb772ae4e43a55f19c127f) :
+- `smart-money-probe` : 0 commit en avance, 109 en retard, aucun fichier distinct dans la comparaison. Candidat de suppression après contrôle des références externes.
+- `health-candidate` : 0 en avance, 926 en retard, aucun fichier distinct. Ne pas supprimer avant correction du champ `gitBranch` du domaine Vercel.
+- `feature/live-news-integration` : 3 commits en avance et 1 en retard, mais son contenu a été fusionné par squash dans main. La différence de commits est normale après squash ; vérifier le contenu fusionné plutôt que recopier la branche.
+- `feature/taodaily-subnet-search` : 3 en avance / 1 452 en retard ; ancienne variante du RSS et du routage TAO Daily. Ne pas fusionner en bloc.
+- `root-basket-homepage-analytics` : 6 en avance / 1 894 en retard ; ancienne variante Root Basket, ne pas remplacer le code actuel.
+- `backend-recovery` : 27 en avance / 2 028 en retard ; handlers historiques et changements du collecteur. Ne pas fusionner en bloc.
+- `burn-events-candidate` : 30 en avance / 2 028 en retard ; code collecteur historique à comparer à la PR #2.
+- PR #2 / `burn-events-main-candidate` : 4 en avance / 2 028 en retard, seul `supabase/functions/taozoom-collector/index.ts` est modifié (+126 / -5).
+- PR #3 / `bittensor-economics-candidate` : 24 en avance / 2 028 en retard, quatre fichiers touchés (collecteur, API santé, workflow de contrôle, migration de cadence). Ne pas fusionner directement et ne pas appliquer la migration SQL sans validation séparée.
+
+### Nettoyage et sauvegarde
+- Aucune branche candidate n'a été supprimée lors de cette passe : l'action de suppression de référence Git n'est pas disponible dans la connexion GitHub active.
+- Les branches avec code unique restent conservées. Les trois branches de secours déjà supprimées lors des étapes précédentes ne réapparaissent pas.
+- Le workflow `TaoZoom encrypted full database backup` est toujours activé, mais aucune exécution réussie de ce workflow n'a été vérifiée. La liste des artefacts GitHub est vide ; cela ne prouve pas l'absence de fichiers dans R2, mais aucun backup R2 n'est confirmé par cet audit.
+- Les six secrets requis et un test de restauration isolé restent à vérifier. Ne pas déclarer la sauvegarde complète opérationnelle.
+- Le moniteur uptime et la validation UI post-fusion ont réussi sur le commit `eaa2ba9`. Cela ne remplace pas un test de restauration ni un audit manuel de toutes les pages et données live.
