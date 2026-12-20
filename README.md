@@ -1,5 +1,7 @@
 # Taozoom
 
+**Guide de référence pour reconstruire le site : [docs/REBUILD_FROM_GITHUB.md](docs/REBUILD_FROM_GITHUB.md).** Il précise l'état réel du code, de Supabase, des fonctions Edge, des migrations, des secrets et des sauvegardes.
+
 Tableau de bord public de suivi de l'écosystème Bittensor.
 
 ## Source de l'application
