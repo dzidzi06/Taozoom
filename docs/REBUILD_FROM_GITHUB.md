@@ -213,3 +213,14 @@ Limites :
 - Les branches candidates ne peuvent pas être supprimées avec les actions GitHub disponibles dans cette session. Certaines contiennent encore du code unique ; elles restent préservées.
 - Les anciens déploiements Vercel sont conservés comme points de retour. Aucun outil de suppression fiable n'est disponible ici.
 - Le workflow de dump complet R2 attend toujours ses six secrets et un premier test réussi. Il ne faut pas annoncer de sauvegarde intégrale tant qu'une restauration n'a pas été vérifiée.
+
+
+## Addendum de contrôle — 20 décembre 2026
+
+Le HEAD actuel de `main` est `24f5a2d094389ddf021a057514560913e363404b` (mise à jour de l'audit uniquement après le dernier déploiement applicatif validé). Le commit applicatif validé reste `955068c1f5c9a060ccb2b10b42ff394e22d6d9d2`; la validation Deno/UI et le moniteur uptime y ont réussi, puis Vercel a publié ce code en production.
+
+Les PR #2 (AddStakeBurn) et #3 (économie Bittensor.ai) sont encore des brouillons fortement divergents de main. Ne pas les fusionner directement : extraire les modifications utiles dans une branche neuve basée sur main, les tester, puis seulement envisager leur intégration. La migration SQL de cadence contenue dans PR #3 n'a pas été appliquée à la production.
+
+Les branches `cloudflare-neon-migration`, `homepage-rebuild-stable` et `simple-home-working-explorer` restent visibles sur GitHub malgré la demande explicite de suppression ; l'intégration disponible ne permet pas de supprimer les références. Les supprimer depuis l'interface GitHub après vérification des éventuelles références externes.
+
+La sauvegarde R2 n'est toujours pas certifiée : secrets non vérifiés, aucun run réussi confirmé et aucune restauration isolée réalisée. Le domaine `taozoom.vercel.app` pointe sur le déploiement validé, mais son association de branche Vercel conserve encore `health-candidate`. Ne pas supprimer cette branche avant correction de ce paramètre.
