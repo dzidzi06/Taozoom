@@ -226,17 +226,9 @@ async function get(path){
   const mem=apiMemory.get(path),saved=mem||readSaved(path);
   const controllerTimeout=15000;
   let lastError;
-  if(CENTRAL_SNAPSHOT_DATASETS[path]){
-    const centralTtl=CENTRAL_SNAPSHOT_TTL_MS[path]||0;
-    const savedAge=saved?.at?Math.max(0,Date.now()-Number(saved.at)):Infinity;
-    // Keep a fresh browser snapshot locally. For stale data, use /api/data:
-    // its shared Vercel cache prevents every visitor from querying Supabase.
-    if(saved?.data&&savedAge<=centralTtl){
-      apiStaleCount++;
-      apiStaleAgeMs=Math.max(apiStaleAgeMs,savedAge);
-      return saved.data;
-    }
-  }
+  // Le cache local sert uniquement d'affichage immédiat au démarrage.
+  // Chaque chargement doit ensuite interroger /api/data pour remplacer les
+  // anciennes données du navigateur par le snapshot partagé le plus récent.
   for(let attempt=0;attempt<2;attempt++){
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),controllerTimeout);
     try{
