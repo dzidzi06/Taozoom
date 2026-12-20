@@ -1468,7 +1468,6 @@ Deno.serve(async (req: Request) => {
         });
         }
         } catch (taoMarketCapError) {
-          if (netuid === null) throw new Error("Netuid non résolu pour le fallback de concentration owner");
           const concentration = await readOwnerConcentrationMetagraphed(netuid, ownerColdkey);
           const ownerStatus = concentration.ownerPct > 30 ? "red" : concentration.ownerPct > 11 ? "yellow" : "green";
           metrics.push({
