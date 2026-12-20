@@ -319,3 +319,16 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - Ajouter ce secret dans GitHub → Settings → Secrets and variables → Actions. Utiliser la clé service-role du projet Supabase TaoZoom depuis les paramètres sécurisés Supabase. Ne jamais coller cette clé dans une conversation ou dans Git.
 - Après ajout, lancer le workflow manuellement et vérifier la réussite de l'export et la présence de l'artefact `taozoom-recovery-*.tar.gz`.
 - Le connecteur GitHub disponible ne permet pas de lire ni de créer des secrets du dépôt ; cette étape ne peut pas être effectuée depuis cette session.
+
+
+## Mise à jour opérationnelle — 20 décembre 2026, 16:20 UTC
+
+### Identité X on-chain
+- PR #22 fusionnée dans `main`, commit `c79a1e75a59e76d37a9ea62a61008864eb24fb03`.
+- Le collecteur lit désormais `identity.x_id` dans le snapshot `taozoom_subnet_details`, mais ne le considère fiable que si la source est exactement `api.taoswap.org-direct`, que le snapshot a moins de 24 h et que le handle respecte le format X. Le registre manuel vérifié et les liens officiels restent les chemins de secours.
+- Tests ajoutés pour source fiable, fraîcheur, extraction d'URL et formats invalides. CI PR #22 : validation/type-check et tests réussis ; contrôles post-fusion #1979 (validation) et #323 (uptime) réussis.
+- Supabase Edge Function `taozoom-collector` déployée en version 126, état `ACTIVE`. Vérification de la source déployée : le fichier `x-account-identity.ts` est présent et le collecteur l'importe.
+- Aucun appel GetXAPI supplémentaire, aucun changement de schéma, aucun changement de cadence Cron. La lecture supplémentaire utilise le snapshot subnet déjà stocké.
+- Audit à 16:18 UTC : 113 identifiants X on-chain récents, 113 comptes déjà marqués vérifiés dans le registre manuel. Cette correction renforce la découverte et le secours à partir de la chaîne ; elle ne signifie pas que 113 nouveaux comptes ont été ajoutés.
+- Les mesures GetXAPI fraîches observées restent partielles : SN25 (16 posts/30j), SN27 (9), SN28 (17), SN30 (7), SN32 (7), SN34 (10), SN35 (18), SN36 (4). Laisser la rotation continuer avant de juger la couverture globale.
+- Dernier run observé au moment du contrôle : SN36, succès. SN33 a subi un HTTP 429 isolé lors du cycle précédent ; aucun retry immédiat n'a été ajouté.
