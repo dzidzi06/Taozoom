@@ -73,3 +73,42 @@ Aucune exécution R2 réussie ni aucun test de restauration n'a été confirmé.
 ## Domaine Vercel — état de configuration
 
 L'alias `taozoom.vercel.app` pointe actuellement sur le déploiement `dpl_AdnJdWpyB8ZsrC9J4gkJy9gj9MMC` (commit applicatif `955068c1f5c9a060ccb2b10b42ff394e22d6d9d2`, `READY`). Cependant, l'objet domaine du projet Vercel conserve le champ `gitBranch=health-candidate`. La réassignation de l'alias ne modifie pas ce champ. Corriger la branche liée au domaine dans Vercel avant de supprimer `health-candidate`.
+
+
+## Addendum de vérification — 20 décembre 2026, 13:35 CET
+
+### État réel des branches relu sur GitHub
+
+La liste GitHub relue contient toujours les trois branches de secours explicitement destinées à être supprimées :
+- `cloudflare-neon-migration`
+- `homepage-rebuild-stable`
+- `simple-home-working-explorer`
+
+Elles ne sont pas protégées, mais l'intégration disponible ne fournit aucune action GitHub de suppression de référence. Elles ne sont donc pas supprimées par ce travail. Suppression manuelle requise dans l'interface GitHub ; ne pas prétendre le contraire.
+
+### État réel de main et du déploiement
+
+- HEAD `main` relu : `68585d3785656770d3528d7b2a82b223804973f7`.
+- Les statuts GitHub de ce commit indiquent Vercel `success` et « All required and affected projects deployed ».
+- La validation applicative Deno/UI et le moniteur uptime avaient réussi sur le commit applicatif `955068c1f5c9a060ccb2b10b42ff394e22d6d9d2`. Les commits ultérieurs sur main sont des mises à jour de documentation.
+- Cela confirme le statut du déploiement Vercel, pas un test manuel complet des pages ni une vérification des réponses des API en production.
+
+### PR #2 et PR #3 — comparaison actuelle
+
+Les deux PR sont toujours ouvertes et en brouillon. Leur divergence avec le HEAD actuel de main est très importante :
+- PR #2 `burn-events-main-candidate` : 4 commits en avance, 2 022 commits en retard selon l'API Compare ; un seul fichier applicatif modifié (`supabase/functions/taozoom-collector/index.ts`, +126 / -5).
+- PR #3 `bittensor-economics-candidate` : 24 commits en avance, 2 022 commits en retard ; collecteur, fonction Santé, workflow de contrôle et migration SQL de cadence modifiés.
+
+Ces branches partagent une base ancienne (`82781052146c6c05acbaefb64bbbb7436a55df2d`) et ne doivent pas être fusionnées directement. Le nombre élevé de commits « en retard » signale une divergence d'historique, pas 2 022 changements fonctionnels à recopier.
+
+La PR #2 propose notamment un repli sur les événements `SubtensorModule.AddStakeBurn`. Cette logique peut apporter une preuve positive partielle, mais son propre commentaire précise qu'elle ne couvre pas nécessairement toutes les catégories de burn et que l'événement seul n'identifie pas le coldkey signataire. Elle doit être extraite et testée séparément avant intégration.
+
+La PR #3 ajoute une migration qui modifie la cadence Cron à 5 minutes et une collecte économique agrégée. La migration n'a pas été appliquée en production par cet audit. Les mesures économiques et les quotas réels doivent être validés avant toute adoption. Ne pas appliquer la migration uniquement parce que la PR existe.
+
+### Décision opérationnelle
+
+- Ne pas fusionner PR #2 ou PR #3 en bloc.
+- Ne pas appliquer de migration SQL de ces branches à la production.
+- Préserver les branches candidates jusqu'à extraction/test des changements uniques.
+- Garder la sauvegarde R2 en statut « non vérifiée » jusqu'à exécution réussie et restauration isolée.
+- Garder `health-candidate` tant que le champ `gitBranch` du domaine Vercel n'a pas été corrigé dans le tableau de bord Vercel.
