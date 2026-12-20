@@ -77,3 +77,18 @@ Dernière mise à jour : 20 décembre 2026 (correctif décodeur runtime 509)
 - Le flux X Taosis RSS HTTP 503 est une panne indépendante du décodeur ; aucune modification de ce collecteur n'a été faite.
 
 - Dernier commit de correction décodeur : `ca62142ab2dd9373fd0d1822aafca4fc2b451276` (tolérance latence + diagnostic de phase). La validation Deno du commit précédent `2a1828a` a réussi sur les quatre fonctions testées ; attendre/vérifier le run déclenché par `ca62142`.
+
+
+### Reprise du décodage après runtime 509 — 20 décembre 2026 (mise à jour)
+
+- Le contrôle des réponses HTTP confirme que la collecte brute reste active : dataset `chain_events` jusqu'au bloc 9763070 (10:09 UTC), 12646 lignes ; aucun effacement des blocs bruts effectué.
+- Le dataset `chain_activity` était toujours bloqué au bloc 9750432 avant correction.
+- Analyse du bloc de transition 9750433 : spec_version 509, metadata_hex de 953168 caractères. Les événements du bloc de transition sont encodés avec les métadonnées du runtime précédent (508), alors que les métadonnées stockées sur le bloc reflètent 509.
+- Récupération réussie de `state_getMetadata` à l'état parent du bloc 9750433 via l'archive Opentensor : 942082 caractères hex, préfixe metadata v14. Ajout de ces données sous `payload.event_metadata_hex`, avec `event_metadata_spec_version=508`, sans écraser `payload.metadata_hex` du runtime 509 ni les événements bruts.
+- Correctif du décodeur : lecture de `event_metadata_hex` en priorité pour les événements du bloc de transition. Commit GitHub main : `92f90fd0325833aa6d46b8c93ae68fd456f275c8`.
+- GitHub Actions validation Deno : run `50611784629`, tous les quatre contrôles Deno réussis.
+- Déploiement Supabase : `taozoom-chain-decoder` version 20, ACTIVE, verify_jwt=false conservé.
+- Invocation contrôlée après déploiement : HTTP 200, status partial, blocs décodés 9750433–9750436 (4 blocs), 217 événements pertinents. Le curseur a donc progressé au-delà du bloc 9750432.
+- Nouveau blocage observé au bloc 9750437 : erreur SCALE pendant le décodage du champ topics (H256 attend 32 octets, 16 reçus). Les métadonnées 509 récupérées indépendamment au bloc 9750436 ont la même longueur (953168) et le même préfixe que celles de 9750433. La cause exacte de cette seconde anomalie n'est pas encore établie.
+- Ne pas déclarer la chaîne entièrement rétablie : vérifier les prochains blocs, identifier le problème du bloc 9750437, et préserver les données brutes. Aucun changement de l'interface TaoZoom ou du déploiement Vercel public n'a été effectué.
+- Le checkpoint de sauvegarde GitHub complet reste non opérationnel tant que le secret GitHub Actions `SUPABASE_SERVICE_ROLE_KEY` n'est pas configuré. Le token du collecteur existant est conservé dans Supabase Vault ; il n'a pas été exposé.
