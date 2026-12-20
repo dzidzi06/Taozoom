@@ -1,6 +1,6 @@
 # TAOZOOM — CONTINUITÉ DU PROJET
 
-Dernière mise à jour : 20 décembre 2026 (correctif bulles Santé)
+Dernière mise à jour : 20 décembre 2026 (correctif décodeur runtime 509)
 
 ## Règle de reprise obligatoire
 À chaque nouvelle conversation consacrée à TaoZoom :
@@ -61,3 +61,17 @@ Dernière mise à jour : 20 décembre 2026 (correctif bulles Santé)
 
 ## Première phrase de reprise recommandée
 « Je reprends TaoZoom depuis le fichier de continuité du dépôt GitHub, je vérifie d'abord la version réellement en production, puis je poursuis sans repartir d'une ancienne version. »
+
+
+## Correctif décodeur blockchain — 20 décembre 2026
+
+- Diagnostic Supabase : le décodeur d'activité était bloqué depuis le 18/12/2026 au bloc 9750432.
+- Le bloc 9750433 est le premier bloc en runtime spec_version 509 ; ses données brutes et ses métadonnées (953 168 caractères hex) sont conservées dans `taozoom_chain_snapshots`. Les blocs suivants sont également collectés. Aucun snapshot n'a été supprimé.
+- Le code utilisait `@polkadot/types@16.5.6` (publication antérieure de plusieurs mois). Le package 17.0.2 est disponible et plus récent ; l'erreur SCALE apparaissait précisément au changement de runtime.
+- Mise à jour ciblée du décodeur vers `npm:@polkadot/types@17.0.2`, sans modification du schéma SQL, du curseur, des collectes, ni des autres fonctions.
+- Commit code : `2a1828a91f2535a39bddc09c24aac746082b50c9`.
+- Commit workflow : `1d7a08f40dbaa5f5056e358d806c65de211713b6` ; le contrôle Deno s'exécute désormais aussi sur `main`.
+- Validation GitHub Actions : run 50610298324, tous les contrôles Deno terminés avec succès, y compris le décodeur mis à jour.
+- Déploiement Supabase : fonction `taozoom-chain-decoder` version 18, état ACTIVE, verify_jwt=false conservé.
+- Vérification post-déploiement : à confirmer au prochain passage du cron (job 14, toutes les 5 minutes). Ne déclarer le rattrapage effectif qu'après constat d'une progression du dataset `chain_activity` au-delà du bloc 9750432.
+- Le flux X Taosis RSS HTTP 503 est une panne indépendante du décodeur ; aucune modification de ce collecteur n'a été faite.
