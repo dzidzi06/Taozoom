@@ -1721,7 +1721,7 @@ Deno.serve(async (req: Request) => {
     // Use it only for a subnet account already verified in TaoZoom's curated map.
     if((!xRows.length||Boolean(xFailure)||officialPosts.length===0)&&socialMap?.x_verified&&curatedHandle){
       try{
-        const fallbackUrl="https://mdfromx.com/"+encodeURIComponent(curatedHandle)+"/posts?since="+encodeURIComponent(new Date(cutoff).toISOString())+"&max_posts=100&format=json";
+        const fallbackUrl="https://mdfromx.com/"+encodeURIComponent(curatedHandle)+"/posts?since="+new Date(cutoff).toISOString().slice(0,10)+"&max_posts=100&format=json";
         const fallback=await fetchJson(fallbackUrl,18000);
         const fallbackRows=rowsFrom(fallback.data);
         const fallbackDates=fallbackRows.map(parsePostDate).filter((d:any)=>d instanceof Date) as Date[];
