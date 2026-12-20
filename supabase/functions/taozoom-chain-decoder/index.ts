@@ -1,5 +1,5 @@
 // Deno type-checked by .github/workflows/chain-activity.yml
-import { Metadata, TypeRegistry } from "npm:@polkadot/types@16.5.6";
+import { Metadata, TypeRegistry } from "npm:@polkadot/types@17.0.2";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const MAX_BLOCKS_PER_RUN = 40; // Smaller batches reduce Edge compute pressure while preserving 20 blocks/minute throughput.
@@ -269,7 +269,7 @@ Deno.serve(async (req: Request) => {
         // A failed batch write must escape to the outer handler; retrying it below
         // would duplicate a costly database request after a statement timeout.
         if (pendingRows.length >= 10) throw error;
-        failures.push("Decode block " + row.block_number + ": " + String(error).slice(0, 260));
+        failures.push("Decode block " + row.block_number + ": " + String(error).slice(0, 700));
         break;
       }
     }
