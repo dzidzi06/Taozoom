@@ -112,3 +112,10 @@ La PR #3 ajoute une migration qui modifie la cadence Cron à 5 minutes et une co
 - Préserver les branches candidates jusqu'à extraction/test des changements uniques.
 - Garder la sauvegarde R2 en statut « non vérifiée » jusqu'à exécution réussie et restauration isolée.
 - Garder `health-candidate` tant que le champ `gitBranch` du domaine Vercel n'a pas été corrigé dans le tableau de bord Vercel.
+
+
+## Dernière vérification Vercel — 20 décembre 2026, 13:38 CET
+
+- Le dernier commit de documentation `54ff2eeea7883801783f27e27018dbf929ad7ded` a été déployé en production : déploiement `dpl_8QeQNni4QDesiWDz3JauuVdvqAv7`, état `READY`.
+- L'alias officiel `taozoom.vercel.app` a été réassigné à ce dernier déploiement puis relu : il pointe maintenant vers `dpl_8QeQNni4QDesiWDz3JauuVdvqAv7`.
+- Le champ `gitBranch=health-candidate` du domaine reste un réglage distinct et n'a pas été modifié. Il doit encore être corrigé dans Vercel.
