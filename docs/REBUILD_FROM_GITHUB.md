@@ -1,0 +1,180 @@
+# TaoZoom — reconstruction complète depuis GitHub
+
+Dernière vérification directe : 20 décembre 2026, 11:10 UTC.
+Ce document est le point d'entrée de reconstruction. En cas de contradiction, privilégier les inventaires live datés et le code de la branche `main`, puis mettre à jour les documents historiques.
+
+## 1. Références canoniques
+
+- Dépôt : https://github.com/dzidzi06/Taozoom
+- Branche applicative de référence : `main`
+- Site : https://taozoom.vercel.app/
+- Vercel project : `taozoom` — `prj_O44FN55dfGS58Hcxh2e0qFE39qM3`
+- Vercel team : `team_qHib07ZyM6ddsfMh1lws7DRg`
+- Root Directory Vercel : `src`
+- Projet Supabase : `pathzbfbsgztwgdhkvxp` — région `eu-west-3`
+- PostgreSQL : 17.12
+
+Ne pas utiliser les anciennes branches candidates comme source de production. Les changements validés doivent d'abord être intégrés à `main`.
+
+## 2. Application web et routage
+
+La racine Vercel est `src/`. Elle contient directement :
+- `src/index.html`
+- `src/assets/css/taozoom.css`
+- `src/assets/js/`
+- `src/api/`
+- `src/vercel.json`
+
+Le frontend est statique. Les handlers API actifs sont versionnés dans `src/api/`; les routes ne doivent pas être redirigées en bloc vers un ancien déploiement backend. `src/vercel.json` contient actuellement les en-têtes de sécurité et aucune règle rewrite.
+
+Le dépôt contient aussi `src/src/`, copie historique imbriquée contenant d'anciens fichiers frontend/API et un ancien `vercel.json`. Elle n'est pas la racine de déploiement. Elle est conservée provisoirement comme archive de récupération ; ne pas la supprimer avant comparaison fichier par fichier et validation des dépendances.
+
+## 3. Supabase : état réel et composants
+
+Inventaire live vérifié :
+- 49 migrations enregistrées dans la base.
+- 13 Edge Functions actives.
+- 0 bucket Storage et 0 objet au contrôle du 20 décembre.
+- Taille DB approximative : 439 MB.
+- Principales tables : `taozoom_chain_snapshots` (78 798 lignes, ~245 MB), `taozoom_health_history` (127 748 lignes, ~135 MB), `taozoom_market_snapshots` (2 636 lignes, ~18 MB), `taozoom_collector_runs` (14 933 lignes).
+
+### Edge Functions actives recensées
+
+- `taozoom-chain-decoder` v20
+- `taozoom-root-basket-validator` v2
+- `taozoom-root-cache` v5
+- `taozoom-taoswap-proxy` v1
+- `taozoom-chain-events` v22
+- `taozoom-chain-indexer` v20
+- `taozoom-bittensor-diagnostic` v2
+- `taozoom-owner-events` v22
+- `taozoom-health` v24
+- `taozoom-surface-health` v2
+- `taozoom-collector` v120
+- `taozoom-snapshot-collector` v12
+- `taozoom-chain-decoder-test` v5
+
+Les sources suivies dans `supabase/functions/` ne couvrent pas encore les 13 fonctions : les sources de `taozoom-bittensor-diagnostic` et `taozoom-chain-decoder-test` sont absentes du dépôt à cette vérification. Il faut les exporter avant de déclarer le dépôt autonome.
+
+### Migrations
+
+`supabase/schema/migration-history.json` contient maintenant la liste complète des 49 migrations appliquées et signale les fichiers SQL absents. Plusieurs migrations historiques ne sont pas présentes dans `supabase/migrations/`. Il ne faut donc pas prétendre que le dossier de migrations suffit, à lui seul, à recréer le schéma.
+
+Procédure sûre pour un nouveau projet :
+1. Créer une base Supabase séparée, jamais remplacer la production pour les tests.
+2. Reconstituer le schéma complet à partir de `supabase/schema/current-catalog.json`, `supabase/schema/routines-views-triggers-storage.json`, des migrations présentes et des fonctions SQL manquantes.
+3. Vérifier tables, colonnes, contraintes, index, RLS, policies, vues, fonctions, triggers, extensions et séquences.
+4. Appliquer les migrations reconstruites dans un ordre vérifié.
+5. Comparer le schéma obtenu au catalogue live avant import des données.
+6. Importer les checkpoints JSON uniquement après validation des colonnes et des dépendances.
+7. Déployer les 13 fonctions depuis des sources exportées et vérifiées.
+8. Recréer Vault et les tâches Cron avec de nouveaux secrets, puis tester chaque fonction.
+9. Exécuter un test fonctionnel de l'application sur une Preview Vercel.
+10. Basculer le domaine uniquement après validation complète.
+
+Ne jamais exécuter `supabase db push` ou rejouer les migrations historiques sur la production sans plan de migration explicite et sauvegarde vérifiée.
+
+## 4. Cron et fréquence observée
+
+Le contrôle live du 20 décembre montre :
+- collecteur santé : toutes les 3 minutes ;
+- surface health : toutes les 15 minutes ;
+- snapshots marché : toutes les 15 minutes ;
+- indexeur chaîne : toutes les 15 minutes ;
+- événements chaîne : toutes les 3 minutes ;
+- décodeur chaîne : toutes les 5 minutes ;
+- watchdog : toutes les 15 minutes ;
+- rétention santé et logs Cron : chaque jour ;
+- rétention snapshots chaîne : chaque jour, conservation 35 jours.
+
+Le job de préchauffage de cache identifié dans l'inventaire est actuellement inactif. Les fréquences de `supabase/schema/cron-jobs.json` sont un instantané antérieur et doivent être actualisées depuis `cron.job` avant reconstruction. Les définitions SQL exactes live ne doivent pas contenir de valeurs de secrets dans Git.
+
+## 5. Secrets : noms à recréer, jamais leurs valeurs
+
+Les valeurs secrètes ne sont pas dans GitHub et ne doivent jamais être ajoutées aux fichiers du dépôt.
+
+### Vercel
+Les trois variables de production Bittensor.ai sont configurées dans Vercel. Leur nommage et rotation doivent être inventoriés dans les paramètres Vercel sans révéler les valeurs. Les variables historiques Backprop / Smart Money observées sur des environnements Preview sont à examiner manuellement avant suppression.
+
+### Supabase / Vault / Edge Functions
+Noms observés dans les sources et les tâches :
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEYS`
+- `SUPABASE_SECRET_KEYS`
+- `SUPABASE_SERVICE_ROLE_KEY` (compatibilité historique utilisée par certaines fonctions)
+- `TAO_APP_API_KEY`
+- `BITTENSOR_AI_API_KEY` (Supabase Vault / RPC)
+- `taozoom_collector_token` (Vault)
+- `tao_app_api_key` (Vault)
+
+Avant restauration, contrôler chaque fonction et RPC pour déterminer les secrets réellement nécessaires. Ne pas créer de secret inutilisé ni envoyer de valeur secrète dans une conversation.
+
+### GitHub Actions — sauvegarde chiffrée R2
+Le workflow `.github/workflows/taozoom-full-db-backup.yml` attend :
+- `SUPABASE_DB_URL`
+- `BACKUP_ENCRYPTION_PASSPHRASE`
+- `R2_ACCOUNT_ID`
+- `R2_ACCESS_KEY_ID`
+- `R2_SECRET_ACCESS_KEY`
+- `R2_BUCKET`
+
+Il n'est pas actif tant que ces six secrets ne sont pas configurés. Le bucket doit être privé, la clé limitée à ce bucket, et la phrase de chiffrement conservée hors de GitHub et de R2. Un backup n'est confirmé qu'après exécution réussie, présence du fichier chiffré, validation SHA256 et test de restauration dans un projet séparé.
+
+## 6. Sauvegardes déjà présentes et limites
+
+- `supabase/backup/data/` : exports historiques partiels, dont une partie de l'historique santé et des tables applicatives.
+- `supabase/backup/checkpoints/2026-12-09/` : checkpoint partiel du 9 décembre.
+- `scripts/backup-checkpoint.mjs` et `.github/workflows/taozoom-daily-recovery.yml` : checkpoint automatisé prévu, dépendant de `SUPABASE_SERVICE_ROLE_KEY`.
+- `.github/workflows/taozoom-full-db-backup.yml` : dump complet chiffré vers R2, non activé au dernier contrôle.
+- `docs/BACKUP_STATUS.md` : état détaillé et historique des limites.
+
+Les checkpoints GitHub ne sont pas un dump intégral et ne remplacent pas une sauvegarde native PostgreSQL. Auth, Vault, secrets des fonctions, variables Vercel, DNS et Storage doivent être sauvegardés séparément selon des procédures sécurisées. Aucun test de restauration complète n'est confirmé.
+
+## 7. Branches et travaux non fusionnés
+
+La branche `main` est la seule base de référence pour la production. Les branches candidates divergent fortement et certaines contiennent des fonctionnalités ou corrections non intégrées :
+- `bittensor-economics-candidate` : PR #3 ouverte, amélioration des indicateurs économiques et du quota Bittensor.ai ; validation live avec la clé de production encore requise.
+- `burn-events-candidate` : modifications du collecteur et handlers candidats.
+- `cloudflare-neon-migration` : prototype de migration Cloudflare/Neon, non utilisé par la production Supabase actuelle.
+- `feature/all-subnets-news` : API/news et couverture réalisations.
+- `feature/taodaily-subnet-search` : API TaoDaily et recherche.
+- `root-basket-homepage-analytics` : analytique Root Basket et accueil.
+- `backend-recovery` : handlers API et correctifs backend candidats.
+- `homepage-rebuild-stable` / `simple-home-working-explorer` : variantes historiques d'accueil/Explorateur.
+- `burn-events-main-candidate` : évolution isolée du collecteur.
+
+La PR #1 est fusionnée et la branche `health-candidate` est en retard sans commits uniques, mais Vercel était encore configuré historiquement pour cette branche. Ne pas supprimer la branche avant vérification et correction de la configuration Git de domaine Vercel. `smart-money-probe` n'a pas de commits uniques selon la comparaison ; ses variables Preview obsolètes et ses références de workflows doivent être vérifiées avant suppression.
+
+Aucune branche candidate ne doit être effacée tant que ses commits uniques n'ont pas été comparés et archivés. Une fois la sauvegarde complète vérifiée, fermer les PR abandonnées, archiver les patches utiles dans `docs/archive/`, puis supprimer uniquement les branches sans dépendance.
+
+## 8. Nettoyage du dépôt — règles
+
+À conserver :
+- `src/` actif, toutes les routes API et assets chargés ;
+- `supabase/functions/`, migrations et inventaires ;
+- workflows de contrôle, uptime et sauvegarde ;
+- checkpoints tant qu'aucune restauration complète n'est validée ;
+- audits qui contiennent des décisions techniques non reprises ailleurs.
+
+À nettoyer après vérification :
+- la copie obsolète `src/src/` ;
+- anciens documents d'audit redondants, après consolidation de leurs faits dans les documents canoniques ;
+- branches sans commits uniques ;
+- variables Preview Smart Money / Backprop non utilisées, depuis les paramètres Vercel.
+
+Ne pas supprimer les tables Arbos simplement parce qu'elles sont vides ; vérifier les dépendances SQL, Edge Functions, vues et historiques de migration. Ne pas supprimer les snapshots chaîne, historiques santé ou tables Root Basket pour gagner de la place : les règles de rétention sont le mécanisme de nettoyage normal.
+
+## 9. Validation minimale avant de déclarer le site reconstructible
+
+- [ ] Toutes les sources des 13 Edge Functions sont versionnées.
+- [ ] Les 49 migrations appliquées ont un équivalent SQL reproductible ou une procédure de reconstruction du schéma vérifiée.
+- [ ] Catalogue live comparé au schéma restauré : tables, index, contraintes, RLS, policies, vues, fonctions, triggers, séquences, extensions.
+- [ ] Cron live exporté sans secrets et recréé.
+- [ ] Vault et secrets reconstitués depuis un coffre sécurisé.
+- [ ] Dump complet chiffré stocké dans R2 avec checksum valide.
+- [ ] Restauration réelle testée dans un projet Supabase séparé.
+- [ ] Vercel Preview reconstruite depuis `main` avec Root Directory `src`.
+- [ ] Tests HTTP pour toutes les routes API et test navigateur des onglets Accueil, Explorateur, Panier Root, Metric, Revenue et fiche subnet.
+- [ ] Domaine de production basculé seulement après réussite de tous les contrôles.
+
+**État au 20 décembre 2026 :** le code frontend/API principal est versionné et le site public fonctionne, mais le dépôt n'est pas encore une sauvegarde autonome intégrale. Les sources de deux fonctions Edge, plusieurs migrations SQL, les secrets et le dump complet restent à récupérer ou valider.
