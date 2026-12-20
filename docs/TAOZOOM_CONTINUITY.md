@@ -459,3 +459,20 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - L'EXPLAIN SQL de la première page indique un index scan sur la clé primaire et environ 8 ms d'exécution dans la base ; les délais viennent donc surtout du chemin PostgREST / concurrence / sérialisation des gros lots, pas d'un scan séquentiel manquant.
 - Chantier distinct à traiter ensuite : réduire les appels globaux concurrents et le volume de réponse de `taozoom-health`, sans augmenter les lectures DB ni masquer les données périmées. Aucun changement de cette fonction n'a été déployé dans la PR #33.
 - GetXAPI indique que les 429 peuvent provenir d'une limitation de capacité générale sous concurrence soutenue ; `retry_after` est parfois absent. La cadence X n'a donc pas été accélérée et les échecs restent inconnus, jamais transformés en score négatif.
+
+
+
+## Optimisation de l'API Santé multi-subnets — 20 décembre 2026
+
+- Les journaux PostgREST sur 24 h montrent que les lectures globales de 1 000 lignes étaient instables : 821 réponses 200 (latence moyenne origin 19,5 s), 461 réponses 500 (39,8 s en moyenne), 106 réponses 504 (130,2 s en moyenne), ainsi que des 521/525. Les lectures ciblées d'un subnet restent nettement plus rapides.
+- La table contient 1 269 lignes (141 subnets × 9 indicateurs). La taille cumulée du JSONB source est d'environ 1,9 Mo.
+- Ajout de la vue `public.taozoom_health_public` via `supabase/migrations/20261220190000_taozoom_health_public_view.sql`. Elle conserve les colonnes de l'API mais ne projette que les champs utilisés par les écrans multi-subnets.
+- La vue retourne les 1 269 lignes et réduit le JSONB cumulé à 424 078 octets (réduction d'environ 78 %). Les champs de statut, source, dates et valeurs nécessaires à la notation sont conservés ; contrôle de comparaison : 0 ligne divergente pour les colonnes non-JSON.
+- `taozoom-health` utilise désormais la vue compacte pour les lectures publiques/globales et conserve la table complète pour les lectures détaillées d'un subnet (`detail=1`). Les historiques et diagnostics détaillés ne sont donc pas supprimés.
+- PR #35 fusionnée dans `main`. Edge Function `taozoom-health` déployée en version 28 ACTIVE.
+- Test direct de la vue après déploiement : 1 269 lignes, 141 subnets, 141 lignes Mineurs complètes ; aucune différence de métadonnées avec la table source.
+- À vérifier après exposition réelle via le CDN : la baisse des latences/erreurs globales doit être confirmée dans les journaux. Le test DB confirme la projection, mais ne constitue pas encore une mesure de bout en bout HTTP.
+
+### Suivi collecte après correctif hybride
+- La rotation est actuellement au SN74 ; les passages SN73 et SN74 ont réussi et enregistré 7 indicateurs chacun. Les SN70–72 ont enregistré des erreurs GetXAPI HTTP 429, tandis que les autres indicateurs du subnet ont été enregistrés.
+- Ne pas accélérer la rotation ni traiter les erreurs 429 comme une absence d'activité. La couverture X doit être évaluée après un tour complet et selon les mesures vérifiées, pas selon les seules lignes historiques.
