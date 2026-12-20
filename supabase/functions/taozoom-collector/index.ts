@@ -1666,6 +1666,11 @@ Deno.serve(async (req: Request) => {
       return raw.match(/(?:x\\.com|twitter\\.com)\\/([A-Za-z0-9_]{1,15})/i)?.[1]?.toLowerCase()
         ||raw.match(/@([A-Za-z0-9_]{1,15})/)?.[1]?.toLowerCase()||"";
     };
+    const uniquePosts=(rows:any[])=>{
+      const unique=new Map<string,any>();
+      for(const item of rows){const key=String(item?.id??item?.guid??item?.permalink??item?.url??item?.link??parsePostDate(item)?.toISOString()??"");if(key)unique.set(key,item);}
+      return [...unique.values()];
+    };
     const itemIsOfficial=(item:any):boolean=>{
       const category=String(item?.source_category??item?.category??"").toLowerCase();
       const categories=Array.isArray(item?.categories)?item.categories.map((v:any)=>String(typeof v==="object"?(v.name||v.slug||""):v).toLowerCase()):[];
@@ -1699,7 +1704,7 @@ Deno.serve(async (req: Request) => {
     }catch(e){
       xFailure=String(e).slice(0,160);
     }
-    let officialPosts=xRows.filter(itemIsOfficial).map((item:any)=>({item,date:parsePostDate(item)}))
+    let officialPosts=uniquePosts(xRows.filter(itemIsOfficial)).map((item:any)=>({item,date:parsePostDate(item)}))
       .filter((row:any)=>row.date&&row.date.getTime()>=cutoff&&row.date.getTime()<=now.getTime());
     let xHandles:string[]=[...(curatedHandle?[curatedHandle]:[])];
     for(const row of officialPosts){const h=itemHandle(row.item);if(h&&!xHandles.includes(h))xHandles.push(h);}
@@ -1718,7 +1723,7 @@ Deno.serve(async (req: Request) => {
         const fallbackOldest=fallbackDates.length?Math.min(...fallbackDates.map(d=>d.getTime())):null;
         const fallbackValid=fallbackRows.every((row:any)=>parsePostDate(row)!==null);
         const fallbackComplete=fallbackValid&&(fallbackRows.length<100||(fallbackOldest!==null&&fallbackOldest<=cutoff));
-        const fallbackPosts=fallbackRows.map((item:any)=>({item,date:parsePostDate(item)}))
+        const fallbackPosts=uniquePosts(fallbackRows).map((item:any)=>({item,date:parsePostDate(item)}))
           .filter((row:any)=>row.date&&row.date.getTime()>=cutoff&&row.date.getTime()<=now.getTime());
         if(fallbackValid){
           xRows=fallbackRows;
