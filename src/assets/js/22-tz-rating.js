@@ -149,11 +149,19 @@ async function load(){
     addMetric(items.find(x=>x.key==='owner'),score,'Owner : '+fmt(ownerPct)+' % de l’offre'+extraText,ownerRow.source||'TaoMarketCap + données on-chain',ownerRow);
    }
    const lockRow=row('lock'),lock=value('lock'),ratio=num(lock?.owner_locked_ratio_pct);
-   if(lockRow&&lock?.locks_known===true&&ratio!==null){
+   const lockedAlpha=num(lock?.owner_locked_alpha),ownerTotalAlpha=num(lock?.owner_total_alpha);
+   const auto=lock?.owner_cut_auto_lock_enabled===true||lock?.owner_auto_lock_enabled===true;
+   // A complete provider snapshot can confirm that the owner has no Alpha and no lock.
+   // In that case the denominator is zero, so the ratio is undefined but the verified score is zero.
+   const noOwnerAlphaConfirmed=lock?.locks_known===true&&ratio===null&&lockedAlpha===0&&ownerTotalAlpha===0&&
+    lock?.owner_lock_decaying==null&&auto===false;
+   if(lockRow&&lock?.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed)){
     const decaying=lock.owner_lock_decaying===true||num(lock.owner_decaying_locked_alpha_rao)>0;
-    const auto=lock.owner_cut_auto_lock_enabled===true||lock.owner_auto_lock_enabled===true;
-    const score=decaying?0:clamp(ratio*.8+(auto?20:0));
-    addMetric(items.find(x=>x.key==='conviction'),score,'Alpha verrouillée : '+fmt(ratio)+' % · auto-lock '+(auto?'activé':'désactivé')+(decaying?' · mode décroissant':''),lockRow.source||'Données de verrouillage on-chain',lockRow);
+    const score=decaying?0:noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0));
+    const lockDetail=noOwnerAlphaConfirmed
+     ?'Aucun Alpha détenu par le coldkey Owner sur ce subnet · absence de lock confirmée'
+     :'Alpha verrouillée : '+fmt(ratio)+' % · auto-lock '+(auto?'activé':'désactivé')+(decaying?' · mode décroissant':'');
+    addMetric(items.find(x=>x.key==='conviction'),score,lockDetail,lockRow.source||'Données de verrouillage on-chain',lockRow);
    }
    const apiRow=row('api'),api=value('api'),total=num(api?.surfaces_total),ok=num(api?.surfaces_ok),verified=num(api?.surfaces_verified);
    if(apiRow&&total!==null&&ok!==null&&verified!==null&&verified>=total){
