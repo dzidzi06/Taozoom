@@ -8,16 +8,23 @@ const communityScore=v=>v===0?0:v<=2?25:v<=5?50:v<=15?75:100;
 const minerScore=v=>v===0?0:v<=4?20:v<=19?40:v<=49?60:v<=99?80:100;
 function scoreSubnet(rows){
  const items=[],by=new Map(rows.map(r=>[r.indicator,r]));
- const valid=k=>{const r=by.get(k),age=Date.parse(r?.verified_at||'');if(!r||!['fresh','aging'].includes(String(r.freshness||''))||String(r.status)==='unknown'||!Number.isFinite(age)||Date.now()-age>48*3600000)return null;return r};
+ const valid=k=>{
+  const r=by.get(k),v=r?.value||{},age=Date.parse(r?.verified_at||'');
+  if(!r||!['fresh','aging'].includes(String(r.freshness||''))||!Number.isFinite(age)||Date.now()-age>48*3600000)return null;
+  const noPublicApiConfirmed=k==='api'&&n(v.surfaces_total)===0&&n(v.surfaces_ok)===0&&/aucune interface publique suivie/i.test(String(v.detail||r.detail||''));
+  const noOwnerAlphaConfirmed=k==='lock'&&v.locks_known===true&&n(v.owner_locked_alpha)===0&&n(v.owner_total_alpha)===0&&v.owner_lock_decaying==null&&v.owner_cut_auto_lock_enabled!==true&&v.owner_auto_lock_enabled!==true;
+  if(String(r.status)==='unknown'&&!noPublicApiConfirmed&&!noOwnerAlphaConfirmed)return null;
+  return r;
+ };
  const add=(key,score)=>{if(Number.isFinite(score))items.push({key,score:clamp(score),weight:ratingWeights[key]})};
  const gh=valid('github'),g=gh?.value||{},commits=n(g.commits_30d);if(gh&&commits!==null)add('commits',commitScore(commits));else if(gh&&!g.repository&&/aucun dépôt github officiel/i.test(String(g.detail||'')))add('commits',0);
  const ownerRow=valid('owner'),owner=ownerRow?.value||{},ownerPct=n(owner.owner_pct);if(ownerRow&&ownerPct!==null){const econ=valid('owner_economics')?.value||{},measured=econ.health_has_measured_owner_amount===true&&typeof econ.owner_extra_emission_detected==='boolean',extra=measured?(econ.owner_extra_emission_detected?0:100):null;add('owner',extra===null?clamp(100-2*ownerPct):clamp((100-2*ownerPct)*.7+extra*.3))}
- const lockRow=valid('lock'),lock=lockRow?.value||{},ratio=n(lock.owner_locked_ratio_pct);if(lockRow&&lock.locks_known===true&&ratio!==null){const decaying=lock.owner_lock_decaying===true||n(lock.owner_decaying_locked_alpha_rao)>0,auto=lock.owner_cut_auto_lock_enabled===true||lock.owner_auto_lock_enabled===true;add('conviction',decaying?0:clamp(ratio*.8+(auto?20:0)))}
- const apiRow=valid('api'),api=apiRow?.value||{},total=n(api.surfaces_total),ok=n(api.surfaces_ok),verified=n(api.surfaces_verified);if(apiRow&&total>0&&ok!==null&&verified!==null&&verified>=total)add('health',clamp(ok/total*100));
+ const lockRow=valid('lock'),lock=lockRow?.value||{},ratio=n(lock.owner_locked_ratio_pct),noOwnerAlphaConfirmed=lock.locks_known===true&&ratio===null&&n(lock.owner_locked_alpha)===0&&n(lock.owner_total_alpha)===0&&lock.owner_lock_decaying==null&&lock.owner_cut_auto_lock_enabled!==true&&lock.owner_auto_lock_enabled!==true;if(lockRow&&lock.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed)){const decaying=lock.owner_lock_decaying===true||n(lock.owner_decaying_locked_alpha_rao)>0,auto=lock.owner_cut_auto_lock_enabled===true||lock.owner_auto_lock_enabled===true;add('conviction',decaying||noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0)))}
+ const apiRow=valid('api'),api=apiRow?.value||{},total=n(api.surfaces_total),ok=n(api.surfaces_ok),verified=n(api.surfaces_verified);if(apiRow&&total===0&&ok===0&&/aucune interface publique suivie/i.test(String(api.detail||apiRow.detail||'')))add('health',0);else if(apiRow&&total>0&&ok!==null&&verified!==null&&verified>=total)add('health',clamp(ok/total*100));
  const xRow=valid('x'),x=xRow?.value||{},posts=n(x.posts_30d);if(xRow&&x.account_verified===true&&posts!==null)add('community',communityScore(posts));else if(xRow&&x.absence_confirmed===true)add('community',0);
  const burnRow=valid('burn'),burn=burnRow?.value||{},coverage=burn.field_coverage||{},required=['alpha_burn_30d','buyback_tao_30d','buyback_alpha_30d','owner_pool_buys_tao_30d','owner_pool_buys_alpha_30d'],dataAt=Date.parse(burn.data_time||''),complete=!!burnRow&&burn.coverage==='complete'&&burn.stale!==true&&required.every(k=>coverage[k]===true)&&Number.isFinite(dataAt)&&Date.now()-dataAt<=45*86400000,alphaBurn=n(burn.alpha_burn_30d),buyback=n(burn.buyback_alpha_30d);if(complete&&alphaBurn!==null&&buyback!==null){const active=(alphaBurn>0?1:0)+(buyback>0?1:0);add('economy',active===2?100:active===1?75:50)}
  const minerRow=valid('miners'),miners=minerRow?.value||{},count=n(miners.coldkeys_with_positive_incentive??miners.rewarded_miners??miners.miner_count);if(minerRow&&miners.complete===true&&count!==null)add('miners',minerScore(count));
- const weight=items.reduce((s,x)=>s+x.weight,0);if(items.length<4||weight<50)return null;
+ const weight=items.reduce((s,x)=>s+x.weight,0);if(items.length<4||weight<40)return null;
  return {score:items.reduce((s,x)=>s+x.score*x.weight,0)/weight,coverage:weight,count:items.length};
 }
 async function loadRatingLeaderboard(force=false){
@@ -36,9 +43,9 @@ async function loadRatingLeaderboard(force=false){
 }
 function renderRatingLeaderboard(){
  const host=$('tz-home-rating-list'),tag=$('tz-home-rating-note');if(!host)return;
- if(!ratingCache.items.length){host.innerHTML='<p>Aucun subnet ne dispose actuellement d’une couverture suffisante pour une note fiable.</p>';if(tag)tag.textContent='Seuil : 4 critères vérifiés et 50 % du poids disponible';return}
+ if(!ratingCache.items.length){host.innerHTML='<p>Aucun subnet ne dispose actuellement d’une couverture suffisante pour une note fiable.</p>';if(tag)tag.textContent='Seuil : 4 critères vérifiés et 50 % du poids des 7 critères suivis (40/80)';return}
  host.innerHTML=ratingCache.items.map((x,i)=>'<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">#'+(i+1)+' · SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'<small class="tz-home-rating-coverage">'+x.count+'/7 critères · '+x.coverage+' % du poids</small></span><strong class="positive">'+x.score.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/100</strong></button>').join('');
- if(tag)tag.textContent='Score pondéré des critères vérifiés · Root et Travaux exclus du classement global pour ne pas estimer leurs données';
+ if(tag)tag.textContent='Score pondéré de 7 critères vérifiés · Root et Travaux restent affichés dans la fiche individuelle ; seuil minimal : 4 critères et 40/80 de poids';
 }
 async function loadFearGreed(){
  const value=$('tz-home-sentiment'),note=$('tz-home-sentiment-note');if(!value||!note)return;

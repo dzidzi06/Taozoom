@@ -276,3 +276,17 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - Burn : 141/141 lignes ont une couverture complète des cinq champs requis, non périmées, données datées du 20 décembre à 14:24 UTC.
 - Mineurs : 141/141 lignes marquées `complete=true`.
 - Les données X continuent à progresser dans l'ordre du curseur : SN25 et SN27 ont des réponses GetXAPI réelles, avec 16 et 9 publications sur 30 jours. Les autres subnets seront mis à jour au fil du cycle.
+
+
+
+### Correction du Top 5 de notation de la page principale — 20 décembre 2026
+
+- Diagnostic : le classement principal ne suivait que 7 critères (80 points de poids total), mais exigeait 50 points. Ce seuil représentait 62,5 % du poids des critères réellement inclus, au lieu de 50 %. Plusieurs subnets valides étaient ainsi éliminés, d'où seulement 3 lignes affichées.
+- Le seuil du classement principal est maintenant 40/80, soit 50 % du poids des sept critères qu'il affiche, avec toujours au moins 4 critères vérifiés. Les critères Root Basket et Travaux restent exclus du classement de la page principale et sont indiqués comme tels ; ils continuent d'être évalués dans la fiche individuelle.
+- Le calcul de la page principale accepte désormais les deux cas explicitement confirmés dans la fiche individuelle :
+  - API : zéro interface publique suivie dans le registre, confirmé, noté 0 au lieu d'être ignoré.
+  - Conviction : snapshot complet confirmant zéro Alpha détenu et zéro lock, noté 0 même si le ratio est mathématiquement indéfini.
+- Le validateur commun de la fiche individuelle a aussi été corrigé pour laisser passer le cas confirmé « aucun Alpha Owner / aucun lock » lorsque le statut brut du fournisseur est unknown, tout en conservant les contrôles de fraîcheur et de snapshot.
+- Les deux scripts ont reçu des paramètres d'asset nouveaux dans `src/index.html` afin d'éviter le cache navigateur.
+- Branche : `fix/home-top5-rating-coverage`.
+- Validation finale, fusion et déploiement à compléter.
