@@ -290,3 +290,32 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - Les deux scripts ont reçu des paramètres d'asset nouveaux dans `src/index.html` afin d'éviter le cache navigateur.
 - Branche : `fix/home-top5-rating-coverage`.
 - Validation finale, fusion et déploiement à compléter.
+
+## Mise à jour opérationnelle — 20 décembre 2026, 16:10 UTC
+
+### Surveillance et publication
+- PR #19 a corrigé le moniteur de production : la fraîcheur du prix TAO est un avertissement de qualité de données et non une preuve d'indisponibilité générale. Les contrôles bloquants sont la page d'accueil, l'API subnet et l'API TaoSwap.
+- Le contrôle post-fusion a réussi : site et routes critiques accessibles, prix TAO âgé de 3 minutes au moment du test.
+- Déploiement Vercel production : `dpl_DRWe1qmL6TbbfCUWq21RnSoBp9VK`, état `READY`. Alias `taozoom.vercel.app` vérifié sur ce déploiement.
+- PR #20 a ajouté un diagnostic limité et assaini du corps HTTP 429 GetXAPI, en masquant les chaînes qui ressemblent à des Bearer tokens, clés API ou secrets. Aucun retry immédiat sur 429 n'a été ajouté.
+- PR #20 fusionnée dans `main`, commit `17b637d4d11ac32ce3bea1c3560d74487834264f`. Les contrôles GitHub Actions #1976 (validation) et #319 (surveillance) sont réussis.
+- Supabase Edge Function `taozoom-collector` déployée en version 125, état `ACTIVE`, source synchronisée avec `main`. Le nouveau traitement 429 est présent dans la version active. Aucun changement de schéma SQL ni de cadence Cron.
+
+### X / GetXAPI — progression réelle
+- La table `taozoom_social_account_map` contient 115 entrées, dont 113 comptes marqués vérifiés.
+- Après redéploiement du collecteur GetXAPI, la rotation a redémarré au début du parc et progressait jusqu'au subnet 34 au contrôle de 16:09 UTC. Les lignes plus élevées peuvent encore contenir les anciens statuts Taosis jusqu'à leur prochain passage ; ne pas les interpréter comme un échec du nouveau fournisseur.
+- Cinq collectes GetXAPI étaient confirmées pour SN25, SN27, SN28, SN30 et SN32. SN33 a renvoyé un HTTP 429 isolé ; SN34 a ensuite terminé avec succès.
+- Le code ne retente pas immédiatement un 429. Le prochain message d'erreur 429 conservera désormais un extrait de réponse assaini et le header `Retry-After` s'il est fourni. Le corps du premier 429 n'avait pas été conservé ; sa cause exacte reste donc inconnue.
+- Ne pas accélérer la cadence ni lancer de collecte massive. Laisser la rotation normale progresser, puis contrôler la couverture après un cycle complet.
+
+### PR anciennes et nettoyage
+- PR #2 (fallback événementiel AddStakeBurn) et PR #3 (remplacement des flux économiques et migration de cadence) ont été clôturées comme obsolètes après revue.
+- Motif : branches divergentes de 2 051 commits ; PR #2 ajoutait des appels événementiels par subnet pouvant amplifier les appels API ; PR #3 remplaçait des flux et modifiait la cadence sans validation réelle du schéma fournisseur et du quota.
+- Le code des deux branches est conservé sur GitHub pour référence. Aucune branche n'a été supprimée.
+- Après clôture, aucune PR ni issue ouverte n'était recensée dans le dépôt au contrôle. Ne pas supprimer les branches historiques sans audit séparé de leurs commits et références.
+
+### Sauvegarde automatique — action propriétaire requise
+- Le workflow `TaoZoom daily recovery checkpoint` échoue toujours avant l'export car le secret GitHub Actions `SUPABASE_SERVICE_ROLE_KEY` est absent. Le journal du run `50601204223` montre explicitement une variable vide.
+- Ajouter ce secret dans GitHub → Settings → Secrets and variables → Actions. Utiliser la clé service-role du projet Supabase TaoZoom depuis les paramètres sécurisés Supabase. Ne jamais coller cette clé dans une conversation ou dans Git.
+- Après ajout, lancer le workflow manuellement et vérifier la réussite de l'export et la présence de l'artefact `taozoom-recovery-*.tar.gz`.
+- Le connecteur GitHub disponible ne permet pas de lire ni de créer des secrets du dépôt ; cette étape ne peut pas être effectuée depuis cette session.
