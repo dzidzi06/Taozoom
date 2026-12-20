@@ -700,7 +700,7 @@ async function refreshAllBurnMetrics(
   nowIso: string
 ): Promise<{ count: number; complete: number; partial: number; dataBlock: string | null; dataTime: string | null }> {
   const { data: payload } = await fetchBittensorWithKeyRotation(
-    "https://api.bittensor.ai/api/v2/subnets?include=buyback",
+    "https://api.bittensor.ai/api/v2/subnets?include=buyback,meta",
     apiKeys,
     25000
   );
@@ -723,7 +723,7 @@ async function refreshAllBurnMetrics(
   // Bittensor.ai publishes the source of each subnet's X handle. Persist only
   // links whose provenance is explicit (admin, chain or GitHub), never guesses.
   const socialRows = liveRows.flatMap((row: any) => {
-    const links = row?.links && typeof row.links === "object" ? row.links : {};
+    const links = row?.meta?.links && typeof row.meta.links === "object" ? row.meta.links : row?.links && typeof row.links === "object" ? row.links : {};
     const raw = links.twitter ?? row?.twitter ?? row?.identity?.twitter;
     const source = String(links.twitter_source ?? row?.twitter_source ?? "").toLowerCase();
     if (!raw || !["admin", "chain", "github"].includes(source)) return [];
@@ -1674,7 +1674,7 @@ Deno.serve(async (req: Request) => {
     // sufficient to decide the 0/1-3/4+ thresholds over a 30-day window.
     const socialMapRows=await db("taozoom_social_account_map?select=x_url,x_handle,x_source_url,x_verified&netuid=eq."+netuid+"&limit=1");
     const socialMap=socialMapRows?.[0]??null;
-    const rawBittensorSource=String(deepValue(subnet,["twitter_source"])??"").toLowerCase();
+    const rawBittensorSource=String(deepValue(taoMarketDetail,["twitter_source"])??"").toLowerCase();
     const rawReadme=String(readmeXUrl||"");
     const rawX=socialMap?.x_verified?(socialMap.x_handle||socialMap.x_url):rawReadme||deepValue(metagraphProfile,["x_url","twitter_url","x_profile","twitter"])||deepValue(taoMarketDetail,["x_url","twitter_url","x_profile","twitter","x"])||deepValue(subnetDetail,["x_url","twitter_url","x_profile","twitter","x"]);
     const rawXString=typeof rawX==="string"?rawX:rawX&&typeof rawX==="object"?String(rawX.url||rawX.href||rawX.handle||rawX.username||""):"";
