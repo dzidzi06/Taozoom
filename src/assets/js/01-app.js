@@ -18,9 +18,9 @@ const CENTRAL_SNAPSHOT_DATASETS={
 };
 const CENTRAL_SNAPSHOT_TTL_MS={
   '/tao/price/latest':30*60*1000,
-  '/subnets/latest':5*60*60*1000,
-  '/subnet-pools/latest':5*60*60*1000,
-  '/subnet-emissions/latest':5*60*60*1000
+  '/subnets/latest':60*60*1000,
+  '/subnet-pools/latest':60*60*1000,
+  '/subnet-emissions/latest':60*60*1000
 };
 const CENTRAL_SNAPSHOT_KEY='sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen';
 const CHAIN_SNAPSHOT_URL='https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_chain_snapshots';
