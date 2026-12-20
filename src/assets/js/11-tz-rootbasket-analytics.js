@@ -5,7 +5,7 @@
  const fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const setText=(id,v)=>{const e=$(id);if(e)e.textContent=v};
- let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,totalSubnets=134,historyBySubnet=new Map(),validatorFlowBySubnet=new Map(),flow24hBySubnet=new Map(),historyLoading=false;
+ let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,totalSubnets=134,historyBySubnet=new Map(),validatorFlowBySubnet=new Map(),flow24hBySubnet=new Map(),historyLoading=false,lastLoadAt=0;
  const readCache=()=>{try{return JSON.parse(localStorage.getItem(cacheKey)||'{}')}catch{return {}}};
  let cacheWritePending=false;
  const writeCache=v=>{
@@ -157,7 +157,7 @@
     };
     cache[id]={row,savedAt,funds};window.tzRootFundsBySubnet[id]={funds,savedAt};
    }
-   rows=ids.map(cachedRow).filter(Boolean);writeCache(cache);
+   rows=ids.map(cachedRow).filter(Boolean);writeCache(cache);lastLoadAt=Date.now();
    complete=rows.length===ids.length;render();
    const snapshotAge=Math.max(0,Math.round((Date.now()-savedAt)/60000));status.textContent='Positions Root Basket lues directement sur la blockchain · '+payload.validator_count+' validateurs · '+(payload.subnet_aggregates||[]).length+' subnets avec positions · bloc '+fmt(snapshot.block_number,0)+' · accord de '+snapshot.provider_count+' nœuds indépendants · snapshot il y a '+snapshotAge+' min.';
    window.dispatchEvent(new Event('tz-root-funds-updated'));
@@ -170,7 +170,7 @@
  const sort=$('tz-rb-sort'),refresh=$('tz-rb-refresh'),tab=$('tz-root-tab');
  if(sort){sort.innerHTML='<option value="capital">Capital Root ↓</option>';sort.addEventListener('change',()=>{sortBy=sort.value;render()})}
  if(refresh)refresh.addEventListener('click',()=>load(true));
- if(tab)tab.addEventListener('click',()=>{if(!rows.length)load();loadHistory()});
+ if(tab)tab.addEventListener('click',()=>{if(!rows.length||Date.now()-lastLoadAt>300000)load();else loadHistory()});
  if(tab&&tab.classList.contains('active'))load();
  window.addEventListener('tz-subnet-prices-updated',renderFlowRankings);
  window.tzLoadRootBasketAnalytics=load;
