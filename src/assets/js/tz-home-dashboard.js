@@ -1,4 +1,4 @@
-(()=>{const $=id=>document.getElementById(id);let snapshot=null;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const pct=n=>(n>0?'+':'')+Number(n).toLocaleString('fr-FR',{maximumFractionDigits:2})+' %';function row(x,v){return '<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'</span><strong class="'+(v>=0?'positive':'negative')+'">'+pct(v)+'</strong></button>'}function render(){if(typeof window.tzGetHomeData!=='function')return; snapshot=window.tzGetHomeData();const a=snapshot.subnets||[];const up=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24>0),down=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24<0),flat=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24===0),valid=up.length+down.length+flat.length;const tao=snapshot.taoUsd;if(tao>0)$('tz-home-tao-price').textContent='$'+tao.toLocaleString('fr-FR',{maximumFractionDigits:2});$('tz-home-count').textContent=a.length.toLocaleString('fr-FR');$('tz-home-up').textContent=up.length;$('tz-home-down').textContent=down.length;$('tz-home-up-legend').textContent='Hausse '+up.length;$('tz-home-down-legend').textContent='Baisse '+down.length;$('tz-home-flat-legend').textContent='Stable '+flat.length;const upPct=valid?up.length/valid*100:0,downPct=valid?down.length/valid*100:0;$('tz-home-up-bar').style.width=upPct+'%';$('tz-home-down-bar').style.width=downPct+'%';$('tz-home-up-list').innerHTML=rank('change24',true);$('tz-home-down-list').innerHTML=rank('change24',false);$('tz-home-sentiment').textContent='N/D';loadRatingLeaderboard();}function rank(key,rising){const items=(snapshot?.subnets||[]).filter(x=>Number.isFinite(Number(x[key]))).sort((a,b)=>rising?Number(b[key])-Number(a[key]):Number(a[key])-Number(b[key])).slice(0,5);return items.length?items.map(x=>row(x,Number(x[key]))).join(''):'<p>Aucune variation vérifiée disponible pour cette période.</p>'}function updateRank(){if(!snapshot)return;const u=$('tz-home-up-period').value,d=$('tz-home-down-period').value;$('tz-home-up-list').innerHTML=rank(u,true);$('tz-home-down-list').innerHTML=rank(d,false)}
+(()=>{const $=id=>document.getElementById(id);let snapshot=null;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const pct=n=>(n>0?'+':'')+Number(n).toLocaleString('fr-FR',{maximumFractionDigits:2})+' %';function row(x,v){return '<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'</span><strong class="'+(v>=0?'positive':'negative')+'">'+pct(v)+'</strong></button>'}function render(){if(typeof window.tzGetHomeData!=='function')return; snapshot=window.tzGetHomeData();const a=snapshot.subnets||[];const up=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24>0),down=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24<0),flat=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24===0),valid=up.length+down.length+flat.length;const tao=snapshot.taoUsd;if(tao>0)$('tz-home-tao-price').textContent='$'+tao.toLocaleString('fr-FR',{maximumFractionDigits:2});$('tz-home-count').textContent=a.length.toLocaleString('fr-FR');$('tz-home-up').textContent=up.length;$('tz-home-down').textContent=down.length;$('tz-home-up-legend').textContent='Hausse '+up.length;$('tz-home-down-legend').textContent='Baisse '+down.length;$('tz-home-flat-legend').textContent='Stable '+flat.length;const upPct=valid?up.length/valid*100:0,downPct=valid?down.length/valid*100:0;$('tz-home-up-bar').style.width=upPct+'%';$('tz-home-down-bar').style.width=downPct+'%';$('tz-home-up-list').innerHTML=rank('change24',true);$('tz-home-down-list').innerHTML=rank('change24',false);$('tz-home-sentiment').textContent='N/D';loadRatingLeaderboard();loadFearGreed();loadTaoReserves();}function rank(key,rising){const items=(snapshot?.subnets||[]).filter(x=>Number.isFinite(Number(x[key]))).sort((a,b)=>rising?Number(b[key])-Number(a[key]):Number(a[key])-Number(b[key])).slice(0,5);return items.length?items.map(x=>row(x,Number(x[key]))).join(''):'<p>Aucune variation vérifiée disponible pour cette période.</p>'}function updateRank(){if(!snapshot)return;const u=$('tz-home-up-period').value,d=$('tz-home-down-period').value;$('tz-home-up-list').innerHTML=rank(u,true);$('tz-home-down-list').innerHTML=rank(d,false)}
 const ratingWeights={commits:12,owner:12,conviction:12,health:12,community:10,economy:10,miners:12};
 const ratingCache={at:0,items:[]};
 const n=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);
@@ -39,5 +39,74 @@ function renderRatingLeaderboard(){
  if(!ratingCache.items.length){host.innerHTML='<p>Aucun subnet ne dispose actuellement d’une couverture suffisante pour une note fiable.</p>';if(tag)tag.textContent='Seuil : 4 critères vérifiés et 50 % du poids disponible';return}
  host.innerHTML=ratingCache.items.map((x,i)=>'<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">#'+(i+1)+' · SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'<small class="tz-home-rating-coverage">'+x.count+'/7 critères · '+x.coverage+' % du poids</small></span><strong class="positive">'+x.score.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/100</strong></button>').join('');
  if(tag)tag.textContent='Score pondéré des critères vérifiés · Root et Travaux exclus du classement global pour ne pas estimer leurs données';
+}
+async function loadFearGreed(){
+ const value=$('tz-home-sentiment'),note=$('tz-home-sentiment-note');if(!value||!note)return;
+ value.classList.remove('tz-fng-extreme-fear','tz-fng-fear','tz-fng-neutral','tz-fng-greed','tz-fng-extreme-greed');
+ try{
+  let payload=null;try{const cached=JSON.parse(localStorage.getItem('tz-home-fng-v1')||'null');if(cached&&Date.now()-cached.savedAt<30*60000)payload=cached.data}catch{}
+  if(!payload){
+   const response=await fetch('https://api.alternative.me/fng/?limit=1&format=json',{headers:{Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(10000)});
+   if(!response.ok)throw Error('Source Fear & Greed HTTP '+response.status);
+   payload=await response.json();
+   if(!Array.isArray(payload?.data)||!payload.data[0])throw Error('Réponse Fear & Greed invalide');
+   try{localStorage.setItem('tz-home-fng-v1',JSON.stringify({savedAt:Date.now(),data:payload}))}catch{}
+  }
+  const item=payload.data[0],score=Number(item.value),classification=String(item.value_classification||'');
+  if(!Number.isFinite(score)||score<0||score>100)throw Error('Indice Fear & Greed invalide');
+  value.textContent=score+'/100';
+  const key=classification.toLowerCase();
+  value.classList.add(key.includes('extreme fear')?'tz-fng-extreme-fear':key==='fear'?'tz-fng-fear':key==='neutral'?'tz-fng-neutral':key==='greed'?'tz-fng-greed':'tz-fng-extreme-greed');
+  const stamp=Number(item.timestamp);note.textContent=(classification||'Indice crypto')+' · '+(Number.isFinite(stamp)?new Date(stamp*1000).toLocaleDateString('fr-FR'):'dernière mesure')+' · marché crypto global';
+ }catch(error){value.textContent='N/D';note.textContent='Indice indisponible · '+String(error.message||error).slice(0,90)}
+}
+let reserveCharts={},reserveLoadPromise=null;
+async function ensureHomeChart(){
+ if(window.Chart)return window.Chart;
+ if(reserveLoadPromise)return reserveLoadPromise;
+ reserveLoadPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';script.async=true;
+  const timer=setTimeout(()=>{script.remove();reject(Error('Délai de chargement graphique dépassé'))},12000);
+  script.onload=()=>{clearTimeout(timer);window.Chart?resolve(window.Chart):reject(Error('Chart.js indisponible'))};
+  script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('Bibliothèque graphique indisponible'))};
+  document.head.appendChild(script);
+ });
+ try{return await reserveLoadPromise}catch(error){reserveLoadPromise=null;throw error}
+}
+const taoFmt=v=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(v)+' τ';
+async function loadTaoReserves(){
+ const cacheKey='tz-home-tao-reserves-v1',now=Date.now();
+ const renderRows=async rows=>{
+  if(!Array.isArray(rows)||!rows.length)throw Error('Aucun historique de réserves disponible');
+  await ensureHomeChart();
+  const valid=rows.filter(r=>Number.isFinite(Date.parse(r.time))&&Number.isFinite(Number(r.subnets_stake_tao))&&Number.isFinite(Number(r.root_stake_tao)));
+  if(!valid.length)throw Error('Les réserves TAO ne sont pas présentes dans les snapshots');
+  const latest=valid[valid.length-1];
+  $('tz-home-subnets-tao-value').textContent=taoFmt(Number(latest.subnets_stake_tao));
+  $('tz-home-root-tao-value').textContent=taoFmt(Number(latest.root_stake_tao));
+  const specs=[['tz-home-subnets-tao-chart','TAO dans les subnets','subnets_stake_tao','#55d6a0'],['tz-home-root-tao-chart','TAO sur Root','root_stake_tao','#b69cff']];
+  for(const [id,label,key,color] of specs){
+   const canvas=$(id);if(!canvas)continue;
+   if(reserveCharts[id])reserveCharts[id].destroy();
+   reserveCharts[id]=new Chart(canvas.getContext('2d'),{type:'line',data:{labels:valid.map(r=>r.time),datasets:[{label,data:valid.map(r=>Number(r[key])),borderColor:color,backgroundColor:color+'20',borderWidth:2,pointRadius:0,pointHoverRadius:4,tension:.2,fill:true}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{title:items=>items.length?new Date(valid[items[0].dataIndex].time).toLocaleString('fr-FR'): '',label:item=>label+' : '+taoFmt(item.parsed.y)}}},scales:{x:{ticks:{color:'#91a2b9',maxTicksLimit:7,maxRotation:0},grid:{display:false}},y:{ticks:{color:'#a9bad0',maxTicksLimit:5,callback:v=>new Intl.NumberFormat('fr-FR',{notation:'compact',maximumFractionDigits:1}).format(v)},grid:{color:'#34465d'}}}}});
+  }
+ };
+ try{
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(cacheKey)||'null')}catch{}
+  if(saved?.rows?.length&&now-Number(saved.savedAt)<15*60000)await renderRows(saved.rows);
+  const from=new Date(now-30*86400000).toISOString(),to=new Date(now).toISOString();
+  const url='/api/data?path='+encodeURIComponent('taoswap/network-metrics/history/?date_from='+encodeURIComponent(from)+'&date_to='+encodeURIComponent(to)+'&resolution=day');
+  const response=await fetch(url,{headers:{Accept:'application/json'},cache:'default',signal:AbortSignal.timeout(25000)});
+  if(!response.ok)throw Error('Historique réseau HTTP '+response.status);
+  const payload=await response.json(),rows=Array.isArray(payload?.results)?payload.results:[];
+  if(!rows.length)throw Error('Historique réseau vide');
+  try{localStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),rows}))}catch{}
+  await renderRows(rows);
+ }catch(error){
+  if(!$('tz-home-subnets-tao-value').textContent||$('tz-home-subnets-tao-value').textContent==='—'){
+   for(const id of ['tz-home-subnets-tao-value','tz-home-root-tao-value'])$(id).textContent='N/D';
+  }
+  for(const id of ['tz-home-subnets-tao-chart','tz-home-root-tao-chart']){const parent=$(id)?.parentElement;if(parent&&!parent.querySelector('.bubble-empty')){const p=document.createElement('p');p.className='bubble-empty';p.textContent='Historique temporairement indisponible';parent.appendChild(p)}}
+ }
 }
 function open(id){if(Number.isInteger(id)&&typeof window.openDetail==='function')window.openDetail(id)}document.addEventListener('click',e=>{const b=e.target.closest('.tz-home-row');if(b)open(Number(b.dataset.netuid))});$('tz-header-search-form')?.addEventListener('submit',e=>{e.preventDefault();const q=$('tz-header-search').value.trim();const a=snapshot?.subnets||[];const m=q.match(/^(?:sn\s*)?(\d{1,3})$/i);const x=m?a.find(v=>Number(v.netuid)===Number(m[1])):a.find(v=>String(v.name||'').toLowerCase().includes(q.toLowerCase())||String(v.symbol||'').toLowerCase()===q.toLowerCase());if(x)open(Number(x.netuid));else $('tz-header-search').setCustomValidity('Subnet introuvable.');$('tz-header-search').reportValidity()});$('tz-header-search')?.addEventListener('input',()=> $('tz-header-search').setCustomValidity(''));$('tz-home-search-form')?.addEventListener('submit',e=>{e.preventDefault();const q=$('tz-home-search').value.trim();$('tz-home-search').setCustomValidity('');if(!q)return;const a=snapshot?.subnets||[];const numeric=q.match(/^(?:sn\s*)?(\d{1,3})$/i);const x=numeric?a.find(v=>Number(v.netuid)===Number(numeric[1])):a.find(v=>String(v.name||'').toLowerCase().includes(q.toLowerCase())||String(v.symbol||'').toLowerCase()===q.toLowerCase());if(x)open(Number(x.netuid));else $('tz-home-search').setCustomValidity('Subnet introuvable dans les données chargées.');$('tz-home-search').reportValidity();});$('tz-home-up-period')?.addEventListener('change',updateRank);$('tz-home-down-period')?.addEventListener('change',updateRank);window.addEventListener('tz-home-data-updated',render);window.addEventListener('tz-subnet-prices-updated',render);window.addEventListener('tz-currency-changed',render);setTimeout(render,300);setTimeout(render,1500);})();
