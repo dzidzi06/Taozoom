@@ -36,11 +36,31 @@ async function load(){
   get('bittensor/subnets/0/trades?limit=100'),
   get('bittensor/subnets/0/trading-volume?start='+encodeURIComponent(start)+'&end='+encodeURIComponent(end)+'&resolution=1h')
  ]);
- if(vr.status==='rejected'){
-  $('tz-status').textContent='Classement Root indisponible : '+vr.reason.message+'.';
-  return;
+ let v=vr.status==='fulfilled'?vr.value:null,rootSnapshotFallback=false;
+ if(!v){
+  try{
+   const chain=typeof window.tzReadRootBasketSnapshotData==='function'
+    ?await window.tzReadRootBasketSnapshotData()
+    :await (async()=>{const r=await fetch('/api/root-basket',{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Snapshot Root HTTP '+r.status);return r.json()})();
+   const snapshot=chain?.rootBasket,payload=snapshot?.payload;
+   if(!payload||!Array.isArray(payload.validators)||Number(snapshot.provider_count)<2)throw Error('Aucun snapshot Root validé disponible');
+   v={
+    _embedded:{validators:payload.validators.map(x=>({
+     hotkey:x.hotkey,
+     name:x.name||x.display_name||null,
+     total_hotkey_alpha:String(x.nav_tao_rao??Math.round(Number(x.nav_tao||0)*1e9)),
+     stake_alpha:String(x.nav_tao_rao??Math.round(Number(x.nav_tao||0)*1e9)),
+     nominator_count:null
+    }))},
+    block_number:snapshot.block_number,
+    provider_count:snapshot.provider_count
+   };
+   rootSnapshotFallback=true;
+  }catch(fallbackError){
+   $('tz-status').textContent='Classement Root temporairement indisponible. Les positions vérifiées restent consultables dans la répartition par subnet.';
+   return;
+  }
  }
- const v=vr.value;
  rows=(v._embedded?.validators||[]).map(x=>({...x,tao:Number(x.total_hotkey_alpha??x.stake_alpha??0)/1e9})).sort((a,b)=>b.tao-a.tao);
  let total=rows.reduce((s,x)=>s+x.tao,0);
  rows.forEach((x,i)=>{x.rank=i+1;x.share=total?x.tao/total*100:0});
@@ -60,7 +80,7 @@ async function load(){
  }
  const t=tr.value,trades=t._embedded?.trades||t.data||[];
  $('tz-trades').innerHTML=trades.slice(0,50).map(x=>'<tr><td>'+esc(x.timestamp||x.time?new Date(x.timestamp||x.time).toLocaleString('fr-FR'):'—')+'</td><td>'+esc(x.action||x.side||'—')+'</td><td>'+fmt(x.value_tao??(x.tao_rao?Number(x.tao_rao)/1e9:NaN),4)+' τ</td><td>'+esc(short(x.wallet||x.coldkey||x.signer))+'</td><td>'+esc(short(x.validator||x.hotkey))+'</td><td>'+fmt(x.block_number||x.height,0)+'</td></tr>').join('')||'<tr><td colspan="6">Aucun mouvement</td></tr>';
- $('tz-status').textContent='Données chargées · '+rows.length+' validateurs · '+trades.length+' dernières transactions · '+(volr.status==='fulfilled'?'volumes 24 h agrégés':'volumes 24 h indisponibles')+staleNote+'.';
+ $('tz-status').textContent='Données chargées · '+rows.length+' validateurs · '+trades.length+' dernières transactions · '+(volr.status==='fulfilled'?'volumes 24 h agrégés':'volumes 24 h indisponibles')+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
 }
 let selectionRequest=0;
 async function readValidatorBasket(hotkey){
