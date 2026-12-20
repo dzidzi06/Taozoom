@@ -1,6 +1,6 @@
 # TAOZOOM — CONTINUITÉ DU PROJET
 
-Dernière mise à jour : 20 décembre 2026
+Dernière mise à jour : 20 décembre 2026 (correctif bulles Santé)
 
 ## Règle de reprise obligatoire
 À chaque nouvelle conversation consacrée à TaoZoom :
@@ -16,7 +16,7 @@ Dernière mise à jour : 20 décembre 2026
 - Projet : TaoZoom, tableau de bord Bittensor en français.
 - Dépôt GitHub : https://github.com/dzidzi06/Taozoom
 - Branche de référence : `main`
-- Commit de référence connu au 20/12/2026 : `8bf80e80b30e072190e00f200b9a3dff167ae8f1`
+- Commit de référence après correctif bulles Santé : `24ab36ab6ca12746993b939ec2ea66f8922ff072`
 - Site officiel : https://taozoom.vercel.app/
 - Projet Vercel : `prj_O44FN55dfGS58Hcxh2e0qFE39qM3`
 - Équipe Vercel : `team_qHib07ZyM6ddsfMh1lws7DRg`
@@ -24,12 +24,13 @@ Dernière mise à jour : 20 décembre 2026
 
 ## Dernier état vérifié
 - GitHub `main` a été alignée sur la version fonctionnelle auparavant située sur `smart-money-probe`.
-- Déploiement Vercel Production issu de `main` : `dpl_4N34QJzviz1iJRvzqUgyePycHGhn`, état `READY` lors de la dernière vérification.
+- Déploiement Vercel Production issu de `main` : `dpl_5LjrtAXRTaPzaGCcF7ADSQ7DtvtJ`, état `READY` lors de la dernière vérification.
 - Alias officiel attribué : https://taozoom.vercel.app/
 - La page d'accueil et `/api/health-fast` répondaient HTTP 200.
 - `/api/health-fast` renvoyait `mode: fast-live`, 1 269 indicateurs et 141 subnets (résultat daté du 20/12/2026 au matin ; à revérifier, ce n'est pas une garantie actuelle).
 - Fonction Supabase `taozoom-health` déployée en version 24.
 - Le correctif Explorateur Santé fait lire le endpoint rapide `/api/health-fast` au lieu de l'ancien endpoint lent.
+- Correctif bulles Santé (commit `24ab36a`) : les statuts mesurés vert/jaune/rouge récents peuvent utiliser `observed_at` lorsque `verified_at` manque ; l'âge affiché est calculé depuis cette observation. Les statuts réellement inconnus restent bleus. Une indisponibilité temporaire X/Taosis RSS HTTP 503 est affichée en jaune (source temporairement indisponible), pas comme absence confirmée.
 - Les indicateurs sans source fiable peuvent rester en état inconnu/bleu : ne pas fabriquer de statut vert ou rouge.
 - L'onglet Émission par subnet a été ajouté précédemment ; commit connu `db3f77e7213978d381c8f3801e06649beb56febe`.
 - Les données et fonctions Supabase de production ont été conservées.
