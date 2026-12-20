@@ -95,3 +95,15 @@ Vercel recense plusieurs alias historiques. Conserver l'alias public `taozoom.ve
 - Le collecteur `taozoom-chain-indexer` a renvoyé HTTP 502 à 10:31 UTC, étape `collect subnet emission weights`, après 42,9 secondes. Le même créneau a enregistré une collecte de subnet réussie et le collecteur brut chain-events avait répondu HTTP 200. Cela indique une défaillance partielle, pas un arrêt global des collecteurs.
 - Le code actuel traite les 9 subnets sélectionnés séquentiellement par fournisseur (5 fournisseurs RPC), avec un intervalle par fournisseur de 1,1 s. Ne pas augmenter le parallélisme sans respecter la limitation RPC ; prochaine étape : isoler les appels lents par fournisseur et confirmer les limites d'exécution avant tout changement.
 - Une requête de diagnostic des logs Supabase a échoué côté backend ; aucune conclusion supplémentaire n'est tirée de ces logs.
+
+
+## Correction des graphiques TAO de l'accueil — 20 décembre 2026
+
+- Demande : restaurer les graphiques « TAO dans les subnets » et « TAO sur Root » de la page d'accueil.
+- Diagnostic confirmé dans `taozoom_market_snapshots` : le dataset `taoswap_network_history_30d` contient 721 points horaires. Le point le plus récent (00:00 UTC) contient des valeurs `null` pour les deux réserves ; les anciennes conversions `Number(null)` les transformaient en zéros artificiels.
+- Correction intégrée : les valeurs nulles sont ignorées, les derniers points réellement renseignés sont utilisés pour les KPI, un cache local invalide ne bloque plus le rafraîchissement réseau, et un tracé SVG natif prend le relais si Chart.js ne charge pas ou échoue.
+- La requête de l'accueil utilise maintenant la résolution horaire, alignée sur le collecteur central. Aucun schéma, snapshot, historique ou cron Supabase n'a été modifié.
+- Validation : syntaxe JavaScript vérifiée ; préversion Vercel `dpl_7J7EbCcbTwarWnp6xj7xeVPmJUz3` READY ; PR #9 fusionnée dans `main`.
+- Commit de production : `21fdeabcee33b751e7e5f167db2db299cf3b6f85`.
+- Déploiement production : `dpl_9RGVMjxjv1gyJgi7EdDzZznjefXA`, état `READY`.
+- Alias officiel `taozoom.vercel.app` réassigné et vérifié sur ce déploiement. La propriété `gitBranch` du domaine reste encore `health-candidate` dans les métadonnées Vercel ; l'alias est toutefois explicitement attaché à la production `main`. Corriger cette association de branche dans les paramètres de domaine Vercel lors d'une opération dédiée, car aucune action de modification de domaine n'est disponible ici.
