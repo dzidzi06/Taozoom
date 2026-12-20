@@ -106,7 +106,7 @@ async function readCursor(url: string, key: string): Promise<number | null> {
 }
 
 async function readPending(url: string, key: string, cursor: number | null) {
-  const q = new URLSearchParams({ select: "block_number,block_hash,provider_count,providers,spec_version:payload->>spec_version,events_hex:payload->>events_hex,timestamp_hex:payload->>timestamp_hex,metadata_hex:payload->>metadata_hex", dataset: "eq.chain_events", order: "block_number.asc", limit: String(MAX_BLOCKS_PER_RUN) });
+  const q = new URLSearchParams({ select: "block_number,block_hash,provider_count,providers,spec_version:payload->>spec_version,events_hex:payload->>events_hex,timestamp_hex:payload->>timestamp_hex,metadata_hex:payload->>metadata_hex,event_metadata_hex:payload->>event_metadata_hex", dataset: "eq.chain_events", order: "block_number.asc", limit: String(MAX_BLOCKS_PER_RUN) });
   if (cursor !== null) q.set("block_number", "gt." + cursor);
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
     headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(45000),
@@ -213,7 +213,7 @@ Deno.serve(async (req: Request) => {
     for (const row of blocks) {
       const payload = row;
       const version = Number(payload?.spec_version);
-      let metadataHex = typeof payload?.metadata_hex === "string" ? payload.metadata_hex : metadataByVersion.get(version) || null;
+      let metadataHex = typeof payload?.event_metadata_hex === "string" ? payload.event_metadata_hex : typeof payload?.metadata_hex === "string" ? payload.metadata_hex : metadataByVersion.get(version) || null;
       if (!metadataHex) {
         failures.push("Missing runtime metadata for spec version " + version + " at block " + row.block_number);
         break;
