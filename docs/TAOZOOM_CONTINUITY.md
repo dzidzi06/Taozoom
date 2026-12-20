@@ -350,3 +350,11 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - Ce workflow complet exige six secrets GitHub Actions : `SUPABASE_DB_URL`, `BACKUP_ENCRYPTION_PASSPHRASE`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Ne jamais les exposer dans le dépôt ou une conversation.
 - Action propriétaire requise : vérifier/ajouter les secrets dans GitHub Settings → Secrets and variables → Actions, puis lancer manuellement les workflows et confirmer les artefacts GitHub et objets R2. Le connecteur disponible ne permet pas de lire ni d'écrire ces secrets.
 - Aucun changement de code, de schéma, de Cron ou de cadence n'a été effectué pendant cet audit.
+
+
+## Correctif Notation — projection du verrouillage Owner
+
+- Diagnostic du 20 décembre 2026 : quatre lignes `lock` (SN109, SN134, SN138, SN140) ont un snapshot vérifié `locks_known=true`, `owner_locked_alpha=0`, `owner_total_alpha=0` et `owner_cut_auto_lock_enabled=false`, mais leur statut est `unknown` car le ratio est indéfini (dénominateur nul). Le calcul UI sait reconnaître ce cas confirmé comme un score 0.
+- Défaut : l'Edge Function `taozoom-health` compactait `value` sans inclure le champ `locks_known` dans `HEALTH_VALUE_FIELDS.lock`. L'API supprimait donc le signal nécessaire au calcul, même si la base le contenait.
+- Branche `fix/notation-lock-field-projection`, PR #24 : ajout de `locks_known` à la projection compacte du critère `lock`. Aucun schéma, aucune donnée, aucune cadence ni pondération modifiés.
+- Validation CI du commit `dc24c9fbe514880214c89878f6350c9be2f81a38` : contrôles `probe` et `javascript-syntax` terminés avec succès. Déploiement de l'Edge Function et vérification de la réponse API à effectuer après fusion.
