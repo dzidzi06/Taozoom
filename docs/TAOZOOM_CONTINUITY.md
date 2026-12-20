@@ -396,3 +396,18 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - La documentation Metagraphed distingue le cut protocolaire L1 et les émissions L2 arrivant sur des UID détenus par l'Owner. L2 ne signifie pas que l'équipe conserve ces émissions : le stake des tiers derrière ces validateurs (L3), les retenues applicatives (L4) et la délégation Root (L5) restent hors mesure.
 - Le critère de notation conserve son barème actuel (70 % concentration du coldkey Owner, 30 % signal binaire d'émission L2), mais son libellé et sa règle affichée précisent explicitement cette limite. Aucun score numérique, statut de collecte ou poids n'est modifié.
 - Le texte de détail distingue désormais « émission L2 vers UID détenus par l'Owner » de la part effectivement conservée par l'équipe.
+
+
+## Calibration du barème Notation — 20 décembre 2026
+
+### Owner
+- Le score n'intègre plus le signal binaire d'émission L2 vers les UID détenus par l'Owner. Ce signal reste visible comme information, mais n'affecte pas le score tant que l'attribution L3/L4 (part de stake tiers et retenues applicatives) n'est pas mesurée.
+- Le score Owner repose désormais sur la seule concentration du coldkey Owner : `clamp(100 - 2 × owner_pct, 0, 100)`.
+- Motif : au dernier audit, 114 subnets avaient un signal L2 détecté contre 12 sans détection et 15 inconnus ; la détection ne prouve pas que l'équipe conserve l'émission.
+
+### Root Basket
+- Le score breadth utilisait `count / 30`, alors que les 138 subnets avec positions observées comptaient tous au moins 51 validateurs Root détenteurs. Le sous-score breadth était donc plafonné à 100 pour les 138, ne contribuant plus à les différencier.
+- Le seuil de saturation passe à 100 validateurs : `clamp(count / 100 × 100, 0, 100)`, toujours pondéré à 65 %, avec la dispersion HHI à 35 %.
+- Audit de distribution du snapshot : 138 subnets, 51 à 103 détenteurs, médiane 58,5 ; HHI médian 0,1282 (fourchette 0,0955–0,2911).
+- Aucun changement des poids globaux, des sources, du collecteur, des fréquences ou des quotas.
+- Limite : la formule est recalibrée sur la distribution observée ; elle devra être revue si la taille du Root Basket évolue fortement.
