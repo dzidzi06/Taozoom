@@ -1,4 +1,4 @@
-(()=>{const $=id=>document.getElementById(id);let snapshot=null;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const pct=n=>(n>0?'+':'')+Number(n).toLocaleString('fr-FR',{maximumFractionDigits:2})+' %';function row(x,v){return '<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'</span><strong class="'+(v>=0?'positive':'negative')+'">'+pct(v)+'</strong></button>'}function render(){if(typeof window.tzGetHomeData!=='function')return; snapshot=window.tzGetHomeData();const a=snapshot.subnets||[];const up=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24>0),down=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24<0),flat=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24===0),valid=up.length+down.length+flat.length;const tao=snapshot.taoUsd;if(tao>0)$('tz-home-tao-price').textContent='$'+tao.toLocaleString('fr-FR',{maximumFractionDigits:2});$('tz-home-count').textContent=a.length.toLocaleString('fr-FR');$('tz-home-up').textContent=up.length;$('tz-home-down').textContent=down.length;$('tz-home-up-legend').textContent='Hausse '+up.length;$('tz-home-down-legend').textContent='Baisse '+down.length;$('tz-home-flat-legend').textContent='Stable '+flat.length;const upPct=valid?up.length/valid*100:0,downPct=valid?down.length/valid*100:0;$('tz-home-up-bar').style.width=upPct+'%';$('tz-home-down-bar').style.width=downPct+'%';$('tz-home-up-list').innerHTML=rank('change24',true);$('tz-home-down-list').innerHTML=rank('change24',false);$('tz-home-sentiment').textContent='N/D';loadRatingLeaderboard();}function rank(key,rising){const items=(snapshot?.subnets||[]).filter(x=>Number.isFinite(Number(x[key]))).sort((a,b)=>rising?Number(b[key])-Number(a[key]):Number(a[key])-Number(b[key])).slice(0,5);return items.length?items.map(x=>row(x,Number(x[key]))).join(''):'<p>Aucune variation vérifiée disponible pour cette période.</p>'}function updateRank(){if(!snapshot)return;const u=$('tz-home-up-period').value,d=$('tz-home-down-period').value;$('tz-home-up-list').innerHTML=rank(u,true);$('tz-home-down-list').innerHTML=rank(d,false)}
+(()=>{const $=id=>document.getElementById(id);let snapshot=null;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const pct=n=>(n>0?'+':'')+Number(n).toLocaleString('fr-FR',{maximumFractionDigits:2})+' %';function row(x,v){return '<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'</span><strong class="'+(v>=0?'positive':'negative')+'">'+pct(v)+'</strong></button>'}function render(){if(typeof window.tzGetHomeData!=='function')return; snapshot=window.tzGetHomeData();const a=snapshot.subnets||[];const up=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24>0),down=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24<0),flat=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24===0),valid=up.length+down.length+flat.length;const tao=snapshot.taoUsd;if(tao>0)$('tz-home-tao-price').textContent='$'+tao.toLocaleString('fr-FR',{maximumFractionDigits:2});$('tz-home-count').textContent=a.length.toLocaleString('fr-FR');$('tz-home-up').textContent=up.length;$('tz-home-down').textContent=down.length;$('tz-home-up-legend').textContent='Hausse '+up.length;$('tz-home-down-legend').textContent='Baisse '+down.length;$('tz-home-flat-legend').textContent='Stable '+flat.length;const upPct=valid?up.length/valid*100:0,downPct=valid?down.length/valid*100:0;$('tz-home-up-bar').style.width=upPct+'%';$('tz-home-down-bar').style.width=downPct+'%';$('tz-home-up-list').innerHTML=rank('change24',true);$('tz-home-down-list').innerHTML=rank('change24',false);loadRatingLeaderboard();}function rank(key,rising){const items=(snapshot?.subnets||[]).filter(x=>Number.isFinite(Number(x[key]))).sort((a,b)=>rising?Number(b[key])-Number(a[key]):Number(a[key])-Number(b[key])).slice(0,5);return items.length?items.map(x=>row(x,Number(x[key]))).join(''):'<p>Aucune variation vérifiée disponible pour cette période.</p>'}function updateRank(){if(!snapshot)return;const u=$('tz-home-up-period').value,d=$('tz-home-down-period').value;$('tz-home-up-list').innerHTML=rank(u,true);$('tz-home-down-list').innerHTML=rank(d,false)}
 const ratingWeights={commits:12,owner:12,conviction:12,health:12,community:10,economy:10,miners:12};
 const ratingCache={at:0,items:[]};
 const n=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);
@@ -42,23 +42,42 @@ function renderRatingLeaderboard(){
 }
 async function loadFearGreed(){
  const value=$('tz-home-sentiment'),note=$('tz-home-sentiment-note');if(!value||!note)return;
- value.classList.remove('tz-fng-extreme-fear','tz-fng-fear','tz-fng-neutral','tz-fng-greed','tz-fng-extreme-greed');value.textContent='…';note.textContent='Récupération de l’indice…';
- try{
-  let payload=null;try{const cached=JSON.parse(localStorage.getItem('tz-home-fng-v1')||'null');if(cached&&Date.now()-cached.savedAt<30*60000)payload=cached.data}catch{}
-  if(!payload){
-   const response=await fetch('/api/fear-greed',{headers:{Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(10000)});
-   if(!response.ok)throw Error('Source Fear & Greed HTTP '+response.status);
-   payload=await response.json();
-   if(!Array.isArray(payload?.data)||!payload.data[0])throw Error('Réponse Fear & Greed invalide');
-   try{localStorage.setItem('tz-home-fng-v1',JSON.stringify({savedAt:Date.now(),data:payload}))}catch{}
-  }
-  const item=payload.data[0],score=Number(item.value),classification=String(item.value_classification||'');
-  if(!Number.isFinite(score)||score<0||score>100)throw Error('Indice Fear & Greed invalide');
+ const classes=['tz-fng-extreme-fear','tz-fng-fear','tz-fng-neutral','tz-fng-greed','tz-fng-extreme-greed'];
+ const parse=payload=>{const item=Array.isArray(payload?.data)?payload.data[0]:null,score=Number(item?.value);return item&&Number.isFinite(score)&&score>=0&&score<=100?item:null};
+ const paint=(item,stale=false)=>{
+  const score=Number(item.value),classification=String(item.value_classification||'').trim(),key=classification.toLowerCase();
+  value.classList.remove(...classes);
   value.textContent=score+'/100';
-  const key=classification.toLowerCase();
-  value.classList.add(key.includes('extreme fear')?'tz-fng-extreme-fear':key==='fear'?'tz-fng-fear':key==='neutral'?'tz-fng-neutral':key==='greed'?'tz-fng-greed':'tz-fng-extreme-greed');
-  const stamp=Number(item.timestamp);note.textContent=(classification||'Indice crypto')+' · '+(Number.isFinite(stamp)?new Date(stamp*1000).toLocaleDateString('fr-FR'):'dernière mesure')+' · marché crypto global';
- }catch(error){value.textContent='N/D';note.textContent='Indice indisponible · '+String(error.message||error).slice(0,90)}
+  const cls=key.includes('extreme fear')?'tz-fng-extreme-fear':key==='fear'?'tz-fng-fear':key==='neutral'?'tz-fng-neutral':key==='greed'?'tz-fng-greed':key.includes('extreme greed')?'tz-fng-extreme-greed':'tz-fng-neutral';
+  value.classList.add(cls);
+  const stamp=Number(item.timestamp),date=Number.isFinite(stamp)?new Date(stamp*1000).toLocaleDateString('fr-FR'):'date non précisée';
+  note.textContent=(classification||'Sentiment crypto')+' · '+date+' · '+(stale?'dernière valeur enregistrée':'marché crypto global');
+ };
+ let cached=null,cachedAt=0;
+ try{const entry=JSON.parse(localStorage.getItem('tz-home-fng-v1')||'null');cached=parse(entry?.data);cachedAt=Number(entry?.savedAt)||0}catch(_){}
+ const cacheAge=Date.now()-cachedAt;
+ if(cached&&cacheAge>=0&&cacheAge<30*60000){paint(cached);return}
+ if(cached&&cacheAge>=0&&cacheAge<24*3600000){paint(cached,true);note.textContent+=' · actualisation…'}
+ else{value.classList.remove(...classes);value.textContent='…';note.textContent='Récupération de l’indice…'}
+ try{
+  let payload=null,lastError=null;
+  for(const url of ['/api/fear-greed','https://api.alternative.me/fng/?limit=1&format=json']){
+   try{
+    const response=await fetch(url,{headers:{Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(url.startsWith('/')?10000:8000)});
+    if(!response.ok)throw Error('HTTP '+response.status);
+    const candidate=await response.json();
+    if(!parse(candidate))throw Error('Réponse Fear & Greed invalide');
+    payload=candidate;break;
+   }catch(error){lastError=error}
+  }
+  if(!payload)throw lastError||Error('Source Fear & Greed indisponible');
+  const item=parse(payload);
+  try{localStorage.setItem('tz-home-fng-v1',JSON.stringify({savedAt:Date.now(),data:payload}))}catch(_){}
+  paint(item);
+ }catch(error){
+  if(cached&&cacheAge>=0&&cacheAge<24*3600000){paint(cached,true);note.textContent+=' · source momentanément indisponible'}
+  else{value.classList.remove(...classes);value.textContent='N/D';note.textContent='Indice indisponible · '+String(error?.message||error).slice(0,90)}
+ }
 }
 let reserveCharts={},reserveLoadPromise=null,reservesBusy=false;
 async function ensureHomeChart(){
