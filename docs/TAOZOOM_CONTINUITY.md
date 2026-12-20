@@ -369,3 +369,6 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - Défaut supplémentaire dans le critère Travaux/Réalisations : le flux incluait les éléments sans date (`!x.date`) et renvoyait `at: new Date().toISOString()`, transformant artificiellement des publications non datées en preuve récente.
 - Branche `fix/notation-realizations-evidence-date` : seules les publications avec date valide, non future et dans les 90 jours sont maintenant comptées. Le timestamp du score est la date réelle de la publication la plus récente; sans preuve datée, le critère est exclu. Ajout d'une validation indépendante dans le calcul Notation et d'un cache-bust du script.
 - Aucun changement de schéma, de collecte, de fréquence, de quota ou de pondération.
+
+- PR #25 fusionnée dans `main`, commit `51a1d525c8588f258a290346a3b3bc28cdf728b1`. Contrôles `probe` et `javascript-syntax` réussis. Déploiement Vercel production `dpl_EDnn2fbS14WhEpGatKCXQMWUXCRR` en état `READY`; alias `taozoom.vercel.app` vérifié sur ce déploiement.
+- Limite de validation : les contrôles CI confirment la syntaxe et les probes du dépôt, mais le rendu visuel réel dans le navigateur et les comptes de publications après filtrage n'ont pas été vérifiés dans cette session.
