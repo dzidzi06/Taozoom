@@ -77,40 +77,86 @@ async function ensureHomeChart(){
  try{return await reserveLoadPromise}catch(error){reserveLoadPromise=null;throw error}
 }
 const taoFmt=v=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(v)+' τ';
+function reserveNumber(value){
+ if(value===null||value===undefined||value==='')return null;
+ const number=Number(value);return Number.isFinite(number)?number:null;
+}
+function renderReserveSvg(canvas,label,rows,key,color){
+ const parent=canvas?.parentElement;if(!parent)return;
+ const points=rows.map(row=>({time:row.time,value:reserveNumber(row[key])})).filter(point=>point.value!==null&&Number.isFinite(Date.parse(point.time)));
+ if(!points.length)throw Error('Aucune valeur exploitable pour '+label);
+ const old=parent.querySelector('[data-tz-reserve-svg="'+canvas.id+'"]');if(old)old.remove();
+ canvas.style.display='none';
+ const values=points.map(point=>point.value),min=Math.min(...values),max=Math.max(...values),span=max-min||Math.max(Math.abs(max)*.02,1);
+ const x=i=>52+(points.length<2?0:i/(points.length-1))*728;
+ const y=v=>16+(max-v)/span*154;
+ const line=points.map((point,i)=>(i?'L':'M')+x(i).toFixed(2)+' '+y(point.value).toFixed(2)).join(' ');
+ const area=line+' L '+x(points.length-1).toFixed(2)+' 180 L 52 180 Z';
+ const last=points[points.length-1];
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 800 220');svg.setAttribute('preserveAspectRatio','none');
+ svg.setAttribute('role','img');svg.setAttribute('aria-label',label+' · '+points.length+' points');
+ svg.dataset.tzReserveSvg=canvas.id;svg.style.cssText='display:block;width:100%;height:100%;overflow:visible';
+ svg.innerHTML='<defs><linearGradient id="tz-reserve-fill-'+canvas.id+'" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="'+color+'" stop-opacity=".24"/><stop offset="100%" stop-color="'+color+'" stop-opacity="0"/></linearGradient></defs>'+
+  '<g stroke="#34465d" stroke-width="1"><path d="M52 16H780 M52 98H780 M52 180H780" fill="none"/></g>'+
+  '<path d="'+area+'" fill="url(#tz-reserve-fill-'+canvas.id+')"/>'+
+  '<path d="'+line+'" fill="none" stroke="'+color+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+
+  '<circle cx="'+x(points.length-1)+'" cy="'+y(last.value)+'" r="4" fill="'+color+'"><title>'+new Date(last.time).toLocaleString('fr-FR')+' · '+taoFmt(last.value)+'</title></circle>'+
+  '<g fill="#91a2b9" font-size="12"><text x="52" y="207">'+new Date(points[0].time).toLocaleDateString('fr-FR')+'</text><text x="780" y="207" text-anchor="end">'+new Date(last.time).toLocaleDateString('fr-FR')+'</text></g>';
+ parent.appendChild(svg);
+}
 async function loadTaoReserves(){
  if(reservesBusy)return;reservesBusy=true;
- const cacheKey='tz-home-tao-reserves-v1',now=Date.now();
+ const cacheKey='tz-home-tao-reserves-v2',now=Date.now();
  const renderRows=async rows=>{
   if(!Array.isArray(rows)||!rows.length)throw Error('Aucun historique de réserves disponible');
-  await ensureHomeChart();
-  const valid=rows.filter(r=>Number.isFinite(Date.parse(r.time))&&Number.isFinite(Number(r.subnets_stake_tao))&&Number.isFinite(Number(r.root_stake_tao)));
-  if(!valid.length)throw Error('Les réserves TAO ne sont pas présentes dans les snapshots');
-  const latest=valid[valid.length-1];
-  $('tz-home-subnets-tao-value').textContent=taoFmt(Number(latest.subnets_stake_tao));
-  $('tz-home-root-tao-value').textContent=taoFmt(Number(latest.root_stake_tao));
-  const specs=[['tz-home-subnets-tao-chart','TAO dans les subnets','subnets_stake_tao','#55d6a0'],['tz-home-root-tao-chart','TAO sur Root','root_stake_tao','#b69cff']];
-  for(const [id,label,key,color] of specs){
+  const specs=[['tz-home-subnets-tao-chart','TAO dans les subnets','subnets_stake_tao','#55d6a0','tz-home-subnets-tao-value'],['tz-home-root-tao-chart','TAO sur Root','root_stake_tao','#b69cff','tz-home-root-tao-value']];
+  const normalized=rows.filter(row=>row&&Number.isFinite(Date.parse(row.time))).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+  if(!normalized.length)throw Error('Historique réseau sans dates valides');
+  let ChartClass=null;try{ChartClass=await ensureHomeChart()}catch(_){ChartClass=null}
+  for(const [id,label,key,color,valueId] of specs){
+   const series=normalized.filter(row=>reserveNumber(row[key])!==null);
+   if(!series.length)throw Error('Historique sans valeurs pour '+label);
+   const latest=series[series.length-1];
+   $(valueId).textContent=taoFmt(reserveNumber(latest[key]));
    const canvas=$(id);if(!canvas)continue;
-   if(reserveCharts[id])reserveCharts[id].destroy();
-   reserveCharts[id]=new Chart(canvas.getContext('2d'),{type:'line',data:{labels:valid.map(r=>r.time),datasets:[{label,data:valid.map(r=>Number(r[key])),borderColor:color,backgroundColor:color+'20',borderWidth:2,pointRadius:0,pointHoverRadius:4,tension:.2,fill:true}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{title:items=>items.length?new Date(valid[items[0].dataIndex].time).toLocaleString('fr-FR'): '',label:item=>label+' : '+taoFmt(item.parsed.y)}}},scales:{x:{ticks:{color:'#91a2b9',maxTicksLimit:7,maxRotation:0},grid:{display:false}},y:{ticks:{color:'#a9bad0',maxTicksLimit:5,callback:v=>new Intl.NumberFormat('fr-FR',{notation:'compact',maximumFractionDigits:1}).format(v)},grid:{color:'#34465d'}}}}});
+   const oldSvg=canvas.parentElement?.querySelector('[data-tz-reserve-svg="'+id+'"]');if(oldSvg)oldSvg.remove();
+   if(ChartClass){
+    try{
+     if(reserveCharts[id])reserveCharts[id].destroy();
+     canvas.style.display='block';
+     reserveCharts[id]=new ChartClass(canvas.getContext('2d'),{type:'line',data:{labels:series.map(row=>row.time),datasets:[{label,data:series.map(row=>reserveNumber(row[key])),borderColor:color,backgroundColor:color+'20',borderWidth:2,pointRadius:0,pointHoverRadius:4,tension:.2,fill:true,spanGaps:false}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{title:items=>items.length?new Date(series[items[0].dataIndex].time).toLocaleString('fr-FR'):'',label:item=>label+' : '+taoFmt(item.parsed.y)}}},scales:{x:{ticks:{color:'#91a2b9',maxTicksLimit:7,maxRotation:0},grid:{display:false}},y:{ticks:{color:'#a9bad0',maxTicksLimit:5,callback:v=>new Intl.NumberFormat('fr-FR',{notation:'compact',maximumFractionDigits:1}).format(v)},grid:{color:'#34465d'}}}}});
+     continue;
+    }catch(error){if(reserveCharts[id]){try{reserveCharts[id].destroy()}catch(_){}}reserveCharts[id]=null}
+   }
+   renderReserveSvg(canvas,label,series,key,color);
   }
  };
  try{
-  let saved=null;try{saved=JSON.parse(localStorage.getItem(cacheKey)||'null')}catch{}
-  if(saved?.rows?.length&&now-Number(saved.savedAt)<15*60000)await renderRows(saved.rows);
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(cacheKey)||'null')}catch(_){}
+  if(saved?.rows?.length&&now-Number(saved.savedAt)<15*60000){
+   try{await renderRows(saved.rows)}catch(_){/* Bad local cache must not block the network refresh. */}
+  }
   const from=new Date(now-30*86400000).toISOString(),to=new Date(now).toISOString();
-  const url='/api/data?path='+encodeURIComponent('taoswap/network-metrics/history/?date_from='+encodeURIComponent(from)+'&date_to='+encodeURIComponent(to)+'&resolution=day');
-  const response=await fetch(url,{headers:{Accept:'application/json'},cache:'default',signal:AbortSignal.timeout(25000)});
+  const route='taoswap/network-metrics/history/?date_from='+encodeURIComponent(from)+'&date_to='+encodeURIComponent(to)+'&resolution=hour';
+  const response=await fetch('/api/data?path='+encodeURIComponent(route),{headers:{Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(25000)});
   if(!response.ok)throw Error('Historique réseau HTTP '+response.status);
   const payload=await response.json(),rows=Array.isArray(payload?.results)?payload.results:[];
   if(!rows.length)throw Error('Historique réseau vide');
-  try{localStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),rows}))}catch{}
-  await renderRows(rows);
+  const usable=rows.filter(row=>row&&Number.isFinite(Date.parse(row.time))&&(reserveNumber(row.subnets_stake_tao)!==null||reserveNumber(row.root_stake_tao)!==null));
+  if(!usable.length)throw Error('Historique réseau reçu sans valeurs de réserves TAO');
+  try{localStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),rows:usable}))}catch(_){}
+  await renderRows(usable);
  }catch(error){
-  if(!$('tz-home-subnets-tao-value').textContent||$('tz-home-subnets-tao-value').textContent==='—'){
-   for(const id of ['tz-home-subnets-tao-value','tz-home-root-tao-value'])$(id).textContent='N/D';
+  if(!$('tz-home-subnets-tao-value').textContent||$('tz-home-subnets-tao-value').textContent==='—')$('tz-home-subnets-tao-value').textContent='N/D';
+  if(!$('tz-home-root-tao-value').textContent||$('tz-home-root-tao-value').textContent==='—')$('tz-home-root-tao-value').textContent='N/D';
+  for(const id of ['tz-home-subnets-tao-chart','tz-home-root-tao-chart']){
+   const canvas=$(id),parent=canvas?.parentElement;
+   if(parent&&!parent.querySelector('.bubble-empty')&&!parent.querySelector('[data-tz-reserve-svg="'+id+'"]')){
+    const p=document.createElement('p');p.className='bubble-empty';p.textContent='Historique temporairement indisponible';parent.appendChild(p);
+   }
   }
-  for(const id of ['tz-home-subnets-tao-chart','tz-home-root-tao-chart']){const parent=$(id)?.parentElement;if(parent&&!parent.querySelector('.bubble-empty')){const p=document.createElement('p');p.className='bubble-empty';p.textContent='Historique temporairement indisponible';parent.appendChild(p)}}
+  console.warn('TaoZoom · graphiques des réserves TAO :',error);
  }finally{reservesBusy=false}
 }
 function open(id){if(Number.isInteger(id)&&typeof window.openDetail==='function')window.openDetail(id)}document.addEventListener('click',e=>{const b=e.target.closest('.tz-home-row');if(b)open(Number(b.dataset.netuid))});$('tz-header-search-form')?.addEventListener('submit',e=>{e.preventDefault();const q=$('tz-header-search').value.trim();const a=snapshot?.subnets||[];const m=q.match(/^(?:sn\s*)?(\d{1,3})$/i);const x=m?a.find(v=>Number(v.netuid)===Number(m[1])):a.find(v=>String(v.name||'').toLowerCase().includes(q.toLowerCase())||String(v.symbol||'').toLowerCase()===q.toLowerCase());if(x)open(Number(x.netuid));else $('tz-header-search').setCustomValidity('Subnet introuvable.');$('tz-header-search').reportValidity()});$('tz-header-search')?.addEventListener('input',()=> $('tz-header-search').setCustomValidity(''));$('tz-home-search-form')?.addEventListener('submit',e=>{e.preventDefault();const q=$('tz-home-search').value.trim();$('tz-home-search').setCustomValidity('');if(!q)return;const a=snapshot?.subnets||[];const numeric=q.match(/^(?:sn\s*)?(\d{1,3})$/i);const x=numeric?a.find(v=>Number(v.netuid)===Number(numeric[1])):a.find(v=>String(v.name||'').toLowerCase().includes(q.toLowerCase())||String(v.symbol||'').toLowerCase()===q.toLowerCase());if(x)open(Number(x.netuid));else $('tz-home-search').setCustomValidity('Subnet introuvable dans les données chargées.');$('tz-home-search').reportValidity();});$('tz-home-up-period')?.addEventListener('change',updateRank);$('tz-home-down-period')?.addEventListener('change',updateRank);window.addEventListener('tz-home-data-updated',render);window.addEventListener('tz-subnet-prices-updated',render);window.addEventListener('tz-currency-changed',render);setTimeout(()=>{loadFearGreed();loadTaoReserves()},250);setTimeout(render,300);setTimeout(render,1500);})();
