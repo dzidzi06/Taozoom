@@ -361,3 +361,11 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - Edge Function `taozoom-health` redéployée en version 27, état `ACTIVE`. Le code actif conserve maintenant `locks_known` dans la projection compacte du critère `lock`.
 - Vercel production `dpl_BVvfmsCkdfdMsXePn4TWUBWf8LER` : `READY`; alias `taozoom.vercel.app` réassigné et vérifié sur ce déploiement.
 - Limite de vérification : la source déployée et l'état de production sont confirmés ; l'endpoint JSON et le rendu interactif n'ont pas pu être inspectés directement dans un navigateur pendant cette session. Recharger la fiche subnet pour purger le cache du navigateur/CDN.
+
+
+## Audit complémentaire Notation — preuves de réalisations datées
+
+- Audit du 20 décembre 2026 : `taozoom_health_current` contient 141 snapshots par indicateur. Couverture X encore partielle : 14 lignes vérifiées vertes, 2 lignes vérifiées rouges, 1 jaune et 124 inconnues sans `verified_at`; le score X reste donc volontairement non noté pour ces dernières. API : 69 vertes, 36 inconnues et 36 jaunes, toutes avec `verified_at`. Burn : 141 snapshots vérifiés (2 verts, 8 rouges, 131 jaunes). Miners : 141 snapshots vérifiés (7 verts, 111 rouges, 23 jaunes). GitHub : 7 inconnus sans vérification; 10 statuts rouges supplémentaires sont sans `verified_at` et doivent rester exclus.
+- Défaut supplémentaire dans le critère Travaux/Réalisations : le flux incluait les éléments sans date (`!x.date`) et renvoyait `at: new Date().toISOString()`, transformant artificiellement des publications non datées en preuve récente.
+- Branche `fix/notation-realizations-evidence-date` : seules les publications avec date valide, non future et dans les 90 jours sont maintenant comptées. Le timestamp du score est la date réelle de la publication la plus récente; sans preuve datée, le critère est exclu. Ajout d'une validation indépendante dans le calcul Notation et d'un cache-bust du script.
+- Aucun changement de schéma, de collecte, de fréquence, de quota ou de pondération.

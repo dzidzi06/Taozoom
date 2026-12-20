@@ -236,9 +236,10 @@ async function load(){
   try{
    if(typeof window.tzGetRealizationSummary!=='function')return;
    const data=await window.tzGetRealizationSummary(id);if(run!==seq||data?.complete!==true)return;
-   const launches=num(data.launches),partnerships=num(data.partnerships);if(launches===null||partnerships===null)return;
+   const launches=num(data.launches),partnerships=num(data.partnerships),evidenceAt=Date.parse(data.at||'');
+   if(launches===null||partnerships===null||!Number.isFinite(evidenceAt)||evidenceAt>Date.now()||Date.now()-evidenceAt>90*86400000)return;
    const points=launches+partnerships*2,score=clamp(Math.min(6,points)/6*100);
-   addMetric(items.find(x=>x.key==='delivery'),score,launches+' publication(s) de développement/lancement · '+partnerships+' partenariat(s) documenté(s) sur 90 jours',data.source||'TAO Daily + Tao Outsider',{verified_at:data.at||new Date().toISOString(),freshness:'fresh'});
+   addMetric(items.find(x=>x.key==='delivery'),score,launches+' publication(s) de développement/lancement · '+partnerships+' partenariat(s) documenté(s) sur 90 jours',data.source||'TAO Daily + Tao Outsider',{verified_at:new Date(evidenceAt).toISOString(),freshness:'fresh',age_seconds:Math.floor((Date.now()-evidenceAt)/1000)});
   }catch(e){}
  })());
  await Promise.allSettled(tasks);
