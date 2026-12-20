@@ -175,3 +175,14 @@ Vercel recense plusieurs alias historiques. Conserver l'alias public `taozoom.ve
 - Cron `taozoom-health-collector` actif toutes les 3 minutes. Le collecteur mettra à jour les statuts vérifiés lors de ses prochains passages.
 - État avant le premier passage après déploiement : GitHub 49 vert vérifiés, 38 jaunes vérifiés, 34 rouges vérifiés et 13 rouges non vérifiés, plus 7 inconnus ; ces 20 lignes pourront être réévaluées par le nouveau code selon l'âge du subnet et le résultat HTTP. X : 141 inconnus non vérifiés, Taosis RSS HTTP 503.
 - Le score X ne sera calculé que lorsque le flux redeviendra vérifiable ; aucune activité n'est inventée.
+
+
+## Correctif définitif du collecteur X — 20 décembre 2026
+
+- Cause racine confirmée : TaoZoom appelait `https://taosis.com/news/feed.xml`, ancienne route RSS, et analysait du XML. La documentation actuelle de Taosis annonce une API JSON sous `https://taosis.com/api/backend`, notamment `GET /news?netuid=&types=twitter&limit=&offset=`, avec provenance `source_category`.
+- Remplacement par la route documentée `/api/backend/news?netuid={netuid}&types=twitter&limit=100&offset=0`. Le collecteur lit désormais les tableaux JSON (data/results/items/entries/news/posts), filtre les éléments de provenance officielle et compte les publications datées sur 30 jours.
+- Pagination : une seconde page n'est demandée que si les 100 premiers éléments ne couvrent pas encore la fenêtre de 30 jours. Les réponses saturées sans couverture suffisante restent partielles/inconnues, sauf si au moins 4 publications sont déjà observées (seuil vert prouvé).
+- Secours indépendant : pour les comptes présents dans `taozoom_social_account_map` avec `x_verified=true`, utilise `https://mdfromx.com/{handle}/posts?since=...&max_posts=100&format=json`, service public x.md documenté comme utilisant FxTwitter puis la syndication X. Le fallback n'est jamais utilisé avec un handle non vérifié.
+- Si aucun compte officiel n'est établi, le critère reste inconnu : pas de faux zéro. Si un compte vérifié renvoie un historique complet sans publication sur 30 jours, le zéro est confirmé.
+- La fréquence du collecteur reste inchangée (une subnet toutes les 3 minutes) pour limiter les appels. Taosis autorise 1 000 requêtes/jour sans clé ; la pagination ne s'active que pour les subnets qui en ont besoin.
+- Branche de travail : `fix/x-json-api-fallback`. Aucun schéma ni aucune ligne de base de données modifiés manuellement.
