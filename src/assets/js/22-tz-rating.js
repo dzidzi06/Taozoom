@@ -1,13 +1,13 @@
 (()=>{
 const modal=document.getElementById('modal'),dialog=modal?.querySelector('.dialog'),nav=document.getElementById('tz-detail-tabs'),panels=document.getElementById('tz-detail-panels');
 if(!dialog||!nav||!panels)return;
-const labels={commits:'Activité du code · GitHub',owner:'Concentration Owner + émissions vers ses UID (L2)',conviction:'Verrouillage des Alpha de l’Owner',root:'Présence dans le Root Basket',health:'Disponibilité des interfaces',community:'Activité de la communauté · X',delivery:'Réalisations documentées',economy:'Burn et rachats mesurés',miners:'Mineurs réellement rémunérés'};
+const labels={commits:'Activité du code · GitHub',owner:'Concentration du coldkey Owner',conviction:'Verrouillage des Alpha de l’Owner',root:'Présence dans le Root Basket',health:'Disponibilité des interfaces',community:'Activité de la communauté · X',delivery:'Réalisations documentées',economy:'Burn et rachats mesurés',miners:'Mineurs réellement rémunérés'};
 const weights={commits:12,owner:12,conviction:12,root:10,health:12,community:10,delivery:10,economy:10,miners:12};
 const rules={
  commits:'Nombre de commits du dépôt officiel sur 30 jours : 0 = 0 · 1–5 = 20 · 6–10 = 40 · 11–20 = 70 · 21–29 = 90 · 30 ou plus = 100. Aucun dépôt officiel vérifié = 0.',
- owner:'Part de l’offre détenue par le coldkey Owner : score de concentration = 100 − (2 × pourcentage Owner), limité entre 0 et 100. Le sous-critère économique de 30 % est un signal binaire : 0 si une émission L2 vers des UID détenus par l’Owner est mesurée, 100 si aucune n’est détectée. Cette mesure ne signifie pas que l’équipe conserve ces émissions : la part de stake des tiers derrière ces UID (L3), les retenues applicatives (L4) et la délégation Root (L5) ne sont pas mesurées. Ce signal n’est pas une accusation.',
+ owner:'Part de l’offre détenue par le coldkey Owner : score = 100 − (2 × pourcentage Owner), limité entre 0 et 100. Le signal d’émission L2 vers des UID détenus par l’Owner reste affiché à titre informatif et n’influence pas la note : il ne permet pas de mesurer la part réellement conservée par l’équipe, car le stake des tiers derrière ces UID (L3), les retenues applicatives (L4) et la délégation Root (L5) ne sont pas mesurés.',
  conviction:'Part d’Alpha du coldkey Owner réellement verrouillée : 80 % du score dépend du pourcentage verrouillé et 20 % de l’activation de l’auto-lock. Un verrouillage décroissant est traité comme un signal de sortie. Il s’agit du verrouillage de l’Owner, pas de la conviction de tous les détenteurs.',
- root:'Nombre de validateurs Root qui détiennent le subnet et dispersion de leurs positions. Calcul uniquement avec un snapshot récent confirmé par au moins deux fournisseurs. Aucune position constatée dans un snapshot complet = 0.',
+ root:'Score combinant le nombre de validateurs Root détenteurs (65 %, progression jusqu’à 100 validateurs) et la dispersion de leurs positions (35 %, indice HHI). Calcul uniquement avec un snapshot récent confirmé par au moins deux fournisseurs. Aucune position constatée dans un snapshot complet = 0.',
  health:'Interfaces publiques déclarées et vérifiées : part des interfaces opérationnelles parmi les interfaces contrôlées. Une absence d’interface suivie n’est pas transformée en panne.',
  community:'Publications officielles X sur 30 jours : 0 = 0 · 1–2 = 25 · 3–5 = 50 · 6–15 = 75 · 16 ou plus = 100. Compte absent confirmé = 0 ; compte non vérifié ou source en panne = non noté.',
  delivery:'Publications TAO Daily et Tao Outsider sur 90 jours, classées en développements/lancements et partenariats. Le score mesure les preuves publiques trouvées, pas la réalisation certaine d’un contrat.',
@@ -144,10 +144,10 @@ async function load(){
     const concentration=clamp(100-2*ownerPct);
     const econRow=row('owner_economics'),econ=value('owner_economics');
     const measured=econ?.health_has_measured_owner_amount===true&&typeof econ?.owner_extra_emission_detected==='boolean';
-    const extraScore=measured?(econ.owner_extra_emission_detected?0:100):null;
-    const score=extraScore===null?concentration:concentration*.7+extraScore*.3;
-    const extraText=extraScore===null?' · mesure L2 non vérifiée':econ.owner_extra_emission_detected?' · émission L2 vers UID détenus par l’Owner détectée (part conservée par l’équipe non mesurée)':' · aucune émission L2 vers UID détenus par l’Owner détectée';
-    addMetric(items.find(x=>x.key==='owner'),score,'Owner : '+fmt(ownerPct)+' % de l’offre'+extraText,ownerRow.source||'TaoMarketCap + données on-chain',ownerRow);
+    const extraText=!measured?' · signal L2 non vérifié (informatif uniquement)':econ.owner_extra_emission_detected?' · émission L2 vers des UID détenus par l’Owner détectée (hors calcul de la note)':' · aucune émission L2 vers des UID détenus par l’Owner détectée';
+    // L2 measures emissions assigned to owner-held UIDs, not the share ultimately retained by the team.
+    // Keep this signal informational until L3/L4 attribution is measurable; score only verified owner concentration.
+    addMetric(items.find(x=>x.key==='owner'),concentration,'Owner : '+fmt(ownerPct)+' % de l’offre'+extraText,ownerRow.source||'TaoMarketCap + données on-chain',ownerRow);
    }
    const lockRow=row('lock'),lock=value('lock'),ratio=num(lock?.owner_locked_ratio_pct);
    const lockedAlpha=num(lock?.owner_locked_alpha),ownerTotalAlpha=num(lock?.owner_total_alpha);
@@ -230,7 +230,7 @@ async function load(){
    if(!aggregate&&!holders.length)return;
    if(capital<=0||count<=0||!amounts.length)return;
    const sum=amounts.reduce((a,b)=>a+b,0),hhi=amounts.reduce((s,x)=>s+(x/sum)**2,0);
-   const breadth=clamp(count/30*100),dispersion=clamp((1-hhi)*100),score=breadth*.65+dispersion*.35;
+   const breadth=clamp(count/100*100),dispersion=clamp((1-hhi)*100),score=breadth*.65+dispersion*.35;
    addMetric(items.find(x=>x.key==='root'),score,count+' validateur(s) Root · '+fmt(capital)+' τ liquidables · concentration mesurée', 'Snapshot on-chain · '+providers+' fournisseurs',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
   }catch(e){}
  })());
