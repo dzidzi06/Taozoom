@@ -1,44 +1,23 @@
-# TaoZoom — Restore & deployment runbook
+# TaoZoom — procédure de restauration
 
-Last verified: 2026-12-13 (UTC)
+Ce runbook historique est remplacé par le guide canonique [REBUILD_FROM_GITHUB.md](REBUILD_FROM_GITHUB.md), vérifié le 20 décembre 2026. Utiliser exclusivement ce guide pour les références courantes.
 
-## Source of truth
-- GitHub repository: https://github.com/dzidzi06/Taozoom
-- Working branch: `smart-money-probe`
-- Vercel project: `taozoom`
-- Vercel project ID: `prj_O44FN55dfGS58Hcxh2e0qFE39qM3`
-- Vercel team ID: `team_qHib07ZyM6ddsfMh1lws7DRg`
-- Vercel Root Directory: `src`
-- Supabase project ref: `pathzbfbsgztwgdhkvxp`
+## Références fixes
+- Dépôt : https://github.com/dzidzi06/Taozoom
+- Branche : `main`
+- Site : https://taozoom.vercel.app/
+- Vercel Root Directory : `src`
+- Supabase : `pathzbfbsgztwgdhkvxp`, région `eu-west-3`
 
-## Restore the website on Vercel
-1. Connect the GitHub repository `dzidzi06/Taozoom` to a Vercel project.
-2. Set Root Directory to `src`; preserve the project’s existing Node/runtime settings.
-3. Configure required environment variables from the secure Vercel project settings. Never copy secrets into Git.
-4. Deploy to Preview first; test the dashboard, Holder pagination, and API routes.
-5. Promote/deploy to Production only after explicit validation.
+## Règles impératives
+1. Restaurer dans un nouveau projet Supabase et un déploiement Vercel Preview.
+2. Ne pas rejouer les migrations historiques sur la production.
+3. Vérifier les 49 migrations appliquées contre les fichiers SQL réellement présents.
+4. Exporter les sources de toutes les fonctions Edge, y compris les endpoints retirés encore déployés.
+5. Restaurer Vault et les secrets uniquement depuis un coffre sécurisé.
+6. Recréer Cron après validation des fonctions et des secrets.
+7. Importer les checkpoints uniquement après comparaison du schéma.
+8. Ne basculer le domaine de production qu'après validation HTTP et navigateur des routes et onglets.
 
-## Restore Supabase
-1. Use project ref `pathzbfbsgztwgdhkvxp`.
-2. Apply the ordered SQL migrations in `supabase/migrations/` using the Supabase migration workflow. Do not replay migrations blindly over an existing live database.
-3. Deploy the Edge Functions in `supabase/functions/` and restore their secrets from the secure source. Secret values are intentionally not stored in GitHub.
-4. Recreate/verify scheduled jobs using `supabase/operations/cron-schedules.sql` plus the current active jobs documented in the live database.
-5. Verify Vault secrets, RLS policies, Edge Functions, and Cron jobs before enabling production traffic.
-
-## Backup and recovery material
-- Schema/configuration source: `supabase/migrations/`, `supabase/config.toml`, `supabase/operations/`, `supabase/schema/`.
-- Data checkpoints and export manifests: `supabase/backup/`.
-- Operational docs: `docs/ARCHITECTURE.md`, `docs/DEPLOYMENT.md`, `docs/OPERATIONS.md`, `docs/BACKUP_STATUS.md`.
-- `.env.example` contains placeholders only. It is not a secrets backup.
-- GitHub preserves source, migrations, and committed checkpoint files; it does not contain a complete live database snapshot or secret values. Keep secure exports of current Vault secrets and any required live data outside GitHub.
-
-## Retention and safe cleanup
-- Health history retention: 7 days.
-- Chain snapshots retention: 7 days (Cron job `taozoom-chain-snapshot-retention`).
-- Cron execution log retention: 7 days.
-- Do not truncate current health, market snapshots, Root Basket history, or collector cursors as routine cleanup.
-- Keep the latest READY Preview and at least one known-good deployment for rollback. Production is managed separately.
-
-## Latest verification
-- Holder pagination was verified on subnet 1 with 50 rows per page and offsets 0, 50 and 100.
-- Production is not changed by Preview-only work.
+## Sauvegarde
+Les exports JSON du dépôt sont partiels. Le workflow de dump complet chiffré vers R2 attend six secrets GitHub Actions et n'a pas encore de sauvegarde vérifiée. Aucune restauration intégrale n'est confirmée.
