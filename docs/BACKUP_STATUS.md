@@ -1,6 +1,8 @@
 # TaoZoom — état de sauvegarde et reconstruction
 
-Dernière vérification : 2026-12-01.
+Dernière mise à jour de l'index : 2026-12-20.
+
+> **Attention — historique conservé :** les chiffres et paramètres du premier état ci-dessous décrivent un snapshot du 1er décembre 2026 et plusieurs contrôles intermédiaires. Ils ne constituent pas un état live actuel. Pour la situation la plus récente, consulter `docs/FULL_BACKUP_AND_DISASTER_RECOVERY.md` et `docs/REBUILD_FROM_GITHUB.md`. Le dump chiffré R2 n'est pas validé tant qu'une exécution réussie et une restauration isolée n'ont pas été vérifiées.
 
 ## Dépôt GitHub
 - Dépôt : https://github.com/dzidzi06/Taozoom
