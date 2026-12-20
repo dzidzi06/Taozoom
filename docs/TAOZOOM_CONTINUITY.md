@@ -216,3 +216,48 @@ Vercel recense plusieurs alias historiques. Conserver l'alias public `taozoom.ve
 - Vercel production READY : `dpl_D28Fj2xkCXs1mG1qNPwwJWzqPb5r` (commit doc `69505ad41300fda0ee2c52f0e089ff80aac1cb9a`).
 - Alias `taozoom.vercel.app` réassigné et vérifié sur ce déploiement.
 - La partie serveur Supabase est déjà en version 123 ACTIVE. La collecte réelle via GetXAPI attend seulement l'ajout du secret `GETXAPI_API_KEY` par le propriétaire du projet.
+
+
+
+## Audit approfondi de la notation 9 critères — 20 décembre 2026
+
+### Définition des 9 critères affichés
+
+Le module `src/assets/js/22-tz-rating.js` calcule exactement neuf critères pondérés :
+1. Activité du code (GitHub) — 12 %.
+2. Concentration et émissions de l'Owner — 12 %.
+3. Verrouillage des Alpha de l'Owner — 12 %.
+4. Présence dans le Root Basket — 10 %.
+5. Disponibilité des interfaces publiques — 12 %.
+6. Activité de la communauté (X) — 10 %.
+7. Réalisations documentées — 10 %.
+8. Burn et rachats mesurés — 10 %.
+9. Mineurs réellement rémunérés — 12 %.
+
+Les indicateurs `emission_split` et `owner_economics` sont des mesures auxiliaires pour expliquer l'économie et les émissions ; ils ne sont pas des critères supplémentaires dans la note sur 9.
+
+### Mesures Supabase constatées lors de l'audit
+
+Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 indicateurs de base. Couverture par indicateur de santé :
+- API : 106 mesures notables directement ; 35 subnets ont un snapshot vérifié confirmant qu'aucune interface publique n'est suivie. Le calcul UI traite explicitement ce cas comme absence confirmée (score 0), et non comme panne.
+- Burn : 141/141 lignes vérifiées.
+- Mineurs : 141/141 lignes vérifiées.
+- Owner : 137/141 mesures vérifiées ; 4 subnets n'ont pas de snapshot détenteurs Alpha exploitable, donc restent non notés.
+- Lock : 137/141 mesures avec ratio calculable ; 4 subnets ont un snapshot complet qui confirme zéro Alpha Owner et zéro lock, mais le ratio était nul mathématiquement (dénominateur zéro). Correctif UI en cours pour attribuer 0 uniquement à ce cas explicitement confirmé.
+- GitHub : 122/141 mesures vérifiées au moment du contrôle ; les lignes anciennes non vérifiées seront réévaluées par le cycle séquentiel du collecteur. Une absence de dépôt ne devient rouge que si l'âge dépasse 30 jours et si l'absence est confirmée.
+- X : 113 comptes officiels sont présents dans `taozoom_social_account_map` avec `x_verified=true`. Deux collectes GetXAPI ont déjà réussi (SN25 et SN27) avec 16 et 9 publications sur 30 jours respectivement. Le curseur du collecteur était à SN27 ; les autres comptes seront traités progressivement. Les subnets sans compte X officiel vérifiable restent non notés.
+- Root Basket et Réalisations sont calculés séparément dans le navigateur à partir des snapshots Root Basket multi-fournisseurs et des sources TAO Daily / Tao Outsider. Ils ne sont pas des lignes de `taozoom_health_current`.
+
+### Correctif en cours
+
+- Branche : `fix/notation-confirmed-zero-lock`.
+- Fichier modifié : `src/assets/js/22-tz-rating.js`.
+- Le calcul Conviction distingue maintenant le ratio inconnu d'un cas où le fournisseur confirme `locks_known=true`, `owner_locked_alpha=0`, `owner_total_alpha=0`, aucun mode décroissant et auto-lock désactivé. Ce dernier cas reçoit un score 0 vérifié ; aucun zéro n'est inventé en cas de données absentes.
+- Commit de branche : `e03e387fc6f7867f46d9868788850a76d31aa85d`.
+- Validation CI, fusion et déploiement restent à effectuer avant que ce correctif soit en production.
+
+### Cadence de collecte X
+
+- Le secret `GETXAPI_API_KEY` est maintenant effectivement utilisé : les réponses réelles GetXAPI ont été enregistrées pour SN25 et SN27.
+- Le collecteur continue à traiter un subnet par passage, toutes les 3 minutes environ. Un cycle complet de 141 subnets demande environ 7 heures. Le cache X de 24 heures limite les appels répétés.
+- Ne pas forcer de notes pour les comptes officiels non identifiés, les sources indisponibles ou les historiques incomplets.
