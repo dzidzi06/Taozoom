@@ -1671,7 +1671,6 @@ Deno.serve(async (req: Request) => {
       const categories=Array.isArray(item?.categories)?item.categories.map((v:any)=>String(typeof v==="object"?(v.name||v.slug||""):v).toLowerCase()):[];
       return category==="official"||categories.includes("official")||(Boolean(curatedHandle)&&itemHandle(item)===curatedHandle);
     };
-    const itemUrl=(item:any):string=>String(item?.permalink??item?.url??item?.link??item?.guid??"");
     const taosisUrl="https://taosis.com/api/backend/news?netuid="+netuid+"&types=twitter&limit=100&offset=0";
     let xRows:any[]=[];
     let xProvider="Taosis API JSON · /news";
@@ -1710,7 +1709,7 @@ Deno.serve(async (req: Request) => {
 
     // Independent fallback: x.md reads public timelines via FxTwitter/syndication.
     // Use it only for a subnet account already verified in TaoZoom's curated map.
-    if((!xRows.length||Boolean(xFailure))&&socialMap?.x_verified&&curatedHandle){
+    if((!xRows.length||Boolean(xFailure)||officialPosts.length===0)&&socialMap?.x_verified&&curatedHandle){
       try{
         const fallbackUrl="https://mdfromx.com/"+encodeURIComponent(curatedHandle)+"/posts?since="+encodeURIComponent(new Date(cutoff).toISOString())+"&max_posts=100&format=json";
         const fallback=await fetchJson(fallbackUrl,18000);
@@ -1737,6 +1736,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    if(!xVerified)xCoverageComplete=false;
     const count=officialPosts.length;
     const lowerBoundGreen=!xCoverageComplete&&count>=4;
     const complete=xCoverageComplete||lowerBoundGreen;
