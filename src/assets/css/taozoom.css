@@ -1706,3 +1706,15 @@ header{gap:16px}.tz-primary-nav{display:flex;align-items:center;gap:6px;flex:0 0
 .tz-global-bar-b{height:100%;background:#f05d69;min-width:0}
 .tz-global-market-meta{font-size:11px;color:var(--muted);line-height:1.55;margin-top:8px}
 @media(min-width:900px){.tz-home-market-flow{grid-template-columns:1fr 1fr}}
+
+/* Accueil : historiques des réserves TAO */
+.tz-home-treasury{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
+.tz-home-treasury-value{font-size:clamp(20px,3vw,27px);font-weight:800;letter-spacing:-.03em;margin:8px 0 2px;color:var(--text,#e8eef8)}
+.tz-home-treasury-chart{height:220px;position:relative;min-width:0}
+.tz-home-treasury-chart canvas{width:100%!important;height:100%!important}
+#tz-home-sentiment.tz-fng-extreme-fear{color:#fb7185}
+#tz-home-sentiment.tz-fng-fear{color:#f59e0b}
+#tz-home-sentiment.tz-fng-neutral{color:#facc15}
+#tz-home-sentiment.tz-fng-greed{color:#4ade80}
+#tz-home-sentiment.tz-fng-extreme-greed{color:#22c55e}
+@media(max-width:700px){.tz-home-treasury{grid-template-columns:1fr}.tz-home-treasury-chart{height:190px}}
