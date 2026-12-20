@@ -3,6 +3,7 @@ name: TaoZoom health UI validation
 on:
   push:
     branches:
+      - main
       - health-candidate
       - smart-money-probe
   pull_request:
