@@ -1,21 +1,266 @@
 {
   "project_ref": "pathzbfbsgztwgdhkvxp",
-  "source": "Supabase migration history inspected directly",
+  "verified_at": "2026-12-20T11:10:00Z",
+  "source": "Supabase live migration history queried directly",
+  "applied_count": 50,
   "applied_migrations": [
-    {"version":"20261117170545","name":"create_arbos_data_tables","source_file_present":true},
-    {"version":"20261128084155","name":"add_surface_health_indicator","source_file_present":true},
-    {"version":"20261128090019","name":"add_owner_economics_health_indicators","source_file_present":true},
-    {"version":"20261128090110","name":"allow_owner_economics_health_history","source_file_present":true},
-    {"version":"20261128130950","name":"owner_identity_history","source_file_present":true},
-    {"version":"20261128132058","name":"discord_activity_counter_foundation","source_file_present":false,"note":"Historical migration; related Discord feature was retired."},
-    {"version":"20261128154142","name":"discord_owner_user_mapping","source_file_present":false,"note":"Historical migration; related Discord feature was retired."},
-    {"version":"20261128154157","name":"discord_collector_cursors_and_atomic_counts","source_file_present":false,"note":"Historical migration; related Discord feature was retired."},
-    {"version":"20261128154320","name":"extend_discord_subnet_slots_to_130","source_file_present":false,"note":"Historical migration; related Discord feature was retired."},
-    {"version":"20261128211149","name":"discord_multi_channel_tracking","source_file_present":false,"note":"Historical migration; related Discord feature was retired."},
-    {"version":"20261130194724","name":"secure_bittensor_ai_key_rpc","source_file_present":true},
-    {"version":"20261130213943","name":"remove_discord_telemetry","source_file_present":false,"note":"Historical migration; related Discord feature was retired."},
-    {"version":"20261130214302","name":"remove_discord_social_map_columns","source_file_present":false,"note":"Historical migration; related Discord feature was retired."},
-    {"version":"20261201083439","name":"purge_legacy_social_metrics","source_file_present":true}
+    {
+      "version": "20261117170545",
+      "name": "create_arbos_data_tables",
+      "source_file_present": true
+    },
+    {
+      "version": "20261128084155",
+      "name": "add_surface_health_indicator",
+      "source_file_present": true
+    },
+    {
+      "version": "20261128090019",
+      "name": "add_owner_economics_health_indicators",
+      "source_file_present": false
+    },
+    {
+      "version": "20261128090110",
+      "name": "allow_owner_economics_health_history",
+      "source_file_present": false
+    },
+    {
+      "version": "20261128130950",
+      "name": "owner_identity_history",
+      "source_file_present": false
+    },
+    {
+      "version": "20261128132058",
+      "name": "discord_activity_counter_foundation",
+      "source_file_present": false,
+      "note": "Historical migration for retired Discord feature; retain as applied-history evidence, do not replay."
+    },
+    {
+      "version": "20261128154142",
+      "name": "discord_owner_user_mapping",
+      "source_file_present": false,
+      "note": "Historical migration for retired Discord feature; retain as applied-history evidence, do not replay."
+    },
+    {
+      "version": "20261128154157",
+      "name": "discord_collector_cursors_and_atomic_counts",
+      "source_file_present": false,
+      "note": "Historical migration for retired Discord feature; retain as applied-history evidence, do not replay."
+    },
+    {
+      "version": "20261128154320",
+      "name": "extend_discord_subnet_slots_to_130",
+      "source_file_present": false,
+      "note": "Historical migration for retired Discord feature; retain as applied-history evidence, do not replay."
+    },
+    {
+      "version": "20261128211149",
+      "name": "discord_multi_channel_tracking",
+      "source_file_present": false,
+      "note": "Historical migration for retired Discord feature; retain as applied-history evidence, do not replay."
+    },
+    {
+      "version": "20261130194724",
+      "name": "secure_bittensor_ai_key_rpc",
+      "source_file_present": true
+    },
+    {
+      "version": "20261130213943",
+      "name": "remove_discord_telemetry",
+      "source_file_present": false,
+      "note": "Historical migration for retired Discord feature; retain as applied-history evidence, do not replay."
+    },
+    {
+      "version": "20261130214302",
+      "name": "remove_discord_social_map_columns",
+      "source_file_present": false,
+      "note": "Historical migration for retired Discord feature; retain as applied-history evidence, do not replay."
+    },
+    {
+      "version": "20261201083439",
+      "name": "purge_legacy_social_metrics",
+      "source_file_present": true
+    },
+    {
+      "version": "20261203194049",
+      "name": "add_bittensor_api_key_pool_for_health_collector",
+      "source_file_present": false
+    },
+    {
+      "version": "20261204104027",
+      "name": "create_root_funds_central_cache",
+      "source_file_present": false
+    },
+    {
+      "version": "20261204104934",
+      "name": "add_root_cache_singleflight_lock",
+      "source_file_present": false
+    },
+    {
+      "version": "20261204104954",
+      "name": "fix_root_cache_lock_false_result",
+      "source_file_present": false
+    },
+    {
+      "version": "20261204142404",
+      "name": "add_market_data_cache_warmup",
+      "source_file_present": false
+    },
+    {
+      "version": "20261205162451",
+      "name": "create_taozoom_market_snapshots",
+      "source_file_present": true
+    },
+    {
+      "version": "20261205162812",
+      "name": "schedule_taozoom_market_snapshots",
+      "source_file_present": true
+    },
+    {
+      "version": "20261206062534",
+      "name": "create_taozoom_chain_snapshots",
+      "source_file_present": true
+    },
+    {
+      "version": "20261206062651",
+      "name": "add_chain_block_emission_dataset",
+      "source_file_present": true
+    },
+    {
+      "version": "20261206062943",
+      "name": "schedule_taozoom_chain_indexer",
+      "source_file_present": true
+    },
+    {
+      "version": "20261206064121",
+      "name": "add_chain_tao_usd_price_dataset",
+      "source_file_present": true
+    },
+    {
+      "version": "20261206064521",
+      "name": "add_compact_root_basket_flows_dataset",
+      "source_file_present": true
+    },
+    {
+      "version": "20261206064722",
+      "name": "add_root_basket_history_dataset",
+      "source_file_present": true
+    },
+    {
+      "version": "20261206065009",
+      "name": "disable_legacy_root_cache_warmup",
+      "source_file_present": false
+    },
+    {
+      "version": "20261206070956",
+      "name": "add_chain_event_snapshots",
+      "source_file_present": true
+    },
+    {
+      "version": "20261206071143",
+      "name": "schedule_taozoom_chain_events",
+      "source_file_present": true
+    },
+    {
+      "version": "20261206071509",
+      "name": "add_decoded_chain_activity_snapshots",
+      "source_file_present": true
+    },
+    {
+      "version": "20261206071810",
+      "name": "schedule_taozoom_chain_decoder",
+      "source_file_present": true
+    },
+    {
+      "version": "20261206072053",
+      "name": "add_owner_chain_activity_query",
+      "source_file_present": true
+    },
+    {
+      "version": "20261206072211",
+      "name": "scope_owner_transfers_to_subnet_staking",
+      "source_file_present": true
+    },
+    {
+      "version": "20261206072324",
+      "name": "add_owner_activity_event_cursor",
+      "source_file_present": true
+    },
+    {
+      "version": "20261207055214",
+      "name": "taozoom_query_indexes_dec_2026",
+      "source_file_present": false
+    },
+    {
+      "version": "20261207055403",
+      "name": "taozoom_collector_run_watchdog",
+      "source_file_present": false
+    },
+    {
+      "version": "20261207073037",
+      "name": "allow_four_rpc_providers_chain_snapshots",
+      "source_file_present": false
+    },
+    {
+      "version": "20261207111808",
+      "name": "allow_five_rpc_providers_chain_snapshots",
+      "source_file_present": true
+    },
+    {
+      "version": "20261209130744",
+      "name": "extend_market_snapshots_taoswap_metrics",
+      "source_file_present": true
+    },
+    {
+      "version": "20261209132319",
+      "name": "20261209131600_create_backup_latest_chain_view",
+      "source_file_present": false
+    },
+    {
+      "version": "20261209133619",
+      "name": "20261209133600_create_taozoom_subnet_details",
+      "source_file_present": false
+    },
+    {
+      "version": "20261209134513",
+      "name": "20261209134500_create_market_latest_view",
+      "source_file_present": false
+    },
+    {
+      "version": "20261210120544",
+      "name": "optimize_chain_latest_view_order",
+      "source_file_present": false
+    },
+    {
+      "version": "20261210121439",
+      "name": "reduce_chain_decoder_poll_frequency",
+      "source_file_present": false
+    },
+    {
+      "version": "20261212205959",
+      "name": "smart_money_cache_foundation",
+      "source_file_present": false
+    },
+    {
+      "version": "20261213100129",
+      "name": "speed_up_smart_money_scan",
+      "source_file_present": false
+    },
+    {
+      "version": "20261213110438",
+      "name": "speed_up_smart_money_cron",
+      "source_file_present": false
+    },
+    {
+      "version": "20261213111153",
+      "name": "remove_smart_money_module",
+      "source_file_present": false
+    },
+    {
+      "version": "20261218171132",
+      "name": "extend_chain_snapshot_retention_for_root_basket",
+      "source_file_present": false
+    }
   ],
-  "warning": "Do not blindly replay this historical list against an already initialized database. Use the migrations folder and verify the target database migration state first."
+  "warning": "This is the live applied-migration ledger, not a replay script. Several applied migrations have no matching SQL file in this repository. A clean rebuild requires reconstructing and validating the missing schema changes from the current catalog and exported schema before running any migration on a new project. Never replay this ledger against an existing database."
 }
