@@ -541,11 +541,25 @@ function updateBreadth(){loadGlobalMarket(tzGlobalMarketPeriod)}
 
 function healthFreshness(row){
  const explicit=String(row?.freshness||"").toLowerCase();
- if(["fresh","aging","stale","unverified"].includes(explicit))return explicit;
+ const status=String(row?.status||"").toLowerCase();
+ // Une collecte récente peut être exploitable même si le vérificateur n'a pas
+ // renseigné verified_at. On ne fait ce rattrapage que pour un statut mesuré.
+ const canUseObservation=explicit==="unverified"&&["green","yellow","red"].includes(status);
+ if(["fresh","aging","stale"].includes(explicit))return explicit;
+ if(explicit==="unverified"&&!canUseObservation)return "unverified";
  const stamp=Date.parse(row?.verified_at||row?.observed_at||"");
  if(!Number.isFinite(stamp))return "unverified";
- const age=Date.now()-stamp;
- return age<=36*3600000?"fresh":age<=7*86400000?"aging":"stale";
+ const age=Math.max(0,Date.now()-stamp);
+ const indicator=String(row?.indicator||"");
+ const freshLimit=indicator==="api"?30*60*1000:indicator==="owner"?30*60*60*1000:8*60*60*1000;
+ const agingLimit=indicator==="api"?2*60*60*1000:indicator==="owner"?48*60*60*1000:14*60*60*1000;
+ return age<=freshLimit?"fresh":age<=agingLimit?"aging":"stale";
+}
+function healthAgeSeconds(row){
+ const value=Number(row?.age_seconds);
+ if(row?.age_seconds!==null&&row?.age_seconds!==undefined&&Number.isFinite(value))return value;
+ const stamp=Date.parse(row?.verified_at||row?.observed_at||"");
+ return Number.isFinite(stamp)?Math.max(0,Math.floor((Date.now()-stamp)/1000)):null;
 }
 function normalizeConfirmedMissingLinksRow(row){
  if(!row||!row.value||typeof row.value!=="object")return row;
@@ -617,7 +631,7 @@ async function loadSharedHealth(){
    const items=next.get(id)||{};
    const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();
    const detail=row.value?.detail||row.value?.label||row.value?.summary||('Statut '+row.status);
-   items[row.indicator]={status:statusMap[row.status]||'unknown',detail,at,source:row.source||'',value:row.value||null,freshness:healthFreshness(row),age_seconds:row.age_seconds??null};
+   items[row.indicator]={status:statusMap[row.status]||'unknown',detail,at,source:row.source||'',value:row.value||null,freshness:healthFreshness(row),age_seconds:healthAgeSeconds(row)};
    next.set(id,items);
   }
   for(const logo of (payload.logos||[])){
@@ -682,7 +696,7 @@ function healthDisplayStatus(key,item,raw){
  const value=item?.value&&typeof item.value==="object"?item.value:{};
  const detail=String(value.detail||item?.detail||"");
  const freshness=item?.freshness||"unverified";
- const transientUnavailable=freshness==="unverified"&&/(?:temporarily unavailable|temporairement indisponible|timeout|timed out|signal timed out|comptage github temporairement indisponible)/i.test(detail);
+ const transientUnavailable=freshness==="unverified"&&/(?:temporarily unavailable|temporairement indisponible|timeout|timed out|signal timed out|comptage github temporairement indisponible|HTTP\\s*503|service unavailable)/i.test(detail);
  if((freshness==="stale"||freshness==="unverified")&&!transientUnavailable)return "unknown";
  if(transientUnavailable)return "warn";
  if(raw==="red"||raw==="bad")return "bad";
