@@ -1,11 +1,11 @@
 (()=>{
 const modal=document.getElementById('modal'),dialog=modal?.querySelector('.dialog'),nav=document.getElementById('tz-detail-tabs'),panels=document.getElementById('tz-detail-panels');
 if(!dialog||!nav||!panels)return;
-const labels={commits:'Activité du code · GitHub',owner:'Concentration et émissions de l’Owner',conviction:'Verrouillage des Alpha de l’Owner',root:'Présence dans le Root Basket',health:'Disponibilité des interfaces',community:'Activité de la communauté · X',delivery:'Réalisations documentées',economy:'Burn et rachats mesurés',miners:'Mineurs réellement rémunérés'};
+const labels={commits:'Activité du code · GitHub',owner:'Concentration Owner + émissions vers ses UID (L2)',conviction:'Verrouillage des Alpha de l’Owner',root:'Présence dans le Root Basket',health:'Disponibilité des interfaces',community:'Activité de la communauté · X',delivery:'Réalisations documentées',economy:'Burn et rachats mesurés',miners:'Mineurs réellement rémunérés'};
 const weights={commits:12,owner:12,conviction:12,root:10,health:12,community:10,delivery:10,economy:10,miners:12};
 const rules={
  commits:'Nombre de commits du dépôt officiel sur 30 jours : 0 = 0 · 1–5 = 20 · 6–10 = 40 · 11–20 = 70 · 21–29 = 90 · 30 ou plus = 100. Aucun dépôt officiel vérifié = 0.',
- owner:'Part de l’offre détenue par le coldkey Owner : score de concentration = 100 − (2 × pourcentage Owner), limité entre 0 et 100. Si les données d’émission Owner sont mesurées, absence d’émission supplémentaire vers ses propres UID = 100 sur ce sous-critère ; émission supplémentaire détectée = 0. Ce signal n’est pas une accusation.',
+ owner:'Part de l’offre détenue par le coldkey Owner : score de concentration = 100 − (2 × pourcentage Owner), limité entre 0 et 100. Le sous-critère économique de 30 % est un signal binaire : 0 si une émission L2 vers des UID détenus par l’Owner est mesurée, 100 si aucune n’est détectée. Cette mesure ne signifie pas que l’équipe conserve ces émissions : la part de stake des tiers derrière ces UID (L3), les retenues applicatives (L4) et la délégation Root (L5) ne sont pas mesurées. Ce signal n’est pas une accusation.',
  conviction:'Part d’Alpha du coldkey Owner réellement verrouillée : 80 % du score dépend du pourcentage verrouillé et 20 % de l’activation de l’auto-lock. Un verrouillage décroissant est traité comme un signal de sortie. Il s’agit du verrouillage de l’Owner, pas de la conviction de tous les détenteurs.',
  root:'Nombre de validateurs Root qui détiennent le subnet et dispersion de leurs positions. Calcul uniquement avec un snapshot récent confirmé par au moins deux fournisseurs. Aucune position constatée dans un snapshot complet = 0.',
  health:'Interfaces publiques déclarées et vérifiées : part des interfaces opérationnelles parmi les interfaces contrôlées. Une absence d’interface suivie n’est pas transformée en panne.',
@@ -111,7 +111,7 @@ async function load(){
  const method=document.getElementById('tz-rating-method'),rules=document.getElementById('tz-rating-rules');
  scoreEl.textContent='—';statusEl.textContent='Collecte des données';coverageEl.textContent='0 %';if(recordsEl)recordsEl.textContent='0/9';bar.style.width='0%';
  coverageNote.textContent='Lecture des indicateurs vérifiés pour SN'+id+'…';
- method.innerHTML='<p>La note combine neuf critères mesurés : code, concentration Owner, verrouillage, Root Basket, disponibilité, communauté, réalisations, burn/rachats et mineurs rémunérés.</p><p>Les données sont contrôlées par date et par source. Les indicateurs absents, incomplets, périmés ou non vérifiés sont exclus. Le score global n’apparaît qu’avec au moins quatre critères et 50 % du poids total disponibles.</p>';
+ method.innerHTML='<p>La note combine neuf critères mesurés : code, concentration Owner et signal d’émission vers ses UID (L2), verrouillage, Root Basket, disponibilité, communauté, réalisations, burn/rachats et mineurs rémunérés. Le signal L2 ne mesure pas le montant finalement conservé par l’équipe.</p><p>Les données sont contrôlées par date et par source. Les indicateurs absents, incomplets, périmés ou non vérifiés sont exclus. Le score global n’apparaît qu’avec au moins quatre critères et 50 % du poids total disponibles.</p>';
  rules.innerHTML=Object.keys(weights).map(k=>'<div class="tz-rating-rule"><strong>'+esc(labels[k])+' · '+weights[k]+' %</strong><p>'+esc(rulesText(k))+'</p></div>').join('');
  renderRows(items);
  let healthError='';
@@ -146,7 +146,7 @@ async function load(){
     const measured=econ?.health_has_measured_owner_amount===true&&typeof econ?.owner_extra_emission_detected==='boolean';
     const extraScore=measured?(econ.owner_extra_emission_detected?0:100):null;
     const score=extraScore===null?concentration:concentration*.7+extraScore*.3;
-    const extraText=extraScore===null?' · capture supplémentaire Owner non vérifiée':econ.owner_extra_emission_detected?' · émission supplémentaire vers UID Owner détectée':' · aucune émission supplémentaire vers UID Owner détectée';
+    const extraText=extraScore===null?' · mesure L2 non vérifiée':econ.owner_extra_emission_detected?' · émission L2 vers UID détenus par l’Owner détectée (part conservée par l’équipe non mesurée)':' · aucune émission L2 vers UID détenus par l’Owner détectée';
     addMetric(items.find(x=>x.key==='owner'),score,'Owner : '+fmt(ownerPct)+' % de l’offre'+extraText,ownerRow.source||'TaoMarketCap + données on-chain',ownerRow);
    }
    const lockRow=row('lock'),lock=value('lock'),ratio=num(lock?.owner_locked_ratio_pct);
