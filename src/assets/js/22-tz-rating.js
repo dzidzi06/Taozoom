@@ -75,7 +75,8 @@ function verifiedRow(rows,key){
  const row=rows.find(x=>x&&x.indicator===key);if(!row)return null;
  const freshness=String(row.freshness||'').toLowerCase();
  if(freshness!=='fresh'&&freshness!=='aging')return null;
- if(String(row.status||'').toLowerCase()==='unknown')return null;
+ const noPublicApiConfirmed=key==='api'&&Number(row.value?.surfaces_total)===0&&Number(row.value?.surfaces_ok)===0&&/aucune interface publique suivie/i.test(String(row.value?.detail||row.detail||''));
+ if(String(row.status||'').toLowerCase()==='unknown'&&!noPublicApiConfirmed)return null;
  const verified=Date.parse(row.verified_at||'');
  if(!Number.isFinite(verified)||Date.now()-verified>48*3600000)return null;
  return row;
