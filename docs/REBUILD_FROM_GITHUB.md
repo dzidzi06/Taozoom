@@ -224,3 +224,23 @@ Les PR #2 (AddStakeBurn) et #3 (économie Bittensor.ai) sont encore des brouillo
 Les branches `cloudflare-neon-migration`, `homepage-rebuild-stable` et `simple-home-working-explorer` restent visibles sur GitHub malgré la demande explicite de suppression ; l'intégration disponible ne permet pas de supprimer les références. Les supprimer depuis l'interface GitHub après vérification des éventuelles références externes.
 
 La sauvegarde R2 n'est toujours pas certifiée : secrets non vérifiés, aucun run réussi confirmé et aucune restauration isolée réalisée. Le domaine `taozoom.vercel.app` pointe sur le déploiement validé, mais son association de branche Vercel conserve encore `health-candidate`. Ne pas supprimer cette branche avant correction de ce paramètre.
+
+
+## 12. Intégration de la veille TAO Daily — 20 décembre 2026
+
+La veille TAO Daily par subnet est désormais intégrée à `main` :
+- Endpoint RSS : `src/api/news.js`, filtrage Netuid, validation des URL TAO Daily et cache CDN.
+- Interface : `src/assets/js/23-tz-realizations-live-news.js`, panneau injecté dans l'onglet Réalisations existant.
+- Chargement depuis `src/index.html`.
+- Fusion PR #8, commit `eaa2ba9182455e6825eb772ae4e43a55f19c127f`.
+- Préversion vérifiée par l'utilisateur avant fusion.
+- Déploiement production Vercel `dpl_9AXjajZa7YR7fhAW64V49Hzd73hG`, état `READY`, alias `taozoom.vercel.app) confirmé.
+- Validation UI et moniteur uptime post-fusion : succès.
+
+Aucun changement de schéma Supabase, aucune migration, aucune modification de Cron et aucune donnée de production n'ont été supprimés par cette intégration.
+
+## 13. État de la sauvegarde complète après intégration
+
+Le workflow `.github/workflows/taozoom-full-db-backup.yml` existe et est activé, mais il n'y a toujours pas de preuve vérifiée d'une exécution réussie du dump vers R2 ni de restauration isolée. Les artefacts GitHub consultés sont vides ; ils ne sont pas un inventaire R2. Les six secrets doivent être vérifiés dans les paramètres GitHub Actions sans afficher leurs valeurs, puis lancer manuellement le workflow et effectuer un test de restauration dans un projet Supabase distinct.
+
+**Statut : dépôt de code mis à jour ; sauvegarde complète de la base non certifiée.** Ne pas présenter le projet comme reconstructible intégralement tant que les migrations manquantes, l'export SQL complet, les secrets et la restauration n'ont pas été vérifiés.
