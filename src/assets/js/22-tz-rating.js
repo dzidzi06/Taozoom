@@ -212,10 +212,11 @@ async function load(){
    const amounts=holders.map(x=>num(x.holding.realizable_tao??x.holding.spot_tao)).filter(x=>x!==null&&x>0);
    const capital=num(aggregate?.realizable_tao)??amounts.reduce((sum,x)=>sum+x,0);
    const count=num(aggregate?.validators_count)??holders.length;
-   if(count===0||(!amounts.length&&capital<=0)){
+   if(aggregate&&count===0){
     addMetric(items.find(x=>x.key==='root'),0,'Aucune position Root Basket : absence confirmée dans le snapshot complet · '+providers+' fournisseurs','Snapshot Root Basket on-chain',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
     return;
    }
+   if(!aggregate&&!holders.length)return;
    if(capital<=0||count<=0||!amounts.length)return;
    const sum=amounts.reduce((a,b)=>a+b,0),hhi=amounts.reduce((s,x)=>s+(x/sum)**2,0);
    const breadth=clamp(count/30*100),dispersion=clamp((1-hhi)*100),score=breadth*.65+dispersion*.35;
