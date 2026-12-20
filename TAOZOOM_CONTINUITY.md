@@ -92,3 +92,14 @@ Dernière mise à jour : 20 décembre 2026 (correctif décodeur runtime 509)
 - Nouveau blocage observé au bloc 9750437 : erreur SCALE pendant le décodage du champ topics (H256 attend 32 octets, 16 reçus). Les métadonnées 509 récupérées indépendamment au bloc 9750436 ont la même longueur (953168) et le même préfixe que celles de 9750433. La cause exacte de cette seconde anomalie n'est pas encore établie.
 - Ne pas déclarer la chaîne entièrement rétablie : vérifier les prochains blocs, identifier le problème du bloc 9750437, et préserver les données brutes. Aucun changement de l'interface TaoZoom ou du déploiement Vercel public n'a été effectué.
 - Le checkpoint de sauvegarde GitHub complet reste non opérationnel tant que le secret GitHub Actions `SUPABASE_SERVICE_ROLE_KEY` n'est pas configuré. Le token du collecteur existant est conservé dans Supabase Vault ; il n'a pas été exposé.
+
+
+### Correctif Panier Root — 20 décembre 2026
+
+- Diagnostic : le module de classement Root principal dépendait uniquement de l'API historique `/api/data?path=subnets/0/validators/latest`. Si cette source échouait, `08-app.js` quittait la fonction de chargement avant de rendre le classement, même si les snapshots Root vérifiés étaient disponibles dans Supabase.
+- Les snapshots actuels `root_baskets` et `root_basket_flows` sont présents, récents et confirmés par 5 fournisseurs. Le snapshot Root le plus récent consulté est au bloc 9763106 (10:16 UTC) et contient 191 validateurs.
+- Correctif dans `src/assets/js/08-app.js` : en cas d'échec de l'API historique, repli sur `window.tzReadRootBasketSnapshotData()` / `/api/root-basket`, avec validation du payload et d'au moins deux fournisseurs. Les montants du classement sont reconstruits à partir de `nav_tao_rao` (ou `nav_tao`), sans inventer les noms ni le nombre de délégateurs.
+- Commit du correctif : `a10bb08a5bfff22027dcb8bcd1f702038ff2e95f`.
+- Cache navigateur de `08-app.js` invalidé par mise à jour du paramètre de version dans `src/index.html`. Commit : `b6b1c42743532736e1d3089db6fd477ffb04cd90`.
+- Workflow de validation JavaScript élargi à la branche `main` pour contrôler aussi les futures modifications de l'interface. Commit : `c15ed2a6d63b0d004f406a8a470ee4fe78d20328`.
+- Le déploiement Vercel public n'est pas encore considéré comme validé tant que le nouveau déploiement issu de ces commits et le test réel du module ne sont pas confirmés. Ne pas changer l'alias public avant les vérifications.
