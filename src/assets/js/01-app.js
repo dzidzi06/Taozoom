@@ -592,7 +592,7 @@ function normalizeLegacyEmissionSplitRow(row){
 async function loadSharedHealth(){
  if(sharedHealthLoading)return;sharedHealthLoading=true;
  try{
-  const response=await fetch('/api/health',{headers:{accept:'application/json'},cache:'no-store'});
+  const response=await fetch('/api/health-fast',{headers:{accept:'application/json'},cache:'no-store'});
   if(!response.ok)throw new Error('shared health unavailable');
   const payload=await response.json();const next=new Map();
   const snapshotMonitor=$('tz-snapshot-status');
