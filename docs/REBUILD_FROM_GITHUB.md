@@ -133,19 +133,18 @@ Les checkpoints GitHub ne sont pas un dump intégral et ne remplacent pas une sa
 ## 7. Branches et travaux non fusionnés
 
 La branche `main` est la seule base de référence pour la production. Les branches candidates divergent fortement et certaines contiennent des fonctionnalités ou corrections non intégrées :
-- `bittensor-economics-candidate` : PR #3 ouverte, amélioration des indicateurs économiques et du quota Bittensor.ai ; validation live avec la clé de production encore requise.
-- `burn-events-candidate` : modifications du collecteur et handlers candidats.
-- `cloudflare-neon-migration` : prototype de migration Cloudflare/Neon, non utilisé par la production Supabase actuelle.
+- `bittensor-economics-candidate` : PR #3 ouverte, améliorations du collecteur Bittensor.ai et du quota ; validation live encore requise.
+- `burn-events-candidate` et `burn-events-main-candidate` : travaux AddStakeBurn / burn events ; PR #2 en conflit, à examiner avant intégration.
 - `feature/all-subnets-news` : API/news et couverture réalisations.
 - `feature/taodaily-subnet-search` : API TaoDaily et recherche.
 - `root-basket-homepage-analytics` : analytique Root Basket et accueil.
 - `backend-recovery` : handlers API et correctifs backend candidats.
-- `homepage-rebuild-stable` / `simple-home-working-explorer` : variantes historiques d'accueil/Explorateur.
-- `burn-events-main-candidate` : évolution isolée du collecteur.
+- `health-candidate` : branche encore référencée dans le champ `gitBranch` du domaine Vercel `taozoom.vercel.app`; ne pas supprimer avant correction de cette association.
+- `smart-money-probe` : aucun commit unique détecté dans la comparaison effectuée ; suppression à envisager après vérification de ses références.
 
-La PR #1 est fusionnée et la branche `health-candidate` est en retard sans commits uniques, mais Vercel était encore configuré historiquement pour cette branche. Ne pas supprimer la branche avant vérification et correction de la configuration Git de domaine Vercel. `smart-money-probe` n'a pas de commits uniques selon la comparaison ; ses variables Preview obsolètes et ses références de workflows doivent être vérifiées avant suppression.
+L'utilisateur a demandé le 20 décembre 2026 la suppression de trois branches qui servaient à construire un site de secours et qui ne sont finalement plus nécessaires : `cloudflare-neon-migration`, `homepage-rebuild-stable` et `simple-home-working-explorer`. Leur suppression reste à effectuer depuis l'interface GitHub, car l'intégration disponible ne fournit pas d'action de suppression de branche. Elles ne doivent plus être utilisées comme base de travail.
 
-Aucune branche candidate ne doit être effacée tant que ses commits uniques n'ont pas été comparés et archivés. Une fois la sauvegarde complète vérifiée, fermer les PR abandonnées, archiver les patches utiles dans `docs/archive/`, puis supprimer uniquement les branches sans dépendance.
+Les autres branches ne doivent pas être supprimées avant résolution des dépendances, PR ouvertes et association Vercel. Consulter `docs/BRANCH_AUDIT_2026-12-20.md` pour l'état détaillé et les contrôles de sauvegarde.
 
 ## 8. Nettoyage du dépôt — règles
 
