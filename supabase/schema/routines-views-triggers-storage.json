@@ -1,21 +1,149 @@
 {
-  "views": null,
-  "triggers": null,
-  "functions": [
+  "project_ref": "pathzbfbsgztwgdhkvxp",
+  "verified_at": "2026-12-20T11:10:00Z",
+  "source": "Live PostgreSQL catalogs: pg_extension, pg_proc, pg_views, information_schema.triggers",
+  "extensions": [
     {
-      "name": "taozoom_get_bittensor_api_key",
-      "schema": "public",
-      "arguments": "",
-      "definition": "CREATE OR REPLACE FUNCTION public.taozoom_get_bittensor_api_key()\n RETURNS text\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$ select decrypted_secret from vault.decrypted_secrets where name = 'BITTENSOR_AI_API_KEY' limit 1 $function$\n",
-      "security_definer": true
+      "name": "pg_cron",
+      "version": "1.6.4"
     },
     {
-      "name": "taozoom_validate_collector_token",
-      "schema": "public",
-      "arguments": "candidate text",
-      "definition": "CREATE OR REPLACE FUNCTION public.taozoom_validate_collector_token(candidate text)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public', 'vault', 'pg_temp'\nAS $function$\n  select exists (\n    select 1\n    from vault.decrypted_secrets\n    where name = 'taozoom_collector_token'\n      and decrypted_secret = candidate\n  );\n$function$\n",
-      "security_definer": true
+      "name": "pg_net",
+      "version": "0.20.4"
+    },
+    {
+      "name": "pg_stat_statements",
+      "version": "1.11"
+    },
+    {
+      "name": "pgcrypto",
+      "version": "1.3"
+    },
+    {
+      "name": "plpgsql",
+      "version": "1.0"
+    },
+    {
+      "name": "supabase_vault",
+      "version": "0.3.2"
+    },
+    {
+      "name": "uuid-ossp",
+      "version": "1.1"
     }
   ],
-  "storage_buckets": null
+  "views": [
+    {
+      "name": "public.taozoom_backup_chain_latest",
+      "definition": "SELECT DISTINCT ON (dataset, netuid) id, dataset, netuid, block_number, block_hash, captured_at, providers, provider_count, payload FROM taozoom_chain_snapshots ORDER BY dataset, netuid, captured_at DESC, id DESC;"
+    },
+    {
+      "name": "public.taozoom_market_latest",
+      "definition": "SELECT DISTINCT ON (dataset) id, dataset, snapshot_slot, captured_at, row_count, payload FROM taozoom_market_snapshots ORDER BY dataset, snapshot_slot DESC, id DESC;"
+    }
+  ],
+  "functions": [
+    {
+      "name": "public.taozoom_get_bittensor_api_key",
+      "security_definer": true,
+      "definition": "CREATE OR REPLACE FUNCTION public.taozoom_get_bittensor_api_key() RETURNS text LANGUAGE sql SECURITY DEFINER SET search_path TO '' AS $function$ select decrypted_secret from vault.decrypted_secrets where name = 'BITTENSOR_AI_API_KEY' limit 1 $function$"
+    },
+    {
+      "name": "public.taozoom_get_bittensor_api_keys",
+      "security_definer": true,
+      "definition": "CREATE OR REPLACE FUNCTION public.taozoom_get_bittensor_api_keys() RETURNS text[] LANGUAGE sql SECURITY DEFINER SET search_path TO '' AS $function$ select coalesce(array_agg(decrypted_secret order by name), array[]::text[]) from vault.decrypted_secrets where name in ('BITTENSOR_AI_API_KEY','BITTENSOR_AI_API_KEY_2','BITTENSOR_AI_API_KEY_3'); $function$"
+    },
+    {
+      "name": "public.taozoom_get_owner_chain_events",
+      "security_definer": false,
+      "definition": "See live SQL function definition in Supabase; it reads chain_activity snapshots, scopes transfers to subnet staking extrinsics, supports time and block cursors, and caps limit at 101."
+    },
+    {
+      "name": "public.taozoom_root_cache_release_lock",
+      "security_definer": true,
+      "definition": "CREATE OR REPLACE FUNCTION public.taozoom_root_cache_release_lock(p_netuid integer) RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path TO 'public' AS $function$ delete from public.taozoom_root_cache_locks where netuid=p_netuid; $function$"
+    },
+    {
+      "name": "public.taozoom_root_cache_try_lock",
+      "security_definer": true,
+      "definition": "CREATE OR REPLACE FUNCTION public.taozoom_root_cache_try_lock(p_netuid integer, p_ttl_seconds integer DEFAULT 30) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$ declare acquired integer; begin insert into public.taozoom_root_cache_locks(netuid,locked_until,updated_at) values(p_netuid, now()+make_interval(secs=>greatest(10,least(p_ttl_seconds,120))), now()) on conflict(netuid) do update set locked_until=excluded.locked_until, updated_at=now() where public.taozoom_root_cache_locks.locked_until < now() returning 1 into acquired; return coalesce(acquired=1,false); end; $function$"
+    },
+    {
+      "name": "public.taozoom_root_history_summary",
+      "security_definer": false,
+      "definition": "See live SQL function definition in Supabase; summarizes latest, prior-day and prior-week root fund history per subnet."
+    },
+    {
+      "name": "public.taozoom_root_validator_flow_summary",
+      "security_definer": false,
+      "definition": "See live SQL function definition in Supabase; compares matched fund alpha balances for accumulators and distributors over 24h and configured day window."
+    },
+    {
+      "name": "public.taozoom_validate_collector_token",
+      "security_definer": true,
+      "definition": "CREATE OR REPLACE FUNCTION public.taozoom_validate_collector_token(candidate text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public', 'vault', 'pg_temp' AS $function$ select exists (select 1 from vault.decrypted_secrets where name = 'taozoom_collector_token' and decrypted_secret = candidate); $function$"
+    }
+  ],
+  "triggers": [
+    {
+      "table": "storage.buckets",
+      "name": "enforce_bucket_name_length_trigger",
+      "action": "EXECUTE FUNCTION storage.enforce_bucket_name_length()"
+    },
+    {
+      "table": "storage.buckets",
+      "name": "enforce_versioning_status_transition",
+      "action": "EXECUTE FUNCTION storage.enforce_versioning_status_transition()"
+    },
+    {
+      "table": "storage.buckets",
+      "name": "protect_active_lifecycle_states",
+      "action": "EXECUTE FUNCTION storage.protect_active_lifecycle_states()"
+    },
+    {
+      "table": "storage.buckets",
+      "name": "protect_bucket_control_insert",
+      "action": "EXECUTE FUNCTION storage.protect_bucket_control_columns('service_role')"
+    },
+    {
+      "table": "storage.buckets",
+      "name": "protect_bucket_control_update",
+      "action": "EXECUTE FUNCTION storage.protect_bucket_control_columns()"
+    },
+    {
+      "table": "storage.buckets",
+      "name": "protect_bucket_control_update_role",
+      "action": "EXECUTE FUNCTION storage.enforce_bucket_lifecycle_service_role('service_role')"
+    },
+    {
+      "table": "storage.buckets",
+      "name": "protect_buckets_delete",
+      "action": "EXECUTE FUNCTION storage.protect_delete()"
+    },
+    {
+      "table": "storage.buckets",
+      "name": "wake_lifecycle_on_policy_write",
+      "action": "EXECUTE FUNCTION storage.wake_lifecycle_state()"
+    },
+    {
+      "table": "storage.buckets",
+      "name": "wake_lifecycle_on_versioning_enable",
+      "action": "EXECUTE FUNCTION storage.wake_lifecycle_state()"
+    },
+    {
+      "table": "storage.objects",
+      "name": "protect_objects_delete",
+      "action": "EXECUTE FUNCTION storage.protect_delete()"
+    },
+    {
+      "table": "storage.objects",
+      "name": "update_objects_updated_at",
+      "action": "EXECUTE FUNCTION storage.update_updated_at_column()"
+    }
+  ],
+  "storage": {
+    "bucket_count": 0,
+    "object_count": 0
+  },
+  "limitations": "Definitions of taozoom_get_owner_chain_events, taozoom_root_history_summary and taozoom_root_validator_flow_summary are summarized here rather than copied verbatim; re-export pg_get_functiondef before a complete schema rebuild. Storage system triggers are platform-managed and should not be recreated manually."
 }
