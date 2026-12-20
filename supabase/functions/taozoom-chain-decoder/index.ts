@@ -96,7 +96,7 @@ async function readCursor(url: string, key: string): Promise<number | null> {
   if (activityCursorCache && activityCursorCache.expiresAt > Date.now()) return activityCursorCache.value;
   const q = new URLSearchParams({ select: "block_number", dataset: "eq.chain_activity", order: "block_number.desc", limit: "1" });
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
-    headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(12000),
+    headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(45000),
   });
   if (!response.ok) throw new Error("Activity cursor read HTTP " + response.status);
   const rows = await response.json();
@@ -109,7 +109,7 @@ async function readPending(url: string, key: string, cursor: number | null) {
   const q = new URLSearchParams({ select: "block_number,block_hash,provider_count,providers,spec_version:payload->>spec_version,events_hex:payload->>events_hex,timestamp_hex:payload->>timestamp_hex,metadata_hex:payload->>metadata_hex", dataset: "eq.chain_events", order: "block_number.asc", limit: String(MAX_BLOCKS_PER_RUN) });
   if (cursor !== null) q.set("block_number", "gt." + cursor);
   const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
-    headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(12000),
+    headers: { apikey: key, Authorization: "Bearer " + key }, signal: AbortSignal.timeout(45000),
   });
   if (!response.ok) throw new Error("Pending raw blocks read HTTP " + response.status);
   const rows = await response.json();
@@ -127,7 +127,7 @@ async function readMetadata(url: string, key: string, versions: number[]) {
     try {
       const cached = await fetch(
         "https://taozoom.vercel.app/api/chain-metadata?spec_version=" + encodeURIComponent(String(version)),
-        { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) },
+        { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) },
       );
       if (!cached.ok) throw new Error("Vercel metadata cache HTTP " + cached.status);
       const payload = await cached.json();
@@ -144,7 +144,7 @@ async function readMetadata(url: string, key: string, versions: number[]) {
       });
       const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
         headers: { apikey: key, Authorization: "Bearer " + key },
-        signal: AbortSignal.timeout(12000),
+        signal: AbortSignal.timeout(20000),
       });
       if (!response.ok) throw new Error("Runtime metadata fallback HTTP " + response.status + " for spec version " + version);
       const rows = await response.json();
@@ -181,8 +181,12 @@ Deno.serve(async (req: Request) => {
 
   try {
     if (!(await isValidCollectorToken(token))) return Response.json({ error: "Unauthorized" }, { status: 401 });
-    const cursor = await readCursor(url, key);
-    const blocks = await readPending(url, key, cursor);
+    let cursor: number | null;
+    try { cursor = await readCursor(url, key); }
+    catch (error) { throw new Error("readCursor: " + String(error)); }
+    let blocks: any[];
+    try { blocks = await readPending(url, key, cursor); }
+    catch (error) { throw new Error("readPending: " + String(error)); }
     const embeddedMetadata = new Map<number, string>();
     for (const row of blocks) {
       const version = Number(row?.spec_version);
