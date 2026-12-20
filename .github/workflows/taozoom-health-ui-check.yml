@@ -25,6 +25,8 @@ on:
       - "supabase/functions/taozoom-health/index.ts"
       - "supabase/functions/taozoom-collector/owner-lock-health.ts"
       - "supabase/functions/taozoom-collector/owner-lock-health.test.ts"
+      - "supabase/functions/taozoom-collector/x-account-identity.ts"
+      - "supabase/functions/taozoom-collector/x-account-identity.test.ts"
       - ".github/workflows/taozoom-health-ui-check.yml"
 
 permissions:
@@ -58,3 +60,5 @@ jobs:
         run: deno check --no-lock supabase/functions/taozoom-health/index.ts
       - name: Run owner lock classification tests
         run: deno test --no-check --no-lock supabase/functions/taozoom-collector/owner-lock-health.test.ts
+      - name: Run on-chain X identity tests
+        run: deno test --no-check --no-lock supabase/functions/taozoom-collector/x-account-identity.test.ts

@@ -1,4 +1,5 @@
 import { classifyOwnerLockHealth } from "./owner-lock-health.ts";
+import { trustedOnChainXHandle } from "./x-account-identity.ts";
 import { blake2b } from "npm:@noble/hashes@2.4.0/blake2.js";
 const jsonHeaders = { "Content-Type": "application/json" };
 let collectorTokenCache: { value: string; expiresAt: number } | null = null;
@@ -1680,15 +1681,29 @@ Deno.serve(async (req: Request) => {
     // sufficient to decide the 0/1-3/4+ thresholds over a 30-day window.
     const socialMapRows=await db("taozoom_social_account_map?select=x_url,x_handle,x_source_url,x_verified&netuid=eq."+netuid+"&limit=1");
     const socialMap=socialMapRows?.[0]??null;
+    // The direct Taoswap subnet snapshot carries the owner-signed on-chain identity.
+    // Accept its x_id only while the snapshot is fresh and the source is the direct chain feed.
+    let chainXHandle: string | null = null;
+    try {
+      const identityRows = await db("taozoom_subnet_details?select=payload,source,captured_at&netuid=eq."+netuid+"&limit=1");
+      const identityRow = identityRows?.[0] ?? null;
+      chainXHandle = trustedOnChainXHandle({
+        source: identityRow?.source,
+        capturedAt: identityRow?.captured_at,
+        xId: identityRow?.payload?.identity?.x_id
+      });
+    } catch (_) {
+      // On-chain identity is optional; retain the existing verified-map and official-link fallbacks.
+    }
     const rawBittensorSource=String(deepValue(taoMarketDetail,["twitter_source"])??"").toLowerCase();
     const rawReadme=String(readmeXUrl||"");
-    const rawX=socialMap?.x_verified?(socialMap.x_handle||socialMap.x_url):rawReadme||deepValue(metagraphProfile,["x_url","twitter_url","x_profile","twitter"])||deepValue(taoMarketDetail,["x_url","twitter_url","x_profile","twitter","x"])||deepValue(subnetDetail,["x_url","twitter_url","x_profile","twitter","x"]);
+    const rawX=chainXHandle||(socialMap?.x_verified?(socialMap.x_handle||socialMap.x_url):rawReadme||deepValue(metagraphProfile,["x_url","twitter_url","x_profile","twitter"])||deepValue(taoMarketDetail,["x_url","twitter_url","x_profile","twitter","x"])||deepValue(subnetDetail,["x_url","twitter_url","x_profile","twitter","x"]));
     const rawXString=typeof rawX==="string"?rawX:rawX&&typeof rawX==="object"?String(rawX.url||rawX.href||rawX.handle||rawX.username||""):"";
     const handleMatch=rawXString.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i);
     const handleCandidate=(handleMatch?.[1]||rawXString.replace(/^@/,"").trim()).toLowerCase();
     const xHandle=/^[A-Za-z0-9_]{1,15}$/.test(handleCandidate)?handleCandidate:"";
     const readmeMatch=rawReadme.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i)?.[1]?.toLowerCase()||"";
-    const xIdentityVerified=Boolean(socialMap?.x_verified)||(["admin","chain","github"].includes(rawBittensorSource))||(Boolean(readmeMatch)&&readmeMatch===xHandle);
+    const xIdentityVerified=Boolean(chainXHandle)||Boolean(socialMap?.x_verified)||(["admin","chain","github"].includes(rawBittensorSource))||(Boolean(readmeMatch)&&readmeMatch===xHandle);
     const xUrl=xHandle?"https://x.com/"+xHandle:"";
     const cutoff=now.getTime()-30*86400000;
     const parseXDate=(tweet:any):Date|null=>{
