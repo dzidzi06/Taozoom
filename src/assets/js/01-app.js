@@ -696,7 +696,7 @@ function healthDisplayStatus(key,item,raw){
  const value=item?.value&&typeof item.value==="object"?item.value:{};
  const detail=String(value.detail||item?.detail||"");
  const freshness=item?.freshness||"unverified";
- const transientUnavailable=freshness==="unverified"&&/(?:temporarily unavailable|temporairement indisponible|timeout|timed out|signal timed out|comptage github temporairement indisponible|HTTP\\s*503|service unavailable)/i.test(detail);
+ const transientUnavailable=freshness==="unverified"&&/(?:temporarily unavailable|temporairement indisponible|timeout|timed out|signal timed out|comptage github temporairement indisponible|HTTP\s*503|service unavailable)/i.test(detail);
  if((freshness==="stale"||freshness==="unverified")&&!transientUnavailable)return "unknown";
  if(transientUnavailable)return "warn";
  if(raw==="red"||raw==="bad")return "bad";
