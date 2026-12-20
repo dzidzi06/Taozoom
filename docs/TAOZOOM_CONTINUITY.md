@@ -442,10 +442,20 @@ Le registre `taozoom_health_current` contient 1 269 lignes : 141 subnets × 9 in
 - Les 141 lignes sont datées et marquées complètes ; 111 rouges, 23 jaunes et 7 vertes selon le statut de collecte. Les valeurs observées couvrent 1–19 coldkeys rémunérées pour les rouges, 20–97 pour les jaunes et 105–251 pour les vertes.
 - Le collecteur déduplique les coldkeys et exige que chaque neurone avec incentive positif possède une coldkey valide ; les données actuelles indiquent `missing_coldkeys=0` et `complete=true` pour les 141 subnets.
 - Défaut de classification identifié : le code écartait un neurone avec `validator_permit=true` lorsque le champ `is_miner` était absent ou faux, même si son `incentive` était positif. Bittensor distingue l'`incentive` (récompense mineur) des `dividends` (récompense validateur), et un hotkey hybride peut cumuler les deux rôles. Le critère doit donc compter toute coldkey ayant un incentive strictement positif, sans exclure un hybride sur son seul permis validateur.
-- Correctif préparé sur la branche `fix/notation-miner-hybrid-method` : sélection des neurones par incentive positif, puis décompte des coldkeys distinctes. Les seuils de score, le poids (12 %), les sources, le schéma et la cadence restent inchangés. Le résultat doit être recalculé au prochain passage du collecteur après déploiement.
+- Correctif fusionné dans `main` via PR #33 et déployé dans `taozoom-collector` version 127. La sélection des neurones se fait par incentive positif, puis décompte des coldkeys distinctes. Les seuils de score, le poids (12 %), les sources, le schéma et la cadence restent inchangés. Premier passage post-déploiement observé : SN74, succès, 7 indicateurs sauvegardés ; le recalcul complet des 141 subnets suit la rotation normale.
 - Point de cohérence à suivre : les statuts de santé du collecteur (rouge sous 20, jaune 20–100, vert au-dessus de 100) ne sont pas les mêmes paliers que le sous-score Notation (0, 20, 40, 60, 80, 100). Ils répondent actuellement à deux affichages différents ; ne pas les confondre.
 
 ### Cohérence de l'interface Notation
 - Le texte de méthode mentionnait encore le signal L2 Owner comme s'il faisait partie des neuf critères calculés, alors que la PR #30 l'a retiré du calcul. Le texte a été corrigé pour préciser que L2 est uniquement informatif et hors score.
 - Le cache navigateur du module Notation est invalidé dans `src/index.html`.
-- Aucun déploiement de production de ces derniers changements n'est déclaré tant que la PR et ses contrôles ne sont pas terminés.
+- PR #33 fusionnée, contrôles CI réussis, `taozoom-collector` version 127 ACTIVE. Le code déployé a été relu dans Supabase et contient bien le correctif hybride.
+
+
+### Vérification post-déploiement et disponibilité de l'API Santé
+- Après déploiement de la version 127, le passage du collecteur SN74 (18:14 UTC) a réussi et a enregistré 7 indicateurs ; la ligne Mineurs de SN74 est complète et vérifiée.
+- La rotation actuelle du collecteur est `2-59/3 * * * *` : un subnet toutes les 3 minutes, soit environ 7 h pour parcourir 141 subnets. Ne pas accélérer sans arbitrer le volume d'appels X et les 429.
+- Analyse des journaux PostgREST sur les 24 dernières heures : les lectures globales `taozoom_health_current` (offset 0 / 1 000 lignes) ont subi 453 réponses 500, 106 réponses 504, 20 réponses 521, 5 réponses 525 et 4 réponses 520. Les 750 lectures de la seconde page ont réussi en 200.
+- Les lectures ciblées d'un seul subnet ont donné 1 085 réponses 200, avec une durée moyenne observée d'environ 306 ms. L'onglet Notation qui charge un subnet précis n'est donc pas affecté de la même façon que la lecture globale utilisée par les vues multi-subnets.
+- L'EXPLAIN SQL de la première page indique un index scan sur la clé primaire et environ 8 ms d'exécution dans la base ; les délais viennent donc surtout du chemin PostgREST / concurrence / sérialisation des gros lots, pas d'un scan séquentiel manquant.
+- Chantier distinct à traiter ensuite : réduire les appels globaux concurrents et le volume de réponse de `taozoom-health`, sans augmenter les lectures DB ni masquer les données périmées. Aucun changement de cette fonction n'a été déployé dans la PR #33.
+- GetXAPI indique que les 429 peuvent provenir d'une limitation de capacité générale sous concurrence soutenue ; `retry_after` est parfois absent. La cadence X n'a donc pas été accélérée et les échecs restent inconnus, jamais transformés en score négatif.
