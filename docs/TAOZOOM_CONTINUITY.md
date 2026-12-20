@@ -132,3 +132,14 @@ Vercel recense plusieurs alias historiques. Conserver l'alias public `taozoom.ve
 - Commit main : `97663263092bb73bd7ac1f2c559b33f0ef9ae5ac`.
 - Production Vercel : `dpl_jhyVN6NFuLR16jfqdx1e2mU6AjT6` READY ; alias officiel `taozoom.vercel.app` réassigné et vérifié sur ce déploiement.
 - Aucun schéma ni aucune ligne de données Supabase modifiés. Le rendu visuel interactif dans un navigateur n'a pas été vérifié dans cette session ; contrôler l'onglet sur un subnet après rechargement complet.
+
+
+## Correction de la couverture de notation — 20 décembre 2026
+
+- Demande : permettre à chaque subnet de disposer de ses neuf critères de notation.
+- Audit Supabase : le registre `taozoom_health_current` contient les 9 indicateurs de base pour 141 subnets. Plusieurs critères restent toutefois non vérifiés ; en particulier, les 141 lignes X sont `unknown` sans date de vérification, et ne doivent pas être notées artificiellement.
+- Défaut confirmé dans le calcul : le critère Root Basket abandonnait systématiquement son calcul lorsque le helper global `tzReadRootBasketSnapshotData` n'était pas exposé, alors que le module Root Basket dispose d'un endpoint de secours `/api/root-basket`. Le module Notation utilise désormais ce même endpoint.
+- Critère API : lorsqu'un relevé récent confirme explicitement qu'aucune interface publique n'est suivie (zéro interface), cette absence est désormais notée comme zéro au lieu d'être écartée à cause du statut `unknown`. Les autres statuts inconnus restent exclus.
+- Compteur de couverture : il comptabilise désormais les critères réellement notés parmi les neuf, et non le nombre de lignes d'indicateurs techniques du registre (qui inclut des mesures supplémentaires comme `emission_split` et `owner_economics`).
+- Aucun score n'est inventé pour les sources non vérifiées. Le critère X reste non noté tant que le flux Taosis RSS répond HTTP 503 ; les subnets sans dépôt GitHub officiel vérifié restent également non notés.
+- Modifications en cours sur la branche `fix/notation-all-subnets` : `src/assets/js/22-tz-rating.js`, invalidation du cache dans `src/index.html`. Les données et le schéma Supabase ne sont pas modifiés.
