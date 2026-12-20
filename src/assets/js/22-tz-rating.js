@@ -24,7 +24,7 @@ const fmt=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:1});
 const clamp=n=>Math.max(0,Math.min(100,n));
 const num=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);
 const shortNames={commits:'GitHub',owner:'Owner',conviction:'Lock',root:'Root',health:'API',community:'X',delivery:'Travaux',economy:'Burn',miners:'Mineurs'};
-panel.innerHTML='<div class="tz-rating-head"><div><div class="eyebrow">ÉVALUATION DU SUBNET</div><h2>Notation globale</h2><p>Score de structure et d’activité, calculé à partir de données on-chain et de sources publiques vérifiées.</p></div><div class="tz-rating-total"><strong id="tz-rating-score">—</strong><span>/ 100</span><small id="tz-rating-status">Collecte des données</small></div></div><div class="tz-rating-coverage"><div><span>Indicateurs avec un état enregistré</span><strong id="tz-rating-records">0/9</strong></div><p>Chaque indicateur possède un état de collecte. « Inconnu » signifie que la source ne fournit pas une mesure vérifiable.</p><div><span>Poids réellement évaluables dans la note</span><strong id="tz-rating-coverage">0 %</strong></div><div class="tz-rating-track"><i id="tz-rating-coverage-bar"></i></div><p id="tz-rating-coverage-note">Les critères non vérifiés ou trop anciens sont exclus du calcul.</p></div><div class="tz-rating-grid"><article class="tz-rating-card"><h3>Profil de notation</h3><div id="tz-rating-radar" class="tz-rating-radar"></div><p class="tz-rating-note">Le radar affiche uniquement les critères disposant d’une mesure fiable.</p></article><article class="tz-rating-card"><h3>Méthode de notation</h3><div id="tz-rating-method"></div></article></div><article class="tz-rating-card tz-rating-detail"><h3>Détail des scores</h3><div id="tz-rating-rows"></div></article><article class="tz-rating-card"><h3>Règles de conversion</h3><div id="tz-rating-rules"></div></article><article class="tz-rating-card"><h3>Évolution de la notation</h3><p id="tz-rating-history">L’historique commence lorsque la couverture permet de calculer une note suffisamment fiable. Il est conservé sur cet appareil.</p><div id="tz-rating-history-chart"></div></article><article class="tz-rating-card"><h3>Comprendre la note</h3><p>La note est une moyenne pondérée des critères réellement disponibles. Les données manquantes, non vérifiées ou trop anciennes ne sont jamais remplacées par zéro.</p><p><strong>90–100 :</strong> Très solide · <strong>70–89 :</strong> Solide · <strong>50–69 :</strong> Intermédiaire · <strong>30–49 :</strong> Fragile · <strong>0–29 :</strong> Faible.</p><p>La note reste descriptive : elle ne prédit pas le prix de l’Alpha et ne constitue pas une recommandation d’investissement.</p><button id="tz-rating-refresh" class="btn" type="button">↻ Actualiser la notation</button></article>';
+panel.innerHTML='<div class="tz-rating-head"><div><div class="eyebrow">ÉVALUATION DU SUBNET</div><h2>Notation globale</h2><p>Score de structure et d’activité, calculé à partir de données on-chain et de sources publiques vérifiées.</p></div><div class="tz-rating-total"><strong id="tz-rating-score">—</strong><span>/ 100</span><small id="tz-rating-status">Collecte des données</small></div></div><div class="tz-rating-coverage"><div><span>Critères réellement notés</span><strong id="tz-rating-records">0/9</strong></div><p>Chaque indicateur possède un état de collecte. « Inconnu » signifie que la source ne fournit pas une mesure vérifiable.</p><div><span>Poids réellement évaluables dans la note</span><strong id="tz-rating-coverage">0 %</strong></div><div class="tz-rating-track"><i id="tz-rating-coverage-bar"></i></div><p id="tz-rating-coverage-note">Les critères non vérifiés ou trop anciens sont exclus du calcul.</p></div><div class="tz-rating-grid"><article class="tz-rating-card"><h3>Profil de notation</h3><div id="tz-rating-radar" class="tz-rating-radar"></div><p class="tz-rating-note">Le radar affiche uniquement les critères disposant d’une mesure fiable.</p></article><article class="tz-rating-card"><h3>Méthode de notation</h3><div id="tz-rating-method"></div></article></div><article class="tz-rating-card tz-rating-detail"><h3>Détail des scores</h3><div id="tz-rating-rows"></div></article><article class="tz-rating-card"><h3>Règles de conversion</h3><div id="tz-rating-rules"></div></article><article class="tz-rating-card"><h3>Évolution de la notation</h3><p id="tz-rating-history">L’historique commence lorsque la couverture permet de calculer une note suffisamment fiable. Il est conservé sur cet appareil.</p><div id="tz-rating-history-chart"></div></article><article class="tz-rating-card"><h3>Comprendre la note</h3><p>La note est une moyenne pondérée des critères réellement disponibles. Les données manquantes, non vérifiées ou trop anciennes ne sont jamais remplacées par zéro.</p><p><strong>90–100 :</strong> Très solide · <strong>70–89 :</strong> Solide · <strong>50–69 :</strong> Intermédiaire · <strong>30–49 :</strong> Fragile · <strong>0–29 :</strong> Faible.</p><p>La note reste descriptive : elle ne prédit pas le prix de l’Alpha et ne constitue pas une recommandation d’investissement.</p><button id="tz-rating-refresh" class="btn" type="button">↻ Actualiser la notation</button></article>';
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function commitScore(n){return n===0?0:n<=5?20:n<=10?40:n<=20?70:n<=29?90:100}
 function communityScore(n){return n===0?0:n<=2?25:n<=5?50:n<=15?75:100}
@@ -75,7 +75,8 @@ function verifiedRow(rows,key){
  const row=rows.find(x=>x&&x.indicator===key);if(!row)return null;
  const freshness=String(row.freshness||'').toLowerCase();
  if(freshness!=='fresh'&&freshness!=='aging')return null;
- if(String(row.status||'').toLowerCase()==='unknown')return null;
+ const noPublicApiConfirmed=key==='api'&&Number(row.value?.surfaces_total)===0&&Number(row.value?.surfaces_ok)===0&&/aucune interface publique suivie/i.test(String(row.value?.detail||row.detail||''));
+ if(String(row.status||'').toLowerCase()==='unknown'&&!noPublicApiConfirmed)return null;
  const verified=Date.parse(row.verified_at||'');
  if(!Number.isFinite(verified)||Date.now()-verified>48*3600000)return null;
  return row;
@@ -112,12 +113,11 @@ async function load(){
  method.innerHTML='<p>La note combine neuf critères mesurés : code, concentration Owner, verrouillage, Root Basket, disponibilité, communauté, réalisations, burn/rachats et mineurs rémunérés.</p><p>Les données sont contrôlées par date et par source. Les indicateurs absents, incomplets, périmés ou non vérifiés sont exclus. Le score global n’apparaît qu’avec au moins quatre critères et 50 % du poids total disponibles.</p>';
  rules.innerHTML=Object.keys(weights).map(k=>'<div class="tz-rating-rule"><strong>'+esc(labels[k])+' · '+weights[k]+' %</strong><p>'+esc(rulesText(k))+'</p></div>').join('');
  renderRows(items);
- let healthError='',healthCount=0;
+ let healthError='';
  const tasks=[];
  tasks.push((async()=>{
   try{
    const health=await getHealthRows(id);if(run!==seq)return;
-   healthCount=new Set(health.map(x=>x.indicator)).size;
    const healthBackup=healthCache.get(id)?.backup===true;
    for(const item of items){
     const raw=health.find(x=>x&&x.indicator===item.key);
@@ -156,8 +156,12 @@ async function load(){
     addMetric(items.find(x=>x.key==='conviction'),score,'Alpha verrouillée : '+fmt(ratio)+' % · auto-lock '+(auto?'activé':'désactivé')+(decaying?' · mode décroissant':''),lockRow.source||'Données de verrouillage on-chain',lockRow);
    }
    const apiRow=row('api'),api=value('api'),total=num(api?.surfaces_total),ok=num(api?.surfaces_ok),verified=num(api?.surfaces_verified);
-   if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total){
-    addMetric(items.find(x=>x.key==='health'),clamp(ok/total*100),ok+'/'+total+' interface(s) opérationnelle(s) et vérifiées',apiRow.source||'Sondes publiques',apiRow);
+   if(apiRow&&total!==null&&ok!==null&&verified!==null&&verified>=total){
+    if(total===0){
+     addMetric(items.find(x=>x.key==='health'),0,'Aucune interface publique suivie : absence confirmée par le registre de sondes',apiRow.source||'Sondes publiques',apiRow);
+    }else{
+     addMetric(items.find(x=>x.key==='health'),clamp(ok/total*100),ok+'/'+total+' interface(s) opérationnelle(s) et vérifiées',apiRow.source||'Sondes publiques',apiRow);
+    }
    }
    const xRow=row('x'),x=value('x'),posts=num(x?.posts_30d);
    if(xRow&&x?.account_verified===true&&posts!==null){
@@ -185,8 +189,16 @@ async function load(){
  })());
  tasks.push((async()=>{
   try{
-   if(typeof window.tzReadRootBasketSnapshotData!=='function')return;
-   const chain=await window.tzReadRootBasketSnapshotData();if(run!==seq)return;
+   let chain;
+   if(typeof window.tzReadRootBasketSnapshotData==='function'){
+    chain=await window.tzReadRootBasketSnapshotData();
+   }else{
+    const response=await fetch('/api/root-basket',{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)});
+    if(!response.ok)throw Error('Root Basket snapshot HTTP '+response.status);
+    const bundle=await response.json();
+    chain={rootBasket:bundle.rootBasket,rootBasketFlows:bundle.rootBasketFlows};
+   }
+   if(run!==seq)return;
    const snapshot=chain?.rootBasket,payload=snapshot?.payload;
    const captured=Date.parse(snapshot?.captured_at||''),providers=num(snapshot?.provider_count);
    if(!payload||!Array.isArray(payload.validators)||!Array.isArray(payload.subnet_aggregates)||!Number.isFinite(captured)||Date.now()-captured>2*3600000||providers===null||providers<2)return;
@@ -200,6 +212,11 @@ async function load(){
    const amounts=holders.map(x=>num(x.holding.realizable_tao??x.holding.spot_tao)).filter(x=>x!==null&&x>0);
    const capital=num(aggregate?.realizable_tao)??amounts.reduce((sum,x)=>sum+x,0);
    const count=num(aggregate?.validators_count)??holders.length;
+   if(aggregate&&count===0){
+    addMetric(items.find(x=>x.key==='root'),0,'Aucune position Root Basket : absence confirmée dans le snapshot complet · '+providers+' fournisseurs','Snapshot Root Basket on-chain',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
+    return;
+   }
+   if(!aggregate&&!holders.length)return;
    if(capital<=0||count<=0||!amounts.length)return;
    const sum=amounts.reduce((a,b)=>a+b,0),hhi=amounts.reduce((s,x)=>s+(x/sum)**2,0);
    const breadth=clamp(count/30*100),dispersion=clamp((1-hhi)*100),score=breadth*.65+dispersion*.35;
@@ -217,8 +234,9 @@ async function load(){
  })());
  await Promise.allSettled(tasks);
  if(run!==seq||id!==Number(window.__tzSelectedSubnet)){if(run===seq)loadingFor=null;return;}
- if(recordsEl)recordsEl.textContent=Math.min(9,healthCount)+'/9'+(healthCount>=9?' · 100 %':'');
- const available=items.filter(x=>x.score!==null),weight=available.reduce((a,x)=>a+x.weight,0),enough=available.length>=4&&weight>=50;
+ const available=items.filter(x=>x.score!==null);
+ if(recordsEl)recordsEl.textContent=available.length+'/9';
+ const weight=available.reduce((a,x)=>a+x.weight,0),enough=available.length>=4&&weight>=50;
  const score=enough?available.reduce((a,x)=>a+x.score*x.weight,0)/weight:null;
  scoreEl.textContent=score===null?'—':fmt(score);
  statusEl.textContent=score===null?'Couverture insuffisante':weight<70?'Note partielle · '+available.length+'/9 critères':score>=90?'Très solide':score>=70?'Solide':score>=50?'Intermédiaire':score>=30?'Fragile':'Faible';
