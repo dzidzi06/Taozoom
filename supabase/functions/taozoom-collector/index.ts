@@ -1709,7 +1709,8 @@ Deno.serve(async (req: Request) => {
     let xHandles:string[]=[...(curatedHandle?[curatedHandle]:[])];
     for(const row of officialPosts){const h=itemHandle(row.item);if(h&&!xHandles.includes(h))xHandles.push(h);}
     let xProviderLabel=xProvider;
-    let xVerified=Boolean(curatedHandle)||officialPosts.length>0;
+    const mappedHandleVerified=Boolean(socialMap?.x_verified&&curatedHandle);
+    let xVerified=mappedHandleVerified||officialPosts.length>0;
     let xOldest=xRows.map(parsePostDate).filter((d:any)=>d instanceof Date).sort((a:Date,b:Date)=>a.getTime()-b.getTime())[0]||null;
 
     // Independent fallback: x.md reads public timelines via FxTwitter/syndication.
