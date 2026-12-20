@@ -25,6 +25,8 @@ Créer un bucket R2 privé et une clé API limitée à ce bucket. Ne jamais plac
 
 Le workflow est planifié le dimanche à 04:15 UTC et peut aussi être lancé manuellement après configuration des six secrets. Tant que les secrets ne sont pas installés et qu'une exécution réussie n'a pas été vérifiée, la sauvegarde R2 n'est pas considérée comme active.
 
+Contrôles ajoutés au workflow : après chiffrement, il déchiffre temporairement le fichier sur le runner et vérifie que `pg_restore --list` peut relire le catalogue ; après transfert, il vérifie que les deux objets (dump chiffré et somme SHA-256) existent dans R2 via `head-object`. Ces contrôles valident l'intégrité de l'archive et la présence des objets, mais ne remplacent pas une restauration réelle dans un projet Supabase isolé.
+
 ## Portée et limites
 
 Le dump PostgreSQL couvre les schémas et données accessibles à `pg_dump` dans la base, y compris les données applicatives et les schémas Auth/Storage présents dans la base. Il ne remplace pas l'export des objets binaires Storage (aucun objet lors du dernier contrôle), ni la sauvegarde des secrets Vault, des clés API, des variables d'environnement Vercel, des paramètres DNS/domaines et des comptes fournisseurs. Les rôles globaux et certains paramètres de plateforme Supabase doivent être recréés séparément.
