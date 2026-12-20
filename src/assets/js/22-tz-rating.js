@@ -213,7 +213,9 @@ async function load(){
    if(!payload||!Array.isArray(payload.validators)||!Array.isArray(payload.subnet_aggregates)||!Number.isFinite(captured)||Date.now()-captured>2*3600000||providers===null||providers<2)return;
    const aggregate=payload.subnet_aggregates.find(x=>Number(x.netuid)===id);
    const holders=payload.validators.map(v=>({holding:(v.holdings||[]).find(h=>Number(h.netuid)===id)})).filter(x=>x.holding);
-   if(!aggregate&&!holders.length&&payload.subnet_aggregates.length>=100){
+   const expectedValidators=num(payload.validator_count);
+   const validatorSnapshotComplete=expectedValidators!==null&&payload.validators.length===expectedValidators&&payload.validators.every(validator=>Array.isArray(validator?.holdings));
+   if(!aggregate&&!holders.length&&validatorSnapshotComplete){
     addMetric(items.find(x=>x.key==='root'),0,'Aucune position Root Basket identifiée dans un snapshot complet · '+providers+' fournisseurs','Snapshot Root Basket on-chain',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
     return;
    }
