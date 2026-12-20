@@ -85,3 +85,13 @@ Vercel recense plusieurs alias historiques. Conserver l'alias public `taozoom.ve
 - Le Cron du décodeur (job 14) a des déclenchements réussis toutes les 5 minutes jusqu'à 10:30 UTC ; ce statut confirme la mise en file HTTP, pas à lui seul la réussite du décodage.
 - Le correctif Panier Root a été validé par les réponses HTTP et le chargement du script ; aucun test navigateur interactif n'a été effectué.
 - Le checkpoint de sauvegarde reste conditionné à l'ajout manuel du secret GitHub Actions `SUPABASE_SERVICE_ROLE_KEY` décrit plus haut.
+
+## Contrôle complémentaire — 20 décembre 2026, vers 10:35 UTC
+
+- Le déploiement Vercel déclenché par le commit de documentation `089b57d74699c74f7c1af1fd41e5d52a55835766` est `READY`. Le commit ne modifie que ce registre.
+- L'alias public `taozoom.vercel.app` pointe toujours vers `dpl_iRuauXCfR96TGdvrfUKgGrDWFhFn`, déploiement `READY` contenant le correctif Panier Root ; il n'a pas été déplacé vers un déploiement documentaire.
+- Les snapshots `root_baskets` et `root_basket_flows` se sont actualisés au bloc 9 763 181 à 10:31:03 UTC. Les deux datasets sont synchronisés.
+- Le décodeur `chain_activity` n'a pas progressé au-delà du bloc 9 750 756 lors de ce contrôle ; le collecteur brut `chain_events` reste au bloc 9 763 177.
+- Le collecteur `taozoom-chain-indexer` a renvoyé HTTP 502 à 10:31 UTC, étape `collect subnet emission weights`, après 42,9 secondes. Le même créneau a enregistré une collecte de subnet réussie et le collecteur brut chain-events avait répondu HTTP 200. Cela indique une défaillance partielle, pas un arrêt global des collecteurs.
+- Le code actuel traite les 9 subnets sélectionnés séquentiellement par fournisseur (5 fournisseurs RPC), avec un intervalle par fournisseur de 1,1 s. Ne pas augmenter le parallélisme sans respecter la limitation RPC ; prochaine étape : isoler les appels lents par fournisseur et confirmer les limites d'exécution avant tout changement.
+- Une requête de diagnostic des logs Supabase a échoué côté backend ; aucune conclusion supplémentaire n'est tirée de ces logs.
