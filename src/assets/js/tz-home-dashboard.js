@@ -60,7 +60,7 @@ async function loadFearGreed(){
   const stamp=Number(item.timestamp);note.textContent=(classification||'Indice crypto')+' · '+(Number.isFinite(stamp)?new Date(stamp*1000).toLocaleDateString('fr-FR'):'dernière mesure')+' · marché crypto global';
  }catch(error){value.textContent='N/D';note.textContent='Indice indisponible · '+String(error.message||error).slice(0,90)}
 }
-let reserveCharts={},reserveLoadPromise=null;
+let reserveCharts={},reserveLoadPromise=null,reservesBusy=false;
 async function ensureHomeChart(){
  if(window.Chart)return window.Chart;
  if(reserveLoadPromise)return reserveLoadPromise;
@@ -75,6 +75,7 @@ async function ensureHomeChart(){
 }
 const taoFmt=v=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(v)+' τ';
 async function loadTaoReserves(){
+ if(reservesBusy)return;reservesBusy=true;
  const cacheKey='tz-home-tao-reserves-v1',now=Date.now();
  const renderRows=async rows=>{
   if(!Array.isArray(rows)||!rows.length)throw Error('Aucun historique de réserves disponible');
@@ -107,6 +108,6 @@ async function loadTaoReserves(){
    for(const id of ['tz-home-subnets-tao-value','tz-home-root-tao-value'])$(id).textContent='N/D';
   }
   for(const id of ['tz-home-subnets-tao-chart','tz-home-root-tao-chart']){const parent=$(id)?.parentElement;if(parent&&!parent.querySelector('.bubble-empty')){const p=document.createElement('p');p.className='bubble-empty';p.textContent='Historique temporairement indisponible';parent.appendChild(p)}}
- }
+ }finally{reservesBusy=false}
 }
 function open(id){if(Number.isInteger(id)&&typeof window.openDetail==='function')window.openDetail(id)}document.addEventListener('click',e=>{const b=e.target.closest('.tz-home-row');if(b)open(Number(b.dataset.netuid))});$('tz-header-search-form')?.addEventListener('submit',e=>{e.preventDefault();const q=$('tz-header-search').value.trim();const a=snapshot?.subnets||[];const m=q.match(/^(?:sn\s*)?(\d{1,3})$/i);const x=m?a.find(v=>Number(v.netuid)===Number(m[1])):a.find(v=>String(v.name||'').toLowerCase().includes(q.toLowerCase())||String(v.symbol||'').toLowerCase()===q.toLowerCase());if(x)open(Number(x.netuid));else $('tz-header-search').setCustomValidity('Subnet introuvable.');$('tz-header-search').reportValidity()});$('tz-header-search')?.addEventListener('input',()=> $('tz-header-search').setCustomValidity(''));$('tz-home-search-form')?.addEventListener('submit',e=>{e.preventDefault();const q=$('tz-home-search').value.trim();$('tz-home-search').setCustomValidity('');if(!q)return;const a=snapshot?.subnets||[];const numeric=q.match(/^(?:sn\s*)?(\d{1,3})$/i);const x=numeric?a.find(v=>Number(v.netuid)===Number(numeric[1])):a.find(v=>String(v.name||'').toLowerCase().includes(q.toLowerCase())||String(v.symbol||'').toLowerCase()===q.toLowerCase());if(x)open(Number(x.netuid));else $('tz-home-search').setCustomValidity('Subnet introuvable dans les données chargées.');$('tz-home-search').reportValidity();});$('tz-home-up-period')?.addEventListener('change',updateRank);$('tz-home-down-period')?.addEventListener('change',updateRank);window.addEventListener('tz-home-data-updated',render);window.addEventListener('tz-subnet-prices-updated',render);window.addEventListener('tz-currency-changed',render);setTimeout(render,300);setTimeout(render,1500);})();
