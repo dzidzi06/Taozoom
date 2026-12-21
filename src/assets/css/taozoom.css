@@ -1718,3 +1718,28 @@ header{gap:16px}.tz-primary-nav{display:flex;align-items:center;gap:6px;flex:0 0
 #tz-home-sentiment.tz-fng-greed{color:#4ade80}
 #tz-home-sentiment.tz-fng-extreme-greed{color:#22c55e}
 @media(max-width:700px){.tz-home-treasury{grid-template-columns:1fr}.tz-home-treasury-chart{height:190px}}
+
+
+/* TaoZoom purple visual identity — preview only */
+:root{--tz-purple:#8b5bd4;--tz-purple-bright:#a477ff;--tz-purple-soft:#c49bff;--tz-purple-deep:#34205b}
+header .brand b{color:#c49bff}
+.eyebrow,.subbrand{color:#b99ae9}
+.tz-primary-nav .tz-tab{border-color:transparent;transition:background .16s ease,border-color .16s ease,color .16s ease}
+.tz-primary-nav .tz-tab:hover{background:#241a3d;border-color:#59407e;color:#eadcff}
+.tz-primary-nav .tz-tab.active,.tz-primary-nav .tz-tab[aria-selected="true"]{background:#34205b!important;border-color:#8b5bd4!important;color:#fff!important;box-shadow:inset 0 -2px #b58aff}
+.tz-primary-nav #tz-home-tab{color:#e4d4ff}
+.tz-primary-nav #tz-home-tab.active{background:#34205b;border-color:#8b5bd4;color:#fff}
+.btn.active,button.active,.tz-controls button.active{background:#34205b;border-color:#8b5bd4;color:#fff}
+.btn:hover,.tz-controls button:hover{border-color:#8b5bd4}
+.tz-tabs,.chain-tabs,.periods{--line:#59407e}
+#tz-detail-tabs{background:#100d1c!important;border-bottom-color:#493078!important}
+#tz-detail-tabs button{background:#19142a!important;border-color:#3a2a57!important;color:#c9b9e8!important}
+#tz-detail-tabs button[aria-selected="true"]{background:#34205b!important;border-color:#8b5bd4!important;color:#fff!important;box-shadow:inset 0 -2px #b58aff!important}
+#tz-detail-tabs button:hover{border-color:#a477ff!important;color:#fff!important}
+#tz-detail-panels .btn.active,#tz-detail-panels button.active{background:#34205b;border-color:#8b5bd4;color:#fff}
+.tz-home-card-head select,.tz-home-tag{border-color:#59407e;background:#211735;color:#e3d3ff}
+.tz-home-search button{background:#7139d8;border-color:#a477ff}
+.tz-home-periods button.is-active{background:#34205b;border-color:#8b5bd4;color:#fff}
+a{color:#c49bff}
+a:hover{color:#e0ceff}
+#tz-theme-toggle{border-color:#59407e}
