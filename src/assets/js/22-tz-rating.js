@@ -146,7 +146,7 @@ async function load(){
    const gh=row('github'),gv=value('github');
    if(gh){
     const commits=num(gv?.commits_30d),repo=String(gv?.repository||'');
-    if(commits!==null)addMetric(items.find(x=>x.key==='commits'),commitScore(commits),commits+' commit(s) sur 30 jours · '+(repo?'dépôt officiel vérifié':'activité GitHub mesurée'),gh.source||'GitHub API',gh);
+    if(commits!==null&&(commits>0||Number(gv?.subnet_age_days)>=31))addMetric(items.find(x=>x.key==='commits'),commitScore(commits),commits+' commit(s) sur 30 jours · '+(commits===0?'inactivité confirmée après 31 jours · ':'')+(repo?'dépôt officiel vérifié':'activité GitHub mesurée'),gh.source||'GitHub API',gh);
     else if(!repo&&((gv?.absence_confirmed===true&&Number(gv?.subnet_age_days)>=31&&Number(gv?.identity_registry_checks)>=3)||(Number(gv?.subnet_age_days)>=31&&/dépôt github introuvable/i.test(String(gv?.detail||'')))))addMetric(items.find(x=>x.key==='commits'),0,'Aucun dépôt GitHub exploitable après 31 jours · absence ou lien invalide confirmé',gh.source||'Répertoires publics',gh);
    }
    const ownerRow=row('owner'),owner=value('owner'),ownerPct=num(owner?.owner_pct);
@@ -181,7 +181,7 @@ async function load(){
     addMetric(items.find(x=>x.key==='health'),clamp(ok/total*100),ok+'/'+total+' interface(s) opérationnelle(s) et vérifiées',apiRow.source||'Sondes publiques',apiRow);
    }
    const xRow=row('x'),x=value('x'),posts=num(x?.posts_30d);
-   if(xRow&&x?.account_verified===true&&posts!==null){
+   if(xRow&&x?.account_verified===true&&posts!==null&&(posts>0||Number(x?.subnet_age_days)>=31)){
     addMetric(items.find(x=>x.key==='community'),communityScore(posts),posts+' publication(s) officielle(s) sur 30 jours · compte vérifié',xRow.source||'Flux officiel X',xRow);
    }else if(xRow&&x?.absence_confirmed===true&&Number(x?.subnet_age_days)>=31&&Number(x?.identity_registry_checks)>=3){
     addMetric(items.find(x=>x.key==='community'),0,'Aucun compte X officiel identifié dans les sources vérifiées',xRow.source||'Répertoires publics',xRow);
