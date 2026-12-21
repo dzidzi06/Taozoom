@@ -52,6 +52,15 @@ function normalizeProjectWebsite(value: any): string {
   } catch (_) { return ""; }
 }
 
+
+function extractOfficialWebsite(readme: string): string {
+  if (!readme) return "";
+  const markdown = readme.match(/\[(?:official\s+)?(?:project\s+)?website\]\(\s*(https?:\/\/[^)\s]+)\s*\)/i)?.[1];
+  const plain = readme.match(/(?:^|\n)\s*(?:[-*]\s*)?(?:\*\*)?(?:official\s+)?(?:project\s+)?website(?:\*\*)?\s*:\s*(https?:\/\/[^\s<)]+)/i)?.[1];
+  const html = readme.match(/<a\b[^>]*href=["'](https?:\/\/[^"']+)["'][^>]*>\s*(?:<[^>]+>\s*)*(?:official\s+)?(?:project\s+)?website(?:\s*<[^>]+>)*\s*<\/a>/i)?.[1];
+  return markdown || plain || html || "";
+}
+
 function deepNumber(obj: any, keys: string[]): number | null {
   const value = deepValue(obj, keys);
   if (value === null || value === undefined || value === "") return null;
@@ -1224,12 +1233,36 @@ Deno.serve(async (req: Request) => {
       ? Math.floor((now.getTime() - registrationMs) / 86400000)
       : null;
     const subnetOver30Days = subnetAgeDays !== null && subnetAgeDays >= 31;
-    const projectWebsite = [
+
+    // Reuse the official repository README already fetched for X identity.
+    // An explicitly labelled Website link is an additional verified website source.
+    let officialReadme = "";
+    let readmeXUrl = "";
+    const repoMatch = String(subnet.repo || "").match(/^https?:\/\/github\.com\/([^/]+)\/([^/#?]+)/i);
+    if (repoMatch) {
+      try {
+        const rawUrl = "https://raw.githubusercontent.com/" + repoMatch[1] + "/" + repoMatch[2] + "/HEAD/README.md";
+        const readmeResponse = await fetch(rawUrl, { headers: { "User-Agent": "TaoZoom-health-collector/1.0" }, signal: AbortSignal.timeout(9000) });
+        if (readmeResponse.ok) officialReadme = await readmeResponse.text();
+      } catch (_) {}
+      const xRegex = /https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})(?:[/?#][^\s)"'<>]*)?/ig;
+      for (const match of officialReadme.matchAll(xRegex)) {
+        const pos = match.index ?? 0;
+        const context = officialReadme.slice(Math.max(0, pos - 140), Math.min(officialReadme.length, pos + match[0].length + 100)).toLowerCase();
+        if (/(twitter|follow|social|official|our x|x account)/.test(context)) { readmeXUrl = match[0]; break; }
+      }
+    }
+    const registeredWebsite = [
       deepValue(metagraphProfile, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
       deepValue(taoMarketDetail, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
       deepValue(subnetDetail, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
       subnet.website
     ].map(normalizeProjectWebsite).find(Boolean) || "";
+    const readmeWebsite = normalizeProjectWebsite(extractOfficialWebsite(officialReadme));
+    const projectWebsite = registeredWebsite || readmeWebsite;
+    const projectWebsiteSource = registeredWebsite
+      ? "Répertoires d'identité officiels"
+      : readmeWebsite ? "README du dépôt GitHub officiel" : null;
 
     // Public surface health: independently probed by Metagraphed every 15 minutes.
     // This measures reachable subnet APIs/docs, not product quality or social activity.
@@ -1279,6 +1312,7 @@ Deno.serve(async (req: Request) => {
           absence_confirmed: apiAbsenceConfirmed,
           website_declared: Boolean(projectWebsite),
           website_url: projectWebsite || null,
+          website_source: projectWebsiteSource,
           subnet_age_days: subnetAgeDays,
           identity_registry_checks: identityRegistryChecks,
           surfaces_total: surfaces.length,
@@ -1719,24 +1753,6 @@ Deno.serve(async (req: Request) => {
 
     // Burn/Buyback is maintained by the network-wide 4-hour snapshot above.
     // No per-subnet Bittensor.ai request is made in this collector cycle.
-
-    // Enrich official social links from the verified subnet repository README.
-    let officialReadme = "";
-    let readmeXUrl = "";
-    const repoMatch = String(subnet.repo || "").match(/^https?:\/\/github\.com\/([^/]+)\/([^/#?]+)/i);
-    if (repoMatch) {
-      try {
-        const rawUrl = "https://raw.githubusercontent.com/" + repoMatch[1] + "/" + repoMatch[2] + "/HEAD/README.md";
-        const readmeResponse = await fetch(rawUrl, { headers: { "User-Agent": "TaoZoom-health-collector/1.0" }, signal: AbortSignal.timeout(9000) });
-        if (readmeResponse.ok) officialReadme = await readmeResponse.text();
-      } catch (_) {}
-      const xRegex = /https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})(?:[/?#][^\s)"'<>]*)?/ig;
-      for (const match of officialReadme.matchAll(xRegex)) {
-        const pos = match.index ?? 0;
-        const context = officialReadme.slice(Math.max(0, pos - 140), Math.min(officialReadme.length, pos + match[0].length + 100)).toLowerCase();
-        if (/(twitter|follow|social|official|our x|x account)/.test(context)) { readmeXUrl = match[0]; break; }
-      }
-    }
 
     // X activity uses GetXAPI's documented public-user timeline endpoint.
     // The endpoint returns ~20 authored posts per $0.001 call; one page is
