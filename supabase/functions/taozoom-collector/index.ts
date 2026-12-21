@@ -1,6 +1,7 @@
 import { classifyOwnerLockHealth } from "./owner-lock-health.ts";
 import { trustedOnChainXHandle } from "./x-account-identity.ts";
 import { getXApiCooldown } from "./getxapi-cooldown.ts";
+import { persistSocialMapIndependently } from "./social-map-persistence.ts";
 import { blake2b } from "npm:@noble/hashes@2.4.0/blake2.js";
 const jsonHeaders = { "Content-Type": "application/json" };
 let collectorTokenCache: { value: string; expiresAt: number } | null = null;
@@ -804,19 +805,14 @@ async function refreshAllBurnMetrics(
   });
   // Social identity enrichment and Burn/Buyback are independent datasets.
   // A social-map constraint or write failure must never abort the network-wide
-  // Burn snapshot before its 142 subnet measurements are persisted.
-  let identityError: string | null = null;
-  if (socialRows.length) {
-    try {
-      await db("taozoom_social_account_map?on_conflict=netuid", {
-        method: "POST",
-        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify(socialRows)
-      });
-    } catch (error) {
-      identityError = String(error).slice(0, 180);
-    }
-  }
+  // Burn snapshot before its subnet measurements are persisted.
+  const identityError = await persistSocialMapIndependently(socialRows, rows =>
+    db("taozoom_social_account_map?on_conflict=netuid", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(rows)
+    })
+  );
 
   const currentRows = liveRows.map((row: any) => {
     const burnAlpha = toUnits(row.alpha_burned_30d_rao);
