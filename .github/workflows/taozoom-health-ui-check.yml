@@ -59,6 +59,10 @@ jobs:
         run: deno check --no-lock supabase/functions/taozoom-snapshot-collector/index.ts
       - name: Type-check public health API
         run: deno check --no-lock supabase/functions/taozoom-health/index.ts
+      - name: Type-check surface health collector
+        run: deno check --no-lock supabase/functions/taozoom-surface-health/index.ts
+      - name: Test surface health classification
+        run: deno test --no-check --no-lock supabase/functions/taozoom-surface-health/surface-health-score.test.ts
       - name: Run owner lock classification tests
         run: deno test --no-check --no-lock supabase/functions/taozoom-collector/owner-lock-health.test.ts
       - name: Run on-chain X identity tests
