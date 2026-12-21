@@ -1960,7 +1960,7 @@ Deno.serve(async (req: Request) => {
           detail:"GetXAPI temporairement suspendu après HTTP "+cooldownCode+" · prochaine tentative après "+String(state.getxapi_retry_after_at),
           x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"provider_cooldown",
           retry_after:state.getxapi_retry_after_at,last_error_code:cooldownCode,subnet_age_days:subnetAgeDays,
-          registrationDate:registrationRaw||null,identity_registry_checks:identityRegistryChecks
+          registration_date:registrationRaw||null,identity_registry_checks:identityRegistryChecks
         },source:"GetXAPI · pause anti-répétition HTTP "+cooldownCode,verified_at:null});
       }else{
         const endpoint="https://api.getxapi.com/twitter/user/tweets?userName="+encodeURIComponent(xHandle);
