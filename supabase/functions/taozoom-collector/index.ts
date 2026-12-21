@@ -1276,7 +1276,8 @@ Deno.serve(async (req: Request) => {
           validBittensorApiKeys,
           12000
         );
-        const linkRows = Array.isArray(identityLinks) ? identityLinks : [];
+        const linkRows = Array.isArray(identityLinks?.data) ? identityLinks.data :
+          Array.isArray(identityLinks) ? identityLinks : [];
         for (const linkRow of linkRows) {
           if (linkRow?.link_status !== "verified" || typeof linkRow.url !== "string") continue;
           const safeUrl = linkRow.url.trim();
