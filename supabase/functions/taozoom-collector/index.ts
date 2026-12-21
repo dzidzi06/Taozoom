@@ -1131,11 +1131,15 @@ Deno.serve(async (req: Request) => {
     let subnetDetail: any = null;
     let metagraphProfile: any = null;
     let taoMarketDetail: any = null;
+    // Count successful independent public identity lookups. A missing social link is
+    // only a confirmed absence when the registries themselves were reachable.
+    let identityRegistryChecks = 0;
 
     // Resolve the official repository from the public subnet detail identity when available.
     try {
       const { data: detail } = await fetchJson("https://api.tao.com/data/v1/bittensor/subnets/" + netuid);
       subnetDetail = detail;
+      identityRegistryChecks++;
       const candidate = deepValue(detail, ["github_repo", "repo_url", "github_url", "github"]);
       const repoUrl = typeof candidate === "string"
         ? candidate
@@ -1152,6 +1156,7 @@ Deno.serve(async (req: Request) => {
     try {
       const { data: tmcDetail } = await fetchJson("https://api.taomarketcap.com/public/v1/subnets/" + netuid + "/");
       taoMarketDetail = tmcDetail;
+      identityRegistryChecks++;
       const tmcRepo = deepValue(tmcDetail, ["githubRepo", "github_repo", "repo_url"]);
       const tmcRepoUrl = typeof tmcRepo === "string" ? tmcRepo : tmcRepo && typeof tmcRepo === "object" ? String(tmcRepo.url || tmcRepo.href || "") : "";
       if (!subnet.repo && tmcRepoUrl.startsWith("https://github.com/") && tmcRepoUrl.split("/").length >= 5) {
@@ -1166,6 +1171,7 @@ Deno.serve(async (req: Request) => {
     try {
       const { data: profile } = await fetchJson("https://api.metagraph.sh/api/v1/subnets/" + netuid + "/profile");
       metagraphProfile = profile;
+      identityRegistryChecks++;
       const repoCandidate = deepValue(profile, ["repository", "source_repo", "repo_url", "github_repo"]);
       const profileRepo = typeof repoCandidate === "string" ? repoCandidate :
         repoCandidate && typeof repoCandidate === "object" ? String(repoCandidate.url || repoCandidate.html_url || repoCandidate.href || "") : "";
@@ -1717,10 +1723,15 @@ Deno.serve(async (req: Request) => {
     if(xCacheFresh){
       metrics.push({indicator:"x",status:xCache.status,value:xCache.value,source:xCache.source,verified_at:xCache.verified_at});
     }else if(!xIdentityVerified||!xHandle){
-      metrics.push({indicator:"x",status:"unknown",value:{
-        detail:"Aucun compte X officiel vérifié pour ce subnet",
-        account_verified:false,account_url:xUrl||null,window_days:30,coverage:"unknown"
-      },source:"Identité subnet · liens officiels",verified_at:null});
+      const xAbsenceConfirmed = !xHandle && subnetOver30Days && identityRegistryChecks >= 3;
+      metrics.push({indicator:"x",status:xAbsenceConfirmed?"red":"unknown",value:{
+        detail:xAbsenceConfirmed
+          ?"Aucun compte X officiel trouvé après vérification de "+identityRegistryChecks+" répertoires publics · subnet âgé de "+subnetAgeDays+" jours"
+          :"Aucun compte X officiel vérifié pour ce subnet · absence non confirmée",
+        account_verified:false,account_url:null,absence_confirmed:xAbsenceConfirmed,
+        identity_registry_checks:identityRegistryChecks,subnet_age_days:subnetAgeDays,
+        window_days:30,coverage:xAbsenceConfirmed?"absence_confirmed":"unknown"
+      },source:xAbsenceConfirmed?"Bittensor.ai · TaoMarketCap · Metagraphed · absence confirmée":"Identité subnet · liens officiels",verified_at:xAbsenceConfirmed?nowIso:null});
     }else{
       const getXApiKey=(Deno.env.get("GETXAPI_API_KEY")||"").trim();
       if(!getXApiKey){
