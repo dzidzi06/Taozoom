@@ -563,6 +563,11 @@ function healthAgeSeconds(row){
 }
 function normalizeConfirmedMissingLinksRow(row){
  if(!row||!row.value||typeof row.value!=="object")return row;
+ // A confirmed absence after day 31 is a real negative signal, not missing coverage.
+ // Apply the rule consistently to any criterion carrying the collector's explicit proof.
+ const ageDays=Number(row.value.subnet_age_days),registryChecks=Number(row.value.identity_registry_checks);
+ const explicitAbsenceConfirmed=row.value.absence_confirmed===true&&Number.isFinite(ageDays)&&ageDays>=31&&Number.isFinite(registryChecks)&&registryChecks>=3;
+ if(explicitAbsenceConfirmed)return {...row,status:"red",verified_at:row.verified_at||row.updated_at||row.observed_at||null,value:{...row.value,absence_confirmed:true}};
  const detail=String(row.value.detail||"").toLowerCase();
  const missingGithub=row.indicator==="github"&&(detail.includes("dépôt github officiel non identifié")||detail.includes("aucun dépôt github officiel communiqué")||detail.includes("aucun dépôt github officiel trouvé")||detail.includes("aucun dépôt github officiel identifié"));
  const missingX=row.indicator==="x"&&(detail.includes("aucun compte x officiel attribuable")||detail.includes("aucun compte x officiel communiqué")||detail.includes("aucun compte x officiel vérifié pour ce subnet")||detail.includes("aucun compte x officiel trouvé")||detail.includes("compte ou flux x non attribuable"));
