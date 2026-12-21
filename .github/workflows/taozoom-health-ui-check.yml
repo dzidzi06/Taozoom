@@ -20,6 +20,8 @@ on:
       - "src/assets/css/taozoom.css"
       - "src/index.html"
       - "supabase/functions/taozoom-collector/index.ts"
+      - "supabase/functions/taozoom-collector/getxapi-cooldown.ts"
+      - "supabase/functions/taozoom-collector/getxapi-cooldown.test.ts"
       - "supabase/functions/taozoom-chain-indexer/index.ts"
       - "supabase/functions/taozoom-snapshot-collector/index.ts"
       - "supabase/functions/taozoom-health/index.ts"
@@ -67,3 +69,5 @@ jobs:
         run: deno test --no-check --no-lock supabase/functions/taozoom-collector/owner-lock-health.test.ts
       - name: Run on-chain X identity tests
         run: deno test --no-check --no-lock supabase/functions/taozoom-collector/x-account-identity.test.ts
+      - name: Run GetXAPI cooldown tests
+        run: deno test --no-check --no-lock supabase/functions/taozoom-collector/getxapi-cooldown.test.ts
