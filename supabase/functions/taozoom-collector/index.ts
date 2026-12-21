@@ -1,5 +1,6 @@
 import { classifyOwnerLockHealth } from "./owner-lock-health.ts";
 import { trustedOnChainXHandle } from "./x-account-identity.ts";
+import { getXApiCooldown } from "./getxapi-cooldown.ts";
 import { blake2b } from "npm:@noble/hashes@2.4.0/blake2.js";
 const jsonHeaders = { "Content-Type": "application/json" };
 let collectorTokenCache: { value: string; expiresAt: number } | null = null;
@@ -1954,12 +1955,13 @@ Deno.serve(async (req: Request) => {
           subnet_age_days:subnetAgeDays,registration_date:registrationRaw||null,identity_registry_checks:identityRegistryChecks
         },source:"GetXAPI · configuration requise",verified_at:null});
       }else if(Number.isFinite(Date.parse(String(state.getxapi_retry_after_at||"")))&&Date.parse(String(state.getxapi_retry_after_at))>now.getTime()){
+        const cooldownCode=Number(state.getxapi_last_error_code)||402;
         metrics.push({indicator:"x",status:"unknown",value:{
-          detail:"GetXAPI temporairement suspendu après HTTP 402 · prochaine tentative après "+String(state.getxapi_retry_after_at),
+          detail:"GetXAPI temporairement suspendu après HTTP "+cooldownCode+" · prochaine tentative après "+String(state.getxapi_retry_after_at),
           x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"provider_cooldown",
-          retry_after:state.getxapi_retry_after_at,subnet_age_days:subnetAgeDays,
-          registration_date:registrationRaw||null,identity_registry_checks:identityRegistryChecks
-        },source:"GetXAPI · pause anti-répétition HTTP 402",verified_at:null});
+          retry_after:state.getxapi_retry_after_at,last_error_code:cooldownCode,subnet_age_days:subnetAgeDays,
+          registrationDate:registrationRaw||null,identity_registry_checks:identityRegistryChecks
+        },source:"GetXAPI · pause anti-répétition HTTP "+cooldownCode,verified_at:null});
       }else{
         const endpoint="https://api.getxapi.com/twitter/user/tweets?userName="+encodeURIComponent(xHandle);
         try{
@@ -2010,9 +2012,10 @@ Deno.serve(async (req: Request) => {
           if(!complete)errors.push("SN "+netuid+" X: historique GetXAPI incomplet");
         }catch(e){
           const message=String(e).slice(0,180);
-          if(/HTTP 402/i.test(message)){
-            state.getxapi_retry_after_at=new Date(now.getTime()+6*60*60*1000).toISOString();
-            state.getxapi_last_error_code=402;
+          const cooldown=getXApiCooldown(message,now.getTime());
+          if(cooldown){
+            state.getxapi_retry_after_at=cooldown.retryAfter;
+            state.getxapi_last_error_code=cooldown.statusCode;
             state.getxapi_last_error_at=nowIso;
           }
           metrics.push({indicator:"x",status:"unknown",value:{
