@@ -1351,7 +1351,7 @@ Deno.serve(async (req: Request) => {
         indicator: "github",
         status: repositoryMissing && subnetOver30Days ? "red" : "unknown",
         value: { detail: repositoryMissing
-          ? (subnetOver30Days ? "Dépôt GitHub introuvable après " + subnetAgeDays + " jours · seuil de 30 jours dépassé" : "Dépôt GitHub référencé introuvable ou déplacé · lien officiel à confirmer")
+          ? (subnetOver30Days ? "Dépôt GitHub introuvable après " + subnetAgeDays + " jours · seuil de 31 jours dépassé" : "Dépôt GitHub référencé introuvable ou déplacé · lien officiel à confirmer")
           : "Comptage GitHub temporairement indisponible", subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null },
         source: "GitHub API",
         verified_at: repositoryMissing && subnetOver30Days ? nowIso : null
