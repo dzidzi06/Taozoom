@@ -1080,6 +1080,9 @@ Deno.serve(async (req: Request) => {
     if (body?.mode === "lock_backfill") {
       const stateRows = await db("taozoom_collector_state?key=eq.subnet_cursor&select=value&limit=1");
       const state = stateRows?.[0]?.value && typeof stateRows[0].value === "object" ? stateRows[0].value : {};
+      const storedBittensorCooldown = Date.parse(String(state.bittensor_api_retry_after_at || ""));
+      bittensorApiCooldownUntilMs = Number.isFinite(storedBittensorCooldown) && storedBittensorCooldown > Date.now()
+        ? storedBittensorCooldown : 0;
       const subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
       if (!subnets.length) throw new Error("Liste des subnets absente pour le backfill owner lock");
       const refreshed = await backfillAllOwnerLocks(db, subnets, new Date().toISOString(), validBittensorApiKeys);
@@ -1100,6 +1103,9 @@ Deno.serve(async (req: Request) => {
     if (body?.mode === "burn_backfill") {
       const stateRows = await db("taozoom_collector_state?key=eq.subnet_cursor&select=value&limit=1");
       const state = stateRows?.[0]?.value && typeof stateRows[0].value === "object" ? stateRows[0].value : {};
+      const storedBittensorCooldown = Date.parse(String(state.bittensor_api_retry_after_at || ""));
+      bittensorApiCooldownUntilMs = Number.isFinite(storedBittensorCooldown) && storedBittensorCooldown > Date.now()
+        ? storedBittensorCooldown : 0;
       const subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
       if (!subnets.length) throw new Error("Liste des subnets absente pour le burn bulk");
       const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, new Date().toISOString());
