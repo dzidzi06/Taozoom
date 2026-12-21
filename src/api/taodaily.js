@@ -196,6 +196,9 @@ module.exports = async function handler(req, res) {
     }
 
     const searched = await searchPromise;
+    const searchSuccesses = searched.filter(result => result.status === "fulfilled").length;
+    const searchTotal = searchTerms.length;
+    const searchComplete = !netuid || (searchTotal > 0 && searchSuccesses === searchTotal);
     for (const result of searched) {
       if (result.status !== "fulfilled") continue;
       const { term, posts } = result.value;
@@ -245,7 +248,7 @@ module.exports = async function handler(req, res) {
     for (const item of result) item.relevance = classifyRelevance(item);
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "s-maxage=600, stale-while-revalidate=600, stale-if-error=3600");
-    return res.status(200).json({ items: result, fetchedAt: new Date().toISOString(), count: result.length, source, netuid });
+    return res.status(200).json({ items: result, fetchedAt: new Date().toISOString(), count: result.length, source, netuid, complete: searchComplete, search_successes: searchSuccesses, search_total: searchTotal });
   } catch (_) {
     res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
     return res.status(502).json({ error: "Subnet publications temporarily unavailable", items: [], detail: "The saved subnet dossiers remain available; retry the live search shortly." });
