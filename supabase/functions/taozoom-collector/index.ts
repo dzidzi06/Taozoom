@@ -1334,13 +1334,19 @@ Deno.serve(async (req: Request) => {
           return rows.length;
         };
         const [d7, d30] = await Promise.all([countCommits(7), countCommits(30)]);
-        const status = d30 === 0 ? "red" : d30 <= 10 ? "yellow" : "green";
+        const inactivityEligible = subnetAgeDays !== null && subnetAgeDays >= 31;
+        const status = d30 === 0 ? (inactivityEligible ? "red" : "unknown") : d30 <= 10 ? "yellow" : "green";
         metrics.push({
           indicator: "github",
           status,
-          value: { detail: d7 + " commit(s) sur 7 jours · " + d30 + " sur 30 jours · seuils: rouge 0 / jaune 1–10 / vert >10", commits_7d: d7, commits_30d: d30, exact: true, repository: subnet.repo, thresholds: { red: 0, yellow_min: 1, yellow_max: 10, green_min_exclusive: 10 } },
+          value: {
+            detail: d7 + " commit(s) sur 7 jours · " + d30 + " sur 30 jours · " + (d30 === 0 && !inactivityEligible ? "seuil d’inactivité de 31 jours non atteint ou âge inconnu" : "seuils: rouge 0 / jaune 1–10 / vert >10"),
+            commits_7d: d7, commits_30d: d30, exact: true, repository: subnet.repo,
+            subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null,
+            thresholds: { red: 0, yellow_min: 1, yellow_max: 10, green_min_exclusive: 10 }
+          },
           source: "GitHub API · " + subnet.repo,
-          verified_at: nowIso
+          verified_at: d30 === 0 && !inactivityEligible ? null : nowIso
         });
       }
     } catch (e) {
@@ -1811,19 +1817,23 @@ Deno.serve(async (req: Request) => {
           const complete=coverageComplete||lowerBoundGreen;
           const count=recent.length;
           const last=recent.map((row:any)=>row.date.toISOString()).sort().slice(-1)[0]||null;
-          const status=!complete?"unknown":count===0?"red":count<=3?"yellow":"green";
+          const inactivityEligible=subnetAgeDays!==null&&subnetAgeDays>=31;
+          const status=!complete?"unknown":count===0?(inactivityEligible?"red":"unknown"):count<=3?"yellow":"green";
           const detail=!complete
             ?"Historique X incomplet · "+count+" publication(s) confirmée(s) au minimum"
-            :(lowerBoundGreen?"Au moins ":"")+count+" publication(s) sur 30 jours · @"+xHandle;
+            :count===0&&!inactivityEligible
+              ?"Aucune publication sur 30 jours · seuil d’inactivité de 31 jours non atteint ou âge inconnu"
+              :(lowerBoundGreen?"Au moins ":"")+count+" publication(s) sur 30 jours · @"+xHandle;
           metrics.push({indicator:"x",status,value:{
             detail,posts_30d:count,posts_30d_lower_bound:lowerBoundGreen,last_post_at:last,
             x_handle:xHandle,x_handles:[xHandle],account_verified:true,account_url:xUrl,
             account_source_url:endpoint,feed_items:tweets.length,
             oldest_feed_item_at:oldest!==null?new Date(oldest).toISOString():null,
             coverage:complete?(lowerBoundGreen?"minimum":"complete"):"partial",
-            window_days:30,thresholds:{red:0,yellow_min:1,yellow_max:3,green_min:4},
+            window_days:30,subnet_age_days:subnetAgeDays,registration_date:registrationRaw||null,
+            thresholds:{red:0,yellow_min:1,yellow_max:3,green_min:4},
             provider:"GetXAPI · user/tweets",has_more:hasMore
-          },source:"GetXAPI · X timeline",verified_at:complete?nowIso:null});
+          },source:"GetXAPI · X timeline",verified_at:complete&&(count>0||inactivityEligible)?nowIso:null});
           if(!complete)errors.push("SN "+netuid+" X: historique GetXAPI incomplet");
         }catch(e){
           const message=String(e).slice(0,180);
