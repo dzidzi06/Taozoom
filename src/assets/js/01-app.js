@@ -224,11 +224,10 @@ async function loadSubnetDescription(netuid,onChainDescription,onChainRepo){
 function saveGood(path,data){apiMemory.set(path,{data,at:Date.now()});if(CACHEABLE.includes(path)){try{localStorage.setItem('taozoom:v1:'+path,JSON.stringify({data,at:Date.now()}))}catch(e){}}}
 async function get(path){
   const mem=apiMemory.get(path),saved=mem||readSaved(path);
-  const controllerTimeout=15000;
+  // Keep the dashboard responsive: a valid browser snapshot is preferable
+  // to blocking every dependent table/chart while an upstream origin retries.
+  const controllerTimeout=9000;
   let lastError;
-  // Le cache local sert uniquement d'affichage immédiat au démarrage.
-  // Chaque chargement doit ensuite interroger /api/data pour remplacer les
-  // anciennes données du navigateur par le snapshot partagé le plus récent.
   for(let attempt=0;attempt<2;attempt++){
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),controllerTimeout);
     try{
@@ -236,16 +235,24 @@ async function get(path){
       clearTimeout(timer);
       if(!response.ok){
         const err=new Error('API '+response.status);err.status=response.status;lastError=err;
-        if(response.status===429||response.status===503||response.status>=500){
+        if((response.status===429||response.status===503||response.status>=500)&&attempt===0){
           const retry=Number(response.headers.get('Retry-After'));
-          if(attempt<2){await new Promise(resolve=>setTimeout(resolve,Math.min(2000,Number.isFinite(retry)&&retry>0?retry*1000:700*(attempt+1))));continue}
+          await new Promise(resolve=>setTimeout(resolve,Math.min(800,Number.isFinite(retry)&&retry>0?retry*1000:350)));
+          continue;
         }
         throw err;
       }
       const data=await response.json();saveGood(path,data);return data;
     }catch(error){
       clearTimeout(timer);lastError=error;
-      if(attempt<2){await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));continue}
+      // Stale-while-error fallback: return known-good data immediately instead
+      // of making the UI wait for another full upstream timeout.
+      if(saved?.data){
+        apiStaleCount++;
+        if(Number.isFinite(Number(saved.at)))apiStaleAgeMs=Math.max(apiStaleAgeMs,Date.now()-Number(saved.at));
+        return saved.data;
+      }
+      if(attempt===0)await new Promise(resolve=>setTimeout(resolve,250));
     }
   }
   if(path==='/subnets/latest'||path==='/subnet-pools/latest'){
