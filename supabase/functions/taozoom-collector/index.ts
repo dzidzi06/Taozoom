@@ -724,7 +724,7 @@ async function refreshAllBurnMetrics(
   apiKeys: string[],
   subnets: any[],
   nowIso: string
-): Promise<{ count: number; complete: number; partial: number; identity_enriched: number; dataBlock: string | null; dataTime: string | null }> {
+): Promise<{ count: number; complete: number; partial: number; identity_enriched: number; identity_error: string | null; dataBlock: string | null; dataTime: string | null }> {
   const { data: payload } = await fetchBittensorWithKeyRotation(
     "https://api.bittensor.ai/api/v2/subnets?include=buyback,meta",
     apiKeys,
@@ -802,12 +802,20 @@ async function refreshAllBurnMetrics(
       updated_at: nowIso
     }];
   });
+  // Social identity enrichment and Burn/Buyback are independent datasets.
+  // A social-map constraint or write failure must never abort the network-wide
+  // Burn snapshot before its 142 subnet measurements are persisted.
+  let identityError: string | null = null;
   if (socialRows.length) {
-    await db("taozoom_social_account_map?on_conflict=netuid", {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify(socialRows)
-    });
+    try {
+      await db("taozoom_social_account_map?on_conflict=netuid", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify(socialRows)
+      });
+    } catch (error) {
+      identityError = String(error).slice(0, 180);
+    }
   }
 
   const currentRows = liveRows.map((row: any) => {
@@ -901,6 +909,7 @@ async function refreshAllBurnMetrics(
     complete: currentRows.filter((row: any) => row.value.coverage === "complete").length,
     partial: currentRows.filter((row: any) => row.value.coverage !== "complete").length,
     identity_enriched: identityEnriched,
+    identity_error: identityError,
     dataBlock,
     dataTime
   };
@@ -1130,6 +1139,7 @@ Deno.serve(async (req: Request) => {
     if (burnCacheStale && (!Number.isFinite(burnRetryAt) || Date.now() >= burnRetryAt)) {
       try {
         const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, new Date().toISOString());
+        if (refreshed.identity_error) errors.push("Social account map (indépendant du Burn): " + refreshed.identity_error);
         state.burn_bulk_refresh_at = new Date().toISOString();
         state.burn_bulk_refresh_count = refreshed.count;
         state.burn_bulk_refresh_block = refreshed.dataBlock;
