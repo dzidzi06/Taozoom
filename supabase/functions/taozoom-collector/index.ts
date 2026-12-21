@@ -1263,11 +1263,17 @@ Deno.serve(async (req: Request) => {
     try {
       const match = String(subnet.repo || "").match(/^https?:\/\/github\.com\/([^/]+)\/([^/#?]+)/i);
       if (!match) {
-        // A missing repository link is not evidence of inactivity. New subnets may
-        // not have published their public development links yet.
-        metrics.push({ indicator: "github", status: subnetOver30Days ? "red" : "unknown", value: { detail: subnetOver30Days
-          ? "Aucun dépôt GitHub officiel identifié après " + subnetAgeDays + " jours · seuil de 30 jours dépassé"
-          : "Dépôt GitHub officiel non communiqué ou pas encore identifié", subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null }, source: "Répertoires publics · identité subnet", verified_at: subnetOver30Days ? nowIso : null });
+        // A missing repository link is confirmed only after all three independent
+        // public identity registries responded successfully. Young/undated subnets
+        // remain unknown when registry coverage is incomplete.
+        const githubAbsenceConfirmed = identityRegistryChecks >= 3;
+        metrics.push({ indicator: "github", status: githubAbsenceConfirmed ? "red" : "unknown", value: { detail: githubAbsenceConfirmed
+          ? "Aucun dépôt GitHub officiel trouvé après vérification de " + identityRegistryChecks + " répertoires publics"
+          : "Dépôt GitHub officiel non communiqué ou pas encore identifié · vérification des répertoires incomplète",
+          absence_confirmed: githubAbsenceConfirmed, identity_registry_checks: identityRegistryChecks,
+          subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null },
+          source: githubAbsenceConfirmed ? "Bittensor.ai · TaoMarketCap · Metagraphed · absence confirmée" : "Répertoires publics · identité subnet",
+          verified_at: githubAbsenceConfirmed ? nowIso : null });
       } else {
         const countCommits = async (days: number): Promise<number> => {
           const since = new Date(now.getTime() - days * 86400000).toISOString();
