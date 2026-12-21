@@ -167,7 +167,9 @@ async function load(){
     addMetric(items.find(x=>x.key==='conviction'),score,lockDetail,lockRow.source||'Données de verrouillage on-chain',lockRow);
    }
    const apiRow=row('api'),api=value('api'),total=num(api?.surfaces_total),ok=num(api?.surfaces_ok),verified=num(api?.surfaces_verified);
-   if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total){
+   if(apiRow&&api?.absence_confirmed===true){
+    addMetric(items.find(x=>x.key==='health'),0,'Aucune interface publique déclarée et suivie dans le registre contrôlé · absence confirmée',apiRow.source||'Metagraphed · registre de sondes',apiRow);
+   }else if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total){
     addMetric(items.find(x=>x.key==='health'),clamp(ok/total*100),ok+'/'+total+' interface(s) opérationnelle(s) et vérifiées',apiRow.source||'Sondes publiques',apiRow);
    }
    const xRow=row('x'),x=value('x'),posts=num(x?.posts_30d);
