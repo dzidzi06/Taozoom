@@ -1606,9 +1606,35 @@ Deno.serve(async (req: Request) => {
           } catch (_) {}
         }
         if (!ownerColdkey || !/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey)) {
-          throw new Error("Coldkey owner absente ou invalide dans le détail on-chain");
-        }
-
+          // A missing profile must not block a chain-aligned concentration measurement.
+          // Bittensor.ai resolves the protocol owner at the same closed block as the
+          // daily Alpha supply, so it can safely provide owner share without a profile.
+          const concentration = await readOwnerConcentrationBittensor(netuid, validBittensorApiKeys);
+          const ownerStatus = concentration.ownerPct > 30 ? "red" : concentration.ownerPct > 11 ? "yellow" : "green";
+          metrics.push({
+            indicator: "owner",
+            status: ownerStatus,
+            value: {
+              detail: "Owner " + concentration.ownerPct.toFixed(2) + "% de la supply Alpha · snapshot journalier Bittensor.ai · profil subnet indisponible · rang Top 20 non publié",
+              owner_pct: concentration.ownerPct,
+              owner_alpha: concentration.ownerAlpha,
+              total_alpha: concentration.totalAlpha,
+              owner_rank: null,
+              owner_coldkey: concentration.ownerColdkey,
+              holders_count: null,
+              top5_pct: null,
+              top10_pct: null,
+              top20_pct: null,
+              snapshot_day: concentration.day,
+              as_of_block: concentration.height,
+              percentage_basis: "Alpha owner / total_alpha_rao Bittensor.ai au même bloc",
+              thresholds: { green_max_inclusive: 11, yellow_min_exclusive: 11, yellow_max_inclusive: 30, red_min_exclusive: 30 },
+              threshold_defined: true
+            },
+            source: "Bittensor.ai · holders daily + owner positions",
+            verified_at: nowIso
+          });
+        } else {
         try {
         const holdersBase = "https://api.taomarketcap.com/public/v1/accounts/subnet-holders/" + netuid + "/";
         const topResponse = await fetchJson(holdersBase + "?limit=100&offset=0&order_by=total_alpha&sort=desc");
@@ -1765,6 +1791,7 @@ Deno.serve(async (req: Request) => {
               verified_at: nowIso
             });
           }
+        }
         }
       }
     } catch (e) {
