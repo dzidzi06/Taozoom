@@ -1,0 +1,28 @@
+name: TaoZoom collector tests
+
+on:
+  push:
+    branches: [main, health-candidate, smart-money-probe]
+    paths:
+      - ".github/workflows/taozoom-collector-tests.yml"
+      - "supabase/functions/taozoom-collector/**"
+  pull_request:
+    branches: [main, health-candidate]
+    paths:
+      - ".github/workflows/taozoom-collector-tests.yml"
+      - "supabase/functions/taozoom-collector/**"
+
+jobs:
+  collector-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check collector
+        run: deno check --node-modules-dir=auto supabase/functions/taozoom-collector/index.ts
+      - name: Test collector helpers
+        run: deno test --node-modules-dir=auto supabase/functions/taozoom-collector/*.test.ts
