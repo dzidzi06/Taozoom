@@ -23,6 +23,7 @@ on:
       - "supabase/functions/taozoom-chain-indexer/index.ts"
       - "supabase/functions/taozoom-snapshot-collector/index.ts"
       - "supabase/functions/taozoom-health/index.ts"
+      - "supabase/functions/taozoom-surface-health/**"
       - "supabase/functions/taozoom-collector/owner-lock-health.ts"
       - "supabase/functions/taozoom-collector/owner-lock-health.test.ts"
       - "supabase/functions/taozoom-collector/x-account-identity.ts"
