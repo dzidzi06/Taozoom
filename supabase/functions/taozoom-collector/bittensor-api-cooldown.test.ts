@@ -6,7 +6,7 @@ const now = Date.parse("2026-12-21T21:00:00.000Z");
 Deno.test("Bittensor daily 429 honours Retry-After seconds", () => {
   assertEquals(getBittensorApiCooldown("Error: HTTP 429 (Retry-After 10312)", now), {
     retrySeconds: 10312,
-    retryAfter: "2026-12-22T00:51:52.000Z"
+    retryAfter: "2026-12-21T23:51:52.000Z"
   });
 });
 
