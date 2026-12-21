@@ -8,7 +8,7 @@ const rules={
  owner:'Part de l’offre détenue par le coldkey Owner : score = 100 − (2 × pourcentage Owner), limité entre 0 et 100. Le signal d’émission L2 vers des UID détenus par l’Owner reste affiché à titre informatif et n’influence pas la note : il ne permet pas de mesurer la part réellement conservée par l’équipe, car le stake des tiers derrière ces UID (L3), les retenues applicatives (L4) et la délégation Root (L5) ne sont pas mesurés.',
  conviction:'Part d’Alpha du coldkey Owner réellement verrouillée : 80 % du score dépend du pourcentage verrouillé et 20 % de l’activation de l’auto-lock. Un verrouillage décroissant est traité comme un signal de sortie. Il s’agit du verrouillage de l’Owner, pas de la conviction de tous les détenteurs.',
  root:'Score combinant le nombre de validateurs Root détenteurs (65 %, progression jusqu’à 100 validateurs) et la dispersion de leurs positions (35 %, indice HHI). Calcul uniquement avec un snapshot récent confirmé par au moins deux fournisseurs. Aucune position constatée dans un snapshot complet = 0.',
- health:'Site officiel et API/interface publique : chacun des deux doit être communiqué. Si l’un manque après 31 jours et trois répertoires officiels vérifiés, le critère vaut 0 et devient rouge dans l’Explorateur. Avant ce délai, ou si un registre est inaccessible, l’état reste inconnu. Lorsqu’une interface est déclarée, sa disponibilité est notée uniquement sur les sondes vérifiées.',
+ health:'La note mesure la disponibilité des interfaces publiques suivies. La présence d’un site officiel est affichée séparément et son absence ne bloque pas la note API si une interface publique est publiée et mesurée. Vert : toutes les interfaces vérifiées sont OK. Jaune : au moins une interface est dégradée. Rouge : toutes les interfaces mesurées sont en échec. Si aucune interface n’est trouvée, l’absence vaut 0 uniquement après 31 jours et trois registres officiels vérifiés ; sinon le critère reste inconnu.',
  community:'Publications officielles X sur 30 jours : 0 = 0 · 1–2 = 25 · 3–5 = 50 · 6–15 = 75 · 16 ou plus = 100. Compte X non communiqué après 31 jours et trois répertoires officiels vérifiés = 0 et rouge dans l’Explorateur ; compte identifié mais API X indisponible = non noté.',
  delivery:'Publications TAO Daily sur 90 jours, classées en développements/lancements et partenariats. Le score mesure les preuves publiques trouvées, pas la réalisation certaine d’un contrat.',
  economy:'Activité mesurée sur 30 jours, uniquement si tous les champs sont vérifiés : burn réseau significatif à partir de 1 α ; rachat Owner significatif à partir de 1 α brûlé, 1 τ brûlé ou 1 τ acheté dans le pool. Aucun des deux = 50 (neutre), un des deux = 75, les deux = 100. Les poussières inférieures aux seuils ne comptent pas. Une donnée incomplète ou périmée est exclue.',
@@ -182,10 +182,12 @@ async function load(){
     addMetric(items.find(x=>x.key==='conviction'),score,lockDetail,lockRow.source||'Données de verrouillage on-chain',lockRow);
    }
    const apiRow=row('api'),api=value('api'),total=num(api?.surfaces_total),ok=num(api?.surfaces_ok),verified=num(api?.surfaces_verified);
-   if(apiRow&&api?.absence_confirmed===true&&Number(api?.subnet_age_days)>=31&&Number(api?.identity_registry_checks)>=3){
-    addMetric(items.find(x=>x.key==='health'),0,'Aucune interface publique déclarée et suivie dans le registre contrôlé · absence confirmée',apiRow.source||'Metagraphed · registre de sondes',apiRow);
-   }else if(apiRow&&api?.website_declared===true&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total){
-    addMetric(items.find(x=>x.key==='health'),clamp(ok/total*100),ok+'/'+total+' interface(s) opérationnelle(s) et vérifiées',apiRow.source||'Sondes publiques',apiRow);
+   const apiAbsenceConfirmed=api?.absence_confirmed===true&&Number(api?.subnet_age_days)>=31&&Number(api?.identity_registry_checks)>=3;
+   if(apiRow&&total===0&&apiAbsenceConfirmed){
+    addMetric(items.find(x=>x.key==='health'),0,'Aucune interface publique identifiée après 31 jours et trois registres officiels vérifiés',apiRow.source||'Metagraphed · registre de sondes',apiRow);
+   }else if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total){
+    const websiteState=api?.website_declared===true?'site officiel identifié':apiAbsenceConfirmed?'absence de site officiel confirmée':'site officiel non confirmé';
+    addMetric(items.find(x=>x.key==='health'),clamp(ok/total*100),ok+'/'+total+' interface(s) mesurée(s) et vérifiées · '+websiteState,apiRow.source||'Sondes publiques',apiRow);
    }
    const xRow=row('x'),x=value('x'),posts=num(x?.posts_30d);
    if(xRow&&x?.account_verified===true&&posts!==null&&(posts>0||Number(x?.subnet_age_days)>=31)){
