@@ -1352,15 +1352,24 @@ Deno.serve(async (req: Request) => {
     } catch (e) {
       const githubError = String(e);
       const repositoryMissing = githubError.includes("GitHub HTTP 404");
+      const githubAbsenceConfirmed = repositoryMissing && subnetOver30Days && identityRegistryChecks >= 3;
       if (!repositoryMissing) errors.push("SN " + netuid + " GitHub: " + githubError.slice(0, 120));
       metrics.push({
         indicator: "github",
-        status: repositoryMissing && subnetOver30Days ? "red" : "unknown",
-        value: { detail: repositoryMissing
-          ? (subnetOver30Days ? "Dépôt GitHub introuvable après " + subnetAgeDays + " jours · seuil de 31 jours dépassé" : "Dépôt GitHub référencé introuvable ou déplacé · lien officiel à confirmer")
-          : "Comptage GitHub temporairement indisponible", subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null },
+        status: githubAbsenceConfirmed ? "red" : "unknown",
+        value: {
+          detail: repositoryMissing
+            ? (githubAbsenceConfirmed
+              ? "Dépôt GitHub introuvable après " + subnetAgeDays + " jours · trois registres officiels vérifiés"
+              : "Dépôt GitHub référencé introuvable ou déplacé · absence non confirmée (31 jours et trois registres requis)")
+            : "Comptage GitHub temporairement indisponible",
+          absence_confirmed: githubAbsenceConfirmed,
+          identity_registry_checks: identityRegistryChecks,
+          subnet_age_days: subnetAgeDays,
+          registration_date: registrationRaw || null
+        },
         source: "GitHub API",
-        verified_at: repositoryMissing && subnetOver30Days ? nowIso : null
+        verified_at: githubAbsenceConfirmed ? nowIso : null
       });
     }
 
