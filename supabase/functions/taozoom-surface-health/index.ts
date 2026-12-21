@@ -1,3 +1,5 @@
+import { classifySurfaceHealth } from "./surface-health-score.ts";
+
 const jsonHeaders = { "Content-Type": "application/json" };
 
 function findSurfaceRows(node: any, depth = 0): any[] {
@@ -108,18 +110,13 @@ Deno.serve(async (req: Request) => {
             Number.isFinite(ageDays) && ageDays >= 31 &&
             Number.isFinite(registryChecks) && registryChecks >= 3;
           const websiteDeclared = previousValue.website_declared === true;
-          const status = absenceConfirmed ? "red" :
-            !websiteDeclared || !surfaces.length || !known.length ? "unknown" :
-            failed === known.length ? "red" : (degraded || failed) ? "yellow" : "green";
-          const detail = absenceConfirmed
-            ? "Absence officielle confirmée après 31 jours et trois registres vérifiés"
-            : !websiteDeclared
-              ? "Site officiel non confirmé · état de l’API non suffisant pour noter le critère"
-              : !surfaces.length
-                ? "Site officiel déclaré · aucune interface publique suivie par le registre"
-                : !known.length
-                  ? surfaces.length + " interface(s) publiée(s), statut non mesuré"
-                  : ok + " interface(s) OK · " + degraded + " dégradée(s) · " + failed + " en échec";
+          const classification = classifySurfaceHealth({
+            absenceConfirmed, websiteDeclared,
+            surfacesTotal: surfaces.length, surfacesVerified: known.length,
+            ok, degraded, failed
+          });
+          const status = classification.status;
+          const detail = classification.detail;
           results.push({
             netuid: id, indicator: "api", status,
             value: {
