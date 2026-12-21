@@ -631,7 +631,7 @@ async function loadSharedHealth(){
    const items=next.get(id)||{};
    const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();
    const detail=row.value?.detail||row.value?.label||row.value?.summary||('Statut '+row.status);
-   items[row.indicator]={status:statusMap[row.status]||'unknown',detail,at,source:row.source||'',value:row.value||null,freshness:healthFreshness(row),age_seconds:healthAgeSeconds(row)};
+   items[row.indicator]={status:statusMap[row.status]||'unknown',detail,at,verified_at:row.verified_at||null,observed_at:row.observed_at||null,source:row.source||'',value:row.value||null,freshness:healthFreshness(row),age_seconds:healthAgeSeconds(row)};
    next.set(id,items);
   }
   for(const logo of (payload.logos||[])){
@@ -656,6 +656,7 @@ async function loadSharedHealth(){
  }catch(e){}finally{sharedHealthLoading=false}
 }
 async function loadSubnetHealth(id){const current=sharedHealth.get(Number(id))||{};if(current.github?.value&&Number.isFinite(Number(current.github.value.commits_30d)))return current.github;try{const response=await fetch('/api/health?netuid='+encodeURIComponent(id),{headers:{accept:'application/json'},cache:'no-store'});if(!response.ok)throw new Error('Health API '+response.status);const payload=await response.json(),items={...current},statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};for(const rawRow of payload.data||[]){const row=normalizeLegacyEmissionSplitRow(normalizeOwnerLockRow(normalizeOwnerEconomicsRow(normalizeConfirmedMissingLinksRow(rawRow))));if(Number(row.netuid)!==Number(id))continue;const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();items[row.indicator]={status:statusMap[row.status]||'unknown',detail:row.value?.detail||'',at,source:row.source||'',value:row.value||null,freshness:healthFreshness(row),age_seconds:row.age_seconds??null}}sharedHealth.set(Number(id),items);return items.github||null}catch(error){console.warn('Subnet health unavailable for SN'+id,error.message);return current.github||null}}
+window.tzGetSharedHealthRows=async function(id){const key=Number(id);if(!sharedHealth.has(key)||!Object.keys(sharedHealth.get(key)||{}).length)await loadSharedHealth();const items=readSubnetHealth(key);const reverse={good:'green',warn:'yellow',bad:'red',unknown:'unknown'};return Object.entries(items).filter(([indicator])=>indicator!=='logo').map(([indicator,item])=>({netuid:key,indicator,status:reverse[item.status]||'unknown',value:item.value||{},source:item.source||'',verified_at:item.verified_at||null,observed_at:item.observed_at||null,freshness:item.freshness||'unverified',age_seconds:item.age_seconds??null}));};
 function readSubnetHealth(id){
  const key=Number(id);let local=localHealthCache.get(key);
  if(!local){local={};try{const x=JSON.parse(localStorage.getItem('taozoom:health:'+key)||'null');if(x&&Date.now()-x.savedAt<=7*86400000)local=x.items||{}}catch(e){}localHealthCache.set(key,local)}
@@ -666,7 +667,7 @@ function saveSubnetHealth(id,items){
  try{localStorage.setItem('taozoom:health:'+key,JSON.stringify({savedAt:Date.now(),items}))}catch(e){}
 }
 function healthInlineStyle(status){
- const styles={good:'background:#123a30!important;border-color:#48e0a7!important;color:#48e0a7!important',warn:'background:#423719!important;border-color:#ffd05c!important;color:#ffd05c!important',bad:'background:#421f2a!important;border-color:#ff7186!important;color:#ff7186!important',unknown:'background:#102e49!important;border-color:#4f8dff!important;color:#d4e5ff!important'};
+ const styles={good:'background:#123a30!important;border-color:#48e0a7!important;color:#48e0a7!important',warn:'background:#423719!important;border-color:#ffd05c!important;color:#ffd05c!important',bad:'background:#421f2a!important;border-color:#ff7186!important;color:#ff7186!important',unknown:'background:#252b33!important;border-color:#65707d!important;color:#c0c8d2!important'};
  return styles[status]||styles.unknown;
 }
 function setSubnetHealth(id,key,status,detail){
@@ -679,7 +680,7 @@ function healthTitle(key,item){
  const labels={github:'GitHub',x:'X',api:'Disponibilité des interfaces publiques',owner:'Concentration de l’owner',lock:'Conviction owner',miners:'Mineurs rémunérés',burn:'Burns / buybacks',owner_economics:'Économie owner'};
  if(!item)return labels[key]+': non vérifié · aucune donnée exploitable';
  const when=new Date(item.at||Date.now()).toLocaleString('fr-FR');
- const states={green:'VERT · signal confirmé / seuil atteint',good:'VERT · signal confirmé / seuil atteint',yellow:'JAUNE · signal intermédiaire',warn:'JAUNE · signal intermédiaire',red:'ROUGE · signal défavorable confirmé',bad:'ROUGE · signal défavorable confirmé',unknown:'BLEU · donnée non vérifiée'};
+ const states={green:'VERT · signal confirmé / seuil atteint',good:'VERT · signal confirmé / seuil atteint',yellow:'JAUNE · signal intermédiaire',warn:'JAUNE · signal intermédiaire',red:'ROUGE · signal défavorable confirmé',bad:'ROUGE · signal défavorable confirmé',unknown:'GRIS · donnée non vérifiée'};
  const raw=String(item.status||'unknown');
  const freshness={fresh:'donnée fraîche',aging:'donnée à actualiser',stale:'donnée périmée',unverified:'fraîcheur non vérifiée'}[item.freshness||'unverified'];
  const age=Number.isFinite(Number(item.age_seconds))&&item.age_seconds!==null?' · âge '+(item.age_seconds<3600?Math.round(item.age_seconds/60)+' min':Math.round(item.age_seconds/3600)+' h'):'';
