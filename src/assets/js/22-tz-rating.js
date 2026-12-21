@@ -51,8 +51,13 @@ function renderHistory(id){
 }
 const healthCache=new Map();
 async function getHealthRows(id){
+ const requiredIndicators=['github','owner','lock','api','x','burn','miners'];
  const shared=typeof window.tzGetSharedHealthRows==='function'?await window.tzGetSharedHealthRows(id):null;
- if(Array.isArray(shared)&&shared.length){const rows=shared.map(row=>({...row,value:row.value&&typeof row.value==='object'?row.value:{}}));healthCache.set(id,{at:Date.now(),rows});return rows;}
+ // Older shared Explorer caches may omit indicators such as burn. Never let a
+ // partial shared cache suppress the authoritative /api/health fallback.
+ if(Array.isArray(shared)&&shared.length&&requiredIndicators.every(key=>shared.some(row=>row?.indicator===key))){
+  const rows=shared.map(row=>({...row,value:row.value&&typeof row.value==='object'?row.value:{}}));healthCache.set(id,{at:Date.now(),rows});return rows;
+ }
  const cached=healthCache.get(id);
  if(cached&&cached.rows&&Date.now()-cached.at<60000)return cached.rows;
  if(cached?.promise)return cached.promise;
