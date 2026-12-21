@@ -768,7 +768,7 @@ function healthDisplayStatus(key,item,raw){
  const coverageVerified=key==="owner_economics"?value.coverage_complete_30d===true:key==="emission_split"?[1,7,30].every(day=>completeWindows.includes(day)):true;
  const isGreen=raw==="green"||raw==="good";
  if(isGreen&&!coverageVerified)return "unknown";
- return ({green:"good",yellow:"warn",red:"bad",good:"good",warn:"warn",bad:"bad",unknown:"warn"})[raw]||"unknown";
+ return ({green:"good",yellow:"warn",red:"bad",good:"good",warn:"warn",bad:"bad",unknown:"unknown"})[raw]||"unknown";
 }
 const SUBNET_WORKS={
  4:{status:"green",detail:"Targon · SDK v4 publié : cloud de calcul et outils développeurs accessibles."},
