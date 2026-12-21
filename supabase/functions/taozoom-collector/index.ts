@@ -1709,32 +1709,62 @@ Deno.serve(async (req: Request) => {
         }
         } catch (taoMarketCapError) {
           if (netuid === null) throw new Error("Netuid non résolu pour le fallback owner concentration");
-          const concentration = await readOwnerConcentrationMetagraphed(netuid, ownerColdkey);
-          const ownerStatus = concentration.ownerPct > 30 ? "red" : concentration.ownerPct > 11 ? "yellow" : "green";
-          metrics.push({
-            indicator: "owner",
-            status: ownerStatus,
-            value: {
-              detail: "Owner " + concentration.ownerPct.toFixed(2) + "% de la supply Alpha · rang " +
-                concentration.ownerRank + "/" + concentration.holderCount + " · Top 5 " +
-                concentration.top5.toFixed(2) + "% · Top 10 " + concentration.top10.toFixed(2) +
-                "% · Top 20 " + concentration.top20.toFixed(2) + "%",
-              owner_pct: concentration.ownerPct,
-              owner_alpha: concentration.ownerAlpha,
-              total_alpha: concentration.totalAlpha,
-              owner_rank: concentration.ownerRank,
-              owner_coldkey: concentration.ownerColdkey,
-              holders_count: concentration.holderCount,
-              top5_pct: concentration.top5,
-              top10_pct: concentration.top10,
-              top20_pct: concentration.top20,
-              percentage_basis: "Part Alpha du coldkey owner / total_alpha · classement chain-direct Metagraphed",
-              thresholds: { green_max_inclusive: 11, yellow_min_exclusive: 11, yellow_max_inclusive: 30, red_min_exclusive: 30 },
-              threshold_defined: true
-            },
-            source: concentration.provider,
-            verified_at: nowIso
-          });
+          try {
+            const concentration = await readOwnerConcentrationMetagraphed(netuid, ownerColdkey);
+            const ownerStatus = concentration.ownerPct > 30 ? "red" : concentration.ownerPct > 11 ? "yellow" : "green";
+            metrics.push({
+              indicator: "owner",
+              status: ownerStatus,
+              value: {
+                detail: "Owner " + concentration.ownerPct.toFixed(2) + "% de la supply Alpha · rang " +
+                  concentration.ownerRank + "/" + concentration.holderCount + " · Top 5 " +
+                  concentration.top5.toFixed(2) + "% · Top 10 " + concentration.top10.toFixed(2) +
+                  "% · Top 20 " + concentration.top20.toFixed(2) + "%",
+                owner_pct: concentration.ownerPct,
+                owner_alpha: concentration.ownerAlpha,
+                total_alpha: concentration.totalAlpha,
+                owner_rank: concentration.ownerRank,
+                owner_coldkey: concentration.ownerColdkey,
+                holders_count: concentration.holderCount,
+                top5_pct: concentration.top5,
+                top10_pct: concentration.top10,
+                top20_pct: concentration.top20,
+                percentage_basis: "Part Alpha du coldkey owner / total_alpha · classement chain-direct Metagraphed",
+                thresholds: { green_max_inclusive: 11, yellow_min_exclusive: 11, yellow_max_inclusive: 30, red_min_exclusive: 30 },
+                threshold_defined: true
+              },
+              source: concentration.provider,
+              verified_at: nowIso
+            });
+          } catch (metagraphedError) {
+            // Last-resort daily snapshot: three Bittensor.ai reads aligned to one closed block.
+            // This path is used only when both TaoMarketCap and Metagraphed cannot verify the owner share.
+            const concentration = await readOwnerConcentrationBittensor(netuid, validBittensorApiKeys);
+            const ownerStatus = concentration.ownerPct > 30 ? "red" : concentration.ownerPct > 11 ? "yellow" : "green";
+            metrics.push({
+              indicator: "owner",
+              status: ownerStatus,
+              value: {
+                detail: "Owner " + concentration.ownerPct.toFixed(2) + "% de la supply Alpha · snapshot journalier Bittensor.ai · rang Top 20 non publié",
+                owner_pct: concentration.ownerPct,
+                owner_alpha: concentration.ownerAlpha,
+                total_alpha: concentration.totalAlpha,
+                owner_rank: null,
+                owner_coldkey: concentration.ownerColdkey,
+                holders_count: null,
+                top5_pct: null,
+                top10_pct: null,
+                top20_pct: null,
+                snapshot_day: concentration.day,
+                as_of_block: concentration.height,
+                percentage_basis: "Alpha owner / total_alpha_rao Bittensor.ai au même bloc",
+                thresholds: { green_max_inclusive: 11, yellow_min_exclusive: 11, yellow_max_inclusive: 30, red_min_exclusive: 30 },
+                threshold_defined: true
+              },
+              source: "Bittensor.ai · holders daily + owner positions",
+              verified_at: nowIso
+            });
+          }
         }
       }
     } catch (e) {
