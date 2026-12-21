@@ -564,7 +564,7 @@ function healthAgeSeconds(row){
 function normalizeConfirmedMissingLinksRow(row){
  if(!row||!row.value||typeof row.value!=="object")return row;
  const detail=String(row.value.detail||"").toLowerCase();
- const missingGithub=row.indicator==="github"&&(detail.includes("dépôt github officiel non identifié")||detail.includes("aucun dépôt github officiel communiqué"));
+ const missingGithub=row.indicator==="github"&&(detail.includes("dépôt github officiel non identifié")||detail.includes("aucun dépôt github officiel communiqué")||detail.includes("aucun dépôt github officiel trouvé")||detail.includes("aucun dépôt github officiel identifié"));
  const missingX=row.indicator==="x"&&(detail.includes("aucun compte x officiel attribuable")||detail.includes("aucun compte x officiel communiqué")||detail.includes("compte ou flux x non attribuable"));
  const missingApi=row.indicator==="api"&&(detail.includes("aucune interface publique suivie par le registre")||detail.includes("aucune interface publique déclarée et suivie dans le registre contrôlé")||detail.includes("aucune interface publique vérifiée dans le registre")||detail.includes("site officiel")||detail.includes("api/interface publique"));
  if(!missingGithub&&!missingX&&!missingApi)return row;
