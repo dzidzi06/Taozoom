@@ -1755,3 +1755,10 @@ a:hover{color:#e0ceff}
 .tz-home-bar span:first-child{background:linear-gradient(90deg,#0f9f68,#42e89b)}
 .tz-home-bar span:nth-child(2){background:linear-gradient(90deg,#c13d64,#ff7088)}
 .tz-home-bar span:nth-child(3){background:linear-gradient(90deg,#718096,#aab5c5)}
+
+
+/* Couleur de la catégorie dominante des performances */
+#tz-home-dominance.tz-dominance-buy{color:#22c55e!important}
+#tz-home-dominance.tz-dominance-sell{color:#f05d69!important}
+#tz-home-dominance.tz-dominance-neutral{color:#aab5c5!important}
+#tz-home-dominance.tz-dominance-equilibrium{color:#fff!important}
