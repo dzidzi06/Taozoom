@@ -121,7 +121,7 @@ async function load(){
  const method=document.getElementById('tz-rating-method'),rules=document.getElementById('tz-rating-rules');
  scoreEl.textContent='—';statusEl.textContent='Collecte des données';coverageEl.textContent='0 %';if(recordsEl)recordsEl.textContent='0/9';bar.style.width='0%';
  coverageNote.textContent='Lecture des indicateurs vérifiés pour SN'+id+'…';
- method.innerHTML='<p>La note combine neuf critères mesurés : code, concentration Owner, verrouillage, Root Basket, disponibilité, communauté, réalisations, burn/rachats et mineurs rémunérés. Le signal d’émission L2 vers les UID de l’Owner reste informatif et est exclu du calcul, car il ne mesure pas le montant finalement conservé par l’équipe.</p><p>Les données sont contrôlées par date et par source. Une absence confirmée dans les répertoires officiels est notée 0. Une collecte en panne, incomplète ou périmée reste non notée. Le score global n’apparaît qu’avec au moins quatre critères et 50 % du poids total disponibles.</p>';
+ method.innerHTML='<p>La note combine neuf critères mesurés : code, concentration Owner, verrouillage, Root Basket, disponibilité, communauté, réalisations, burn/rachats et mineurs rémunérés. Le signal d’émission L2 vers les UID de l’Owner reste informatif et est exclu du calcul, car il ne mesure pas le montant finalement conservé par l’équipe.</p><p>Les données sont contrôlées par date et par source. Une absence confirmée dans les répertoires officiels est notée 0. Une collecte en panne, incomplète ou périmée reste non notée. Le score global n’apparaît qu’avec au moins six critères et 60 % du poids total disponibles.</p>';
  rules.innerHTML=Object.keys(weights).map(k=>'<div class="tz-rating-rule"><strong>'+esc(labels[k])+' · '+weights[k]+' %</strong><p>'+esc(rulesText(k))+'</p></div>').join('');
  renderRows(items);
  let healthError='';
@@ -261,14 +261,14 @@ async function load(){
  if(run!==seq||id!==Number(window.__tzSelectedSubnet)){if(run===seq)loadingFor=null;return;}
  const available=items.filter(x=>x.score!==null);
  if(recordsEl)recordsEl.textContent=available.length+'/9';
- const weight=available.reduce((a,x)=>a+x.weight,0),enough=available.length>=4&&weight>=50;
+ const weight=available.reduce((a,x)=>a+x.weight,0),enough=available.length>=6&&weight>=60;
  const score=enough?available.reduce((a,x)=>a+x.score*x.weight,0)/weight:null;
  scoreEl.textContent=score===null?'—':fmt(score);
- statusEl.textContent=score===null?'Couverture insuffisante':weight<70?'Note partielle · '+available.length+'/9 critères':score>=90?'Très solide':score>=70?'Solide':score>=50?'Intermédiaire':score>=30?'Fragile':'Faible';
+ statusEl.textContent=score===null?'Couverture insuffisante · '+available.length+'/9 critères':weight<70?'Note partielle · '+available.length+'/9 critères':score>=90?'Très solide':score>=70?'Solide':score>=50?'Intermédiaire':score>=30?'Fragile':'Faible';
  coverageEl.textContent=weight+' % des poids';
  bar.style.width=weight+'%';
  const aging=available.filter(x=>x.freshness==='aging').length;
- coverageNote.textContent=available.length+' critère(s) réellement noté(s) sur 9 · '+aging+' donnée(s) vieillissante(s). Les états inconnus ou les sources indisponibles ne comptent pas comme mesures. La note apparaît à partir de 4 critères et 50 % du poids.'+(healthCache.get(id)?.backup?' Sauvegarde historique utilisée : ses données ne sont pas notées.':'')+(healthError?' Registre santé indisponible : '+healthError+'.':'');
+ coverageNote.textContent=available.length+' critère(s) réellement noté(s) sur 9 · '+aging+' donnée(s) vieillissante(s). Les états inconnus ou les sources indisponibles ne comptent pas comme mesures. La note apparaît à partir de 6 critères et 60 % du poids.'+(healthCache.get(id)?.backup?' Sauvegarde historique utilisée : ses données ne sont pas notées.':'')+(healthError?' Registre santé indisponible : '+healthError+'.':'');
  renderRows(items);document.getElementById('tz-rating-radar').innerHTML=radar(items);
  if(score!==null){
   try{const key=historyKey(id),hist=JSON.parse(localStorage.getItem(key)||'[]'),last=hist[hist.length-1];if(!last||Date.now()-last.at>6*3600000){hist.push({at:Date.now(),score,coverage:weight});localStorage.setItem(key,JSON.stringify(hist.slice(-90)))}}catch(e){}
