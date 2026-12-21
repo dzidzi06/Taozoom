@@ -1,13 +1,5 @@
-const taoOutsiderHandler = require("./taooutsider");
 module.exports = async function handler(req, res) {
   const requestUrl = new URL(req.url || "/", "https://taozoom.local");
-  const requestedNetuid = String(req.query?.netuid || requestUrl.searchParams.get("netuid") || "");
-  const requestedSource = String(req.query?.source || requestUrl.searchParams.get("source") || "").toLowerCase();
-  if (requestedSource === "taooutsider" || requestedNetuid.startsWith("outsider:")) {
-    const cleanNetuid = requestedNetuid.startsWith("outsider:") ? requestedNetuid.slice("outsider:".length) : requestedNetuid;
-    const requestedName = String(req.query?.name || requestUrl.searchParams.get("name") || "");
-    return taoOutsiderHandler({ ...req, query: { ...(req.query || {}), netuid: cleanNetuid, name: requestedName } }, res);
-  }
   if (req.method !== "GET") { res.setHeader("Allow", "GET"); return res.status(405).json({ error: "Method not allowed" }); }
 
   const decode = (value) => String(value || "")
