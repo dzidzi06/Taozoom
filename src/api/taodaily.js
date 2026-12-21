@@ -220,7 +220,8 @@ module.exports = async function handler(req, res) {
         items.push(item);
       }
     }
-    if (!items.length) throw new Error("No readable publications returned");
+    if (!items.length && !netuid) throw new Error("No readable publications returned");
+    if (netuid && !searchComplete) throw new Error("TAO Daily subnet search incomplete");
 
     const unique = new Map();
     for (const item of items) {
