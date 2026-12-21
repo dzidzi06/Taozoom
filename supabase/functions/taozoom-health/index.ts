@@ -23,10 +23,13 @@ function jsonResponse(body: unknown, req: Request, headers: HeadersInit = {}, st
 }
 
 function freshnessLimits(indicator: string) {
-  // Collector cadence: public surface probes every 15 min; subnet metrics rotate
-  // one subnet every 2 min (~4.4 h full sweep); owner concentration is refreshed daily.
+  // Limits follow the actual source cadence and the underlying measurement window.
+  // Burn is a daily rolling 30-day dataset; X collection is rate-limited and rotates
+  // across all subnets, so a successful snapshot remains useful for up to 48 hours.
   if (indicator === "api") return { fresh: 30 * 60, aging: 2 * 60 * 60 };
   if (indicator === "owner") return { fresh: 30 * 60 * 60, aging: 48 * 60 * 60 };
+  if (indicator === "burn") return { fresh: 36 * 60 * 60, aging: 72 * 60 * 60 };
+  if (indicator === "x") return { fresh: 24 * 60 * 60, aging: 48 * 60 * 60 };
   return { fresh: 8 * 60 * 60, aging: 14 * 60 * 60 };
 }
 
