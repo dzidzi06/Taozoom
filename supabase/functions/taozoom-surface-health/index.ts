@@ -80,7 +80,7 @@ Deno.serve(async (req: Request) => {
     runId = Array.isArray(started) && started[0]?.id ? Number(started[0].id) : null;
 
     const netRows = await db("taozoom_health_current?indicator=eq.lock&select=netuid&order=netuid.asc");
-    const netuids = [...new Set((netRows || []).map((r: any) => Number(r.netuid)).filter((n: number) => Number.isInteger(n) && n >= 0))].sort((a: number,b: number) => a-b);
+    const netuids = [...new Set<number>((netRows || []).map((r: any) => Number(r.netuid)).filter((n: number) => Number.isInteger(n) && n >= 0))].sort((a, b) => a - b);
     const previous = await db("taozoom_health_current?indicator=eq.api&select=netuid,status,value");
     const previousByNetuid = new Map((previous || []).map((r: any) => [Number(r.netuid), r]));
     const now = new Date().toISOString();
