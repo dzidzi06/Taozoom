@@ -208,7 +208,7 @@ async function load(force=false){
    taoUsd=Number(directoryMeta?.tao_usd);
    if(!Number.isFinite(taoUsd)||taoUsd<=0)taoUsd=null;
    if(taoUsd===null&&price?.ok){try{const p=await price.json(),v=Number(p.price_usd);if(Number.isFinite(v)&&v>0)taoUsd=v;}catch(e){}}
-   loaded=true;saveDirectoryCache(rows);render();
+   loaded=true;saveDirectoryCache(rows);
    // Show the directory immediately; Gamma fills in as soon as its parallel request completes.
    render();
    await gammaTask;
