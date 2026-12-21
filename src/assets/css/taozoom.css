@@ -1743,3 +1743,15 @@ header .brand b{color:#c49bff}
 a{color:#c49bff}
 a:hover{color:#e0ceff}
 #tz-theme-toggle{border-color:#59407e}
+
+
+/* Accueil : trois barres de marché de dimensions identiques */
+@media(min-width:900px){.tz-home-market-flow{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}}
+@media(max-width:899px){.tz-home-market-flow{grid-template-columns:minmax(0,1fr)}}
+.tz-home-market-flow>.tz-home-card{width:100%;min-width:0;height:100%;box-sizing:border-box}
+.tz-global-bar-track,.tz-home-bar{width:100%;height:24px;min-height:24px;box-sizing:border-box}
+.tz-home-bar{margin:25px 0 13px}
+.tz-home-bar span{height:100%;min-width:0}
+.tz-home-bar span:first-child{background:linear-gradient(90deg,#0f9f68,#42e89b)}
+.tz-home-bar span:nth-child(2){background:linear-gradient(90deg,#c13d64,#ff7088)}
+.tz-home-bar span:nth-child(3){background:linear-gradient(90deg,#718096,#aab5c5)}
