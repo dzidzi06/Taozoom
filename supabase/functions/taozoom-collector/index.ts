@@ -1257,15 +1257,20 @@ Deno.serve(async (req: Request) => {
       const failedCount = known.filter((row: any) => String(row.status).toLowerCase() === "failed").length;
       const kinds = [...new Set(surfaces.map((row: any) => String(row?.kind || "surface inconnue")))];
       const noPublicSurface = surfaces.length === 0;
-      // A missing project website/API is only confirmed after day 31 and three successful identity registries.
-      const apiAbsenceConfirmed = noPublicSurface && !projectWebsite && subnetOver30Days && identityRegistryChecks >= 3;
-      const status = apiAbsenceConfirmed ? "red" : noPublicSurface ? "unknown" : !known.length ? "unknown" : failedCount === known.length ? "red" : (degradedCount || failedCount) ? "yellow" : "green";
-      const surfaceDetail = noPublicSurface
-        ? (projectWebsite ? "Site officiel déclaré · aucune API/interface publique recensée" : apiAbsenceConfirmed
-          ? "Aucun site officiel ni API/interface publique communiqué après 31 jours · absence confirmée"
-          : "Aucun site officiel ni API/interface publique recensé · absence non confirmée")
-        : !known.length ? "Interfaces déclarées mais état non vérifiable"
-        : okCount + " interface(s) OK · " + degradedCount + " dégradée(s) · " + failedCount + " en échec";
+      // Both the project website and at least one public API/interface must be declared after day 31.
+      // Confirm absence only when all three independent identity registries responded successfully.
+      const missingPublicItems = [
+        !projectWebsite ? "site officiel" : "",
+        noPublicSurface ? "API/interface publique" : ""
+      ].filter(Boolean);
+      const apiAbsenceConfirmed = missingPublicItems.length > 0 && subnetOver30Days && identityRegistryChecks >= 3;
+      const status = apiAbsenceConfirmed ? "red" : missingPublicItems.length ? "unknown" : !known.length ? "unknown" : failedCount === known.length ? "red" : (degradedCount || failedCount) ? "yellow" : "green";
+      const surfaceDetail = apiAbsenceConfirmed
+        ? "Absence confirmée après 31 jours : " + missingPublicItems.join(" et ") + " non communiqué"
+        : missingPublicItems.length
+          ? "Élément(s) non communiqué(s) : " + missingPublicItems.join(" et ") + " · absence non confirmée"
+          : !known.length ? "Interfaces déclarées mais état non vérifiable"
+          : okCount + " interface(s) OK · " + degradedCount + " dégradée(s) · " + failedCount + " en échec";
       metrics.push({
         indicator: "api",
         status,
