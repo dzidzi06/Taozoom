@@ -1790,10 +1790,19 @@ Deno.serve(async (req: Request) => {
           detail:"Source X prête · clé GETXAPI_API_KEY à ajouter dans les secrets Supabase",
           x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"not_configured"
         },source:"GetXAPI · configuration requise",verified_at:null});
+      }else if(Number.isFinite(Date.parse(String(state.getxapi_retry_after_at||"")))&&Date.parse(String(state.getxapi_retry_after_at))>now.getTime()){
+        metrics.push({indicator:"x",status:"unknown",value:{
+          detail:"GetXAPI temporairement suspendu après HTTP 402 · prochaine tentative après "+String(state.getxapi_retry_after_at),
+          x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"provider_cooldown",
+          retry_after:state.getxapi_retry_after_at
+        },source:"GetXAPI · pause anti-répétition HTTP 402",verified_at:null});
       }else{
         const endpoint="https://api.getxapi.com/twitter/user/tweets?userName="+encodeURIComponent(xHandle);
         try{
           const {data:payload}=await fetchJson(endpoint,18000,{Authorization:"Bearer "+getXApiKey});
+          delete state.getxapi_retry_after_at;
+          delete state.getxapi_last_error_code;
+          delete state.getxapi_last_error_at;
           const rawTweets=Array.isArray(payload?.tweets)?payload.tweets:rowsFrom(payload);
           if(!Array.isArray(payload?.tweets)&&!rawTweets.length)throw new Error("Réponse GetXAPI sans tableau tweets");
           const responseHandle=String(payload?.userName||rawTweets[0]?.author?.userName||"").toLowerCase();
@@ -1837,6 +1846,11 @@ Deno.serve(async (req: Request) => {
           if(!complete)errors.push("SN "+netuid+" X: historique GetXAPI incomplet");
         }catch(e){
           const message=String(e).slice(0,180);
+          if(/HTTP 402/i.test(message)){
+            state.getxapi_retry_after_at=new Date(now.getTime()+6*60*60*1000).toISOString();
+            state.getxapi_last_error_code=402;
+            state.getxapi_last_error_at=nowIso;
+          }
           metrics.push({indicator:"x",status:"unknown",value:{
             detail:"Compte X identifié · collecte GetXAPI indisponible · "+message,
             x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"unavailable",error:message
