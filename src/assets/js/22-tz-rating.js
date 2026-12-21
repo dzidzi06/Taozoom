@@ -177,7 +177,7 @@ async function load(){
    const apiRow=row('api'),api=value('api'),total=num(api?.surfaces_total),ok=num(api?.surfaces_ok),verified=num(api?.surfaces_verified);
    if(apiRow&&api?.absence_confirmed===true&&Number(api?.subnet_age_days)>=31&&Number(api?.identity_registry_checks)>=3){
     addMetric(items.find(x=>x.key==='health'),0,'Aucune interface publique déclarée et suivie dans le registre contrôlé · absence confirmée',apiRow.source||'Metagraphed · registre de sondes',apiRow);
-   }else if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total){
+   }else if(apiRow&&api?.website_declared===true&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total){
     addMetric(items.find(x=>x.key==='health'),clamp(ok/total*100),ok+'/'+total+' interface(s) opérationnelle(s) et vérifiées',apiRow.source||'Sondes publiques',apiRow);
    }
    const xRow=row('x'),x=value('x'),posts=num(x?.posts_30d);

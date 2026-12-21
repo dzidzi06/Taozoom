@@ -96,17 +96,46 @@ Deno.serve(async (req: Request) => {
           const ok = known.filter((row: any) => String(row.status).toLowerCase() === "ok").length;
           const degraded = known.filter((row: any) => String(row.status).toLowerCase() === "degraded").length;
           const failed = known.filter((row: any) => String(row.status).toLowerCase() === "failed").length;
-          const status = !known.length ? "unknown" : failed === known.length ? "red" : (degraded || failed) ? "yellow" : "green";
           const kinds = [...new Set(surfaces.map((row: any) => String(row.kind || row.surface_kind || row.type || row.surface?.kind || row.service_kind || "surface inconnue")))];
           const lastChecked = surfaces.map((row: any) => row.last_checked_at || row.checked_at || row.observed_at || row.probed_at).filter(Boolean).sort().slice(-1)[0] || now;
-          const detail = !surfaces.length ? "Aucune interface publique suivie par le registre" :
-            !known.length ? surfaces.length + " interface(s) publiée(s), statut non mesuré" :
-            ok + " interface(s) OK · " + degraded + " dégradée(s) · " + failed + " en échec";
+          const previousRow: any = previousByNetuid.get(id);
+          const previousValue = previousRow?.value && typeof previousRow.value === "object" ? previousRow.value : {};
+          // This sweep measures interface availability only. Preserve the identity
+          // registry fields written by taozoom-collector instead of erasing them.
+          const ageDays = Number(previousValue.subnet_age_days);
+          const registryChecks = Number(previousValue.identity_registry_checks);
+          const absenceConfirmed = previousValue.absence_confirmed === true &&
+            Number.isFinite(ageDays) && ageDays >= 31 &&
+            Number.isFinite(registryChecks) && registryChecks >= 3;
+          const websiteDeclared = previousValue.website_declared === true;
+          const status = absenceConfirmed ? "red" :
+            !websiteDeclared || !surfaces.length || !known.length ? "unknown" :
+            failed === known.length ? "red" : (degraded || failed) ? "yellow" : "green";
+          const detail = absenceConfirmed
+            ? "Absence officielle confirmée après 31 jours et trois registres vérifiés"
+            : !websiteDeclared
+              ? "Site officiel non confirmé · état de l’API non suffisant pour noter le critère"
+              : !surfaces.length
+                ? "Site officiel déclaré · aucune interface publique suivie par le registre"
+                : !known.length
+                  ? surfaces.length + " interface(s) publiée(s), statut non mesuré"
+                  : ok + " interface(s) OK · " + degraded + " dégradée(s) · " + failed + " en échec";
           results.push({
             netuid: id, indicator: "api", status,
-            value: { detail, surfaces_total: surfaces.length, surfaces_verified: known.length, surfaces_ok: ok, surfaces_degraded: degraded, surfaces_failed: failed, kinds, measured_as: "availability_only", probe_source: "Metagraphed · sondes publiques ~15 min" },
-            source: "Metagraphed public health API", observed_at: now, verified_at: lastChecked,
-            updated_at: now
+            value: {
+              ...previousValue,
+              detail,
+              absence_confirmed: absenceConfirmed,
+              website_declared: previousValue.website_declared ?? null,
+              website_url: previousValue.website_url ?? null,
+              subnet_age_days: previousValue.subnet_age_days ?? null,
+              identity_registry_checks: previousValue.identity_registry_checks ?? null,
+              surfaces_total: surfaces.length, surfaces_verified: known.length,
+              surfaces_ok: ok, surfaces_degraded: degraded, surfaces_failed: failed,
+              kinds, measured_as: "availability_only", probe_source: "Metagraphed · sondes publiques ~15 min"
+            },
+            source: "Metagraphed public health API + identité officielle préservée",
+            observed_at: now, verified_at: lastChecked, updated_at: now
           });
         } catch (e) {
           errors.push("SN " + id + ": " + String(e).slice(0, 120));
