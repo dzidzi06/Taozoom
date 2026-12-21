@@ -1264,6 +1264,45 @@ Deno.serve(async (req: Request) => {
       errors.push("SN " + netuid + " Metagraphed profile: " + String(e).slice(0, 100));
     }
 
+    // Bittensor.ai on-chain identity is a fourth, independent fallback.
+    // Use only links whose target is explicitly verified for this subnet life.
+    // The existing API key rotation and provider cache/rate limits are respected.
+    let bittensorVerifiedWebsite = "";
+    let bittensorVerifiedRepo = "";
+    if (!subnet.repo || !subnet.website) {
+      try {
+        const { data: identityLinks } = await fetchBittensorWithKeyRotation(
+          "https://api.bittensor.ai/api/v2/subnets/" + netuid + "/links",
+          validBittensorApiKeys,
+          12000
+        );
+        const linkRows = Array.isArray(identityLinks) ? identityLinks : [];
+        for (const linkRow of linkRows) {
+          if (linkRow?.link_status !== "verified" || typeof linkRow.url !== "string") continue;
+          const safeUrl = linkRow.url.trim();
+          if (!/^https:\/\/[^/]+/i.test(safeUrl)) continue;
+          if (linkRow.field === "github_repo" && !subnet.repo &&
+              /^https:\/\/github\.com\/[^/]+\/[^/#?]+/i.test(safeUrl)) {
+            bittensorVerifiedRepo = safeUrl;
+            subnet.repo = safeUrl;
+          }
+          if (linkRow.field === "subnet_url" && !subnet.website) {
+            const normalized = normalizeProjectWebsite(safeUrl);
+            if (normalized) {
+              bittensorVerifiedWebsite = normalized;
+              subnet.website = normalized;
+            }
+          }
+        }
+        if (Array.isArray(state.subnets) && state.subnets[index]) {
+          if (bittensorVerifiedRepo) state.subnets[index].repo = bittensorVerifiedRepo;
+          if (bittensorVerifiedWebsite) state.subnets[index].website = bittensorVerifiedWebsite;
+        }
+      } catch (e) {
+        errors.push("SN " + netuid + " Bittensor.ai verified identity: " + String(e).slice(0, 100));
+      }
+    }
+
     // Verified repositories: only projects whose own README explicitly identifies the subnet.
     const verifiedRepoMap: Record<number, string> = {
       2: "https://github.com/DaniLabsAI/subnet",
@@ -1322,7 +1361,9 @@ Deno.serve(async (req: Request) => {
     const readmeWebsite = normalizeProjectWebsite(extractOfficialWebsite(officialReadme));
     const projectWebsite = registeredWebsite || readmeWebsite;
     const projectWebsiteSource = registeredWebsite
-      ? "Répertoires d'identité officiels"
+      ? (bittensorVerifiedWebsite && registeredWebsite === bittensorVerifiedWebsite
+        ? "Bittensor.ai · identité on-chain vérifiée"
+        : "Répertoires d'identité officiels")
       : readmeWebsite ? "README du dépôt GitHub officiel" : null;
 
     // Public surface health: independently probed by Metagraphed every 15 minutes.
