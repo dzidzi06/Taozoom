@@ -90,7 +90,9 @@ module.exports = async (req, res) => {
       const age = Date.parse(row.verified_at || row.updated_at || row.observed_at || "") || 0;
       return { ...compactHealthRow(row), backup_stale: true, backup_age_ms: age ? Math.max(0, Date.now() - age) : null };
     });
-    res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=3600, stale-if-error=86400");
+    // Historical backup rows must not remain in the CDN after the live Supabase source recovers.
+    // Keep this emergency fallback briefly cacheable, but never let it mask fresh health data for hours.
+    res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=30, stale-if-error=300");
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("X-TaoZoom-Health-Source", "repository-backup");
     return res.status(200).json({ data: rows, backup: true, backup_exported_at: backup.backup_exported_at, warning: "Sauvegarde historique utilisée : les statuts ne sont pas des mesures en temps réel." });
