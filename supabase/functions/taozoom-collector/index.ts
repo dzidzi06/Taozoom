@@ -1225,10 +1225,20 @@ Deno.serve(async (req: Request) => {
     }
 
     // Subnet maturity is based on the authoritative registration date, not first-seen time.
-    const registrationRaw = subnet.registration_date ||
-      deepValue(subnetDetail, ["registration_date", "created_at", "creation_date"]) ||
-      deepValue(metagraphProfile, ["registration_date", "created_at", "creation_date"]) || "";
-    const registrationMs = Date.parse(String(registrationRaw));
+    const registrationCandidates = [
+      subnet.registration_date,
+      deepValue(taoMarketDetail, ["registration_date", "created_at", "creation_date", "registered_at", "createdAt"]),
+      deepValue(subnetDetail, ["registration_date", "created_at", "creation_date", "registered_at", "createdAt"]),
+      deepValue(metagraphProfile, ["registration_date", "created_at", "creation_date", "registered_at", "createdAt"])
+    ];
+    // Use the first parseable creation timestamp; an empty/invalid field from one registry
+    // must not hide a valid registration date published by another registry.
+    const registrationRaw = registrationCandidates.find((candidate) => {
+      if (candidate === null || candidate === undefined || candidate === "") return false;
+      const parsed = Date.parse(String(candidate));
+      return Number.isFinite(parsed) && parsed > 0 && parsed <= now.getTime() + 5 * 60 * 1000;
+    }) || "";
+    const registrationMs = registrationRaw ? Date.parse(String(registrationRaw)) : Number.NaN;
     const subnetAgeDays = Number.isFinite(registrationMs) && registrationMs > 0
       ? Math.floor((now.getTime() - registrationMs) / 86400000)
       : null;
