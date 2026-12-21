@@ -2097,6 +2097,49 @@ Deno.serve(async (req: Request) => {
     }
     const oldRows = await db("taozoom_health_current?netuid=eq." + netuid + "&select=indicator,status,value,source,observed_at,verified_at");
     const oldByIndicator = new Map((oldRows || []).map((r: any) => [r.indicator, r]));
+
+    // A provider outage/cooldown is not evidence that the subnet's X activity disappeared.
+    // Recover the latest genuinely measured timeline snapshot and show it as yellow (stale),
+    // rather than overwriting it with an unknown/grey status.
+    const xMetric = metrics.find((m: any) => m.indicator === "x");
+    const xNeedsFallback = xMetric && xMetric.status === "unknown" &&
+      ["provider_cooldown", "unavailable"].includes(String(xMetric.value?.coverage || ""));
+    if (xNeedsFallback) {
+      const hasMeasuredX = (row: any) => {
+        const value = row?.value || {};
+        const posts = value.posts_30d;
+        return row?.source === "GetXAPI · X timeline" &&
+          ["green", "yellow", "red"].includes(String(row.status)) &&
+          posts !== null && posts !== undefined && posts !== "" && Number.isFinite(Number(posts)) &&
+          ["complete", "minimum"].includes(String(value.coverage || ""));
+      };
+      let previousX: any = oldByIndicator.get("x");
+      if (!hasMeasuredX(previousX)) {
+        const xHistory = await db("taozoom_health_history?netuid=eq." + netuid +
+          "&indicator=eq.x&select=status,value,source,observed_at&order=observed_at.desc&limit=100");
+        previousX = (xHistory || []).find((row: any) => hasMeasuredX(row)) || null;
+      }
+      const previousAt = Date.parse(String(previousX?.observed_at || previousX?.verified_at || ""));
+      const previousAge = Number.isFinite(previousAt) ? Date.now() - previousAt : Infinity;
+      if (hasMeasuredX(previousX) && previousAge >= 0 && previousAge <= 48 * 60 * 60 * 1000) {
+        const lastMeasuredAt = new Date(previousAt).toISOString();
+        xMetric.status = "yellow";
+        xMetric.value = {
+          ...previousX.value,
+          detail: "Dernière mesure X vérifiée conservée · " +
+            Number(previousX.value.posts_30d) + " publication(s) sur 30 jours · collecte temporairement suspendue (" +
+            String(xMetric.value?.last_error_code || xMetric.value?.error || "fournisseur indisponible") +
+            ") · mesure du " + lastMeasuredAt,
+          coverage: "stale",
+          stale: true,
+          last_verified_at: lastMeasuredAt,
+          last_check_at: nowIso,
+          provider_outage: true
+        };
+        xMetric.source = "GetXAPI · dernière mesure vérifiée conservée";
+        xMetric.verified_at = lastMeasuredAt;
+      }
+    }
     // Keep the last measured Burn/Buyback figures when the live economics endpoint temporarily returns no values.
     // The health status remains unknown (neutral grey), while the preserved figures are explicitly marked stale.
     const burnMetric = metrics.find((m: any) => m.indicator === "burn");
