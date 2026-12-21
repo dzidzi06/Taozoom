@@ -48,7 +48,7 @@ const HEALTH_VALUE_FIELDS: Record<string, string[]> = {
   x: ["detail", "absence_confirmed", "handle", "username", "account", "account_handle", "x_handle", "x_handles", "account_url", "account_verified", "account_source_url", "posts_30d", "last_post_at", "last_refresh_error"],
   api: ["detail", "surfaces_total", "surfaces_ok", "surfaces_failed", "surfaces_verified", "last_refresh_error"],
   owner: ["detail", "owner_coldkey", "owner_pct", "owner_rank", "holders_count", "top5_pct", "top10_pct", "top20_pct", "percentage_basis", "threshold_defined", "thresholds", "last_refresh_error"],
-  lock: ["detail", "owner_coldkey", "owner_cut_auto_lock_enabled", "owner_auto_lock_enabled", "owner_lock_decaying", "owner_locked_ratio_pct", "owner_locked_alpha", "owner_total_alpha", "locks_known", "last_verified_at", "last_refresh_error"],
+  lock: ["detail", "owner_coldkey", "owner_cut_auto_lock_enabled", "owner_auto_lock_enabled", "owner_lock_decaying", "owner_locked_ratio_pct", "owner_locked_alpha", "owner_total_alpha", "locks_known", "ratio_basis", "owner_decaying_locked_alpha_rao", "last_verified_at", "last_refresh_error"],
   miners: ["detail", "rewarded_miners", "miner_count", "miners", "distinct_rewarded_coldkeys", "coldkeys_with_positive_incentive", "total_neurons", "rewarded_neurons", "complete", "coldkey_coverage", "last_refresh_error"],
   burn: ["detail", "coverage", "field_coverage", "missing_fields", "stale", "alpha_burn_30d", "buybacks_30d", "buyback_alpha_30d", "buyback_tao_30d", "buyback_tao_30d_rao", "owner_pool_buys_tao_30d", "owner_pool_buys_alpha_30d", "data_time", "last_refresh_error"],
   owner_economics: ["detail", "coverage_complete_30d", "health_has_measured_owner_amount", "owner_extra_emission_detected", "owner_extra_emission_alpha_30d", "owner_extra_emission_share_sum_30d", "last_refresh_error"],
@@ -156,6 +156,14 @@ Deno.serve(async (req: Request) => {
       offset += pageSize;
     }
     if (fastMode) {
+      const { data: logoState, error: logoStateError } = await supabase.from("taozoom_collector_state")
+        .select("value").eq("key", "subnet_cursor").maybeSingle();
+      if (logoStateError) throw logoStateError;
+      const savedLogos = Array.isArray(logoState?.value?.subnet_logos) ? logoState.value.subnet_logos : [];
+      const logos = savedLogos.filter((row: any) => Number.isInteger(Number(row?.netuid)) &&
+        Number(row.netuid) >= 0 && Number(row.netuid) <= 999 &&
+        typeof row.logo_url === "string" && /^https:\/\//i.test(row.logo_url))
+        .map((row: any) => ({ netuid: Number(row.netuid), logo_url: row.logo_url, name: row.name, symbol: row.symbol }));
       const now = new Date();
       const enriched = data.map(row => addFreshness(row, now.getTime()));
       const responseBody = {
@@ -163,6 +171,7 @@ Deno.serve(async (req: Request) => {
         mode: "fast-live",
         count: enriched.length,
         generated_at: now.toISOString(),
+        logos,
         data: enriched.map(row => compactHealthRow(row)),
       };
       healthResponseCache.set(cacheKey, { expiresAt: Date.now() + 60_000, body: responseBody });
