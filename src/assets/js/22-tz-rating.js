@@ -77,9 +77,8 @@ function verifiedRow(rows,key){
  const row=rows.find(x=>x&&x.indicator===key);if(!row)return null;
  const freshness=String(row.freshness||'').toLowerCase();
  if(freshness!=='fresh'&&freshness!=='aging')return null;
- const noPublicApiConfirmed=key==='api'&&Number(row.value?.surfaces_total)===0&&Number(row.value?.surfaces_ok)===0&&/aucune interface publique suivie/i.test(String(row.value?.detail||row.detail||''));
  const noOwnerAlphaConfirmed=key==='lock'&&row.value?.locks_known===true&&Number(row.value?.owner_locked_alpha)===0&&Number(row.value?.owner_total_alpha)===0&&row.value?.owner_lock_decaying==null&&row.value?.owner_cut_auto_lock_enabled!==true&&row.value?.owner_auto_lock_enabled!==true;
- if(String(row.status||'').toLowerCase()==='unknown'&&!noPublicApiConfirmed&&!noOwnerAlphaConfirmed)return null;
+ if(String(row.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed)return null;
  const verified=Date.parse(row.verified_at||'');
  if(!Number.isFinite(verified)||Date.now()-verified>48*3600000)return null;
  return row;
@@ -167,12 +166,8 @@ async function load(){
     addMetric(items.find(x=>x.key==='conviction'),score,lockDetail,lockRow.source||'Données de verrouillage on-chain',lockRow);
    }
    const apiRow=row('api'),api=value('api'),total=num(api?.surfaces_total),ok=num(api?.surfaces_ok),verified=num(api?.surfaces_verified);
-   if(apiRow&&total!==null&&ok!==null&&verified!==null&&verified>=total){
-    if(total===0){
-     addMetric(items.find(x=>x.key==='health'),0,'Aucune interface publique suivie : absence confirmée par le registre de sondes',apiRow.source||'Sondes publiques',apiRow);
-    }else{
-     addMetric(items.find(x=>x.key==='health'),clamp(ok/total*100),ok+'/'+total+' interface(s) opérationnelle(s) et vérifiées',apiRow.source||'Sondes publiques',apiRow);
-    }
+   if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total){
+    addMetric(items.find(x=>x.key==='health'),clamp(ok/total*100),ok+'/'+total+' interface(s) opérationnelle(s) et vérifiées',apiRow.source||'Sondes publiques',apiRow);
    }
    const xRow=row('x'),x=value('x'),posts=num(x?.posts_30d);
    if(xRow&&x?.account_verified===true&&posts!==null){
