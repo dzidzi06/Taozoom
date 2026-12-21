@@ -34,7 +34,7 @@ function radar(items){
  const valid=items.filter(x=>x.score!==null);if(valid.length<3)return '<p class="tz-rating-empty">Radar disponible lorsque trois critères au minimum disposent de données vérifiées.</p>';
  const cx=180,cy=165,r=112,N=valid.length,pt=(v,i)=>{const a=-Math.PI/2+2*Math.PI*i/N,rr=r*v/100;return (cx+rr*Math.cos(a)).toFixed(1)+','+(cy+rr*Math.sin(a)).toFixed(1)};
  const rings=[25,50,75,100].map(v=>'<polygon points="'+valid.map((_,i)=>pt(v,i)).join(' ')+'"/>').join('');
- const axes=valid.map((x,i)=>'<line x1="'+cx+'" y1="'+cy+'" x2="'+pt(100,i)+'"/>').join('');
+ const axes=valid.map((x,i)=>{const [x2,y2]=pt(100,i).split(',');return '<line x1="'+cx+'" y1="'+cy+'" x2="'+x2+'" y2="'+y2+'"/>';}).join('');
  const poly='<polygon class="tz-rating-area" points="'+valid.map((x,i)=>pt(x.score,i)).join(' ')+'"/>';
  const dots=valid.map((x,i)=>'<circle cx="'+pt(x.score,i).replace(',','" cy="')+'" r="4"/>').join('');
  const names=valid.map((x,i)=>{const a=-Math.PI/2+2*Math.PI*i/N,rr=145;return '<text x="'+(cx+rr*Math.cos(a)).toFixed(1)+'" y="'+(cy+rr*Math.sin(a)).toFixed(1)+'" text-anchor="middle">'+esc(x.short)+'</text>'}).join('');
