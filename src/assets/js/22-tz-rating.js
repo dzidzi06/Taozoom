@@ -77,7 +77,8 @@ function verifiedRow(rows,key){
  const row=rows.find(x=>x&&x.indicator===key);if(!row)return null;
  const freshness=String(row.freshness||'').toLowerCase();
  if(freshness!=='fresh'&&freshness!=='aging')return null;
- const noOwnerAlphaConfirmed=key==='lock'&&row.value?.locks_known===true&&Number(row.value?.owner_locked_alpha)===0&&Number(row.value?.owner_total_alpha)===0&&row.value?.owner_lock_decaying==null&&row.value?.owner_cut_auto_lock_enabled!==true&&row.value?.owner_auto_lock_enabled!==true;
+ const lockDetail=String(row.value?.detail||row.detail||'').toLowerCase();
+ const noOwnerAlphaConfirmed=key==='lock'&&row.value?.locks_known===true&&row.value?.stale!==true&&!/incompl[eè]t|non v[eé]rifi[eé]|indisponible|historique/i.test(lockDetail)&&Number(row.value?.owner_locked_alpha)===0&&Number(row.value?.owner_total_alpha)===0&&row.value?.owner_lock_decaying==null&&row.value?.owner_cut_auto_lock_enabled!==true&&row.value?.owner_auto_lock_enabled!==true;
  if(String(row.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed)return null;
  const verified=Date.parse(row.verified_at||'');
  if(!Number.isFinite(verified)||Date.now()-verified>48*3600000)return null;
