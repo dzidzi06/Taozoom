@@ -1592,6 +1592,7 @@ Deno.serve(async (req: Request) => {
       const previousOwner = ownerState?.[0] || null;
       const ownerIsStale = !previousOwner?.verified_at || Date.now() - Date.parse(previousOwner.verified_at) > 24 * 60 * 60 * 1000;
       if (ownerIsStale && netuid !== 0) {
+        if (netuid === null) throw new Error("Netuid non résolu pour la concentration Owner");
         let ownerColdkey = String(subnetDetail?.subnet_data?.owner_coldkey || deepValue(metagraphProfile, ["owner_coldkey"]) || "");
         if (!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(ownerColdkey)) {
           // Current protocol owner fallback from the dedicated on-chain owner-capture endpoint.
