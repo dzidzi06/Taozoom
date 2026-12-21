@@ -723,7 +723,7 @@ async function refreshAllBurnMetrics(
   apiKeys: string[],
   subnets: any[],
   nowIso: string
-): Promise<{ count: number; complete: number; partial: number; dataBlock: string | null; dataTime: string | null }> {
+): Promise<{ count: number; complete: number; partial: number; identity_enriched: number; dataBlock: string | null; dataTime: string | null }> {
   const { data: payload } = await fetchBittensorWithKeyRotation(
     "https://api.bittensor.ai/api/v2/subnets?include=buyback,meta",
     apiKeys,
