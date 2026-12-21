@@ -180,7 +180,7 @@ async function load(){
    const required=['alpha_burn_30d','buyback_tao_30d','buyback_alpha_30d','owner_pool_buys_tao_30d','owner_pool_buys_alpha_30d'];
    const dataAt=Date.parse(burn?.data_time||'');
    const complete=burnRow&&burn?.coverage==='complete'&&burn?.stale!==true&&required.every(k=>coverage[k]===true)&&Number.isFinite(dataAt)&&Date.now()-dataAt<=45*86400000;
-   const alphaBurn=num(burn?.alpha_burn_30d),buyback=num(burn?.buyback_alpha_30d),buybackTao=num(burn?.buyback_tao_30d),poolBuysTao=num(burn?.owner_pool_buys_tao_30d);
+   const alphaBurn=num(burn?.alpha_burn_30d),buyback=num(burn?.buyback_alpha_30d),buybackTao=num(burn?.buyback_tao_30d??burn?.buybacks_30d),poolBuysTao=num(burn?.owner_pool_buys_tao_30d);
    if(complete&&alphaBurn!==null&&buyback!==null&&buybackTao!==null&&poolBuysTao!==null){
     const networkBurnPositive=alphaBurn>=1;
     const ownerBuybackPositive=buyback>=1||buybackTao>=1||poolBuysTao>=1;
