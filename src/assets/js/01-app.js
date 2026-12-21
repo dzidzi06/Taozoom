@@ -610,9 +610,22 @@ function normalizeLegacyEmissionSplitRow(row){
 async function loadSharedHealth(){
  if(sharedHealthLoading)return;sharedHealthLoading=true;
  try{
-  const response=await fetch('/api/health-fast',{headers:{accept:'application/json'},cache:'no-store'});
-  if(!response.ok)throw new Error('shared health unavailable');
-  const payload=await response.json();const next=new Map();
+  // Le endpoint rapide est prioritaire ; en cas de timeout/503, utiliser la route compacte avec snapshot de secours.
+  let payload=null;
+  try{
+   const response=await fetch('/api/health-fast',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(8000)});
+   if(response.ok){
+    const candidate=await response.json();
+    if(Array.isArray(candidate?.data)&&candidate.data.length)payload=candidate;
+   }
+  }catch(_){}
+  if(!payload){
+   const fallback=await fetch('/api/health?detail=1',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(10000)});
+   if(!fallback.ok)throw new Error('shared health and fallback unavailable');
+   payload=await fallback.json();
+   if(!Array.isArray(payload?.data)||!payload.data.length)throw new Error('shared health fallback incomplete');
+  }
+  const next=new Map();
   const snapshotMonitor=$('tz-snapshot-status');
   if(snapshotMonitor&&payload.market_snapshots){
    const marketDatasets=Array.isArray(payload.market_snapshots.datasets)?payload.market_snapshots.datasets:[];
