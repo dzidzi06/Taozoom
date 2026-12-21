@@ -1227,7 +1227,7 @@ Deno.serve(async (req: Request) => {
     // Subnet maturity is based on the authoritative registration date, not first-seen time.
     const registrationRaw = subnet.registration_date ||
       deepValue(subnetDetail, ["registration_date", "created_at", "creation_date"]) ||
-      deepValue(metagraphedProfile, ["registration_date", "created_at", "creation_date"]) || "";
+      deepValue(metagraphProfile, ["registration_date", "created_at", "creation_date"]) || "";
     const registrationMs = Date.parse(String(registrationRaw));
     const subnetAgeDays = Number.isFinite(registrationMs) && registrationMs > 0
       ? Math.floor((now.getTime() - registrationMs) / 86400000)
@@ -1253,7 +1253,7 @@ Deno.serve(async (req: Request) => {
       }
     }
     const registeredWebsite = [
-      deepValue(metagraphedProfile, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
+      deepValue(metagraphProfile, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
       deepValue(taoMarketDetail, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
       deepValue(subnetDetail, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
       subnet.website
