@@ -1276,6 +1276,9 @@ Deno.serve(async (req: Request) => {
           validBittensorApiKeys,
           12000
         );
+        // A successful Bittensor.ai links response is an independent identity-registry check,
+        // even when it contains no verified links for this subnet.
+        identityRegistryChecks++;
         const linkRows = Array.isArray(identityLinks?.data) ? identityLinks.data :
           Array.isArray(identityLinks) ? identityLinks : [];
         for (const linkRow of linkRows) {
@@ -1318,6 +1321,7 @@ Deno.serve(async (req: Request) => {
     // Subnet maturity is based on the authoritative registration date, not first-seen time.
     const registrationCandidates = [
       subnet.registration_date,
+      state.subnets?.[index]?.registration_date,
       deepValue(taoMarketDetail, ["registration_date", "created_at", "creation_date", "registered_at", "createdAt"]),
       deepValue(subnetDetail, ["registration_date", "created_at", "creation_date", "registered_at", "createdAt"]),
       deepValue(metagraphProfile, ["registration_date", "created_at", "creation_date", "registered_at", "createdAt"])
@@ -1916,13 +1920,15 @@ Deno.serve(async (req: Request) => {
       if(!getXApiKey){
         metrics.push({indicator:"x",status:"unknown",value:{
           detail:"Source X prête · clé GETXAPI_API_KEY à ajouter dans les secrets Supabase",
-          x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"not_configured"
+          x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"not_configured",
+          subnet_age_days:subnetAgeDays,registration_date:registrationRaw||null,identity_registry_checks:identityRegistryChecks
         },source:"GetXAPI · configuration requise",verified_at:null});
       }else if(Number.isFinite(Date.parse(String(state.getxapi_retry_after_at||"")))&&Date.parse(String(state.getxapi_retry_after_at))>now.getTime()){
         metrics.push({indicator:"x",status:"unknown",value:{
           detail:"GetXAPI temporairement suspendu après HTTP 402 · prochaine tentative après "+String(state.getxapi_retry_after_at),
           x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"provider_cooldown",
-          retry_after:state.getxapi_retry_after_at
+          retry_after:state.getxapi_retry_after_at,subnet_age_days:subnetAgeDays,
+          registration_date:registrationRaw||null,identity_registry_checks:identityRegistryChecks
         },source:"GetXAPI · pause anti-répétition HTTP 402",verified_at:null});
       }else{
         const endpoint="https://api.getxapi.com/twitter/user/tweets?userName="+encodeURIComponent(xHandle);
@@ -1981,7 +1987,8 @@ Deno.serve(async (req: Request) => {
           }
           metrics.push({indicator:"x",status:"unknown",value:{
             detail:"Compte X identifié · collecte GetXAPI indisponible · "+message,
-            x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"unavailable",error:message
+            x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"unavailable",error:message,
+            subnet_age_days:subnetAgeDays,registration_date:registrationRaw||null,identity_registry_checks:identityRegistryChecks
           },source:"GetXAPI · erreur de collecte",verified_at:null});
           errors.push("SN "+netuid+" X GetXAPI: "+message);
         }
