@@ -10,22 +10,26 @@ export type SurfaceHealthInput = {
 
 export function classifySurfaceHealth(input: SurfaceHealthInput): { status: "green" | "yellow" | "red" | "unknown"; detail: string } {
   const { absenceConfirmed, websiteDeclared, surfacesTotal, surfacesVerified, ok, degraded, failed } = input;
-  if (absenceConfirmed) return { status: "red", detail: "Absence officielle confirmée après 31 jours et trois registres vérifiés" };
-  if (surfacesTotal <= 0) return {
-    status: "unknown",
-    detail: websiteDeclared ? "Site officiel déclaré · aucune interface publique suivie par le registre" : "Site officiel et interface publique non confirmés · absence non confirmée"
-  };
+  const websiteNote = websiteDeclared ? "" : absenceConfirmed
+    ? " · absence du site officiel confirmée"
+    : " · site officiel non confirmé";
+  if (surfacesTotal <= 0) return absenceConfirmed
+    ? { status: "red", detail: "Aucune interface publique identifiée · absence officielle confirmée après 31 jours et trois registres vérifiés" }
+    : {
+      status: "unknown",
+      detail: websiteDeclared ? "Site officiel déclaré · aucune interface publique suivie par le registre" : "Site officiel et interface publique non confirmés · absence non confirmée"
+    };
   if (surfacesVerified <= 0) return {
     status: "unknown",
-    detail: surfacesTotal + " interface(s) publiée(s), statut non mesuré" + (websiteDeclared ? "" : " · site officiel non confirmé")
+    detail: surfacesTotal + " interface(s) publiée(s), statut non mesuré" + websiteNote
   };
   if (failed >= surfacesVerified) return {
     status: "red",
-    detail: "0 interface(s) OK · " + degraded + " dégradée(s) · " + failed + " en échec" + (websiteDeclared ? "" : " · site officiel non confirmé")
+    detail: "0 interface(s) OK · " + degraded + " dégradée(s) · " + failed + " en échec" + websiteNote
   };
   return {
     status: degraded > 0 || failed > 0 ? "yellow" : "green",
     detail: ok + " interface(s) OK · " + degraded + " dégradée(s) · " + failed + " en échec" +
-      (websiteDeclared ? "" : " · site officiel non confirmé, disponibilité API mesurée")
+      (websiteNote || " · disponibilité API mesurée")
   };
 }
