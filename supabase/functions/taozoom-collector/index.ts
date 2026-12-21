@@ -1225,7 +1225,7 @@ Deno.serve(async (req: Request) => {
       : null;
     const subnetOver30Days = subnetAgeDays !== null && subnetAgeDays >= 31;
     const projectWebsite = [
-      deepValue(metagraphedProfile, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
+      deepValue(metagraphProfile, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
       deepValue(taoMarketDetail, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
       deepValue(subnetDetail, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
       subnet.website
