@@ -220,6 +220,6 @@ if(host&&!host.dataset.rbBound){
  });
 }
 window.tzLoadRootBasketDetail=()=>{loadedFor=null;requestId++;loading=false;currentData=null;seriesCache.clear();setTimeout(load,0)};
-window.addEventListener('tz-subnet-selected',()=>{window.tzLoadRootBasketDetail();setTimeout(load,250);setTimeout(load,900)});
+window.addEventListener('tz-subnet-selected',()=>{window.tzLoadRootBasketDetail()});
 document.addEventListener('click',event=>{if(event.target.closest('[data-chain-tab="holders"], [data-detail-tab="rootbasket"], [data-subnet-tab="rootbasket"]')){if(!loadedFor)setTimeout(load,50)}});
 })();
