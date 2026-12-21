@@ -574,7 +574,6 @@ function normalizeConfirmedMissingLinksRow(row){
  const missingApi=row.indicator==="api"&&(detail.includes("aucune interface publique suivie par le registre")||detail.includes("aucune interface publique déclarée et suivie dans le registre contrôlé")||detail.includes("aucune interface publique vérifiée dans le registre")||detail.includes("site officiel")||detail.includes("api/interface publique"));
  if(!missingGithub&&!missingX&&!missingApi)return row;
  // Never turn a missing-link message into red before day 31 or while identity registries are incomplete.
- const ageDays=Number(row.value.subnet_age_days),registryChecks=Number(row.value.identity_registry_checks);
  const absenceConfirmed=row.value.absence_confirmed===true&&Number.isFinite(ageDays)&&ageDays>=31&&Number.isFinite(registryChecks)&&registryChecks>=3;
  if(!absenceConfirmed)return {...row,status:"unknown",verified_at:null,value:{...row.value,absence_confirmed:false,detail:String(row.value.detail||"Lien officiel non communiqué")+" · absence non confirmée (31 jours et trois registres requis)"}};
  const confirmedDetail=missingGithub?"Aucun dépôt GitHub officiel communiqué après 31 jours":missingX?"Aucun compte X officiel communiqué après 31 jours":"Site officiel ou API/interface publique absent après 31 jours";
