@@ -190,7 +190,7 @@ async function load(){
    const required=['alpha_burn_30d','buyback_tao_30d','buyback_alpha_30d','owner_pool_buys_tao_30d','owner_pool_buys_alpha_30d'];
    const dataAt=Date.parse(burn?.data_time||'');
    const complete=burnRow&&burn?.coverage==='complete'&&burn?.stale!==true&&required.every(k=>coverage[k]===true)&&Number.isFinite(dataAt)&&Date.now()-dataAt<=45*86400000;
-   const alphaBurn=num(burn?.alpha_burn_30d),buyback=num(burn?.buyback_alpha_30d),buybackTao=num(burn?.buyback_tao_30d??burn?.buybacks_30d),poolBuysTao=num(burn?.owner_pool_buys_tao_30d);
+   const alphaBurn=num(burn?.alpha_burn_30d),buyback=num(burn?.buyback_alpha_30d),buybackTaoValue=num(burn?.buyback_tao_30d??burn?.buybacks_30d),buybackTaoRao=num(burn?.buyback_tao_30d_rao),buybackTao=buybackTaoValue!==null?buybackTaoValue:(coverage.buyback_tao_30d===true&&buybackTaoRao!==null?buybackTaoRao/1e9:null),poolBuysTao=num(burn?.owner_pool_buys_tao_30d);
    if(complete&&alphaBurn!==null&&buyback!==null&&buybackTao!==null&&poolBuysTao!==null){
     const networkBurnPositive=alphaBurn>=1;
     const ownerBuybackPositive=buyback>=1||buybackTao>=1||poolBuysTao>=1;
@@ -247,8 +247,11 @@ async function load(){
  tasks.push((async()=>{
   try{
    if(typeof window.tzGetRealizationSummary!=='function')return;
-   const data=await window.tzGetRealizationSummary(id);if(run!==seq||data?.complete!==true)return;
-   const launches=num(data.launches),partnerships=num(data.partnerships),evidenceAt=Date.parse(data.at||'');
+   const data=await window.tzGetRealizationSummary(id);if(run!==seq||!data)return;
+   const launches=num(data.launches),partnerships=num(data.partnerships),hasPositiveEvidence=(launches??0)+(partnerships??0)>0;
+   // Positive TAO Daily evidence remains usable when a secondary search failed; a zero requires a complete search.
+   if(data.complete!==true&&!hasPositiveEvidence)return;
+   const evidenceAt=Date.parse(hasPositiveEvidence?(data.latest_publication_at||''):(data.at||''));
    if(launches===null||partnerships===null||!Number.isFinite(evidenceAt)||evidenceAt>Date.now()||Date.now()-evidenceAt>90*86400000)return;
    const points=launches+partnerships*2,score=clamp(Math.min(6,points)/6*100);
    addMetric(items.find(x=>x.key==='delivery'),score,launches+' publication(s) de développement/lancement · '+partnerships+' partenariat(s) documenté(s) sur 90 jours',data.source||'TAO Daily',{verified_at:new Date(evidenceAt).toISOString(),freshness:'fresh',age_seconds:Math.floor((Date.now()-evidenceAt)/1000)});
