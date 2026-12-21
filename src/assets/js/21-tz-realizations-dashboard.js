@@ -18,7 +18,7 @@ window.tzGetRealizationSummary=async function(id){
  const launches=list.filter(x=>["Lancements","Développements"].includes(category(x))).length;
  const partnerships=list.filter(x=>category(x)==="Partenariats").length;
  const latestAt=list.reduce((latest,x)=>Math.max(latest,Date.parse(x.date)),0);
- return {count:list.length,launches,partnerships,source:"TAO Daily + Tao Outsider",at:latestAt?new Date(latestAt).toISOString():null,complete:true};
+ return {count:list.length,launches,partnerships,source:"TAO Daily + Tao Outsider",at:new Date(now).toISOString(),latest_publication_at:latestAt?new Date(latestAt).toISOString():null,complete:true};
 };
 function style(){if($("tzrd-style"))return;const s=document.createElement("style");s.id="tzrd-style";s.textContent=[
 "#tz-detail-panel-realisations .tzrd{display:grid;gap:12px;color:var(--text,#e8eefb)}",
