@@ -723,7 +723,7 @@ async function refreshAllBurnMetrics(
   apiKeys: string[],
   subnets: any[],
   nowIso: string
-): Promise<{ count: number; complete: number; partial: number; dataBlock: string | null; dataTime: string | null }> {
+): Promise<{ count: number; complete: number; partial: number; identity_enriched: number; dataBlock: string | null; dataTime: string | null }> {
   const { data: payload } = await fetchBittensorWithKeyRotation(
     "https://api.bittensor.ai/api/v2/subnets?include=buyback,meta",
     apiKeys,
@@ -734,6 +734,42 @@ async function refreshAllBurnMetrics(
   const liveRows = dataRows.filter((row: any) => Number.isInteger(Number(row?.netuid)) && allowed.has(Number(row.netuid)));
   if (liveRows.length < Math.min(allowed.size, 100)) {
     throw new Error("Réponse Bittensor.ai bulk incomplète : " + liveRows.length + "/" + allowed.size + " subnets");
+  }
+
+  // Reuse the existing 4-hour Bittensor.ai bulk request as a fourth identity registry.
+  // This enriches the in-memory subnet list without adding any provider request.
+  const subnetByNetuid = new Map(subnets.map((item: any) => [Number(item.netuid), item]));
+  let identityEnriched = 0;
+  for (const row of liveRows) {
+    const target: any = subnetByNetuid.get(Number(row.netuid));
+    if (!target) continue;
+    const subnetMeta = row?.meta && typeof row.meta === "object" ? row.meta : {};
+    const links = subnetMeta?.links && typeof subnetMeta.links === "object" ? subnetMeta.links : {};
+    const identity = row?.identity && typeof row.identity === "object" ? row.identity : {};
+
+    const repoCandidate = subnetMeta.repo_url || row?.repo_url ||
+      identity.github || identity.github_repo || "";
+    const repoSource = String(subnetMeta.repo_source || (identity.github || identity.github_repo ? "chain_identity" : "")).toLowerCase();
+    const repoUrl = typeof repoCandidate === "string" ? repoCandidate :
+      String(repoCandidate?.url || repoCandidate?.html_url || repoCandidate?.href || "");
+    if (!target.repo && /^https?:\/\/github\.com\/[^/]+\/[^/#?]+/i.test(repoUrl) &&
+        ["owner_claim", "chain_identity", "registry"].includes(repoSource)) {
+      target.repo = repoUrl;
+      target.bittensor_repo_source = repoSource;
+    }
+
+    const websiteCandidate = links.website || row?.website || identity.url || "";
+    const websiteSource = String(links.website_source || (identity.url ? "chain" : "")).toLowerCase();
+    const websiteUrl = normalizeProjectWebsite(websiteCandidate);
+    if (!target.website && websiteUrl && ["admin", "chain", "github"].includes(websiteSource)) {
+      target.website = websiteUrl;
+      target.bittensor_website_source = websiteSource;
+    }
+
+    // The row was returned by the authenticated bulk directory, even when it
+    // explicitly contains no website/repository. Record when that check occurred.
+    target.bittensor_identity_checked_at = nowIso;
+    identityEnriched++;
   }
 
   const toUnits = (raw: any): number | null => {
@@ -863,6 +899,7 @@ async function refreshAllBurnMetrics(
     count: currentRows.length,
     complete: currentRows.filter((row: any) => row.value.coverage === "complete").length,
     partial: currentRows.filter((row: any) => row.value.coverage !== "complete").length,
+    identity_enriched: identityEnriched,
     dataBlock,
     dataTime
   };
@@ -1061,13 +1098,21 @@ Deno.serve(async (req: Request) => {
 
     if (!subnets.length || staleList) {
       const { data: subnetPayload } = await fetchJson("https://api.tao.com/data/v1/subnets/latest");
-      const fresh = rowsFrom(subnetPayload).map((row: any) => ({
-        netuid: Number(row.netuid ?? row.subnet_id ?? row.id),
-        name: String(row.name ?? row.subnet_name ?? ("Subnet " + (row.netuid ?? row.id))),
-        repo: String(row.repo_url ?? row.github_repo ?? row.github_url ?? ""),
-        website: normalizeProjectWebsite(row.website_url ?? row.website ?? row.homepage ?? row.site_url ?? row.project_url ?? ""),
-        registration_date: String(row.registration_date ?? row.created_at ?? row.creation_date ?? ""),
-      })).filter((row: any) => Number.isInteger(row.netuid) && row.netuid >= 1 && row.netuid <= 999);
+      const previousByNetuid = new Map(subnets.map((row: any) => [Number(row.netuid), row]));
+      const fresh = rowsFrom(subnetPayload).map((row: any) => {
+        const netuid = Number(row.netuid ?? row.subnet_id ?? row.id);
+        const previous: any = previousByNetuid.get(netuid) || {};
+        return {
+          netuid,
+          name: String(row.name ?? row.subnet_name ?? previous.name ?? ("Subnet " + (row.netuid ?? row.id))),
+          repo: String(row.repo_url ?? row.github_repo ?? row.github_url ?? previous.repo ?? ""),
+          website: normalizeProjectWebsite(row.website_url ?? row.website ?? row.homepage ?? row.site_url ?? row.project_url ?? "") || previous.website || "",
+          registration_date: String(row.registration_date ?? row.created_at ?? row.creation_date ?? previous.registration_date ?? ""),
+          bittensor_identity_checked_at: previous.bittensor_identity_checked_at || null,
+          bittensor_repo_source: previous.bittensor_repo_source || null,
+          bittensor_website_source: previous.bittensor_website_source || null
+        };
+      }).filter((row: any) => Number.isInteger(row.netuid) && row.netuid >= 1 && row.netuid <= 999);
       if (fresh.length) {
         subnets = fresh.sort((a: any, b: any) => { const pa = a.netuid === 0 ? 1 : 0; const pb = b.netuid === 0 ? 1 : 0; return pa - pb || a.netuid - b.netuid; });
         state.subnets = subnets;
@@ -1159,6 +1204,12 @@ Deno.serve(async (req: Request) => {
     // Count successful independent public identity lookups. A missing social link is
     // only a confirmed absence when the registries themselves were reachable.
     let identityRegistryChecks = 0;
+    const bittensorIdentityCheckedAt = Date.parse(String(subnet.bittensor_identity_checked_at || ""));
+    if (Number.isFinite(bittensorIdentityCheckedAt) &&
+        bittensorIdentityCheckedAt <= now.getTime() + 5 * 60 * 1000 &&
+        now.getTime() - bittensorIdentityCheckedAt <= 4 * 60 * 60 * 1000) {
+      identityRegistryChecks++;
+    }
 
     // Resolve the official repository from the public subnet detail identity when available.
     try {
