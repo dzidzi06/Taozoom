@@ -160,10 +160,40 @@ Deno.serve(async (req: Request) => {
         .select("value").eq("key", "subnet_cursor").maybeSingle();
       if (logoStateError) throw logoStateError;
       const savedLogos = Array.isArray(logoState?.value?.subnet_logos) ? logoState.value.subnet_logos : [];
-      const logos = savedLogos.filter((row: any) => Number.isInteger(Number(row?.netuid)) &&
-        Number(row.netuid) >= 0 && Number(row.netuid) <= 999 &&
-        typeof row.logo_url === "string" && /^https:\/\//i.test(row.logo_url))
-        .map((row: any) => ({ netuid: Number(row.netuid), logo_url: row.logo_url, name: row.name, symbol: row.symbol }));
+      const logoByNetuid = new Map<number, any>();
+      for (const row of savedLogos) {
+        const netuid = Number(row?.netuid);
+        if (Number.isInteger(netuid) && netuid >= 0 && netuid <= 999 &&
+          typeof row.logo_url === "string" && /^https:\/\//i.test(row.logo_url)) {
+          logoByNetuid.set(netuid, { netuid, logo_url: row.logo_url, name: row.name, symbol: row.symbol });
+        }
+      }
+      // Fill gaps in the Bittensor.ai directory from the independently verified
+      // Subtensor dynamic-info identity snapshot. Existing directory logos win.
+      if (logoByNetuid.size < 141) {
+        try {
+          const { data: identityRows, error: identityError } = await supabase.from("taozoom_chain_snapshots")
+            .select("netuid,payload,provider_count,captured_at")
+            .eq("dataset", "dynamic_info")
+            .order("captured_at", { ascending: false })
+            .limit(300);
+          if (identityError) throw identityError;
+          for (const row of identityRows || []) {
+            const netuid = Number(row.netuid);
+            if (!Number.isInteger(netuid) || netuid < 0 || netuid > 999 ||
+              Number(row.provider_count) < 2 || logoByNetuid.has(netuid)) continue;
+            const identity = row.payload?.subnet_identity || {};
+            const logoUrl = identity.logo_url;
+            if (typeof logoUrl !== "string" || !/^https:\/\//i.test(logoUrl)) continue;
+            logoByNetuid.set(netuid, {
+              netuid, logo_url: logoUrl,
+              name: identity.subnet_name || row.payload?.subnet_name || null,
+              symbol: row.payload?.token_symbol || null,
+            });
+          }
+        } catch (_) { /* Keep the last known directory logos if the chain snapshot is unavailable. */ }
+      }
+      const logos = [...logoByNetuid.values()];
       const now = new Date();
       const enriched = data.map(row => addFreshness(row, now.getTime()));
       const responseBody = {
