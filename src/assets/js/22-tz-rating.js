@@ -147,7 +147,7 @@ async function load(){
    if(gh){
     const commits=num(gv?.commits_30d),repo=String(gv?.repository||'');
     if(commits!==null&&(commits>0||Number(gv?.subnet_age_days)>=31))addMetric(items.find(x=>x.key==='commits'),commitScore(commits),commits+' commit(s) sur 30 jours · '+(commits===0?'inactivité confirmée après 31 jours · ':'')+(repo?'dépôt officiel vérifié':'activité GitHub mesurée'),gh.source||'GitHub API',gh);
-    else if(!repo&&((gv?.absence_confirmed===true&&Number(gv?.subnet_age_days)>=31&&Number(gv?.identity_registry_checks)>=3)||(Number(gv?.subnet_age_days)>=31&&/dépôt github introuvable/i.test(String(gv?.detail||'')))))addMetric(items.find(x=>x.key==='commits'),0,'Aucun dépôt GitHub exploitable après 31 jours · absence ou lien invalide confirmé',gh.source||'Répertoires publics',gh);
+    else if(!repo&&Number(gv?.subnet_age_days)>=31&&Number(gv?.identity_registry_checks)>=3&&(gv?.absence_confirmed===true||/dépôt github introuvable/i.test(String(gv?.detail||''))))addMetric(items.find(x=>x.key==='commits'),0,'Aucun dépôt GitHub exploitable après 31 jours · trois registres officiels vérifiés',gh.source||'Répertoires publics',gh);
    }
    const ownerRow=row('owner'),owner=value('owner'),ownerPct=num(owner?.owner_pct);
    if(ownerRow&&ownerPct!==null){
