@@ -37,6 +37,21 @@ function deepValue(obj: any, keys: string[], depth = 0): any {
   return null;
 }
 
+
+function normalizeProjectWebsite(value: any): string {
+  const candidate = typeof value === "string" ? value : value && typeof value === "object"
+    ? String(value.url || value.href || value.website || value.homepage || "") : "";
+  if (!candidate.trim()) return "";
+  const raw = /^https?:\/\//i.test(candidate.trim()) ? candidate.trim() : "https://" + candidate.trim();
+  try {
+    const parsed = new URL(raw);
+    if (!["http:", "https:"].includes(parsed.protocol)) return "";
+    const host = parsed.hostname.toLowerCase();
+    if (["x.com", "www.x.com", "twitter.com", "www.twitter.com", "discord.com", "discord.gg", "t.me", "telegram.me"].includes(host)) return "";
+    return parsed.toString().replace(/\/$/, "");
+  } catch (_) { return ""; }
+}
+
 function deepNumber(obj: any, keys: string[]): number | null {
   const value = deepValue(obj, keys);
   if (value === null || value === undefined || value === "") return null;
@@ -1041,6 +1056,7 @@ Deno.serve(async (req: Request) => {
         netuid: Number(row.netuid ?? row.subnet_id ?? row.id),
         name: String(row.name ?? row.subnet_name ?? ("Subnet " + (row.netuid ?? row.id))),
         repo: String(row.repo_url ?? row.github_repo ?? row.github_url ?? ""),
+        website: normalizeProjectWebsite(row.website_url ?? row.website ?? row.homepage ?? row.site_url ?? row.project_url ?? ""),
         registration_date: String(row.registration_date ?? row.created_at ?? row.creation_date ?? ""),
       })).filter((row: any) => Number.isInteger(row.netuid) && row.netuid >= 1 && row.netuid <= 999);
       if (fresh.length) {
@@ -1207,7 +1223,13 @@ Deno.serve(async (req: Request) => {
     const subnetAgeDays = Number.isFinite(registrationMs) && registrationMs > 0
       ? Math.floor((now.getTime() - registrationMs) / 86400000)
       : null;
-    const subnetOver30Days = subnetAgeDays !== null && subnetAgeDays > 30;
+    const subnetOver30Days = subnetAgeDays !== null && subnetAgeDays >= 31;
+    const projectWebsite = [
+      deepValue(metagraphedProfile, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
+      deepValue(taoMarketDetail, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
+      deepValue(subnetDetail, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
+      subnet.website
+    ].map(normalizeProjectWebsite).find(Boolean) || "";
 
     // Public surface health: independently probed by Metagraphed every 15 minutes.
     // This measures reachable subnet APIs/docs, not product quality or social activity.
@@ -1235,13 +1257,25 @@ Deno.serve(async (req: Request) => {
       const failedCount = known.filter((row: any) => String(row.status).toLowerCase() === "failed").length;
       const kinds = [...new Set(surfaces.map((row: any) => String(row?.kind || "surface inconnue")))];
       const noPublicSurface = surfaces.length === 0;
-      const status = noPublicSurface ? "red" : !known.length ? "unknown" : failedCount === known.length ? "red" : (degradedCount || failedCount) ? "yellow" : "green";
+      // A missing project website/API is only confirmed after day 31 and three successful identity registries.
+      const apiAbsenceConfirmed = noPublicSurface && !projectWebsite && subnetOver30Days && identityRegistryChecks >= 3;
+      const status = apiAbsenceConfirmed ? "red" : noPublicSurface ? "unknown" : !known.length ? "unknown" : failedCount === known.length ? "red" : (degradedCount || failedCount) ? "yellow" : "green";
+      const surfaceDetail = noPublicSurface
+        ? (projectWebsite ? "Site officiel déclaré · aucune API/interface publique recensée" : apiAbsenceConfirmed
+          ? "Aucun site officiel ni API/interface publique communiqué après 31 jours · absence confirmée"
+          : "Aucun site officiel ni API/interface publique recensé · absence non confirmée")
+        : !known.length ? "Interfaces déclarées mais état non vérifiable"
+        : okCount + " interface(s) OK · " + degradedCount + " dégradée(s) · " + failedCount + " en échec";
       metrics.push({
         indicator: "api",
         status,
         value: {
-          detail: noPublicSurface ? "Aucune interface publique déclarée et suivie dans le registre contrôlé" : !known.length ? "Interfaces déclarées mais état non vérifiable" :
-            okCount + " interface(s) OK · " + degradedCount + " dégradée(s) · " + failedCount + " en échec",
+          detail: surfaceDetail,
+          absence_confirmed: apiAbsenceConfirmed,
+          website_declared: Boolean(projectWebsite),
+          website_url: projectWebsite || null,
+          subnet_age_days: subnetAgeDays,
+          identity_registry_checks: identityRegistryChecks,
           surfaces_total: surfaces.length,
           surfaces_verified: known.length,
           surfaces_ok: okCount,
@@ -1251,7 +1285,7 @@ Deno.serve(async (req: Request) => {
           probe_source: "Metagraphed · sondes publiques toutes les 15 minutes",
           measured_as: "availability_only"
         },
-        source: "Metagraphed public health API",
+        source: "Metagraphed public health API + répertoires d'identité officiels",
         verified_at: nowIso
       });
     } catch (e) {
@@ -1266,9 +1300,9 @@ Deno.serve(async (req: Request) => {
         // A missing repository link is confirmed only after all three independent
         // public identity registries responded successfully. Young/undated subnets
         // remain unknown when registry coverage is incomplete.
-        const githubAbsenceConfirmed = identityRegistryChecks >= 3;
+        const githubAbsenceConfirmed = subnetOver30Days && identityRegistryChecks >= 3;
         metrics.push({ indicator: "github", status: githubAbsenceConfirmed ? "red" : "unknown", value: { detail: githubAbsenceConfirmed
-          ? "Aucun dépôt GitHub officiel trouvé après vérification de " + identityRegistryChecks + " répertoires publics"
+          ? "Aucun dépôt GitHub officiel communiqué après 31 jours · " + identityRegistryChecks + " répertoires publics vérifiés"
           : "Dépôt GitHub officiel non communiqué ou pas encore identifié · vérification des répertoires incomplète",
           absence_confirmed: githubAbsenceConfirmed, identity_registry_checks: identityRegistryChecks,
           subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null },
@@ -1732,7 +1766,7 @@ Deno.serve(async (req: Request) => {
       const xAbsenceConfirmed = !xHandle && subnetOver30Days && identityRegistryChecks >= 3;
       metrics.push({indicator:"x",status:xAbsenceConfirmed?"red":"unknown",value:{
         detail:xAbsenceConfirmed
-          ?"Aucun compte X officiel trouvé après vérification de "+identityRegistryChecks+" répertoires publics · subnet âgé de "+subnetAgeDays+" jours"
+          ?"Aucun compte X officiel communiqué après 31 jours · "+identityRegistryChecks+" répertoires publics vérifiés"
           :"Aucun compte X officiel vérifié pour ce subnet · absence non confirmée",
         account_verified:false,account_url:null,absence_confirmed:xAbsenceConfirmed,
         identity_registry_checks:identityRegistryChecks,subnet_age_days:subnetAgeDays,
