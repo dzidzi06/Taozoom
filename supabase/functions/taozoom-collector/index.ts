@@ -2,10 +2,12 @@ import { classifyOwnerLockHealth } from "./owner-lock-health.ts";
 import { trustedOnChainXHandle } from "./x-account-identity.ts";
 import { getXApiCooldown } from "./getxapi-cooldown.ts";
 import { persistSocialMapIndependently } from "./social-map-persistence.ts";
+import { getBittensorApiCooldown } from "./bittensor-api-cooldown.ts";
 import { blake2b } from "npm:@noble/hashes@2.4.0/blake2.js";
 const jsonHeaders = { "Content-Type": "application/json" };
 let collectorTokenCache: { value: string; expiresAt: number } | null = null;
 let bittensorApiKeysCache: { value: string[]; expiresAt: number } | null = null;
+let bittensorApiCooldownUntilMs = 0;
 
 function rowsFrom(payload: any): any[] {
   if (Array.isArray(payload)) return payload;
@@ -948,7 +950,16 @@ async function fetchJson(url: string, timeout = 9000, extraHeaders: Record<strin
       const responseDetail = [400, 404, 422, 429].includes(response.status) && safeResponseText
         ? " · " + safeResponseText
         : "";
-      const retryAfter = response.headers.get("Retry-After");
+      let retryAfter = response.headers.get("Retry-After");
+      if (!retryAfter && response.status === 429) {
+        try {
+          const parsedError = JSON.parse(responseText);
+          const retryAfterSeconds = Number(parsedError?.retry_after_s);
+          if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
+            retryAfter = String(Math.ceil(retryAfterSeconds));
+          }
+        } catch (_) {}
+      }
       const detail = response.status === 429
         ? "HTTP 429 (Retry-After " + (retryAfter || "unknown") + ")" + responseDetail
         : "HTTP " + response.status + responseDetail;
@@ -975,9 +986,13 @@ async function fetchBittensorWithKeyRotation(
   apiKeys: string[],
   timeout = 15000
 ): Promise<{data:any,response:Response}> {
+  if (bittensorApiCooldownUntilMs > Date.now()) {
+    throw new Error("Bittensor API global cooldown until " + new Date(bittensorApiCooldownUntilMs).toISOString());
+  }
   const validKeys = apiKeys.filter((key) => typeof key === "string" && key.length >= 20);
   if (!validKeys.length) throw new Error("Aucune clé Bittensor.ai disponible");
   let lastError: any = null;
+  let retryAfterMs = 0;
   for (const key of validKeys) {
     try {
       return await fetchJson(target, timeout, {
@@ -986,8 +1001,18 @@ async function fetchBittensorWithKeyRotation(
       });
     } catch (error) {
       lastError = error;
-      if (!String(error).includes("HTTP 429")) throw error;
+      const message = String(error);
+      if (!message.includes("HTTP 429")) throw error;
+      const cooldown = getBittensorApiCooldown(message);
+      if (cooldown) retryAfterMs = Math.max(retryAfterMs, Date.parse(cooldown.retryAfter));
     }
+  }
+  if (lastError && String(lastError).includes("HTTP 429")) {
+    bittensorApiCooldownUntilMs = Math.max(
+      bittensorApiCooldownUntilMs,
+      retryAfterMs || Date.now() + 30 * 60 * 1000
+    );
+    throw new Error(String(lastError) + " · global cooldown until " + new Date(bittensorApiCooldownUntilMs).toISOString());
   }
   throw lastError || new Error("Toutes les clés Bittensor.ai sont limitées");
 }
@@ -1055,6 +1080,9 @@ Deno.serve(async (req: Request) => {
     if (body?.mode === "lock_backfill") {
       const stateRows = await db("taozoom_collector_state?key=eq.subnet_cursor&select=value&limit=1");
       const state = stateRows?.[0]?.value && typeof stateRows[0].value === "object" ? stateRows[0].value : {};
+      const storedBittensorCooldown = Date.parse(String(state.bittensor_api_retry_after_at || ""));
+      bittensorApiCooldownUntilMs = Number.isFinite(storedBittensorCooldown) && storedBittensorCooldown > Date.now()
+        ? storedBittensorCooldown : 0;
       const subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
       if (!subnets.length) throw new Error("Liste des subnets absente pour le backfill owner lock");
       const refreshed = await backfillAllOwnerLocks(db, subnets, new Date().toISOString(), validBittensorApiKeys);
@@ -1075,6 +1103,9 @@ Deno.serve(async (req: Request) => {
     if (body?.mode === "burn_backfill") {
       const stateRows = await db("taozoom_collector_state?key=eq.subnet_cursor&select=value&limit=1");
       const state = stateRows?.[0]?.value && typeof stateRows[0].value === "object" ? stateRows[0].value : {};
+      const storedBittensorCooldown = Date.parse(String(state.bittensor_api_retry_after_at || ""));
+      bittensorApiCooldownUntilMs = Number.isFinite(storedBittensorCooldown) && storedBittensorCooldown > Date.now()
+        ? storedBittensorCooldown : 0;
       const subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
       if (!subnets.length) throw new Error("Liste des subnets absente pour le burn bulk");
       const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, new Date().toISOString());
@@ -1099,6 +1130,9 @@ Deno.serve(async (req: Request) => {
 
     const stateRows = await db("taozoom_collector_state?key=eq.subnet_cursor&select=value&limit=1");
     let state = stateRows?.[0]?.value && typeof stateRows[0].value === "object" ? stateRows[0].value : {};
+    const storedBittensorCooldown = Date.parse(String(state.bittensor_api_retry_after_at || ""));
+    bittensorApiCooldownUntilMs = Number.isFinite(storedBittensorCooldown) && storedBittensorCooldown > Date.now()
+      ? storedBittensorCooldown : 0;
     let subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
     const staleList = !state.subnets_refreshed_at || Date.now() - Date.parse(state.subnets_refreshed_at) > 30 * 60 * 1000;
 
@@ -2143,6 +2177,11 @@ Deno.serve(async (req: Request) => {
     state.cursor = (index + 1) % subnets.length;
     state.last_netuid = netuid;
     state.last_run_at = nowIso;
+    if (bittensorApiCooldownUntilMs > Date.now()) {
+      state.bittensor_api_retry_after_at = new Date(bittensorApiCooldownUntilMs).toISOString();
+    } else {
+      delete state.bittensor_api_retry_after_at;
+    }
     await db("taozoom_collector_state?on_conflict=key", {
       method: "POST",
       headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
