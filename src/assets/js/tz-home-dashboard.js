@@ -11,13 +11,14 @@ function scoreSubnet(rows){
  const valid=k=>{
   const r=by.get(k),v=r?.value||{},age=Date.parse(r?.verified_at||'');
   if(!r||!['fresh','aging'].includes(String(r.freshness||''))||!Number.isFinite(age)||Date.now()-age>48*3600000)return null;
-  const noOwnerAlphaConfirmed=k==='lock'&&v.locks_known===true&&n(v.owner_locked_alpha)===0&&n(v.owner_total_alpha)===0&&v.owner_lock_decaying==null&&v.owner_cut_auto_lock_enabled!==true&&v.owner_auto_lock_enabled!==true;
+  const lockDetail=String(v.detail||r.detail||'').toLowerCase();
+  const noOwnerAlphaConfirmed=k==='lock'&&v.locks_known===true&&v.stale!==true&&!/incompl[eè]t|non v[eé]rifi[eé]|indisponible|historique/i.test(lockDetail)&&n(v.owner_locked_alpha)===0&&n(v.owner_total_alpha)===0&&v.owner_lock_decaying==null&&v.owner_cut_auto_lock_enabled!==true&&v.owner_auto_lock_enabled!==true;
   if(String(r.status)==='unknown'&&!noOwnerAlphaConfirmed)return null;
   return r;
  };
  const add=(key,score)=>{if(Number.isFinite(score))items.push({key,score:clamp(score),weight:ratingWeights[key]})};
  const gh=valid('github'),g=gh?.value||{},commits=n(g.commits_30d);if(gh&&commits!==null)add('commits',commitScore(commits));else if(gh&&!g.repository&&/aucun dépôt github officiel/i.test(String(g.detail||'')))add('commits',0);
- const ownerRow=valid('owner'),owner=ownerRow?.value||{},ownerPct=n(owner.owner_pct);if(ownerRow&&ownerPct!==null){const econ=valid('owner_economics')?.value||{},measured=econ.health_has_measured_owner_amount===true&&typeof econ.owner_extra_emission_detected==='boolean',extra=measured?(econ.owner_extra_emission_detected?0:100):null;add('owner',extra===null?clamp(100-2*ownerPct):clamp((100-2*ownerPct)*.7+extra*.3))}
+ const ownerRow=valid('owner'),owner=ownerRow?.value||{},ownerPct=n(owner.owner_pct);if(ownerRow&&ownerPct!==null)add('owner',clamp(100-2*ownerPct));
  const lockRow=valid('lock'),lock=lockRow?.value||{},ratio=n(lock.owner_locked_ratio_pct),noOwnerAlphaConfirmed=lock.locks_known===true&&ratio===null&&n(lock.owner_locked_alpha)===0&&n(lock.owner_total_alpha)===0&&lock.owner_lock_decaying==null&&lock.owner_cut_auto_lock_enabled!==true&&lock.owner_auto_lock_enabled!==true;if(lockRow&&lock.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed)){const decaying=lock.owner_lock_decaying===true||n(lock.owner_decaying_locked_alpha_rao)>0,auto=lock.owner_cut_auto_lock_enabled===true||lock.owner_auto_lock_enabled===true;add('conviction',decaying||noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0)))}
  const apiRow=valid('api'),api=apiRow?.value||{},total=n(api.surfaces_total),ok=n(api.surfaces_ok),verified=n(api.surfaces_verified);if(apiRow&&total>0&&ok!==null&&verified!==null&&verified>=total)add('health',clamp(ok/total*100));
  const xRow=valid('x'),x=xRow?.value||{},posts=n(x.posts_30d);if(xRow&&x.account_verified===true&&posts!==null)add('community',communityScore(posts));else if(xRow&&x.absence_confirmed===true)add('community',0);
