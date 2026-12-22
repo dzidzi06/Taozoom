@@ -58,10 +58,9 @@ async function getRootScores(){
   const snap=chain?.rootBasket,p=snap?.payload,captured=Date.parse(snap?.captured_at||''),providers=n(snap?.provider_count);
   if(!p||!Array.isArray(p.validators)||!Array.isArray(p.subnet_aggregates)||!Number.isFinite(captured)||Date.now()-captured>2*3600000||providers===null||providers<2)return new Map();
   const expected=n(p.validator_count),complete=expected!==null&&p.validators.length===expected&&p.validators.every(v=>Array.isArray(v?.holdings));if(!complete)return new Map();
-  const values=new Map();
-  for(const agg of p.subnet_aggregates){const id=Number(agg.netuid),count=n(agg.validators_count);if(!Number.isInteger(id)||count===null)continue;if(count===0){values.set(id,0);continue;}
-   const holdings=p.validators.map(v=>(v.holdings||[]).find(h=>Number(h.netuid)===id)).filter(Boolean);
-   const amounts=holdings.map(h=>n(h.realizable_tao??h.spot_tao)).filter(v=>v!==null&&v>0);if(!amounts.length)continue;
+  const values=new Map(),aggregates=new Map(p.subnet_aggregates.map(x=>[Number(x.netuid),x])),ids=new Set([...aggregates.keys(),...p.validators.flatMap(v=>(v.holdings||[]).map(h=>Number(h.netuid)))]);
+  for(const id of ids){if(!Number.isInteger(id))continue;const agg=aggregates.get(id),holdings=p.validators.map(v=>(v.holdings||[]).find(h=>Number(h.netuid)===id)).filter(Boolean),count=n(agg?.validators_count)??holdings.length;if(agg&&count===0){values.set(id,0);continue;}if(!agg&&!holdings.length)continue;
+   const amounts=holdings.map(h=>n(h.realizable_tao??h.spot_tao)).filter(v=>v!==null&&v>0);if(count<=0||!amounts.length)continue;
    const total=amounts.reduce((x,y)=>x+y,0),hhi=amounts.reduce((sum,x)=>sum+(x/total)**2,0),breadth=clamp(count),dispersion=clamp((1-hhi)*100);
    values.set(id,clamp(breadth*.65+dispersion*.35));
   }
