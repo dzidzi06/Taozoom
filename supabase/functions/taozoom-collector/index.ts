@@ -1536,7 +1536,7 @@ Deno.serve(async (req: Request) => {
           indicator: "github",
           status,
           value: {
-            detail: d7 + " commit(s) sur 7 jours · " + d30 + " sur 30 jours · " + (d30 === 0 && !inactivityEligible ? "seuil d’inactivité de 31 jours non atteint ou âge inconnu" : "seuils: rouge 0 / jaune 1–10 / vert >10"),
+            detail: d7 + " commit(s) sur 7 jours · " + d30 + " sur 30 jours · " + (d30 === 0 && !inactivityEligible ? "seuil d’inactivité de 30 jours non atteint ou âge inconnu" : "seuils: rouge 0 / jaune 1–10 / vert >10"),
             commits_7d: d7, commits_30d: d30, exact: true, repository: subnet.repo,
             subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null,
             thresholds: { red: 0, yellow_min: 1, yellow_max: 10, green_min_exclusive: 10 }
@@ -1557,7 +1557,7 @@ Deno.serve(async (req: Request) => {
           detail: repositoryMissing
             ? (githubAbsenceConfirmed
               ? "Dépôt GitHub introuvable après " + subnetAgeDays + " jours · trois registres officiels vérifiés"
-              : "Dépôt GitHub référencé introuvable ou déplacé · absence non confirmée (31 jours et trois registres requis)")
+              : "Dépôt GitHub référencé introuvable ou déplacé · absence non confirmée (30 jours et trois registres requis)")
             : "Comptage GitHub temporairement indisponible",
           absence_confirmed: githubAbsenceConfirmed,
           identity_registry_checks: identityRegistryChecks,
@@ -2077,12 +2077,12 @@ Deno.serve(async (req: Request) => {
           const complete=coverageComplete||lowerBoundGreen;
           const count=recent.length;
           const last=recent.map((row:any)=>row.date.toISOString()).sort().slice(-1)[0]||null;
-          const inactivityEligible=subnetAgeDays!==null&&subnetAgeDays>=31;
+          const inactivityEligible=subnetAgeDays!==null&&subnetAgeDays>=30;
           const status=!complete?"unknown":count===0?(inactivityEligible?"red":"unknown"):count<=3?"yellow":"green";
           const detail=!complete
             ?"Historique X incomplet · "+count+" publication(s) confirmée(s) au minimum"
             :count===0&&!inactivityEligible
-              ?"Aucune publication sur 30 jours · seuil d’inactivité de 31 jours non atteint ou âge inconnu"
+              ?"Aucune publication sur 30 jours · seuil d’inactivité de 30 jours non atteint ou âge inconnu"
               :(lowerBoundGreen?"Au moins ":"")+count+" publication(s) sur 30 jours · @"+xHandle;
           metrics.push({indicator:"x",status,value:{
             detail,posts_30d:count,posts_30d_lower_bound:lowerBoundGreen,last_post_at:last,
