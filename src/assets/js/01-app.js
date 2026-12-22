@@ -995,9 +995,17 @@ async function loadMarketHealth(id){
   const sellers=activityValue(raw,['unique_sellers','unique_sellers_count','sellers_count','seller_count','distinct_sellers']);
   const net=buy!==null&&sell!==null?buy-sell:null;
   const complete=net!==null&&total!==null&&buyers!==null&&sellers!==null;
-  const status=!complete?'unknown':net<=0?'bad':total>=10&&buyers>=5&&sellers>=5?'good':'warn';
-  setSubnetHealth(id,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(total,2)+' τ · '+fmt(buyers,0)+' acheteurs / '+fmt(sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes');
- }catch(error){setSubnetHealth(id,'market','unknown','Flux du marché non vérifié · '+String(error?.message||error).slice(0,100))}
+  if(!complete){
+   const previous=readSubnetHealth(id).market;
+   if(!previous||!['good','warn','bad'].includes(previous.status))setSubnetHealth(id,'market','unknown','Données de flux ou de participants incomplètes');
+   return;
+  }
+  const status=net<=0?'bad':total>=10&&buyers>=5&&sellers>=5?'good':'warn';
+  setSubnetHealth(id,'market',status,'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(total,2)+' τ · '+fmt(buyers,0)+' acheteurs / '+fmt(sellers,0)+' vendeurs distincts sur 30 jours');
+ }catch(error){
+  const previous=readSubnetHealth(id).market;
+  if(!previous||!['good','warn','bad'].includes(previous.status))setSubnetHealth(id,'market','unknown','Flux du marché non vérifié · '+String(error?.message||error).slice(0,100));
+ }
 }
 function renderMarketActivity(data,period){
  const d=data||{},buy=numericValue(d.buy),sell=numericValue(d.sell),total=numericValue(d.total)??(buy!==null&&sell!==null?buy+sell:null);
