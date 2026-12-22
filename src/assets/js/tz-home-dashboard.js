@@ -75,14 +75,18 @@ async function loadRatingLeaderboard(force=false){
   if(typeof window.tzGetSharedHealthRows==='function'&&ids.length){
    // Amorcer une seule fois le registre partagé, puis lire les mêmes lignes
    // que l'onglet Notation pour chaque subnet.
-   await window.tzGetSharedHealthRows(ids[0]);
-   let cursor=0;const workers=Array.from({length:Math.min(18,ids.length)},async()=>{while(true){const id=ids[cursor++];if(id===undefined)return;try{const rows=await window.tzGetSharedHealthRows(id);if(Array.isArray(rows)&&rows.length)grouped.set(id,rows);}catch(_){}}});
-   await Promise.all(workers);
-  }else{
+   try{
+    await window.tzGetSharedHealthRows(ids[0]);
+    let cursor=0;const workers=Array.from({length:Math.min(18,ids.length)},async()=>{while(true){const id=ids[cursor++];if(id===undefined)return;try{const rows=await window.tzGetSharedHealthRows(id);if(Array.isArray(rows)&&rows.length)grouped.set(id,rows);}catch(_){}}});
+    await Promise.all(workers);
+   }catch(_){grouped.clear();}
+  }
+  if(grouped.size<ids.length){
    const response=await fetch('/api/health?detail=1',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(20000)});
    if(!response.ok)throw Error('Registre santé HTTP '+response.status);
    const payload=await response.json();if(payload?.ok!==true||!Array.isArray(payload.data))throw Error('Registre santé incomplet');
-   for(const row of payload.data){const id=Number(row.netuid);if(!Number.isInteger(id)||id<1)continue;if(!grouped.has(id))grouped.set(id,[]);grouped.get(id).push(row)}
+   const missing=new Set(ids.filter(id=>!grouped.has(id)));
+   for(const row of payload.data){const id=Number(row.netuid);if(!missing.has(id))continue;if(!grouped.has(id))grouped.set(id,[]);grouped.get(id).push(row)}
   }const [rootScores,deliveryScores,marketScores]=await Promise.all([getRootScores(),getDeliveryScores().catch(()=>new Map()),getMarketScores(ids)]);
   ratingCache.items=[...grouped.entries()].map(([id,rows])=>{const score=scoreSubnet(rows,rootScores,deliveryScores,marketScores);return score?{netuid:id,name:names.get(id)||'Subnet '+id,...score}:null}).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,5);
   ratingCache.at=Date.now();renderRatingLeaderboard();
