@@ -202,7 +202,7 @@ async function load(){
     const websiteState=api?.website_declared===true?'site officiel identifié':apiAbsenceConfirmed?'absence de site officiel confirmée':'site officiel non confirmé';
     addMetric(items.find(x=>x.key==='health'),clamp(ok/total*100),ok+'/'+total+' interface(s) mesurée(s) et vérifiées · '+websiteState,apiRow.source||'Sondes publiques',apiRow);
    }
-   const flowMetric=await fetchFlow24h(id);
+   let flowMetric=null;try{flowMetric=await fetchFlow24h(id)}catch(flowError){}
    const flowItem=items.find(x=>x.key==='flow');
    if(flowMetric&&flowMetric.buy!==null&&flowMetric.sell!==null&&flowMetric.buy+flowMetric.sell>0){
     const net=flowMetric.buy-flowMetric.sell,score=flowScore(flowMetric.buy,flowMetric.sell);
