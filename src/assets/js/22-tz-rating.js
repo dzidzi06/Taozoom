@@ -4,12 +4,12 @@ if(!dialog||!nav||!panels)return;
 const labels={commits:'Activité du code · GitHub',owner:'Concentration du coldkey Owner',conviction:'Verrouillage des Alpha de l’Owner',root:'Présence dans le Root Basket',health:'Site officiel & disponibilité API',community:'Activité de la communauté · X',delivery:'Réalisations documentées',economy:'Burn et rachats mesurés',miners:'Mineurs réellement rémunérés'};
 const weights={commits:12,owner:12,conviction:12,root:10,health:12,community:10,delivery:10,economy:10,miners:12};
 const rules={
- commits:'Nombre de commits du dépôt officiel sur 30 jours : 0 = 0 · 1–5 = 20 · 6–10 = 40 · 11–20 = 70 · 21–29 = 90 · 30 ou plus = 100. Aucun dépôt GitHub communiqué après 31 jours et trois répertoires officiels vérifiés = 0 ; lien absent confirmé = rouge dans l’Explorateur.',
+ commits:'Nombre de commits du dépôt officiel sur 30 jours : 0 = 0 · 1–5 = 20 · 6–10 = 40 · 11–20 = 70 · 21–29 = 90 · 30 ou plus = 100. Aucun dépôt GitHub communiqué après 30 jours et trois répertoires officiels vérifiés = 0 ; lien absent confirmé = rouge dans l’Explorateur.',
  owner:'Part de l’offre détenue par le coldkey Owner : score = 100 − (2 × pourcentage Owner), limité entre 0 et 100. Le signal d’émission L2 vers des UID détenus par l’Owner reste affiché à titre informatif et n’influence pas la note : il ne permet pas de mesurer la part réellement conservée par l’équipe, car le stake des tiers derrière ces UID (L3), les retenues applicatives (L4) et la délégation Root (L5) ne sont pas mesurés.',
  conviction:'Part d’Alpha du coldkey Owner réellement verrouillée : 80 % du score dépend du pourcentage verrouillé et 20 % de l’activation de l’auto-lock. Un verrouillage décroissant est traité comme un signal de sortie. Il s’agit du verrouillage de l’Owner, pas de la conviction de tous les détenteurs.',
  root:'Score combinant le nombre de validateurs Root détenteurs (65 %, progression jusqu’à 100 validateurs) et la dispersion de leurs positions (35 %, indice HHI). Calcul uniquement avec un snapshot récent confirmé par au moins deux fournisseurs. Aucune position constatée dans un snapshot complet = 0.',
- health:'La note mesure la disponibilité des interfaces publiques suivies. La présence d’un site officiel est affichée séparément et son absence ne bloque pas la note API si une interface publique est publiée et mesurée. Vert : toutes les interfaces vérifiées sont OK. Jaune : au moins une interface est dégradée. Rouge : toutes les interfaces mesurées sont en échec. Si aucune interface n’est trouvée, l’absence vaut 0 uniquement après 31 jours et trois registres officiels vérifiés ; sinon le critère reste inconnu.',
- community:'Publications officielles X sur 30 jours : 0 = 0 · 1–2 = 25 · 3–5 = 50 · 6–15 = 75 · 16 ou plus = 100. Compte X non communiqué après 31 jours et trois répertoires officiels vérifiés = 0 et rouge dans l’Explorateur ; compte identifié mais API X indisponible = non noté.',
+ health:'La note mesure la disponibilité des interfaces publiques suivies. La présence d’un site officiel est affichée séparément et son absence ne bloque pas la note API si une interface publique est publiée et mesurée. Vert : toutes les interfaces vérifiées sont OK. Jaune : au moins une interface est dégradée. Rouge : toutes les interfaces mesurées sont en échec. Si aucune interface n’est trouvée, l’absence vaut 0 uniquement après 30 jours et trois registres officiels vérifiés ; sinon le critère reste inconnu.',
+ community:'Publications officielles X sur 30 jours : 0 = 0 · 1–2 = 25 · 3–5 = 50 · 6–15 = 75 · 16 ou plus = 100. Compte X non communiqué après 30 jours et trois répertoires officiels vérifiés = 0 et rouge dans l’Explorateur ; compte identifié mais API X indisponible = non noté.',
  delivery:'Publications TAO Daily sur 90 jours, classées en développements/lancements et partenariats. Le score mesure les preuves publiques trouvées, pas la réalisation certaine d’un contrat.',
  economy:'Activité mesurée sur 30 jours, uniquement si tous les champs sont vérifiés : burn réseau significatif à partir de 1 α ; rachat Owner significatif à partir de 1 α brûlé, 1 τ brûlé ou 1 τ acheté dans le pool. Aucun des deux = 50 (neutre), un des deux = 75, les deux = 100. Les poussières inférieures aux seuils ne comptent pas. Une donnée incomplète ou périmée est exclue.',
  miners:'Nombre de coldkeys distinctes ayant reçu une incentive mineure positive : 0 = 0 · 1–4 = 20 · 5–19 = 40 · 20–49 = 60 · 50–99 = 80 · 100 ou plus = 100. Le relevé doit être complet.'
@@ -89,7 +89,7 @@ function verifiedRow(rows,key){
   row.value?.owner_auto_lock_enabled!==true&&String(row.source||'').toLowerCase().includes('bittensor.ai');
  const absenceFlag=row.value?.absence_confirmed===true;
  const ageDays=Number(row.value?.subnet_age_days),registryChecks=Number(row.value?.identity_registry_checks);
- if(absenceFlag&&(['github','x','api'].includes(key))&&!(Number.isFinite(ageDays)&&ageDays>=31&&row.value?.bittensor_identity_checked===true))return null;
+ if(absenceFlag&&(['github','x','api'].includes(key))&&!(Number.isFinite(ageDays)&&ageDays>=30&&row.value?.bittensor_identity_checked===true))return null;
  if(String(row.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed)return null;
  const verified=Date.parse(row.verified_at||'');
  if(!Number.isFinite(verified)||Date.now()-verified>48*3600000)return null;
@@ -156,8 +156,8 @@ async function load(){
    const gh=row('github'),gv=value('github');
    if(gh){
     const commits=num(gv?.commits_30d),repo=String(gv?.repository||'');
-    if(commits!==null&&(commits>0||Number(gv?.subnet_age_days)>=31))addMetric(items.find(x=>x.key==='commits'),commitScore(commits),commits+' commit(s) sur 30 jours · '+(commits===0?'inactivité confirmée après 31 jours · ':'')+(repo?'dépôt officiel vérifié':'activité GitHub mesurée'),gh.source||'GitHub API',gh);
-    else if(!repo&&Number(gv?.subnet_age_days)>=31&&gv?.bittensor_identity_checked===true&&gv?.bittensor_has_github_link===false&&(gv?.absence_confirmed===true||/dépôt github introuvable/i.test(String(gv?.detail||''))))addMetric(items.find(x=>x.key==='commits'),0,'Aucun dépôt GitHub exploitable après 31 jours · trois registres officiels vérifiés',gh.source||'Répertoires publics',gh);
+    if(commits!==null&&(commits>0||Number(gv?.subnet_age_days)>=30))addMetric(items.find(x=>x.key==='commits'),commitScore(commits),commits+' commit(s) sur 30 jours · '+(commits===0?'inactivité confirmée après 30 jours · ':'')+(repo?'dépôt officiel vérifié':'activité GitHub mesurée'),gh.source||'GitHub API',gh);
+    else if(!repo&&Number(gv?.subnet_age_days)>=30&&gv?.bittensor_identity_checked===true&&gv?.bittensor_has_github_link===false&&(gv?.absence_confirmed===true||/dépôt github introuvable/i.test(String(gv?.detail||''))))addMetric(items.find(x=>x.key==='commits'),0,'Aucun dépôt GitHub exploitable après 30 jours · trois registres officiels vérifiés',gh.source||'Répertoires publics',gh);
    }
    const ownerRow=row('owner'),owner=value('owner'),ownerPct=num(owner?.owner_pct);
    if(ownerRow&&ownerPct!==null){
@@ -185,17 +185,17 @@ async function load(){
     addMetric(items.find(x=>x.key==='conviction'),score,lockDetail,lockRow.source||'Données de verrouillage on-chain',lockRow);
    }
    const apiRow=row('api'),api=value('api'),total=num(api?.surfaces_total),ok=num(api?.surfaces_ok),verified=num(api?.surfaces_verified);
-   const apiAbsenceConfirmed=api?.absence_confirmed===true&&Number(api?.subnet_age_days)>=31&&api?.bittensor_identity_checked===true;
+   const apiAbsenceConfirmed=api?.absence_confirmed===true&&Number(api?.subnet_age_days)>=30&&api?.bittensor_identity_checked===true;
    if(apiRow&&total===0&&apiAbsenceConfirmed){
-    addMetric(items.find(x=>x.key==='health'),0,'Aucune interface publique identifiée après 31 jours et trois registres officiels vérifiés',apiRow.source||'Metagraphed · registre de sondes',apiRow);
+    addMetric(items.find(x=>x.key==='health'),0,'Aucune interface publique identifiée après 30 jours et trois registres officiels vérifiés',apiRow.source||'Metagraphed · registre de sondes',apiRow);
    }else if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total){
     const websiteState=api?.website_declared===true?'site officiel identifié':apiAbsenceConfirmed?'absence de site officiel confirmée':'site officiel non confirmé';
     addMetric(items.find(x=>x.key==='health'),clamp(ok/total*100),ok+'/'+total+' interface(s) mesurée(s) et vérifiées · '+websiteState,apiRow.source||'Sondes publiques',apiRow);
    }
    const xRow=row('x'),x=value('x'),posts=num(x?.posts_30d);
-   if(xRow&&x?.account_verified===true&&posts!==null&&(posts>0||Number(x?.subnet_age_days)>=31)){
+   if(xRow&&x?.account_verified===true&&posts!==null&&(posts>0||Number(x?.subnet_age_days)>=30)){
     addMetric(items.find(x=>x.key==='community'),communityScore(posts),posts+' publication(s) officielle(s) sur 30 jours · compte vérifié',xRow.source||'Flux officiel X',xRow);
-   }else if(xRow&&x?.absence_confirmed===true&&Number(x?.subnet_age_days)>=31&&x?.bittensor_identity_checked===true&&x?.bittensor_has_x_link===false){
+   }else if(xRow&&x?.absence_confirmed===true&&Number(x?.subnet_age_days)>=30&&x?.bittensor_identity_checked===true&&x?.bittensor_has_x_link===false){
     addMetric(items.find(x=>x.key==='community'),0,'Aucun compte X officiel identifié dans les sources vérifiées',xRow.source||'Répertoires publics',xRow);
    }
    const burnRow=row('burn'),burn=value('burn'),coverage=burn?.field_coverage||{};
@@ -206,7 +206,7 @@ async function load(){
    if(complete&&alphaBurn!==null&&buyback!==null&&buybackTao!==null&&poolBuysTao!==null){
     const networkBurnPositive=alphaBurn>=1;
     const ownerBuybackPositive=buyback>=1||buybackTao>=1||poolBuysTao>=1;
-    const active=(networkBurnPositive?1:0)+(ownerBuybackPositive?1:0),score=active===2?100:active===1?75:50;
+    const active=(networkBurnPositive?1:0)+(ownerBuybackPositive?1:0),score=active===2?100:active===1?75:0;
     addMetric(items.find(x=>x.key==='economy'),score,'Burn réseau 30 j : '+fmt(alphaBurn)+' α · burn rachat Owner : '+fmt(buyback)+' α / '+fmt(buybackTao)+' τ · achats pool Owner : '+fmt(poolBuysTao)+' τ · seuils : 1 α / 1 τ',burnRow.source||'Bittensor.ai · données vérifiées',burnRow);
    }
    const minerRow=row('miners'),miners=value('miners');
