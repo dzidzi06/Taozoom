@@ -38,17 +38,14 @@ let rootScoreCache={at:0,values:new Map()};
 let deliveryScoreCache={at:0,values:new Map()};
 async function getDeliveryScores(){
  if(Date.now()-deliveryScoreCache.at<600000&&deliveryScoreCache.values.size)return deliveryScoreCache.values;
- const subnets=snapshot?.subnets||[],values=new Map(),now=Date.now(),windowMs=90*86400000;let cursor=0;
- const workers=Array.from({length:Math.min(18,subnets.length)},async()=>{while(true){const subnet=subnets[cursor++];if(!subnet)return;const id=Number(subnet.netuid);if(!Number.isInteger(id))continue;try{
-  const params=new URLSearchParams({netuid:String(id),name:String(subnet.name||'')});
-  const response=await fetch('/api/taodaily?'+params.toString(),{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000)});
-  if(!response.ok)continue;const feed=await response.json();if(!Array.isArray(feed?.items))continue;
-  const unique=new Map();for(const item of feed.items){const link=String(item?.link||'');if(!/^https:\/\//i.test(link))continue;const key=link.replace(/\/$/,'').toLowerCase();if(!unique.has(key))unique.set(key,item);}
-  let launches=0,partnerships=0,latest=0;
-  for(const item of unique.values()){const at=Date.parse(item.date||'');if(!Number.isFinite(at)||at>now||now-at>windowMs)continue;const textValue=(String(item.titleFr||item.title||'')+' '+String(item.excerptFr||item.excerpt||'')+' '+String(item.evidence?.label||item.relevance?.label||'')).toLowerCase();if(/parten|partner|alliance|joint venture|collaboration/.test(textValue))partnerships++;else if(/launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(textValue))launches++;else launches++;latest=Math.max(latest,at);}
-  const points=launches+partnerships*2;if(points>0||feed.complete===true)values.set(id,clamp(Math.min(6,points)/6*100));
- }catch(_){}}});
- await Promise.all(workers);deliveryScoreCache={at:Date.now(),values};return values;
+ const response=await fetch('/api/news',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
+ if(!response.ok)throw Error('Flux TAO Daily HTTP '+response.status);
+ const payload=await response.json();if(!Array.isArray(payload?.items))throw Error('Flux TAO Daily incomplet');
+ const byUrl=new Map(),now=Date.now(),windowMs=90*86400000;
+ for(const item of payload.items){const url=String(item?.url||'');let parsed;try{parsed=new URL(url)}catch(_){continue;}if(parsed.protocol!=='https:'||!(parsed.hostname==='taodaily.io'||parsed.hostname.endsWith('.taodaily.io')))continue;const at=Date.parse(item.date||'');if(!Number.isFinite(at)||at>now||now-at>windowMs)continue;const key=url.replace(/\/$/,'').toLowerCase();if(!byUrl.has(key))byUrl.set(key,{...item,netuids:Array.isArray(item.netuids)?item.netuids.map(Number).filter(id=>Number.isInteger(id)&&id>=1&&id<=256):[]});}
+ const counts=new Map();for(const item of byUrl.values()){const textValue=(String(item.title||'')+' '+String(item.excerpt||'')).toLowerCase(),partnership=/parten|partner|alliance|joint venture|collaboration/.test(textValue),launch=/launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(textValue);for(const id of item.netuids){const current=counts.get(id)||{launches:0,partnerships:0};if(partnership)current.partnerships++;else if(launch)current.launches++;else current.launches++;counts.set(id,current);}}
+ const values=new Map();for(const [id,count] of counts){const points=count.launches+count.partnerships*2;if(points>0)values.set(id,clamp(Math.min(6,points)/6*100));}
+ deliveryScoreCache={at:Date.now(),values};return values;
 }
 async function getRootScores(){
  if(rootScoreCache.values.size&&Date.now()-rootScoreCache.at<300000)return rootScoreCache.values;
