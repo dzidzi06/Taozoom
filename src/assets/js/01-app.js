@@ -491,8 +491,13 @@ async function fetchGlobalMarket(period){
   if(period==='30d'){
    const net=values.buy!==null&&values.sell!==null?values.buy-values.sell:null;
    const complete=net!==null&&values.total!==null&&values.buyers!==null&&values.sellers!==null;
-   const status=!complete?'unknown':net<=0?'bad':values.total>=10&&values.buyers>=5&&values.sellers>=5?'good':'warn';
-   setSubnetHealth(subnet.netuid,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(values.total,2)+' τ · '+fmt(values.buyers,0)+' acheteurs / '+fmt(values.sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes');
+   if(complete){
+    const status=net<=0?'bad':values.total>=10&&values.buyers>=5&&values.sellers>=5?'good':'warn';
+    setSubnetHealth(subnet.netuid,'market',status,'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(values.total,2)+' τ · '+fmt(values.buyers,0)+' acheteurs / '+fmt(values.sellers,0)+' vendeurs distincts sur 30 jours');
+   }else{
+    const previous=readSubnetHealth(subnet.netuid).market;
+    if(!previous||!['good','warn','bad'].includes(previous.status))setSubnetHealth(subnet.netuid,'market','unknown','Données de flux ou de participants incomplètes');
+   }
   }
  }catch(error){
   const fallback=period==='24h'?marketActivityFallback(subnet.netuid,'24h'):null;
