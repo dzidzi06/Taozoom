@@ -701,7 +701,8 @@ window.tzGetSharedHealthRows=async function(id){const key=Number(id);if(!sharedH
 function readSubnetHealth(id){
  const key=Number(id);let local=localHealthCache.get(key);
  if(!local){local={};try{const x=JSON.parse(localStorage.getItem('taozoom:health:'+key)||'null');if(x&&Date.now()-x.savedAt<=7*86400000)local=x.items||{}}catch(e){}localHealthCache.set(key,local)}
- return {...local,...(sharedHealth.get(key)||{})};
+ // Les statuts calculés en direct dans le navigateur priment sur un ancien snapshot partagé.
+ return {...(sharedHealth.get(key)||{}),...local};
 }
 function saveSubnetHealth(id,items){
  const key=Number(id);localHealthCache.set(key,items);
