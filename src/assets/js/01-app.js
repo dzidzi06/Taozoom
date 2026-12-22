@@ -578,7 +578,7 @@ function normalizeConfirmedMissingLinksRow(row){
  if(!missingGithub&&!missingX&&!missingApi)return row;
  // Never turn a missing-link message into red before day 31 or while identity registries are incomplete.
  const absenceConfirmed=row.value.absence_confirmed===true&&row.value.bittensor_identity_verified===true&&Number.isFinite(ageDays)&&ageDays>=31&&Number.isFinite(registryChecks)&&registryChecks>=3;
- if(!absenceConfirmed)return {...row,status:"unknown",verified_at:null,value:{...row.value,absence_confirmed:false,detail:String(row.value.detail||"Lien officiel non communiqué")+" · absence non confirmée (31 jours et trois registres requis)"}};
+ if(!absenceConfirmed)return {...row,status:"unknown",verified_at:null,value:{...row.value,absence_confirmed:false,detail:String(row.value.detail||"Lien officiel non communiqué")+" · absence non confirmée (31 jours, Bittensor.ai et deux autres registres officiels requis)"}};
  const confirmedDetail=missingGithub?"Aucun dépôt GitHub officiel communiqué après 31 jours":missingX?"Aucun compte X officiel communiqué après 31 jours":"Site officiel ou API/interface publique absent après 31 jours";
  return {...row,status:"red",verified_at:row.verified_at||row.updated_at||row.observed_at||null,value:{...row.value,absence_confirmed:true,detail:confirmedDetail}};
 }
