@@ -199,7 +199,7 @@ async function load(){
     const response=await fetch('/api/data?path='+encodeURIComponent('/bittensor/subnets/'+id+'/trading-volume?'+params.toString()),{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
     if(!response.ok)throw Error('Trading-volume HTTP '+response.status);
     const raw=await response.json();
-    const read=(keys)=>{for(const key of keys){let v=raw;for(const part of key.split('.'))v=v&&typeof v==='object'?v[part]:null;if(v!==null&&v!==undefined&&v!==''){const n=Number(v);if(Number.isFinite(n))return key.endsWith('_rao')?n/1e9:n;}}return null;};
+    const read=(keys)=>{const v=deepValue(raw,keys);if(v===null||v===undefined||v==='')return null;const candidate=v&&typeof v==='object'?(v.current_value??v.current??v.total??v.value??v.amount??v.sum??v.volume):v;const n=Number(candidate);if(!Number.isFinite(n))return null;return keys.some(k=>k.endsWith('_rao'))?n/1e9:n;};
     const buy=read(['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']);
     const sell=read(['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']);
     const total=read(['volume_tao_rao','total_volume_tao_rao','volume_rao','total_volume_rao','volume_tao','total_volume','volume'])??(buy!==null&&sell!==null?buy+sell:null);
