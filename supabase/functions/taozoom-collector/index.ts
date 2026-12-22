@@ -3,6 +3,7 @@ import { trustedOnChainXHandle } from "./x-account-identity.ts";
 import { getXApiCooldown } from "./getxapi-cooldown.ts";
 import { persistSocialMapIndependently } from "./social-map-persistence.ts";
 import { getBittensorApiCooldown } from "./bittensor-api-cooldown.ts";
+import { isConfirmedPublicIdentityAbsence } from "./public-identity-absence.ts";
 import { blake2b } from "npm:@noble/hashes@2.4.0/blake2.js";
 const jsonHeaders = { "Content-Type": "application/json" };
 let collectorTokenCache: { value: string; expiresAt: number } | null = null;
@@ -1444,7 +1445,7 @@ Deno.serve(async (req: Request) => {
         !projectWebsite ? "site officiel" : "",
         noPublicSurface ? "API/interface publique" : ""
       ].filter(Boolean);
-      const apiAbsenceConfirmed = missingPublicItems.length > 0 && subnetOver30Days && bittensorIdentityVerified && identityRegistryChecks >= 3;
+      const apiAbsenceConfirmed = missingPublicItems.length > 0 && isConfirmedPublicIdentityAbsence({ subnetAgeDays, registryChecks: identityRegistryChecks, bittensorIdentityVerified });
       const status = apiAbsenceConfirmed ? "red" : missingPublicItems.length ? "unknown" : !known.length ? "unknown" : failedCount === known.length ? "red" : (degradedCount || failedCount) ? "yellow" : "green";
       const surfaceDetail = apiAbsenceConfirmed
         ? "Absence confirmée après 31 jours : " + missingPublicItems.join(" et ") + " non communiqué"
@@ -1488,7 +1489,7 @@ Deno.serve(async (req: Request) => {
         // A missing repository link is confirmed only after Bittensor.ai and at least two
         // other independent public identity registries responded successfully. Young/undated subnets
         // remain unknown when registry coverage is incomplete.
-        const githubAbsenceConfirmed = subnetOver30Days && bittensorIdentityVerified && identityRegistryChecks >= 3;
+        const githubAbsenceConfirmed = isConfirmedPublicIdentityAbsence({ subnetAgeDays, registryChecks: identityRegistryChecks, bittensorIdentityVerified });
         metrics.push({ indicator: "github", status: githubAbsenceConfirmed ? "red" : "unknown", value: { detail: githubAbsenceConfirmed
           ? "Aucun dépôt GitHub officiel communiqué après 31 jours · " + identityRegistryChecks + " répertoires publics vérifiés"
           : "Dépôt GitHub officiel non communiqué ou pas encore identifié · vérification des répertoires incomplète",
@@ -1536,7 +1537,7 @@ Deno.serve(async (req: Request) => {
     } catch (e) {
       const githubError = String(e);
       const repositoryMissing = githubError.includes("GitHub HTTP 404");
-      const githubAbsenceConfirmed = repositoryMissing && subnetOver30Days && bittensorIdentityVerified && identityRegistryChecks >= 3;
+      const githubAbsenceConfirmed = repositoryMissing && isConfirmedPublicIdentityAbsence({ subnetAgeDays, registryChecks: identityRegistryChecks, bittensorIdentityVerified });
       if (!repositoryMissing) errors.push("SN " + netuid + " GitHub: " + githubError.slice(0, 120));
       metrics.push({
         indicator: "github",
@@ -2008,7 +2009,7 @@ Deno.serve(async (req: Request) => {
     if(xCacheFresh){
       metrics.push({indicator:"x",status:xCache.status,value:xCache.value,source:xCache.source,verified_at:xCache.verified_at});
     }else if(!xIdentityVerified||!xHandle){
-      const xAbsenceConfirmed = !xHandle && subnetOver30Days && bittensorIdentityVerified && identityRegistryChecks >= 3;
+      const xAbsenceConfirmed = !xHandle && isConfirmedPublicIdentityAbsence({ subnetAgeDays, registryChecks: identityRegistryChecks, bittensorIdentityVerified });
       metrics.push({indicator:"x",status:xAbsenceConfirmed?"red":"unknown",value:{
         detail:xAbsenceConfirmed
           ?"Aucun compte X officiel communiqué après 31 jours · "+identityRegistryChecks+" répertoires publics vérifiés"
