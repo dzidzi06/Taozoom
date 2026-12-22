@@ -753,11 +753,7 @@ function healthDisplayStatus(key,item,raw){
   const commits=Number(value.commits_30d);
   if(value.repository&&Number.isFinite(commits))return commits>0?"good":"bad";
  }
- if(key==="x"){
-  const account=String(value.handle||value.username||value.account||value.account_handle||"");
-  if(value.absence_confirmed===true)return "bad";
-  if(account||/@[A-Za-z0-9_]{2,}/.test(detail))return "good";
- }
+
  if(key==="api"){
   const total=Number(value.surfaces_total),ok=Number(value.surfaces_ok),failed=Number(value.surfaces_failed),verified=Number(value.surfaces_verified);
   if(Number.isFinite(total)&&total>0&&verified>0){
