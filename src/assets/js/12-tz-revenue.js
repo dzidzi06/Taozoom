@@ -56,8 +56,8 @@ function saveGammaCache(){try{if(gammaNetwork)localStorage.setItem(CACHE_KEY,JSO
 function readDirectoryCache(){try{const c=JSON.parse(localStorage.getItem(DIRECTORY_CACHE_KEY)||'null');return c&&Array.isArray(c.data)&&c.savedAt?c:null;}catch(e){return null;}}
 function saveDirectoryCache(data){try{localStorage.setItem(DIRECTORY_CACHE_KEY,JSON.stringify({savedAt:Date.now(),data,taoUsd,directoryMeta}));}catch(e){}}
 async function loadGamma(force=false){
- if(!force){const cached=readGammaCache();if(cached&&Date.now()-Number(cached.savedAt)<GAMMA_TTL){gammaNetwork=cached.data;return;}}
- const path='bittensor-ai/gamma?days=30',response=await fetch('/api/data?path='+encodeURIComponent(path),{headers:{accept:'application/json'},cache:force?'no-store':'default',signal:AbortSignal.timeout(20000)});
+ if(!force){const cached=readGammaCache();if(cached?.data){gammaNetwork=cached.data;if(Date.now()-Number(cached.savedAt)<GAMMA_TTL)return;}}
+ const path='bittensor-ai/gamma?days=30',response=await fetch('/api/data?path='+encodeURIComponent(path),{headers:{accept:'application/json'},cache:force?'no-store':'default',signal:AbortSignal.timeout(9000)});
  if(!response.ok)throw new Error('Gamma réseau HTTP '+response.status);
  const envelope=await response.json(),data=envelope?.data&&typeof envelope.data==='object'?envelope.data:envelope;
  if(!data?.totals||!Array.isArray(data.daily))throw new Error('Format Gamma réseau invalide : totals/daily absents');
@@ -190,7 +190,7 @@ async function load(force=false){
    if(force)gammaNetwork=null;
    const [directory,price,emissionDirectory]=await Promise.all([
     fetch('/api/data?path='+encodeURIComponent('bittensor-ai/subnets?include=buyback,meta'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(20000)}),
-    fetch('/api/data?path='+encodeURIComponent('tao/price/latest'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(12000)}).catch(()=>null),
+    fetch('/api/data?path='+encodeURIComponent('tao/price/latest'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(7000)}).catch(()=>null),
     fetch('/api/data?path='+encodeURIComponent('taoswap/v2/subnets'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(20000)}).catch(()=>null)
    ]);
    if(!directory.ok)throw new Error('Répertoire des subnets HTTP '+directory.status);
