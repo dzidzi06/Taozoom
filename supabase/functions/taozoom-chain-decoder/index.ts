@@ -5,6 +5,11 @@ const JSON_HEADERS = { "Content-Type": "application/json" };
 const MAX_BLOCKS_PER_RUN = 40; // Smaller batches reduce Edge compute pressure while preserving 20 blocks/minute throughput.
 let activityCursorCache: { value: number | null; expiresAt: number } | null = null;
 let chainDecoderTokenCache: { value: string; expiresAt: number } | null = null;
+// Runtime metadata is immutable for a spec_version. Keep it in the warm
+// Edge isolate so scheduled decoder runs do not repeatedly call a paid/blocked
+// Vercel route or transfer the same large metadata blob from PostgREST.
+const runtimeMetadataCache = new Map<number, { value: string; expiresAt: number }>();
+const RUNTIME_METADATA_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 function category(section: string, method: string) {
   const name = section + "." + method;
@@ -118,41 +123,39 @@ async function readPending(url: string, key: string, cursor: number | null) {
 
 async function readMetadata(url: string, key: string, versions: number[]) {
   const map = new Map<number, string>();
-  // Runtime metadata is immutable for a spec_version. Read it through the
-  // Vercel CDN cache so Supabase PostgREST does not transfer the same ~0.8 MB
-  // blob on every five-minute decoder run. Fall back to PostgREST if the CDN
-  // endpoint is unavailable, preserving decoder continuity.
-  await Promise.all([...new Set(versions)].map(async (version) => {
-    let hex: unknown = null;
-    try {
-      const cached = await fetch(
-        "https://taozoom.vercel.app/api/chain-metadata?spec_version=" + encodeURIComponent(String(version)),
-        { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) },
-      );
-      if (!cached.ok) throw new Error("Vercel metadata cache HTTP " + cached.status);
-      const payload = await cached.json();
-      hex = payload?.metadata_hex;
-    } catch (cacheError) {
-      console.warn("Vercel runtime metadata cache unavailable; using Supabase fallback", version, String(cacheError).slice(0, 120));
-      const q = new URLSearchParams({
-        select: "metadata_hex:payload->>metadata_hex",
-        dataset: "eq.chain_events",
-        "payload->>spec_version": "eq." + String(version),
-        "payload->>metadata_hex": "not.is.null",
-        order: "block_number.desc",
-        limit: "1",
-      });
-      const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
-        headers: { apikey: key, Authorization: "Bearer " + key },
-        signal: AbortSignal.timeout(20000),
-      });
-      if (!response.ok) throw new Error("Runtime metadata fallback HTTP " + response.status + " for spec version " + version);
-      const rows = await response.json();
-      hex = Array.isArray(rows) && rows.length ? rows[0]?.metadata_hex : null;
+  const missing = [...new Set(versions)].filter((version) => {
+    const cached = runtimeMetadataCache.get(version);
+    if (cached && cached.expiresAt > Date.now()) {
+      map.set(version, cached.value);
+      return false;
     }
+    if (cached) runtimeMetadataCache.delete(version);
+    return true;
+  });
+
+  // Supabase remains the source of truth. Avoid the Vercel API route here:
+  // production logs showed repeated HTTP 402 responses from that route, which
+  // only added a failed request before the exact same PostgREST fallback.
+  await Promise.all(missing.map(async (version) => {
+    const q = new URLSearchParams({
+      select: "metadata_hex:payload->>metadata_hex",
+      dataset: "eq.chain_events",
+      "payload->>spec_version": "eq." + String(version),
+      "payload->>metadata_hex": "not.is.null",
+      order: "block_number.desc",
+      limit: "1",
+    });
+    const response = await fetch(url + "/rest/v1/taozoom_chain_snapshots?" + q, {
+      headers: { apikey: key, Authorization: "Bearer " + key },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) throw new Error("Runtime metadata lookup HTTP " + response.status + " for spec version " + version);
+    const rows = await response.json();
+    const hex = Array.isArray(rows) && rows.length ? rows[0]?.metadata_hex : null;
     if (typeof hex !== "string" || !/^0x[0-9a-f]+$/i.test(hex)) {
       throw new Error("Runtime metadata missing or invalid for spec version " + version);
     }
+    runtimeMetadataCache.set(version, { value: hex, expiresAt: Date.now() + RUNTIME_METADATA_CACHE_TTL_MS });
     map.set(version, hex);
   }));
   return map;
