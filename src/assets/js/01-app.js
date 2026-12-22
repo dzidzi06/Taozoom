@@ -705,7 +705,7 @@ function saveSubnetHealth(id,items){
  try{localStorage.setItem('taozoom:health:'+key,JSON.stringify({savedAt:Date.now(),items}))}catch(e){}
 }
 function healthInlineStyle(status){
- const styles={good:'background:#123a30!important;border-color:#48e0a7!important;color:#48e0a7!important',warn:'background:#423719!important;border-color:#ffd05c!important;color:#ffd05c!important',bad:'background:#421f2a!important;border-color:#ff7186!important;color:#ff7186!important',unknown:'background:#252b33!important;border-color:#65707d!important;color:#c0c8d2!important'};
+ const styles={good:'background:#123a30!important;border-color:#48e0a7!important;color:#48e0a7!important',warn:'background:#3b3218!important;border-color:#d4a72c!important;color:#d4a72c!important',bad:'background:#421f2a!important;border-color:#ff7186!important;color:#ff7186!important',unknown:'background:#252b33!important;border-color:#65707d!important;color:#c0c8d2!important'};
  return styles[status]||styles.unknown;
 }
 function setSubnetHealth(id,key,status,detail){
@@ -740,8 +740,8 @@ function healthDisplayStatus(key,item,raw){
  const transientUnavailable=freshness==="unverified"&&/(?:temporarily unavailable|temporairement indisponible|timeout|timed out|signal timed out|comptage github temporairement indisponible|HTTP\s*503|service unavailable)/i.test(detail);
  // La fraîcheur et le résultat sont deux informations distinctes : une mesure
  // explicitement verte/jaune/rouge reste colorée même si son horodatage manque.
- // Seul un résultat réellement non vérifié reste gris ; une donnée périmée
- // reste neutralisée et une panne fournisseur temporaire passe en jaune.
+ // Seul un résultat vérifié reçoit une couleur de performance. Les données
+ // périmées, inconnues ou en échec de collecte restent grises.
  if(transientUnavailable)return "unknown";
  const measuredStatus=["green","yellow","red","good","warn","bad"].includes(raw);
  // Une mesure ancienne mais réelle ne doit pas disparaître en gris :
