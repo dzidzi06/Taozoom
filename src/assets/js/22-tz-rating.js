@@ -202,11 +202,11 @@ async function load(){
     const websiteState=api?.website_declared===true?'site officiel identifié':apiAbsenceConfirmed?'absence de site officiel confirmée':'site officiel non confirmé';
     addMetric(items.find(x=>x.key==='health'),clamp(ok/total*100),ok+'/'+total+' interface(s) mesurée(s) et vérifiées · '+websiteState,apiRow.source||'Sondes publiques',apiRow);
    }
-   let flowMetric=null;try{flowMetric=await fetchFlow24h(id)}catch(flowError){}
+   let flowMetric=null;try{const sharedFlow=typeof window.tzGetMarketActivitySnapshot==='function'?window.tzGetMarketActivitySnapshot(id,'24h'):null;if(sharedFlow&&num(sharedFlow.buy)!==null&&num(sharedFlow.sell)!==null){flowMetric={buy:num(sharedFlow.buy),sell:num(sharedFlow.sell),at:sharedFlow.verified_at,source:sharedFlow.source,freshness:sharedFlow.freshness};}else flowMetric=await fetchFlow24h(id)}catch(flowError){}
    const flowItem=items.find(x=>x.key==='flow');
    if(flowMetric&&flowMetric.buy!==null&&flowMetric.sell!==null&&flowMetric.buy+flowMetric.sell>0){
     const net=flowMetric.buy-flowMetric.sell,score=flowScore(flowMetric.buy,flowMetric.sell);
-    addMetric(flowItem,score,'Achats : '+fmt(flowMetric.buy)+' τ · ventes : '+fmt(flowMetric.sell)+' τ · net : '+(net>0?'+':'')+fmt(net)+' τ sur 24 h glissantes','Trading Volume · agrégation horaire',{verified_at:flowMetric.at,freshness:'fresh',age_seconds:Math.floor((Date.now()-Date.parse(flowMetric.at))/1000)});
+    addMetric(flowItem,score,'Achats : '+fmt(flowMetric.buy)+' τ · ventes : '+fmt(flowMetric.sell)+' τ · net : '+(net>0?'+':'')+fmt(net)+' τ sur 24 h glissantes',(flowMetric.source||'Trading Volume · agrégation horaire'),{verified_at:flowMetric.at,freshness:flowMetric.freshness||'fresh',age_seconds:Math.floor((Date.now()-Date.parse(flowMetric.at))/1000)});
    }else{flowItem.detail='Achats et ventes 24 h incomplets ou volume nul · aucune note attribuée';flowItem.source='Trading Volume';}
    const burnRow=row('burn'),burn=value('burn'),coverage=burn?.field_coverage||{};
    const required=['alpha_burn_30d','buyback_tao_30d','buyback_alpha_30d','owner_pool_buys_tao_30d','owner_pool_buys_alpha_30d'];
@@ -220,9 +220,16 @@ async function load(){
     addMetric(items.find(x=>x.key==='economy'),score,'Burn réseau 30 j : '+fmt(alphaBurn)+' α · burn rachat Owner : '+fmt(buyback)+' α / '+fmt(buybackTao)+' τ · achats pool Owner : '+fmt(poolBuysTao)+' τ · seuils : 1 α / 1 τ',burnRow.source||'Bittensor.ai · données vérifiées',burnRow);
    }
    const minerRow=row('miners'),miners=value('miners');
-   const minerCount=num(miners?.coldkeys_with_positive_incentive??miners?.distinct_rewarded_coldkeys??miners?.miners??miners?.rewarded_miners??miners?.miner_count);
+   let minerCount=num(miners?.coldkeys_with_positive_incentive??miners?.distinct_rewarded_coldkeys??miners?.miners??miners?.rewarded_miners??miners?.miner_count);
    if(minerRow&&miners?.complete===true&&minerCount!==null){
     addMetric(items.find(x=>x.key==='miners'),minerScore(minerCount),minerCount+' coldkey(s) distincte(s) avec incentive mineur positive',minerRow.source||'Metagraph · incentives',minerRow);
+   }else if(typeof window.tzGetRatingMinerSnapshot==='function'){
+    const sharedMiners=window.tzGetRatingMinerSnapshot(id);
+    const at=Date.parse(sharedMiners?.verified_at||'');
+    if(sharedMiners?.complete===true&&Number.isFinite(at)&&Date.now()-at<=48*3600000&&Number.isFinite(Number(sharedMiners.count))){
+     minerCount=Number(sharedMiners.count);
+     addMetric(items.find(x=>x.key==='miners'),minerScore(minerCount),minerCount+' coldkey(s) distincte(s) avec incentive mineur positive · '+sharedMiners.total+' mineur(s) vérifié(s)',sharedMiners.source,{verified_at:sharedMiners.verified_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-at)/1000)});
+    }
    }
   }catch(error){
    healthError=error?.message||'erreur de lecture';
