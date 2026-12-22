@@ -4,7 +4,7 @@ function readRootCache(key){try{return JSON.parse(localStorage.getItem(ROOT_CACH
 function saveRootCache(key,data){try{localStorage.setItem(ROOT_CACHE_PREFIX+key,JSON.stringify({at:Date.now(),data}))}catch(e){}}
 function rootCacheKey(path){return path.startsWith('subnets/0/validators/')?'validators':path.startsWith('bittensor/subnets/0/trades')?'trades':path.includes('trading-volume')?'volume':'other'}
 const rootRefreshes=new Map();
-const get=async p=>{
+const get=async (p,timeoutMs=0)=>{
  const key=rootCacheKey(p),saved=readRootCache(key),age=saved?.at?Date.now()-Number(saved.at):Infinity;
  if(saved?.data){
   rootStaleAge=Math.max(rootStaleAge,age);
@@ -17,7 +17,9 @@ const get=async p=>{
  let lastError;
  for(let attempt=0;attempt<2;attempt++){
   try{
-   const r=await fetch(api+encodeURIComponent(p),{cache:'no-store'});
+   const options={cache:'no-store'};
+   if(timeoutMs>0)options.signal=AbortSignal.timeout(timeoutMs);
+   const r=await fetch(api+encodeURIComponent(p),options);
    if(!r.ok)throw Error('API '+r.status);
    const data=await r.json();saveRootCache(key,data);return data;
   }catch(e){lastError=e;if(attempt===0)await new Promise(resolve=>setTimeout(resolve,350));}
@@ -32,9 +34,9 @@ async function load(){
  $('tz-status').textContent='Récupération du classement et des mouvements Root…';
  const now=Date.now(),start=new Date(now-86400000).toISOString(),end=new Date(now).toISOString();
  // Le classement est prioritaire ; les transactions et volumes ne doivent pas retarder son affichage.
- const tradesTask=get('bittensor/subnets/0/trades?limit=100')
+ const tradesTask=get('bittensor/subnets/0/trades?limit=100',10000)
   .then(value=>({status:'fulfilled',value}),reason=>({status:'rejected',reason}));
- const volumeTask=get('bittensor/subnets/0/trading-volume?start='+encodeURIComponent(start)+'&end='+encodeURIComponent(end)+'&resolution=1h')
+ const volumeTask=get('bittensor/subnets/0/trading-volume?start='+encodeURIComponent(start)+'&end='+encodeURIComponent(end)+'&resolution=1h',10000)
   .then(value=>({status:'fulfilled',value}),reason=>({status:'rejected',reason}));
  const [vr]=await Promise.allSettled([get('subnets/0/validators/latest')]);
  let v=vr.status==='fulfilled'?vr.value:null,rootSnapshotFallback=false;
@@ -73,19 +75,22 @@ async function load(){
  $('tz-buy').textContent='…';$('tz-sell').textContent='…';
  $('tz-trades').innerHTML='<tr><td colspan="6">Chargement des mouvements en arrière-plan…</td></tr>';
  $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · transactions et volumes en cours de chargement'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
- void Promise.all([tradesTask,volumeTask]).then(([tr,volr])=>{
-  if(volr.status==='fulfilled'&&volr.value.current){
-   $('tz-buy').textContent=window.tzFormatTao?window.tzFormatTao(Number(volr.value.current.buy_volume_tao),1):fmt(Number(volr.value.current.buy_volume_tao),1)+' τ';
-   $('tz-sell').textContent=window.tzFormatTao?window.tzFormatTao(Number(volr.value.current.sell_volume_tao),1):fmt(Number(volr.value.current.sell_volume_tao),1)+' τ';
-  }else{$('tz-buy').textContent='—';$('tz-sell').textContent='—'}
+ tradesTask.then(tr=>{
   if(tr.status==='rejected'){
    $('tz-trades').innerHTML='<tr><td colspan="6">Historique des mouvements temporairement indisponible</td></tr>';
-   $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · '+(volr.status==='fulfilled'?'volumes 24 h agrégés':'volumes 24 h indisponibles')+' · historique des transactions indisponible'+staleNote+'.';
    return;
   }
   const t=tr.value,trades=t._embedded?.trades||t.data||[];
   $('tz-trades').innerHTML=trades.slice(0,50).map(x=>'<tr><td>'+esc(x.timestamp||x.time?new Date(x.timestamp||x.time).toLocaleString('fr-FR'):'—')+'</td><td>'+esc(x.action||x.side||'—')+'</td><td>'+fmt(x.value_tao??(x.tao_rao?Number(x.tao_rao)/1e9:NaN),4)+' τ</td><td>'+esc(short(x.wallet||x.coldkey||x.signer))+'</td><td>'+esc(short(x.validator||x.hotkey))+'</td><td>'+fmt(x.block_number||x.height,0)+'</td></tr>').join('')||'<tr><td colspan="6">Aucun mouvement</td></tr>';
-  $('tz-status').textContent='Données chargées · '+rows.length+' validateurs · '+trades.length+' dernières transactions · '+(volr.status==='fulfilled'?'volumes 24 h agrégés':'volumes 24 h indisponibles')+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
+  $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · '+trades.length+' dernières transactions'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
+ });
+ volumeTask.then(volr=>{
+  if(volr.status==='fulfilled'&&volr.value.current){
+   const buy=Number(volr.value.current.buy_volume_tao),sell=Number(volr.value.current.sell_volume_tao);
+   $('tz-buy').textContent=Number.isFinite(buy)?(window.tzFormatTao?window.tzFormatTao(buy,1):fmt(buy,1)+' τ'):'—';
+   $('tz-sell').textContent=Number.isFinite(sell)?(window.tzFormatTao?window.tzFormatTao(sell,1):fmt(sell,1)+' τ'):'—';
+  }else{$('tz-buy').textContent='—';$('tz-sell').textContent='—'}
+  if(volr.status==='rejected')$('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · volumes 24 h indisponibles'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
  });
 }
 let selectionRequest=0;
