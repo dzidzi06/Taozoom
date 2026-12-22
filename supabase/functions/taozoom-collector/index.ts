@@ -1246,11 +1246,10 @@ Deno.serve(async (req: Request) => {
     // only a confirmed absence when the registries themselves were reachable.
     let identityRegistryChecks = 0;
     const bittensorIdentityCheckedAt = Date.parse(String(subnet.bittensor_identity_checked_at || ""));
-    if (Number.isFinite(bittensorIdentityCheckedAt) &&
-        bittensorIdentityCheckedAt <= now.getTime() + 5 * 60 * 1000 &&
-        now.getTime() - bittensorIdentityCheckedAt <= 4 * 60 * 60 * 1000) {
-      identityRegistryChecks++;
-    }
+    let bittensorIdentityVerified = Number.isFinite(bittensorIdentityCheckedAt) &&
+      bittensorIdentityCheckedAt <= now.getTime() + 5 * 60 * 1000 &&
+      now.getTime() - bittensorIdentityCheckedAt <= 4 * 60 * 60 * 1000;
+    if (bittensorIdentityVerified) identityRegistryChecks++;
 
     // Resolve the official repository from the public subnet detail identity when available.
     try {
@@ -1320,6 +1319,7 @@ Deno.serve(async (req: Request) => {
         // A successful Bittensor.ai links response is an independent identity-registry check,
         // even when it contains no verified links for this subnet.
         identityRegistryChecks++;
+        bittensorIdentityVerified = true;
         const linkRows = Array.isArray(identityLinks?.data) ? identityLinks.data :
           Array.isArray(identityLinks) ? identityLinks : [];
         for (const linkRow of linkRows) {
@@ -1444,7 +1444,7 @@ Deno.serve(async (req: Request) => {
         !projectWebsite ? "site officiel" : "",
         noPublicSurface ? "API/interface publique" : ""
       ].filter(Boolean);
-      const apiAbsenceConfirmed = missingPublicItems.length > 0 && subnetOver30Days && identityRegistryChecks >= 3;
+      const apiAbsenceConfirmed = missingPublicItems.length > 0 && subnetOver30Days && bittensorIdentityVerified && identityRegistryChecks >= 3;
       const status = apiAbsenceConfirmed ? "red" : missingPublicItems.length ? "unknown" : !known.length ? "unknown" : failedCount === known.length ? "red" : (degradedCount || failedCount) ? "yellow" : "green";
       const surfaceDetail = apiAbsenceConfirmed
         ? "Absence confirmée après 31 jours : " + missingPublicItems.join(" et ") + " non communiqué"
@@ -1463,6 +1463,7 @@ Deno.serve(async (req: Request) => {
           website_source: projectWebsiteSource,
           subnet_age_days: subnetAgeDays,
           identity_registry_checks: identityRegistryChecks,
+          bittensor_identity_verified: bittensorIdentityVerified,
           surfaces_total: surfaces.length,
           surfaces_verified: known.length,
           surfaces_ok: okCount,
@@ -1487,11 +1488,12 @@ Deno.serve(async (req: Request) => {
         // A missing repository link is confirmed only after all three independent
         // public identity registries responded successfully. Young/undated subnets
         // remain unknown when registry coverage is incomplete.
-        const githubAbsenceConfirmed = subnetOver30Days && identityRegistryChecks >= 3;
+        const githubAbsenceConfirmed = subnetOver30Days && bittensorIdentityVerified && identityRegistryChecks >= 3;
         metrics.push({ indicator: "github", status: githubAbsenceConfirmed ? "red" : "unknown", value: { detail: githubAbsenceConfirmed
           ? "Aucun dépôt GitHub officiel communiqué après 31 jours · " + identityRegistryChecks + " répertoires publics vérifiés"
           : "Dépôt GitHub officiel non communiqué ou pas encore identifié · vérification des répertoires incomplète",
           absence_confirmed: githubAbsenceConfirmed, identity_registry_checks: identityRegistryChecks,
+          bittensor_identity_verified: bittensorIdentityVerified,
           subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null },
           source: githubAbsenceConfirmed ? "Bittensor.ai · TaoMarketCap · Metagraphed · absence confirmée" : "Répertoires publics · identité subnet",
           verified_at: githubAbsenceConfirmed ? nowIso : null });
@@ -1534,7 +1536,7 @@ Deno.serve(async (req: Request) => {
     } catch (e) {
       const githubError = String(e);
       const repositoryMissing = githubError.includes("GitHub HTTP 404");
-      const githubAbsenceConfirmed = repositoryMissing && subnetOver30Days && identityRegistryChecks >= 3;
+      const githubAbsenceConfirmed = repositoryMissing && subnetOver30Days && bittensorIdentityVerified && identityRegistryChecks >= 3;
       if (!repositoryMissing) errors.push("SN " + netuid + " GitHub: " + githubError.slice(0, 120));
       metrics.push({
         indicator: "github",
@@ -1547,6 +1549,7 @@ Deno.serve(async (req: Request) => {
             : "Comptage GitHub temporairement indisponible",
           absence_confirmed: githubAbsenceConfirmed,
           identity_registry_checks: identityRegistryChecks,
+          bittensor_identity_verified: bittensorIdentityVerified,
           subnet_age_days: subnetAgeDays,
           registration_date: registrationRaw || null
         },
@@ -2005,13 +2008,13 @@ Deno.serve(async (req: Request) => {
     if(xCacheFresh){
       metrics.push({indicator:"x",status:xCache.status,value:xCache.value,source:xCache.source,verified_at:xCache.verified_at});
     }else if(!xIdentityVerified||!xHandle){
-      const xAbsenceConfirmed = !xHandle && subnetOver30Days && identityRegistryChecks >= 3;
+      const xAbsenceConfirmed = !xHandle && subnetOver30Days && bittensorIdentityVerified && identityRegistryChecks >= 3;
       metrics.push({indicator:"x",status:xAbsenceConfirmed?"red":"unknown",value:{
         detail:xAbsenceConfirmed
           ?"Aucun compte X officiel communiqué après 31 jours · "+identityRegistryChecks+" répertoires publics vérifiés"
           :"Aucun compte X officiel vérifié pour ce subnet · absence non confirmée",
         account_verified:false,account_url:null,absence_confirmed:xAbsenceConfirmed,
-        identity_registry_checks:identityRegistryChecks,subnet_age_days:subnetAgeDays,
+        identity_registry_checks:identityRegistryChecks,bittensor_identity_verified:bittensorIdentityVerified,subnet_age_days:subnetAgeDays,
         window_days:30,coverage:xAbsenceConfirmed?"absence_confirmed":"unknown"
       },source:xAbsenceConfirmed?"Bittensor.ai · TaoMarketCap · Metagraphed · absence confirmée":"Identité subnet · liens officiels",verified_at:xAbsenceConfirmed?nowIso:null});
     }else{
