@@ -6,6 +6,7 @@ on:
       - main
       - health-candidate
       - smart-money-probe
+      - fix/taozoom-bittensor-31day-absence-gate
   pull_request:
     branches:
       - main
