@@ -207,7 +207,7 @@ async function load(){
      raw=await response.json();
      marketRatingCache.set(id,{at:Date.now(),data:raw});
     }
-    const read=(keys)=>{const v=deepValue(raw,keys);if(v===null||v===undefined||v==='')return null;const candidate=v&&typeof v==='object'?(v.current_value??v.current??v.total??v.value??v.amount??v.sum??v.volume):v;const n=Number(candidate);if(!Number.isFinite(n))return null;return keys.some(k=>k.endsWith('_rao'))?n/1e9:n;};
+    const read=(keys)=>{const v=deepValue(raw,keys);if(v===null||v===undefined||v==='')return null;const candidate=v&&typeof v==='object'?(v.current_value??v.current??v.total??v.value??v.amount??v.sum??v.volume):v;const n=Number(candidate);if(!Number.isFinite(n))return null;const matchedKey=keys.find(key=>deepValue(raw,[key])!==null);return matchedKey?.endsWith('_rao')?n/1e9:n;};
     const buy=read(['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']);
     const sell=read(['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']);
     const total=read(['volume_tao_rao','total_volume_tao_rao','volume_rao','total_volume_rao','volume_tao','total_volume','volume'])??(buy!==null&&sell!==null?buy+sell:null);
@@ -230,7 +230,7 @@ async function load(){
    if(complete&&alphaBurn!==null&&buyback!==null&&buybackTao!==null&&poolBuysTao!==null){
     const networkBurnPositive=alphaBurn>=1;
     const ownerBuybackPositive=buyback>=1||buybackTao>=1||poolBuysTao>=1;
-    const active=(networkBurnPositive?1:0)+(ownerBuybackPositive?1:0),score=active===2?100:active===1?75:0;
+    const active=(networkBurnPositive?1:0)+(ownerBuybackPositive?1:0),score=active===2?100:active===1?75:50;
     addMetric(items.find(x=>x.key==='economy'),score,'Burn réseau 30 j : '+fmt(alphaBurn)+' α · burn rachat Owner : '+fmt(buyback)+' α / '+fmt(buybackTao)+' τ · achats pool Owner : '+fmt(poolBuysTao)+' τ · seuils : 1 α / 1 τ',burnRow.source||'Bittensor.ai · données vérifiées',burnRow);
    }
    const minerRow=row('miners'),miners=value('miners');
