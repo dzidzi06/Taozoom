@@ -1762,3 +1762,6 @@ a:hover{color:#e0ceff}
 #tz-home-dominance.tz-dominance-sell{color:#f05d69!important}
 #tz-home-dominance.tz-dominance-neutral{color:#aab5c5!important}
 #tz-home-dominance.tz-dominance-equilibrium{color:#fff!important}
+
+/* Explorer: remove the freshness mini-dots over subnet health logos. */
+.health-icons .health-dot::after,.health-icons .health-dot:after{content:none!important;display:none!important}
