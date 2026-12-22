@@ -32,6 +32,7 @@ async function load(){
  $('tz-status').textContent='Récupération du classement et des mouvements Root…';
  const now=Date.now(),start=new Date(now-86400000).toISOString(),end=new Date(now).toISOString();
  // Le classement est prioritaire ; les transactions et volumes ne doivent pas retarder son affichage.
+ $('tz-buy').textContent='…';$('tz-sell').textContent='…';
  const tradesTask=get('bittensor/subnets/0/trades?limit=100')
   .then(value=>({status:'fulfilled',value}),reason=>({status:'rejected',reason}));
  void tradesTask.then(tr=>{
@@ -58,7 +59,7 @@ async function load(){
   $('tz-buy').textContent=trades.length?String(buyers.size):'0';
   $('tz-sell').textContent=trades.length?String(sellers.size):'0';
   $('tz-trades').innerHTML=trades.slice(0,50).map(x=>'<tr><td>'+esc(x.timestamp||x.time?new Date(x.timestamp||x.time).toLocaleString('fr-FR'):'—')+'</td><td>'+esc(x.action||x.side||'—')+'</td><td>'+fmt(x.value_tao??(x.tao_rao?Number(x.tao_rao)/1e9:NaN),4)+' τ</td><td>'+esc(short(x.wallet||x.coldkey||x.signer))+'</td><td>'+esc(short(x.validator||x.hotkey))+'</td><td>'+fmt(x.block_number||x.height,0)+'</td></tr>').join('')||'<tr><td colspan="6">Aucun mouvement</td></tr>';
-  $('tz-status').textContent='Données chargées · '+rows.length+' validateurs Root · '+trades.length+' transactions analysées · '+buyers.size+' validateurs acheteurs · '+sellers.size+' validateurs vendeurs'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
+  $('tz-status').textContent='100 dernières transactions analysées · '+buyers.size+' validateurs acheteurs · '+sellers.size+' validateurs vendeurs.';
  });
  const [vr]=await Promise.allSettled([get('subnets/0/validators/latest')]);
  let v=vr.status==='fulfilled'?vr.value:null,rootSnapshotFallback=false;
@@ -94,7 +95,7 @@ async function load(){
  $('tz-updated').textContent='Bloc '+(v.block_number||v.as_of_block||'—');
  render();
  const staleNote=rootStaleAge?' · cache local de secours, '+Math.floor(rootStaleAge/3600000)+' h '+Math.floor(rootStaleAge%3600000/60000)+' min de retard':'';
- $('tz-buy').textContent='…';$('tz-sell').textContent='…';
+
  $('tz-trades').innerHTML='<tr><td colspan="6">Chargement des mouvements en arrière-plan…</td></tr>';
  $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · transactions et volumes en cours de chargement'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
 
