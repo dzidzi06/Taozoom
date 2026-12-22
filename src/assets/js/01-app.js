@@ -1,5 +1,5 @@
 
-const API='/api/data';const localHealthCache=new Map();const sharedHealth=new Map();let sharedHealthLoading=false;let all=[],pools=[],emissions=[],volumes=new Map(),chart=null,selected=null,selectedOwnerKey=null,ownerEventsCache=new Map(),ownerEventsInFlight=new Map(),repoCache={},analysisCache={};
+const API='/api/data';const localHealthCache=new Map();const sharedHealth=new Map();let sharedHealthLoading=false,sharedHealthLastLoadedAt=0;let all=[],pools=[],emissions=[],volumes=new Map(),chart=null,selected=null,selectedOwnerKey=null,ownerEventsCache=new Map(),ownerEventsInFlight=new Map(),repoCache={},analysisCache={};
 const $=id=>document.getElementById(id);
 const currencyMode=(()=>{try{return localStorage.getItem('taozoom:currency')==='usd'?'usd':'tao'}catch(_){return 'tao'}})();
 window.__tzCurrencyMode=currencyMode;window.__tzTaoUsd=null;
@@ -629,7 +629,20 @@ function normalizeLegacyEmissionSplitRow(row){
  return {...row,status:"unknown",verified_at:null,value:{...row.value,revalidation_required:true,detail:"Ancienne source Metagraphed : aucun montant d'émission positif confirmé sur la fenêtre · mesure en attente"}};
 }
 async function loadSharedHealth(){
- if(sharedHealthLoading)return;sharedHealthLoading=true;
+ if(sharedHealthLoading)return;
+ if(sharedHealthLastLoadedAt&&Date.now()-sharedHealthLastLoadedAt<45000)return;
+ // Réhydrater immédiatement le dernier registre local avant la requête réseau.
+ // Les horodatages d'origine sont conservés : ce cache ne rend jamais une mesure plus fraîche.
+ if(!sharedHealth.size){
+  try{
+   const saved=JSON.parse(localStorage.getItem('taozoom:health:all')||'null');
+   if(saved&&Array.isArray(saved.entries)&&Date.now()-Number(saved.savedAt||0)<=7*86400000){
+    for(const [id,items] of saved.entries){const key=Number(id);if(Number.isInteger(key)){sharedHealth.set(key,items||{});localHealthCache.set(key,items||{})}}
+    if(sharedHealth.size)render();
+   }
+  }catch(_){}
+ }
+ sharedHealthLoading=true;
  try{
   // Le endpoint rapide est prioritaire ; en cas de timeout/503, utiliser la route compacte avec snapshot de secours.
   let payload=null;
@@ -679,9 +692,16 @@ async function loadSharedHealth(){
   // Keep the live map update small; localStorage parsing/writes are deferred
   // until the browser is idle so the health refresh cannot freeze table scrolling.
   // Publier la santé de tous les subnets en une seule mise à jour.
-  sharedHealth.clear();localHealthCache.clear();
-  for(const [id,items] of next){sharedHealth.set(id,items);localHealthCache.set(id,items)}
-  const persistHealthCache=()=>{try{localStorage.setItem('taozoom:health:all',JSON.stringify({savedAt:Date.now(),entries:[...next.entries()]}))}catch(error){console.warn('Cache santé groupé non enregistré',error)}};
+  // Fusionner le snapshot reçu avec le registre existant : une réponse partielle
+  // ne doit pas effacer les indicateurs/subnets déjà chargés et encore disponibles.
+  const merged=new Map();
+  for(const [id,previous] of sharedHealth){merged.set(id,{...previous})}
+  for(const [id,previous] of localHealthCache){if(!merged.has(id))merged.set(id,{...previous})}
+  for(const [id,items] of next){merged.set(id,{...(merged.get(id)||{}),...items})}
+  sharedHealth.clear();
+  for(const [id,items] of merged){sharedHealth.set(id,items);localHealthCache.set(id,items)}
+  sharedHealthLastLoadedAt=Date.now();
+  const persistHealthCache=()=>{try{localStorage.setItem('taozoom:health:all',JSON.stringify({savedAt:Date.now(),entries:[...merged.entries()]}))}catch(error){console.warn('Cache santé groupé non enregistré',error)}};
   if(typeof requestIdleCallback==='function')requestIdleCallback(persistHealthCache,{timeout:2500});else setTimeout(persistHealthCache,1200);
   if(next.size)render();
   // La fiche subnet peut avoir été rendue avant l'arrivée du registre santé partagé.
