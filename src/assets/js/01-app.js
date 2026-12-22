@@ -722,8 +722,13 @@ function healthDisplayStatus(key,item,raw){
  const detail=String(value.detail||item?.detail||"");
  const freshness=item?.freshness||"unverified";
  const transientUnavailable=freshness==="unverified"&&/(?:temporarily unavailable|temporairement indisponible|timeout|timed out|signal timed out|comptage github temporairement indisponible|HTTP\s*503|service unavailable)/i.test(detail);
- if((freshness==="stale"||freshness==="unverified")&&!transientUnavailable)return "unknown";
+ // La fraîcheur et le résultat sont deux informations distinctes : une mesure
+ // explicitement verte/jaune/rouge reste colorée même si son horodatage manque.
+ // Seul un résultat réellement non vérifié reste gris ; une donnée périmée
+ // reste neutralisée et une panne fournisseur temporaire passe en jaune.
  if(transientUnavailable)return "warn";
+ const measuredStatus=["green","yellow","red","good","warn","bad"].includes(raw);
+ if(freshness==="stale"||(freshness==="unverified"&&!measuredStatus))return "unknown";
  if(raw==="red"||raw==="bad")return "bad";
  if(key==="github"){
   const commits=Number(value.commits_30d);
