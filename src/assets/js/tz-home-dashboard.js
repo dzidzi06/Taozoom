@@ -15,20 +15,20 @@ function scoreSubnet(rows,rootScores,deliveryScores,marketScores){
   const r=by.get(k),v=r?.value||{},age=Date.parse(r?.verified_at||'');
   if(!r||!['fresh','aging'].includes(String(r.freshness||''))||!Number.isFinite(age)||Date.now()-age>48*3600000)return null;
   const lockDetail=String(v.detail||r.detail||'').toLowerCase();
-  const noOwnerAlphaConfirmed=k==='lock'&&v.locks_known===true&&v.stale!==true&&!/incompl[eè]t|non v[eé]rifi[eé]|indisponible|historique/i.test(lockDetail)&&n(v.owner_locked_alpha)===0&&n(v.owner_total_alpha)===0&&v.owner_lock_decaying==null&&v.owner_cut_auto_lock_enabled!==true&&v.owner_auto_lock_enabled!==true;
+  const noOwnerAlphaConfirmed=k==='lock'&&v.locks_known===true&&v.stale!==true&&n(v.owner_locked_alpha)===0&&n(v.owner_total_alpha)===0&&n(v.lock_entries)===0&&Boolean(v.owner_coldkey)&&v.owner_lock_decaying==null&&v.owner_cut_auto_lock_enabled===false&&v.owner_auto_lock_enabled!==true&&String(r.source||'').toLowerCase().includes('bittensor.ai');
   if(String(r.status)==='unknown'&&!noOwnerAlphaConfirmed)return null;
   const ageDays=n(v.subnet_age_days),registryChecks=n(v.identity_registry_checks);
-  if(v.absence_confirmed===true&&['github','x','api'].includes(k)&&!(ageDays!==null&&ageDays>=31&&registryChecks!==null&&registryChecks>=3))return null;
+  if(v.absence_confirmed===true&&['github','x','api'].includes(k)&&!(ageDays!==null&&ageDays>=30&&v.bittensor_identity_checked===true))return null;
   return r;
  };
  const add=(key,score)=>{if(Number.isFinite(score))items.push({key,score:clamp(score),weight:ratingWeights[key]})};
- const gh=valid('github'),g=gh?.value||{},commits=n(g.commits_30d),repo=String(g.repository||'');if(gh&&commits!==null&&(commits>0||n(g.subnet_age_days)>=31))add('commits',commitScore(commits));else if(gh&&!repo&&n(g.subnet_age_days)>=31&&n(g.identity_registry_checks)>=3&&(g.absence_confirmed===true||/dépôt github introuvable/i.test(String(g.detail||''))))add('commits',0);
+ const gh=valid('github'),g=gh?.value||{},commits=n(g.commits_30d),repo=String(g.repository||'');if(gh&&commits!==null&&(commits>0||n(g.subnet_age_days)>=30))add('commits',commitScore(commits));else if(gh&&!repo&&n(g.subnet_age_days)>=30&&g.bittensor_identity_checked===true&&g.bittensor_has_github_link===false&&(g.absence_confirmed===true||/dépôt github introuvable/i.test(String(g.detail||''))))add('commits',0);
  const ownerRow=valid('owner'),owner=ownerRow?.value||{},ownerPct=n(owner.owner_pct);if(ownerRow&&ownerPct!==null)add('owner',clamp(100-2*ownerPct));
- const lockRow=valid('lock'),lock=lockRow?.value||{},ratio=n(lock.owner_locked_ratio_pct),noOwnerAlphaConfirmed=lock.locks_known===true&&ratio===null&&n(lock.owner_locked_alpha)===0&&n(lock.owner_total_alpha)===0&&lock.owner_lock_decaying==null&&lock.owner_cut_auto_lock_enabled!==true&&lock.owner_auto_lock_enabled!==true;if(lockRow&&lock.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed)){const decaying=lock.owner_lock_decaying===true||n(lock.owner_decaying_locked_alpha_rao)>0,auto=lock.owner_cut_auto_lock_enabled===true||lock.owner_auto_lock_enabled===true;add('conviction',decaying||noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0)))}
- const apiRow=valid('api'),api=apiRow?.value||{},total=n(api.surfaces_total),ok=n(api.surfaces_ok),verified=n(api.surfaces_verified);if(apiRow&&api.absence_confirmed===true&&n(api.subnet_age_days)>=31&&n(api.identity_registry_checks)>=3)add('health',0);else if(apiRow&&api.website_declared===true&&total>0&&ok!==null&&verified!==null&&verified>=total)add('health',clamp(ok/total*100));
+ const lockRow=valid('lock'),lock=lockRow?.value||{},ratio=n(lock.owner_locked_ratio_pct),noOwnerAlphaConfirmed=lock.locks_known===true&&ratio===null&&n(lock.owner_locked_alpha)===0&&n(lock.owner_total_alpha)===0&&n(lock.lock_entries)===0&&Boolean(lock.owner_coldkey)&&lock.owner_lock_decaying==null&&lock.owner_cut_auto_lock_enabled===false&&lock.owner_auto_lock_enabled!==true&&String(lockRow?.source||'').toLowerCase().includes('bittensor.ai');if(lockRow&&lock.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed)){const decaying=lock.owner_lock_decaying===true||n(lock.owner_decaying_locked_alpha_rao)>0,auto=lock.owner_cut_auto_lock_enabled===true||lock.owner_auto_lock_enabled===true;add('conviction',decaying||noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0)))}
+ const apiRow=valid('api'),api=apiRow?.value||{},total=n(api.surfaces_total),ok=n(api.surfaces_ok),verified=n(api.surfaces_verified);const apiAbsenceConfirmed=api.absence_confirmed===true&&n(api.subnet_age_days)>=30&&api.bittensor_identity_checked===true;if(apiRow&&total===0&&apiAbsenceConfirmed)add('health',0);else if(apiRow&&total>0&&ok!==null&&verified!==null&&verified>=total)add('health',clamp(ok/total*100));
  const marketScore=marketScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(marketScore))add('market',marketScore);
  const burnRow=valid('burn'),burn=burnRow?.value||{},coverage=burn.field_coverage||{},required=['alpha_burn_30d','buyback_tao_30d','buyback_alpha_30d','owner_pool_buys_tao_30d','owner_pool_buys_alpha_30d'],dataAt=Date.parse(burn.data_time||''),complete=!!burnRow&&burn.coverage==='complete'&&burn.stale!==true&&required.every(k=>coverage[k]===true)&&Number.isFinite(dataAt)&&Date.now()-dataAt<=45*86400000,alphaBurn=n(burn.alpha_burn_30d),buyback=n(burn.buyback_alpha_30d),buybackTao=n(burn.buyback_tao_30d??burn.buybacks_30d),buybackTaoRao=n(burn.buyback_tao_30d_rao),poolBuysTao=n(burn.owner_pool_buys_tao_30d);const measuredBuybackTao=buybackTao!==null?buybackTao:(coverage.buyback_tao_30d===true&&buybackTaoRao!==null?buybackTaoRao/1e9:null);if(complete&&alphaBurn!==null&&buyback!==null&&measuredBuybackTao!==null&&poolBuysTao!==null){const active=(alphaBurn>=1?1:0)+((buyback>=1||measuredBuybackTao>=1||poolBuysTao>=1)?1:0);add('economy',active===2?100:active===1?75:0)}
- const minerRow=valid('miners'),miners=minerRow?.value||{},count=n(miners.coldkeys_with_positive_incentive??miners.distinct_rewarded_coldkeys??miners.rewarded_miners??miners.miner_count);if(minerRow&&miners.complete===true&&count!==null)add('miners',minerScore(count));
+ const minerRow=valid('miners'),miners=minerRow?.value||{},count=n(miners.coldkeys_with_positive_incentive??miners.distinct_rewarded_coldkeys??miners.miners??miners.rewarded_miners??miners.miner_count);if(minerRow&&miners.complete===true&&count!==null)add('miners',minerScore(count));
  const rootScore=rootScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(rootScore))add('root',rootScore);
  const deliveryScore=deliveryScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(deliveryScore))add('delivery',deliveryScore);
  const weight=items.reduce((s,x)=>s+x.weight,0);if(items.length<6||weight<60)return null;
@@ -37,28 +37,18 @@ function scoreSubnet(rows,rootScores,deliveryScores,marketScores){
 let rootScoreCache={at:0,values:new Map()};
 let deliveryScoreCache={at:0,values:new Map()};
 async function getDeliveryScores(){
- if(Date.now()-deliveryScoreCache.at<600000)return deliveryScoreCache.values;
- const response=await fetch('/api/news',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
- if(!response.ok)throw Error('Flux TAO Daily HTTP '+response.status);
- const payload=await response.json();if(!Array.isArray(payload?.items))throw Error('Flux TAO Daily incomplet');
- const byUrl=new Map(),now=Date.now(),windowMs=90*86400000;
- for(const item of payload.items){
-  const url=String(item?.url||'');let parsed;try{parsed=new URL(url)}catch(_){continue;}
-  if(parsed.protocol!=='https:'||!(parsed.hostname==='taodaily.io'||parsed.hostname.endsWith('.taodaily.io')))continue;
-  const at=Date.parse(item.date||'');if(!Number.isFinite(at)||at>now||now-at>windowMs)continue;
-  const ids=Array.isArray(item.netuids)?item.netuids.map(Number).filter(id=>Number.isInteger(id)&&id>=1&&id<=256):[];
-  if(!ids.length)continue;
-  const key=url.replace(/\/$/,'').toLowerCase();if(!byUrl.has(key))byUrl.set(key,{...item,netuids:ids});
- }
- const counts=new Map();
- for(const item of byUrl.values()){
-  const textValue=(String(item.title||'')+' '+String(item.excerpt||'')).toLowerCase();
-  const partnership=/parten|partner|alliance|joint venture|collaboration/.test(textValue);
-  const launch=/launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(textValue);
-  for(const id of item.netuids){const current=counts.get(id)||{launches:0,partnerships:0};if(partnership)current.partnerships++;else if(launch)current.launches++;else current.launches++;counts.set(id,current);}
- }
- const values=new Map();for(const [id,count] of counts){const points=count.launches+count.partnerships*2;if(points>0)values.set(id,clamp(Math.min(6,points)/6*100));}
- deliveryScoreCache={at:Date.now(),values};return values;
+ if(Date.now()-deliveryScoreCache.at<600000&&deliveryScoreCache.values.size)return deliveryScoreCache.values;
+ const subnets=snapshot?.subnets||[],values=new Map(),now=Date.now(),windowMs=90*86400000;let cursor=0;
+ const workers=Array.from({length:Math.min(18,subnets.length)},async()=>{while(true){const subnet=subnets[cursor++];if(!subnet)return;const id=Number(subnet.netuid);if(!Number.isInteger(id))continue;try{
+  const params=new URLSearchParams({netuid:String(id),name:String(subnet.name||'')});
+  const response=await fetch('/api/taodaily?'+params.toString(),{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000)});
+  if(!response.ok)continue;const feed=await response.json();if(!Array.isArray(feed?.items))continue;
+  const unique=new Map();for(const item of feed.items){const link=String(item?.link||'');if(!/^https:\/\//i.test(link))continue;const key=link.replace(/\/$/,'').toLowerCase();if(!unique.has(key))unique.set(key,item);}
+  let launches=0,partnerships=0,latest=0;
+  for(const item of unique.values()){const at=Date.parse(item.date||'');if(!Number.isFinite(at)||at>now||now-at>windowMs)continue;const textValue=(String(item.titleFr||item.title||'')+' '+String(item.excerptFr||item.excerpt||'')+' '+String(item.evidence?.label||item.relevance?.label||'')).toLowerCase();if(/parten|partner|alliance|joint venture|collaboration/.test(textValue))partnerships++;else if(/launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(textValue))launches++;else launches++;latest=Math.max(latest,at);}
+  const points=launches+partnerships*2;if(points>0||feed.complete===true)values.set(id,clamp(Math.min(6,points)/6*100));
+ }catch(_){}}});
+ await Promise.all(workers);deliveryScoreCache={at:Date.now(),values};return values;
 }
 async function getRootScores(){
  if(rootScoreCache.values.size&&Date.now()-rootScoreCache.at<300000)return rootScoreCache.values;
