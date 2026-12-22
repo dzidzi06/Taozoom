@@ -1,6 +1,5 @@
 const HEALTH_VALUE_FIELDS = {
   github: ["detail", "absence_confirmed", "subnet_age_days", "identity_registry_checks", "repository", "commits_30d", "commits_7d", "last_refresh_error"],
-  x: ["detail", "absence_confirmed", "subnet_age_days", "identity_registry_checks", "handle", "username", "account", "account_handle", "x_handle", "x_handles", "account_url", "account_verified", "account_source_url", "posts_30d", "last_post_at", "last_refresh_error"],
   api: ["detail", "absence_confirmed", "website_declared", "website_url", "subnet_age_days", "identity_registry_checks", "surfaces_total", "surfaces_ok", "surfaces_failed", "surfaces_verified", "last_refresh_error"],
   owner: ["detail", "owner_coldkey", "owner_pct", "owner_rank", "holders_count", "top5_pct", "top10_pct", "top20_pct", "percentage_basis", "threshold_defined", "thresholds", "last_refresh_error"],
   lock: ["detail", "owner_coldkey", "owner_hotkey", "owner_cut_auto_lock_enabled", "owner_auto_lock_enabled", "owner_lock_decaying", "owner_locked_ratio_pct", "owner_locked_alpha", "owner_total_alpha", "locks_known", "ratio_basis", "as_of_block", "last_verified_at", "last_refresh_error"],
