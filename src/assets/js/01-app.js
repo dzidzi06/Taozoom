@@ -499,7 +499,7 @@ async function fetchGlobalMarket(period){
   results[index]=fallback?{buy:fallback.buy,sell:fallback.sell,total:fallback.total,buyers:null,sellers:null}: {buy:null,sell:null,total:null,buyers:null,sellers:null};
   if(period==='30d')setSubnetHealth(subnet.netuid,'market','unknown','Flux du marché non vérifié · '+String(error?.message||error).slice(0,100));
  }}};
- const task=Promise.all(Array.from({length:Math.min(period==='30d'?4:8,subnets.length)},worker)).then(()=>{
+ const task=Promise.all(Array.from({length:Math.min(18,subnets.length)},worker)).then(()=>{
   const data=globalMarketTotals(results.filter(Boolean),subnets.length);
   tzGlobalMarketCache.set(cacheKey,{at:Date.now(),data});
   return data;
