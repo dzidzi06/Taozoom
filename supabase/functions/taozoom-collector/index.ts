@@ -1314,8 +1314,7 @@ Deno.serve(async (req: Request) => {
     // The existing API key rotation and provider cache/rate limits are respected.
     let bittensorVerifiedWebsite = "";
     let bittensorVerifiedRepo = "";
-    if (!subnet.repo || !subnet.website) {
-      try {
+    try {
         const { data: identityLinks } = await fetchBittensorWithKeyRotation(
           "https://api.bittensor.ai/api/v2/subnets/" + netuid + "/links",
           validBittensorApiKeys,
@@ -1354,7 +1353,6 @@ Deno.serve(async (req: Request) => {
         }
       } catch (e) {
         errors.push("SN " + netuid + " Bittensor.ai verified identity: " + String(e).slice(0, 100));
-      }
     }
 
     // Verified repositories: only projects whose own README explicitly identifies the subnet.
@@ -1454,8 +1452,8 @@ Deno.serve(async (req: Request) => {
         !projectWebsite ? "site officiel" : "",
         noPublicSurface ? "API/interface publique" : ""
       ].filter(Boolean);
-      const apiAbsenceConfirmed = missingPublicItems.length > 0 && bittensorIdentityAbsenceEligible &&
-        ((!projectWebsite && !bittensorHasWebsiteLink) || (noPublicSurface && !bittensorHasWebsiteLink));
+      const apiAbsenceConfirmed = !projectWebsite && !bittensorHasWebsiteLink && noPublicSurface &&
+        bittensorIdentityAbsenceEligible;
       const status = apiAbsenceConfirmed ? "red" : missingPublicItems.length ? "unknown" : !known.length ? "unknown" : failedCount === known.length ? "red" : (degradedCount || failedCount) ? "yellow" : "green";
       const surfaceDetail = apiAbsenceConfirmed
         ? "Absence confirmée après 31 jours : " + missingPublicItems.join(" et ") + " non communiqué"
