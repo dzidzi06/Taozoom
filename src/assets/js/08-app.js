@@ -85,12 +85,19 @@ async function load(){
   $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · '+trades.length+' dernières transactions'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
  });
  volumeTask.then(volr=>{
-  if(volr.status==='fulfilled'&&volr.value.current){
-   const buy=Number(volr.value.current.buy_volume_tao),sell=Number(volr.value.current.sell_volume_tao);
-   $('tz-buy').textContent=Number.isFinite(buy)?(window.tzFormatTao?window.tzFormatTao(buy,1):fmt(buy,1)+' τ'):'—';
-   $('tz-sell').textContent=Number.isFinite(sell)?(window.tzFormatTao?window.tzFormatTao(sell,1):fmt(sell,1)+' τ'):'—';
-  }else{$('tz-buy').textContent='—';$('tz-sell').textContent='—'}
-  if(volr.status==='rejected')$('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · volumes 24 h indisponibles'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
+  const payload=volr.status==='fulfilled'?(volr.value?.current||volr.value?.data?.current||volr.value?.result?.current||null):null;
+  let buy=payload?Number(payload.buy_volume_tao):NaN,sell=payload?Number(payload.sell_volume_tao):NaN;
+  // Some cached responses expose the hourly buckets without the current aggregate.
+  if((!Number.isFinite(buy)||!Number.isFinite(sell))&&volr.status==='fulfilled'){
+   const buckets=volr.value?._embedded?.buckets||volr.value?.data?._embedded?.buckets||[];
+   if(Array.isArray(buckets)&&buckets.length){
+    buy=buckets.reduce((sum,row)=>sum+(Number(row.buy_volume_tao)||0),0);
+    sell=buckets.reduce((sum,row)=>sum+(Number(row.sell_volume_tao)||0),0);
+   }
+  }
+  $('tz-buy').textContent=Number.isFinite(buy)?(window.tzFormatTao?window.tzFormatTao(buy,1):fmt(buy,1)+' τ'):'N/D';
+  $('tz-sell').textContent=Number.isFinite(sell)?(window.tzFormatTao?window.tzFormatTao(sell,1):fmt(sell,1)+' τ'):'N/D';
+  if(!Number.isFinite(buy)||!Number.isFinite(sell))$('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · volumes 24 h non fournis par la source'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
  });
 }
 let selectionRequest=0;
