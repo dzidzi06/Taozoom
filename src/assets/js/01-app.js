@@ -956,6 +956,7 @@ async function loadEconomics(id){
 }
 
 const marketActivityCache=new Map();
+window.tzGetMarketActivitySnapshot=function(id,period='24h'){const entry=marketActivityCache.get(Number(id)+'|'+period);if(!entry||!entry.data||Date.now()-entry.at>4*3600000)return null;return {...entry.data,verified_at:new Date(entry.at).toISOString(),freshness:Date.now()-entry.at<=2*3600000?'fresh':'aging',source:'Vue d’ensemble · activité de marché'};};
 function activityValue(obj,keys){
  const raw=deepValue(obj,keys);
  if(raw===null)return null;
@@ -2021,6 +2022,7 @@ async function loadChainDetail(id){
 
   const state={miners,validators:validatorRows,neurons,emissionMeta:metagraphData||fallbackMeta,holders,holderRaw,trades:chainTrades,owner,stamp,stats,source:'TAO Public API + TaoMarketCap',conviction:convObj,economics:econObj};
   chainState[id]=state;chainCache[id]=state;chainCacheAt[id]=Date.now();
+  window.tzGetRatingMinerSnapshot=function(netuid){const cached=chainCache[Number(netuid)];if(!cached)return null;const rows=Array.isArray(cached.miners)?cached.miners:[];const entries=rows.map(n=>({coldkey:chainVal(n,['coldkey','cold_key','coldkey_ss58','account_id']),incentive:chainEmission(n)}));const complete=!!cached.emissionMeta&&rows.length>0&&entries.every(x=>typeof x.coldkey==='string'&&x.coldkey.trim()&&x.incentive!==null&&x.incentive!==undefined&&Number.isFinite(Number(x.incentive)));return {complete,count:new Set(entries.filter(x=>Number(x.incentive)>0).map(x=>x.coldkey.toLowerCase())).size,total:rows.length,verified_at:new Date(chainCacheAt[Number(netuid)]||Date.now()).toISOString(),source:'Mineurs & validateurs · metagraph on-chain'};};
   // Le rendu Émission est indépendant des autres panneaux : une erreur dans une autre analyse ne doit pas le bloquer.
   renderEmissionMixSafely(neurons,metagraphData||fallbackMeta);
   try{renderOwnerQuick(id,state)}catch(error){console.warn('Owner quick panel unavailable',error)}
