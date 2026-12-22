@@ -22,10 +22,12 @@ function jsonResponse(body: unknown, req: Request, headers: HeadersInit = {}, st
   return new Response(json, { status, headers: responseHeaders });
 }
 
-function freshnessLimits(_indicator: string) {
-  // Shared health cache policy: keep the last successful measurement fresh for
-  // the full subnet collection cycle, then allow a short aging grace window.
+function freshnessLimits(indicator: string) {
+  // Keep the last successful measurement usable through its real collection
+  // cadence. Owner concentration is refreshed daily, unlike the rotating
+  // subnet indicators; a 8-hour global TTL incorrectly erased its score.
   // Reading cached data never changes verified_at or observed_at.
+  if (indicator === "owner") return { fresh: 30 * 60 * 60, aging: 48 * 60 * 60 };
   return { fresh: 8 * 60 * 60, aging: 14 * 60 * 60 };
 }
 
