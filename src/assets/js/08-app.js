@@ -34,6 +34,32 @@ async function load(){
  // Le classement est prioritaire ; les transactions et volumes ne doivent pas retarder son affichage.
  const tradesTask=get('bittensor/subnets/0/trades?limit=100')
   .then(value=>({status:'fulfilled',value}),reason=>({status:'rejected',reason}));
+ void tradesTask.then(tr=>{
+  if(tr.status==='rejected'){
+   $('tz-buy').textContent='—';$('tz-sell').textContent='—';
+   $('tz-trades').innerHTML='<tr><td colspan="6">Historique des mouvements temporairement indisponible</td></tr>';
+   $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · transactions indisponibles'+staleNote+'.';
+   return;
+  }
+  const t=tr.value;
+  const trades=Array.isArray(t)?t:
+   Array.isArray(t?._embedded?.trades)?t._embedded.trades:
+   Array.isArray(t?.data?._embedded?.trades)?t.data._embedded.trades:
+   Array.isArray(t?.data)?t.data:
+   Array.isArray(t?.trades)?t.trades:[];
+  const buyers=new Set(),sellers=new Set();
+  trades.forEach(x=>{
+   const validator=String(x.validator||x.hotkey||x.validator_hotkey||x.signer_hotkey||'').trim();
+   if(!validator)return;
+   const action=String(x.action||x.side||x.type||'').toLowerCase();
+   if(['buy','stake','add_stake','swap_buy'].includes(action))buyers.add(validator);
+   if(['sell','unstake','remove_stake','swap_sell'].includes(action))sellers.add(validator);
+  });
+  $('tz-buy').textContent=trades.length?String(buyers.size):'0';
+  $('tz-sell').textContent=trades.length?String(sellers.size):'0';
+  $('tz-trades').innerHTML=trades.slice(0,50).map(x=>'<tr><td>'+esc(x.timestamp||x.time?new Date(x.timestamp||x.time).toLocaleString('fr-FR'):'—')+'</td><td>'+esc(x.action||x.side||'—')+'</td><td>'+fmt(x.value_tao??(x.tao_rao?Number(x.tao_rao)/1e9:NaN),4)+' τ</td><td>'+esc(short(x.wallet||x.coldkey||x.signer))+'</td><td>'+esc(short(x.validator||x.hotkey))+'</td><td>'+fmt(x.block_number||x.height,0)+'</td></tr>').join('')||'<tr><td colspan="6">Aucun mouvement</td></tr>';
+  $('tz-status').textContent='Données chargées · '+rows.length+' validateurs Root · '+trades.length+' transactions analysées · '+buyers.size+' validateurs acheteurs · '+sellers.size+' validateurs vendeurs'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
+ });
  const [vr]=await Promise.allSettled([get('subnets/0/validators/latest')]);
  let v=vr.status==='fulfilled'?vr.value:null,rootSnapshotFallback=false;
  if(!v){
@@ -71,32 +97,7 @@ async function load(){
  $('tz-buy').textContent='…';$('tz-sell').textContent='…';
  $('tz-trades').innerHTML='<tr><td colspan="6">Chargement des mouvements en arrière-plan…</td></tr>';
  $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · transactions et volumes en cours de chargement'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
- void tradesTask.then(tr=>{
-  if(tr.status==='rejected'){
-   $('tz-buy').textContent='—';$('tz-sell').textContent='—';
-   $('tz-trades').innerHTML='<tr><td colspan="6">Historique des mouvements temporairement indisponible</td></tr>';
-   $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · transactions indisponibles'+staleNote+'.';
-   return;
-  }
-  const t=tr.value;
-  const trades=Array.isArray(t)?t:
-   Array.isArray(t?._embedded?.trades)?t._embedded.trades:
-   Array.isArray(t?.data?._embedded?.trades)?t.data._embedded.trades:
-   Array.isArray(t?.data)?t.data:
-   Array.isArray(t?.trades)?t.trades:[];
-  const buyers=new Set(),sellers=new Set();
-  trades.forEach(x=>{
-   const validator=String(x.validator||x.hotkey||x.validator_hotkey||x.signer_hotkey||'').trim();
-   if(!validator)return;
-   const action=String(x.action||x.side||x.type||'').toLowerCase();
-   if(['buy','stake','add_stake','swap_buy'].includes(action))buyers.add(validator);
-   if(['sell','unstake','remove_stake','swap_sell'].includes(action))sellers.add(validator);
-  });
-  $('tz-buy').textContent=trades.length?String(buyers.size):'0';
-  $('tz-sell').textContent=trades.length?String(sellers.size):'0';
-  $('tz-trades').innerHTML=trades.slice(0,50).map(x=>'<tr><td>'+esc(x.timestamp||x.time?new Date(x.timestamp||x.time).toLocaleString('fr-FR'):'—')+'</td><td>'+esc(x.action||x.side||'—')+'</td><td>'+fmt(x.value_tao??(x.tao_rao?Number(x.tao_rao)/1e9:NaN),4)+' τ</td><td>'+esc(short(x.wallet||x.coldkey||x.signer))+'</td><td>'+esc(short(x.validator||x.hotkey))+'</td><td>'+fmt(x.block_number||x.height,0)+'</td></tr>').join('')||'<tr><td colspan="6">Aucun mouvement</td></tr>';
-  $('tz-status').textContent='Données chargées · '+rows.length+' validateurs Root · '+trades.length+' transactions analysées · '+buyers.size+' validateurs acheteurs · '+sellers.size+' validateurs vendeurs'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
- });
+
 }
 let selectionRequest=0;
 async function readValidatorBasket(hotkey){
