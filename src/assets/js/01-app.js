@@ -8,7 +8,7 @@ window.tzFormatAlphaPrice=(value,decimals=6)=>window.tzFormatTao(value,decimals)
 const fmt=(v,d=3)=>v!==null&&v!==undefined&&Number.isFinite(Number(v))?Number(v).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';const signed=(v,d=2)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':(Number(v)>0?'+':'')+fmt(v,d);const money=v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))?'$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:2}):'—';const rao=v=>v===null||v===undefined?null:Number(v)/1e9;
 const pick=(o,keys)=>{for(const k of keys){if(o&&o[k]!==undefined&&o[k]!==null)return o[k]}return null};
 const embedded=x=>{if(Array.isArray(x))return x;if(!x||typeof x!=='object')return [];const containers=[x._embedded,x.data,x.result,x.payload,x];for(const container of containers){if(Array.isArray(container))return container;if(container&&typeof container==='object'){for(const key of ['subnets','items','results','records','subnet_pools','pools','emissions'])if(Array.isArray(container[key]))return container[key];for(const value of Object.values(container))if(Array.isArray(value))return value}}return []};
-const apiMemory=new Map();let apiStaleCount=0,apiStaleAgeMs=0,apiLoading=false,lastSuccessfulLoad=0;
+const apiMemory=new Map();const apiInflight=new Map();let apiStaleCount=0,apiStaleAgeMs=0,apiLoading=false,lastSuccessfulLoad=0;
 const CACHEABLE=['/subnets/latest','/subnet-pools/latest','/tao/price/latest','/subnet-emissions/latest'];
 const CENTRAL_SNAPSHOT_DATASETS={
   '/subnets/latest':'subnet_metrics',
@@ -222,7 +222,7 @@ async function loadSubnetDescription(netuid,onChainDescription,onChainRepo){
  try{return await task}finally{subnetDescriptionPromises.delete(id)}
 }
 function saveGood(path,data){apiMemory.set(path,{data,at:Date.now()});if(CACHEABLE.includes(path)){try{localStorage.setItem('taozoom:v1:'+path,JSON.stringify({data,at:Date.now()}))}catch(e){}}}
-async function get(path){
+async function getUncached(path){
   const mem=apiMemory.get(path),saved=mem||readSaved(path);
   const controllerTimeout=15000;
   let lastError;
@@ -265,6 +265,20 @@ async function get(path){
   if(saved&&saved.data){apiStaleCount++;apiStaleAgeMs=Math.max(apiStaleAgeMs,Date.now()-(saved.at||Date.now()));return saved.data}
   throw lastError||new Error('Source indisponible');
 }
+
+// Cache partagé par onglet et déduplication des requêtes identiques.
+// Les panneaux réutilisent une réponse récente au lieu de relancer la même API.
+async function get(path){
+ const cached=apiMemory.get(path);
+ if(cached&&Date.now()-cached.at<45000)return cached.data;
+ const running=apiInflight.get(path);
+ if(running)return running;
+ const request=getUncached(path);
+ apiInflight.set(path,request);
+ try{return await request}
+ finally{if(apiInflight.get(path)===request)apiInflight.delete(path)}
+}
+
 function subnetLogoUrl(s){const candidates=[s?.logo_url,s?.logo,s?.image_url,s?.icon_url,s?.meta?.logo_url,s?.meta?.logo_url_cached,s?.meta?.chain_logo?.url,s?.chain_logo?.url,s?.identity?.logo_url,s?.profile?.logo_url];for(const value of candidates){if(typeof value!=='string'||!value.trim())continue;try{const u=new URL(value.trim());if(u.protocol==='https:')return u.href}catch(e){}}return null}
 function normSub(s){return {raw:s,netuid:Number(pick(s,['netuid','subnet_id','id'])),name:pick(s,['name','subnet_name','description'])||'Sous-réseau '+pick(s,['netuid','subnet_id','id']),symbol:pick(s,['symbol','token_symbol'])||'α',logoUrl:subnetLogoUrl(s),registrationDate:pick(s,['registration_date','created_at','creation_date']),price:Number(pick(s,['price_tao','alpha_price_tao','price','price_in_tao'])),change24:null,change7:null,change30:null,repo:pick(s,['repo_url','github_repo','github_url']),repoSource:pick(s,['repo_source'])}}
 function subnetAgeDays(x){const raw=x?.registrationDate??pick(x?.raw,['registration_date','created_at','creation_date']);const time=Date.parse(String(raw||''));return Number.isFinite(time)&&time>0?Math.max(0,Math.floor((Date.now()-time)/86400000)):null}
