@@ -708,7 +708,7 @@ function healthTitle(key,item){
  const raw=String(item.status||'unknown');
  const freshness={fresh:'donnée fraîche',aging:'donnée à actualiser',stale:'donnée périmée',unverified:'fraîcheur non vérifiée'}[item.freshness||'unverified'];
  const age=Number.isFinite(Number(item.age_seconds))&&item.age_seconds!==null?' · âge '+(item.age_seconds<3600?Math.round(item.age_seconds/60)+' min':Math.round(item.age_seconds/3600)+' h'):'';
- const notes={github:" · vert = dépôt officiel identifié avec au moins un commit sur 30 jours",x:" · vert = compte ou publication officielle attribuable",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · vert = identité owner et part de supply mesurées ; la concentration reste à interpréter",lock:" · vert = auto-lock actif ou au moins 50 % de l’Alpha du hotkey owner verrouillée",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · vert = couverture complète et burn ou achat owner mesuré"};const note=notes[key]||"";
+ const notes={github:" · vert = dépôt officiel avec au moins 15 commits sur 30 jours ; jaune = 5 à 14 ; rouge = 0 à 4",x:" · vert = compte ou publication officielle attribuable",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · vert = identité owner et part de supply mesurées ; la concentration reste à interpréter",lock:" · vert = auto-lock actif ou au moins 50 % de l’Alpha du hotkey owner verrouillée",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · vert = couverture complète et burn ou achat owner mesuré"};const note=notes[key]||"";
  const source=item.source?' · source : '+item.source:'';
  const refreshError=item.value&&item.value.last_refresh_error?' · dernier échec de mise à jour : '+item.value.last_refresh_error:'';
  const coverageMissing=key==='owner_economics'?item.value?.coverage_complete_30d!==true:key==='emission_split'?!(Array.isArray(item.value?.complete_windows)?[1,7,30].every(day=>item.value.complete_windows.includes(day)):Array.isArray(item.value?.windows)&&[1,7,30].every(day=>item.value.windows.some(w=>w&&w.window_days===day&&w.validated_complete===true))):false;
@@ -727,7 +727,7 @@ function healthDisplayStatus(key,item,raw){
  if(raw==="red"||raw==="bad")return "bad";
  if(key==="github"){
   const commits=Number(value.commits_30d);
-  if(value.repository&&Number.isFinite(commits))return commits>0?"good":"bad";
+  if(value.repository&&Number.isFinite(commits))return commits>=15?"good":commits>=5?"warn":"bad";
  }
  if(key==="x"){
   const account=String(value.handle||value.username||value.account||value.account_handle||"");
