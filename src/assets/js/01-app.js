@@ -801,7 +801,7 @@ const SUBNET_WORKS={
 function healthLogo(key){
  const paths={
  github:'<path d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.76-.24.76-.54v-2.1c-3.1.67-3.76-1.32-3.76-1.32-.5-1.28-1.23-1.62-1.23-1.62-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 .1.75 2.01 3.2 1.53.1-.72.39-1.21.7-1.49-2.48-.28-5.09-1.24-5.09-5.52 0-1.22.44-2.21 1.15-2.99-.12-.28-.5-1.42.11-2.96 0 0 .94-.3 3.08 1.14a10.7 10.7 0 0 1 5.61 0c2.14-1.44 3.08-1.14 3.08-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.77 1.15 2.99 0 4.29-2.61 5.23-5.1 5.51.4.35.75 1.03.75 2.08v3.08c0 .3.2.65.77.54A11.2 11.2 0 0 0 12 .8Z"/>',
- x:'<path d="M18.9 2H22l-6.78 7.75L23.2 22h-6.25l-4.9-7.4L5.57 22H2.44l7.25-8.28L1.8 2h6.4l4.43 6.76L18.9 2Zm-1.1 18h1.73L7.27 3.9H5.4L17.8 20Z"/>',
+ flow:'<path d="M3 5h18v2H3zm0 12h18v2H3zM7 3 3 6l4 3V7h10v2l4-3-4-3v2H7zm10 12H7v-2l-4 3 4 3v-2h10v2l4-3-4-3z"/>',
  api:'<path d="m8 5-7 7 7 7 1.8-1.8L4.6 12l5.2-5.2L8 5Zm8 0-1.8 1.8 5.2 5.2-5.2 5.2L16 19l7-7-7-7Z"/>',
  owner:'<path d="M12 12a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4Zm0 2c-4.5 0-8 2.3-8 5.2V21h16v-1.8c0-2.9-3.5-5.2-8-5.2Z"/>',
  lock:'<path d="M6 10V7a6 6 0 0 1 12 0v3h1.5A1.5 1.5 0 0 1 21 11.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20.5v-9A1.5 1.5 0 0 1 4.5 10H6Zm2 0h8V7a4 4 0 0 0-8 0v3Zm4 4a2 2 0 0 0-1 3.73V19h2v-1.27A2 2 0 0 0 12 14Z"/>',
@@ -812,6 +812,13 @@ function healthLogo(key){
  return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="currentColor"></g></svg>'.replace('<g fill="currentColor"></g>','<g fill="currentColor">'+(paths[key]||paths.api)+'</g>');
 }
 function healthDot(id,key,glyph){
+ if(key==="flow"){
+  const v=volumeData(id),valid=v.buy!==null&&v.sell!==null&&Number.isFinite(v.buy)&&Number.isFinite(v.sell);
+  const net=valid?v.buy-v.sell:0,total=valid?v.buy+v.sell:0,ratio=valid&&total>0?net/total:null;
+  const status=ratio===null?"unknown":ratio>0.05?"good":ratio< -0.05?"bad":"warn";
+  const detail=ratio===null?"achats/ventes 24 h non vérifiés":"achats "+window.tzFormatTao(v.buy,2)+" τ · ventes "+window.tzFormatTao(v.sell,2)+" τ · net "+(net>0?"+":"")+window.tzFormatTao(net,2)+" τ";
+  return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-flow" data-status="'+status+'" title="'+esc("Flux net 24 h · "+detail)+'">'+healthLogo("flow")+'</span>';
+ }
  if(key==="works"){
   const work=SUBNET_WORKS[Number(id)]||{status:"red",detail:"Aucune réalisation suffisamment documentée dans l’onglet Réalisations. Rouge signifie absence de preuve publique retenue, pas preuve absolue d’inactivité."};
   const status=work.status==="green"?"good":work.status==="yellow"?"warn":"bad";
