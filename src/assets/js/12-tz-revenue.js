@@ -193,10 +193,22 @@ async function load(force=false){
     fetch('/api/data?path='+encodeURIComponent('tao/price/latest'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(12000)}).catch(()=>null),
     fetch('/api/data?path='+encodeURIComponent('taoswap/v2/subnets'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(20000)}).catch(()=>null)
    ]);
-   if(!directory.ok)throw new Error('Répertoire des subnets HTTP '+directory.status);
-   const payload=await directory.json();
-   if(!payload||!Array.isArray(payload.data))throw new Error('Format du répertoire des subnets invalide');
-   directoryMeta=payload.meta||null;
+   let payload=null;
+   if(directory.ok){
+    payload=await directory.json();
+    if(!payload||!Array.isArray(payload.data))throw new Error('Format du répertoire des subnets invalide');
+    directoryMeta=payload.meta||null;
+   }else{
+    // Bittensor.ai peut être indisponible sur les previews sans clé dédiée.
+    // Repli sur le répertoire public Tao.com déjà utilisé par l’Explorateur.
+    const fallback=await fetch('/api/data?path='+encodeURIComponent('subnets/latest'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(15000)});
+    if(!fallback.ok)throw new Error('Répertoire principal HTTP '+directory.status+' · secours HTTP '+fallback.status);
+    const fallbackPayload=await fallback.json();
+    const fallbackRows=fallbackPayload?._embedded?.subnets||fallbackPayload?.data?._embedded?.subnets||fallbackPayload?.subnets;
+    if(!Array.isArray(fallbackRows))throw new Error('Format du répertoire de secours invalide');
+    payload={data:fallbackRows.map(row=>({...row,owner_pool_buys_30d_tao_rao:null,owner_buyback_burn_30d_tao_rao:null}))};
+    directoryMeta={at:{height:fallbackRows[0]?.block_number??null,time:fallbackRows[0]?.updated_at??null},tao_usd:null,source:'Tao.com public subnet directory'};
+   }
    gammaEmissionNetwork=[];
    if(emissionDirectory?.ok){try{const gammaPayload=await emissionDirectory.json();const list=Array.isArray(gammaPayload?.results)?gammaPayload.results:(Array.isArray(gammaPayload?.data?.results)?gammaPayload.data.results:[]);gammaEmissionNetwork=list.filter(x=>Number.isInteger(Number(x?.id))&&Number(x.id)>0);}catch(e){gammaEmissionNetwork=[];}}
    const seen=new Set();
