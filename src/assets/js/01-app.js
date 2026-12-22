@@ -587,13 +587,13 @@ function normalizeConfirmedMissingLinksRow(row){
  if(explicitAbsenceConfirmed)return {...row,status:"red",verified_at:row.verified_at||row.updated_at||row.observed_at||null,value:{...row.value,absence_confirmed:true}};
  const detail=String(row.value.detail||"").toLowerCase();
  const missingGithub=row.indicator==="github"&&(detail.includes("dépôt github officiel non identifié")||detail.includes("aucun dépôt github officiel communiqué")||detail.includes("aucun dépôt github officiel trouvé")||detail.includes("aucun dépôt github officiel identifié"));
- const missingX=row.indicator==="x"&&(detail.includes("aucun compte x officiel attribuable")||detail.includes("aucun compte x officiel communiqué")||detail.includes("aucun compte x officiel vérifié pour ce subnet")||detail.includes("aucun compte x officiel trouvé")||detail.includes("compte ou flux x non attribuable"));
+ 
  const missingApi=row.indicator==="api"&&(detail.includes("aucune interface publique suivie par le registre")||detail.includes("aucune interface publique déclarée et suivie dans le registre contrôlé")||detail.includes("aucune interface publique vérifiée dans le registre")||detail.includes("site officiel")||detail.includes("api/interface publique"));
- if(!missingGithub&&!missingX&&!missingApi)return row;
+ if(!missingGithub&&!missingApi)return row;
  // Never turn a missing-link message into red before day 31 or while identity registries are incomplete.
  const absenceConfirmed=row.value.absence_confirmed===true&&Number.isFinite(ageDays)&&ageDays>=31&&Number.isFinite(registryChecks)&&registryChecks>=3;
  if(!absenceConfirmed)return {...row,status:"unknown",verified_at:null,value:{...row.value,absence_confirmed:false,detail:String(row.value.detail||"Lien officiel non communiqué")+" · absence non confirmée (31 jours et trois registres requis)"}};
- const confirmedDetail=missingGithub?"Aucun dépôt GitHub officiel communiqué après 31 jours":missingX?"Aucun compte X officiel communiqué après 31 jours":"Site officiel ou API/interface publique absent après 31 jours";
+ const confirmedDetail=missingGithub?"Aucun dépôt GitHub officiel communiqué après 31 jours":"Site officiel ou API/interface publique absent après 31 jours";
  return {...row,status:"red",verified_at:row.verified_at||row.updated_at||row.observed_at||null,value:{...row.value,absence_confirmed:true,detail:confirmedDetail}};
 }
 function normalizeOwnerLockRow(row){
@@ -715,14 +715,14 @@ function setSubnetHealth(id,key,status,detail){
  if(el){el.className='health-dot '+normalized;el.setAttribute('style',healthInlineStyle(normalized));el.title=healthTitle(key,items[key]);}
 }
 function healthTitle(key,item){
- const labels={github:'GitHub',x:'X',api:'Disponibilité des interfaces publiques',owner:'Concentration de l’owner',lock:'Conviction owner',miners:'Mineurs rémunérés',burn:'Burns / buybacks',owner_economics:'Économie owner'};
+ const labels={github:'GitHub',flow:'Flux net',api:'Disponibilité des interfaces publiques',owner:'Concentration de l’owner',lock:'Conviction owner',miners:'Mineurs rémunérés',burn:'Burns / buybacks',owner_economics:'Économie owner',emission_split:'Répartition des émissions'};
  if(!item)return labels[key]+': non vérifié · aucune donnée exploitable';
  const when=new Date(item.at||Date.now()).toLocaleString('fr-FR');
  const states={green:'VERT · signal confirmé / seuil atteint',good:'VERT · signal confirmé / seuil atteint',yellow:'JAUNE · signal intermédiaire',warn:'JAUNE · signal intermédiaire',red:'ROUGE · signal défavorable confirmé',bad:'ROUGE · signal défavorable confirmé',unknown:'GRIS · donnée non vérifiée'};
  const raw=String(item.status||'unknown');
  const freshness={fresh:'donnée fraîche',aging:'donnée à actualiser',stale:'donnée périmée',unverified:'fraîcheur non vérifiée'}[item.freshness||'unverified'];
  const age=Number.isFinite(Number(item.age_seconds))&&item.age_seconds!==null?' · âge '+(item.age_seconds<3600?Math.round(item.age_seconds/60)+' min':Math.round(item.age_seconds/3600)+' h'):'';
- const notes={github:" · vert = dépôt officiel identifié avec au moins un commit sur 30 jours",x:" · vert = compte ou publication officielle attribuable",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · vert = identité owner et part de supply mesurées ; la concentration reste à interpréter",lock:" · vert = auto-lock actif ou au moins 50 % de l’Alpha du hotkey owner verrouillée",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · vert = couverture complète et burn ou achat owner mesuré"};const note=notes[key]||"";
+ const notes={github:" · vert = dépôt officiel identifié avec au moins un commit sur 30 jours",flow:" · vert = achats nets supérieurs aux ventes sur 24 h",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · vert = identité owner et part de supply mesurées ; la concentration reste à interpréter",lock:" · vert = auto-lock actif ou au moins 50 % de l’Alpha du hotkey owner verrouillée",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · vert = couverture complète et burn ou achat owner mesuré"};const note=notes[key]||"";
  const source=item.source?' · source : '+item.source:'';
  const refreshError=item.value&&item.value.last_refresh_error?' · dernier échec de mise à jour : '+item.value.last_refresh_error:'';
  const coverageMissing=key==='owner_economics'?item.value?.coverage_complete_30d!==true:key==='emission_split'?!(Array.isArray(item.value?.complete_windows)?[1,7,30].every(day=>item.value.complete_windows.includes(day)):Array.isArray(item.value?.windows)&&[1,7,30].every(day=>item.value.windows.some(w=>w&&w.window_days===day&&w.validated_complete===true))):false;
