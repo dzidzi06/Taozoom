@@ -89,7 +89,7 @@ function verifiedRow(rows,key){
   row.value?.owner_auto_lock_enabled!==true&&String(row.source||'').toLowerCase().includes('bittensor.ai');
  const absenceFlag=row.value?.absence_confirmed===true;
  const ageDays=Number(row.value?.subnet_age_days),registryChecks=Number(row.value?.identity_registry_checks);
- if(absenceFlag&&(['github','x','api'].includes(key))&&!(Number.isFinite(ageDays)&&ageDays>=31&&Number.isFinite(registryChecks)&&registryChecks>=3))return null;
+ if(absenceFlag&&(['github','x','api'].includes(key))&&!(Number.isFinite(ageDays)&&ageDays>=31&&row.value?.bittensor_identity_checked===true))return null;
  if(String(row.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed)return null;
  const verified=Date.parse(row.verified_at||'');
  if(!Number.isFinite(verified)||Date.now()-verified>48*3600000)return null;
@@ -157,7 +157,7 @@ async function load(){
    if(gh){
     const commits=num(gv?.commits_30d),repo=String(gv?.repository||'');
     if(commits!==null&&(commits>0||Number(gv?.subnet_age_days)>=31))addMetric(items.find(x=>x.key==='commits'),commitScore(commits),commits+' commit(s) sur 30 jours · '+(commits===0?'inactivité confirmée après 31 jours · ':'')+(repo?'dépôt officiel vérifié':'activité GitHub mesurée'),gh.source||'GitHub API',gh);
-    else if(!repo&&Number(gv?.subnet_age_days)>=31&&Number(gv?.identity_registry_checks)>=3&&(gv?.absence_confirmed===true||/dépôt github introuvable/i.test(String(gv?.detail||''))))addMetric(items.find(x=>x.key==='commits'),0,'Aucun dépôt GitHub exploitable après 31 jours · trois registres officiels vérifiés',gh.source||'Répertoires publics',gh);
+    else if(!repo&&Number(gv?.subnet_age_days)>=31&&gv?.bittensor_identity_checked===true&&gv?.bittensor_has_github_link===false&&(gv?.absence_confirmed===true||/dépôt github introuvable/i.test(String(gv?.detail||''))))addMetric(items.find(x=>x.key==='commits'),0,'Aucun dépôt GitHub exploitable après 31 jours · trois registres officiels vérifiés',gh.source||'Répertoires publics',gh);
    }
    const ownerRow=row('owner'),owner=value('owner'),ownerPct=num(owner?.owner_pct);
    if(ownerRow&&ownerPct!==null){
@@ -185,7 +185,7 @@ async function load(){
     addMetric(items.find(x=>x.key==='conviction'),score,lockDetail,lockRow.source||'Données de verrouillage on-chain',lockRow);
    }
    const apiRow=row('api'),api=value('api'),total=num(api?.surfaces_total),ok=num(api?.surfaces_ok),verified=num(api?.surfaces_verified);
-   const apiAbsenceConfirmed=api?.absence_confirmed===true&&Number(api?.subnet_age_days)>=31&&Number(api?.identity_registry_checks)>=3;
+   const apiAbsenceConfirmed=api?.absence_confirmed===true&&Number(api?.subnet_age_days)>=31&&api?.bittensor_identity_checked===true;
    if(apiRow&&total===0&&apiAbsenceConfirmed){
     addMetric(items.find(x=>x.key==='health'),0,'Aucune interface publique identifiée après 31 jours et trois registres officiels vérifiés',apiRow.source||'Metagraphed · registre de sondes',apiRow);
    }else if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total){
@@ -195,7 +195,7 @@ async function load(){
    const xRow=row('x'),x=value('x'),posts=num(x?.posts_30d);
    if(xRow&&x?.account_verified===true&&posts!==null&&(posts>0||Number(x?.subnet_age_days)>=31)){
     addMetric(items.find(x=>x.key==='community'),communityScore(posts),posts+' publication(s) officielle(s) sur 30 jours · compte vérifié',xRow.source||'Flux officiel X',xRow);
-   }else if(xRow&&x?.absence_confirmed===true&&Number(x?.subnet_age_days)>=31&&Number(x?.identity_registry_checks)>=3){
+   }else if(xRow&&x?.absence_confirmed===true&&Number(x?.subnet_age_days)>=31&&x?.bittensor_identity_checked===true&&x?.bittensor_has_x_link===false){
     addMetric(items.find(x=>x.key==='community'),0,'Aucun compte X officiel identifié dans les sources vérifiées',xRow.source||'Répertoires publics',xRow);
    }
    const burnRow=row('burn'),burn=value('burn'),coverage=burn?.field_coverage||{};
