@@ -1385,7 +1385,7 @@ Deno.serve(async (req: Request) => {
     const subnetAgeDays = Number.isFinite(registrationMs) && registrationMs > 0
       ? Math.floor((now.getTime() - registrationMs) / 86400000)
       : null;
-    const subnetOver30Days = subnetAgeDays !== null && subnetAgeDays >= 31;
+    const subnetOver30Days = subnetAgeDays !== null && subnetAgeDays >= 30;
     const bittensorIdentityAbsenceEligible = subnetOver30Days && bittensorIdentityLinksChecked;
 
     // Reuse the official repository README already fetched for X identity.
@@ -1456,7 +1456,7 @@ Deno.serve(async (req: Request) => {
         bittensorIdentityAbsenceEligible;
       const status = apiAbsenceConfirmed ? "red" : missingPublicItems.length ? "unknown" : !known.length ? "unknown" : failedCount === known.length ? "red" : (degradedCount || failedCount) ? "yellow" : "green";
       const surfaceDetail = apiAbsenceConfirmed
-        ? "Absence confirmée après 31 jours : " + missingPublicItems.join(" et ") + " non communiqué"
+        ? "Absence confirmée après 30 jours : " + missingPublicItems.join(" et ") + " non communiqué"
         : missingPublicItems.length
           ? "Élément(s) non communiqué(s) : " + missingPublicItems.join(" et ") + " · absence non confirmée"
           : !known.length ? "Interfaces déclarées mais état non vérifiable"
@@ -1502,7 +1502,7 @@ Deno.serve(async (req: Request) => {
         // remain unknown when registry coverage is incomplete.
         const githubAbsenceConfirmed = bittensorIdentityAbsenceEligible && !bittensorHasGithubLink;
         metrics.push({ indicator: "github", status: githubAbsenceConfirmed ? "red" : "unknown", value: { detail: githubAbsenceConfirmed
-          ? "Aucun dépôt GitHub officiel communiqué après 31 jours · " + identityRegistryChecks + " répertoires publics vérifiés"
+          ? "Aucun dépôt GitHub officiel communiqué après 30 jours · " + identityRegistryChecks + " répertoires publics vérifiés"
           : "Dépôt GitHub officiel non communiqué ou pas encore identifié · vérification des répertoires incomplète",
           absence_confirmed: githubAbsenceConfirmed, identity_registry_checks: identityRegistryChecks,
           bittensor_identity_checked: bittensorIdentityLinksChecked, bittensor_has_github_link: bittensorHasGithubLink,
@@ -1530,7 +1530,7 @@ Deno.serve(async (req: Request) => {
           return rows.length;
         };
         const [d7, d30] = await Promise.all([countCommits(7), countCommits(30)]);
-        const inactivityEligible = subnetAgeDays !== null && subnetAgeDays >= 31;
+        const inactivityEligible = subnetAgeDays !== null && subnetAgeDays >= 30;
         const status = d30 === 0 ? (inactivityEligible ? "red" : "unknown") : d30 <= 10 ? "yellow" : "green";
         metrics.push({
           indicator: "github",
@@ -2024,7 +2024,7 @@ Deno.serve(async (req: Request) => {
       const xAbsenceConfirmed = !xHandle && bittensorIdentityAbsenceEligible && !bittensorHasXLink;
       metrics.push({indicator:"x",status:xAbsenceConfirmed?"red":"unknown",value:{
         detail:xAbsenceConfirmed
-          ?"Aucun compte X officiel communiqué après 31 jours · "+identityRegistryChecks+" répertoires publics vérifiés"
+          ?"Aucun compte X officiel communiqué après 30 jours · "+identityRegistryChecks+" répertoires publics vérifiés"
           :"Aucun compte X officiel vérifié pour ce subnet · absence non confirmée",
         account_verified:false,account_url:null,absence_confirmed:xAbsenceConfirmed,
         identity_registry_checks:identityRegistryChecks,bittensor_identity_checked:bittensorIdentityLinksChecked,
@@ -2200,6 +2200,13 @@ Deno.serve(async (req: Request) => {
         burnMetric.source = (previousBurn.source || "TaoZoom / tao.eco") + " · dernière mesure conservée";
         burnMetric.verified_at = lastVerifiedAt;
       }
+    }
+
+    // Publish subnet age consistently on every indicator so the UI can apply the same 30-day rule.
+    for (const metric of metrics) {
+      if (!metric.value || typeof metric.value !== "object") metric.value = {};
+      if (metric.value.subnet_age_days === undefined) metric.value.subnet_age_days = subnetAgeDays;
+      if (metric.value.registration_date === undefined) metric.value.registration_date = registrationRaw || null;
     }
 
     const currentRows = metrics.map((m: any) => ({
