@@ -14,6 +14,7 @@ const rules={
  economy:'Activité mesurée sur 30 jours, uniquement si tous les champs sont vérifiés : burn réseau significatif à partir de 1 α ; rachat Owner significatif à partir de 1 α brûlé, 1 τ brûlé ou 1 τ acheté dans le pool. Aucun des deux = 50 (neutre), un des deux = 75, les deux = 100. Les poussières inférieures aux seuils ne comptent pas. Une donnée incomplète ou périmée est exclue.',
  miners:'Nombre de coldkeys distinctes ayant reçu une incentive mineure positive : 0 = 0 · 1–4 = 20 · 5–19 = 40 · 20–49 = 60 · 50–99 = 80 · 100 ou plus = 100. Le relevé doit être complet.'
 };
+const marketRatingCache=new Map();
 let navButton=nav.querySelector('[data-tab="notation"]');
 if(!navButton){navButton=document.createElement('button');navButton.type='button';navButton.textContent='Notation';navButton.dataset.tab='notation';navButton.setAttribute('aria-selected','false');nav.appendChild(navButton);}
 let panel=document.getElementById('tz-detail-panel-notation');
@@ -197,9 +198,15 @@ async function load(){
    try{
     const end=new Date(),start=new Date(end.getTime()-30*86400000);
     const params=new URLSearchParams({start:start.toISOString(),end:end.toISOString(),resolution:'1d'});
-    const response=await fetch('/api/data?path='+encodeURIComponent('/bittensor/subnets/'+id+'/trading-volume?'+params.toString()),{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
-    if(!response.ok)throw Error('Trading-volume HTTP '+response.status);
-    const raw=await response.json();
+    const cachedMarket=marketRatingCache.get(id);
+    let raw;
+    if(cachedMarket&&Date.now()-cachedMarket.at<5*60*1000){raw=cachedMarket.data;}
+    else{
+     const response=await fetch('/api/data?path='+encodeURIComponent('/bittensor/subnets/'+id+'/trading-volume?'+params.toString()),{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
+     if(!response.ok)throw Error('Trading-volume HTTP '+response.status);
+     raw=await response.json();
+     marketRatingCache.set(id,{at:Date.now(),data:raw});
+    }
     const read=(keys)=>{const v=deepValue(raw,keys);if(v===null||v===undefined||v==='')return null;const candidate=v&&typeof v==='object'?(v.current_value??v.current??v.total??v.value??v.amount??v.sum??v.volume):v;const n=Number(candidate);if(!Number.isFinite(n))return null;return keys.some(k=>k.endsWith('_rao'))?n/1e9:n;};
     const buy=read(['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']);
     const sell=read(['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']);
@@ -317,7 +324,7 @@ function safeLoad(){
  });
 }
 nav.addEventListener('click',e=>{if(e.target.closest('[data-tab="notation"]'))safeLoad()},true);
-document.getElementById('tz-rating-refresh')?.addEventListener('click',()=>{const id=Number(window.__tzSelectedSubnet);if(Number.isInteger(id))healthCache.delete(id);loadingFor=null;safeLoad()});
+document.getElementById('tz-rating-refresh')?.addEventListener('click',()=>{const id=Number(window.__tzSelectedSubnet);if(Number.isInteger(id)){healthCache.delete(id);marketRatingCache.delete(id);}loadingFor=null;safeLoad()});
 const obs=new MutationObserver(()=>{if(modal?.classList.contains('open')&&panel.classList.contains('active'))safeLoad()});
 obs.observe(modal,{attributes:true,attributeFilter:['class']});
 window.addEventListener('tz-subnet-selected',()=>{loadingFor=null;if(modal?.classList.contains('open')&&panel.classList.contains('active'))setTimeout(safeLoad,0)});
