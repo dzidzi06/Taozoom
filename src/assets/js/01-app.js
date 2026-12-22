@@ -483,8 +483,8 @@ async function fetchGlobalMarket(period){
  const subnets=all.slice().filter(x=>Number.isInteger(Number(x.netuid))).sort((a,b)=>Number(a.netuid)-Number(b.netuid));
  const signature=subnets.map(x=>x.netuid).join(',');
  const cacheKey=period+'|'+signature;
- const cached=tzGlobalMarketCache.get(cacheKey);
- if(cached&&Date.now()-cached.at<4*3600000)return cached.data;
+ const cached=tzGlobalMarketCache.get(cacheKey)||(()=>{try{const value=JSON.parse(localStorage.getItem('taozoom:global-market:'+cacheKey)||'null');return value&&value.data?value:null}catch(e){return null}})();
+ if(cached){tzGlobalMarketCache.set(cacheKey,cached);if(Date.now()-cached.at<4*3600000)return cached.data;}
  if(tzGlobalMarketInflight.has(cacheKey))return tzGlobalMarketInflight.get(cacheKey);
  const days=period==='24h'?1:period==='7d'?7:30,end=new Date(),start=new Date(end.getTime()-days*86400000);
  const params=new URLSearchParams({start:start.toISOString(),end:end.toISOString(),resolution:period==='24h'?'1h':'1d'});
@@ -496,9 +496,10 @@ async function fetchGlobalMarket(period){
   const fallback=period==='24h'?marketActivityFallback(subnet.netuid,'24h'):null;
   results[index]=fallback?{buy:fallback.buy,sell:fallback.sell,total:fallback.total}: {buy:null,sell:null,total:null};
  }}};
- const task=Promise.all(Array.from({length:Math.min(18,subnets.length)},worker)).then(()=>{
+ const task=Promise.all(Array.from({length:Math.min(6,subnets.length)},worker)).then(()=>{
   const data=globalMarketTotals(results.filter(Boolean),subnets.length);
-  tzGlobalMarketCache.set(cacheKey,{at:Date.now(),data});
+  const entry={at:Date.now(),data};tzGlobalMarketCache.set(cacheKey,entry);
+  try{localStorage.setItem('taozoom:global-market:'+cacheKey,JSON.stringify(entry))}catch(e){}
   return data;
  }).finally(()=>tzGlobalMarketInflight.delete(cacheKey));
  tzGlobalMarketInflight.set(cacheKey,task);
