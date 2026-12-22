@@ -502,7 +502,10 @@ async function fetchGlobalMarket(period){
  }catch(error){
   const fallback=period==='24h'?marketActivityFallback(subnet.netuid,'24h'):null;
   results[index]=fallback?{buy:fallback.buy,sell:fallback.sell,total:fallback.total,buyers:null,sellers:null}: {buy:null,sell:null,total:null,buyers:null,sellers:null};
-  if(period==='30d')setSubnetHealth(subnet.netuid,'market','unknown','Flux du marché non vérifié · '+String(error?.message||error).slice(0,100));
+  if(period==='30d'){
+   const previous=readSubnetHealth(subnet.netuid).market;
+   if(!previous||!['good','warn','bad'].includes(previous.status))setSubnetHealth(subnet.netuid,'market','unknown','Flux du marché non vérifié · '+String(error?.message||error).slice(0,100));
+  }
  }}};
  const task=Promise.all(Array.from({length:Math.min(18,subnets.length)},worker)).then(()=>{
   const data=globalMarketTotals(results.filter(Boolean),subnets.length);
