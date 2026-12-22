@@ -568,8 +568,8 @@ function healthFreshness(row){
  if(!Number.isFinite(stamp))return "unverified";
  const age=Math.max(0,Date.now()-stamp);
  const indicator=String(row?.indicator||"");
- const freshLimit=indicator==="api"?30*60*1000:indicator==="owner"?30*60*60*1000:8*60*60*1000;
- const agingLimit=indicator==="api"?2*60*60*1000:indicator==="owner"?48*60*60*1000:14*60*60*1000;
+ const freshLimit=8*60*60*1000;
+ const agingLimit=14*60*60*1000;
  return age<=freshLimit?"fresh":age<=agingLimit?"aging":"stale";
 }
 function healthAgeSeconds(row){
