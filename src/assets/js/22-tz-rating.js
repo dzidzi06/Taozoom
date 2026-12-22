@@ -84,9 +84,9 @@ function verifiedRow(rows,key){
  if(freshness!=='fresh'&&freshness!=='aging')return null;
  const noOwnerAlphaConfirmed=key==='lock'&&row.value?.locks_known===true&&row.value?.stale!==true&&
   Number(row.value?.owner_locked_alpha)===0&&Number(row.value?.owner_total_alpha)===0&&
+  Number(row.value?.lock_entries)===0&&Boolean(row.value?.owner_coldkey)&&
   row.value?.owner_lock_decaying==null&&row.value?.owner_cut_auto_lock_enabled===false&&
-  row.value?.owner_auto_lock_enabled!==true&&typeof row.value?.ratio_basis==='string'&&
-  row.value.ratio_basis.toLowerCase().includes('coldkey owner');
+  row.value?.owner_auto_lock_enabled!==true&&String(row.source||'').toLowerCase().includes('bittensor.ai');
  const absenceFlag=row.value?.absence_confirmed===true;
  const ageDays=Number(row.value?.subnet_age_days),registryChecks=Number(row.value?.identity_registry_checks);
  if(absenceFlag&&(['github','x','api'].includes(key))&&!(Number.isFinite(ageDays)&&ageDays>=31&&Number.isFinite(registryChecks)&&registryChecks>=3))return null;
