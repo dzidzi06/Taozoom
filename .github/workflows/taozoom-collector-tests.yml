@@ -2,7 +2,7 @@ name: TaoZoom collector tests
 
 on:
   push:
-    branches: [main, health-candidate, smart-money-probe]
+    branches: [main, health-candidate, smart-money-probe, fix/taozoom-bittensor-31day-absence-gate]
     paths:
       - ".github/workflows/taozoom-collector-tests.yml"
       - "supabase/functions/taozoom-collector/**"
