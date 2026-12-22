@@ -1,7 +1,4 @@
 import { classifyOwnerLockHealth } from "./owner-lock-health.ts";
-import { trustedOnChainXHandle } from "./x-account-identity.ts";
-import { getXApiCooldown } from "./getxapi-cooldown.ts";
-import { persistSocialMapIndependently } from "./social-map-persistence.ts";
 import { getBittensorApiCooldown } from "./bittensor-api-cooldown.ts";
 import { blake2b } from "npm:@noble/hashes@2.4.0/blake2.js";
 const jsonHeaders = { "Content-Type": "application/json" };
@@ -785,37 +782,6 @@ async function refreshAllBurnMetrics(
   const dataBlock = meta?.at?.height == null ? null : String(meta.at.height);
   const dataTime = typeof meta?.at?.time === "string" ? meta.at.time : null;
   const dataVersion = typeof meta?.data_version === "string" ? meta.data_version : null;
-  // Bittensor.ai publishes the source of each subnet's X handle. Persist only
-  // links whose provenance is explicit (admin, chain or GitHub), never guesses.
-  const socialRows = liveRows.flatMap((row: any) => {
-    const links = row?.meta?.links && typeof row.meta.links === "object" ? row.meta.links : row?.links && typeof row.links === "object" ? row.links : {};
-    const raw = links.twitter ?? row?.twitter ?? row?.identity?.twitter;
-    const source = String(links.twitter_source ?? row?.twitter_source ?? "").toLowerCase();
-    if (!raw || !["admin", "chain", "github"].includes(source)) return [];
-    const rawValue = typeof raw === "string" ? raw : String(raw.url || raw.href || raw.handle || raw.username || "");
-    const match = rawValue.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i);
-    const handle = (match?.[1] || rawValue.replace(/^@/, "").trim()).toLowerCase();
-    if (!/^[A-Za-z0-9_]{1,15}$/.test(handle)) return [];
-    return [{
-      netuid: Number(row.netuid),
-      x_url: "https://x.com/" + handle,
-      x_handle: handle,
-      x_source_url: "https://api.bittensor.ai/api/v2/subnets/" + Number(row.netuid),
-      x_verified: true,
-      updated_at: nowIso
-    }];
-  });
-  // Social identity enrichment and Burn/Buyback are independent datasets.
-  // A social-map constraint or write failure must never abort the network-wide
-  // Burn snapshot before its subnet measurements are persisted.
-  const identityError = await persistSocialMapIndependently(socialRows, rows =>
-    db("taozoom_social_account_map?on_conflict=netuid", {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify(rows)
-    })
-  );
-
   const currentRows = liveRows.map((row: any) => {
     const burnAlpha = toUnits(row.alpha_burned_30d_rao);
     const buybackTao = toUnits(row.owner_buyback_burn_30d_tao_rao);
@@ -907,7 +873,6 @@ async function refreshAllBurnMetrics(
     complete: currentRows.filter((row: any) => row.value.coverage === "complete").length,
     partial: currentRows.filter((row: any) => row.value.coverage !== "complete").length,
     identity_enriched: identityEnriched,
-    identity_error: identityError,
     dataBlock,
     dataTime
   };
@@ -1976,187 +1941,6 @@ Deno.serve(async (req: Request) => {
     // Burn/Buyback is maintained by the network-wide 4-hour snapshot above.
     // No per-subnet Bittensor.ai request is made in this collector cycle.
 
-    // X activity uses GetXAPI's documented public-user timeline endpoint.
-    // The endpoint returns ~20 authored posts per $0.001 call; one page is
-    // sufficient to decide the 0/1-3/4+ thresholds over a 30-day window.
-    const socialMapRows=await db("taozoom_social_account_map?select=x_url,x_handle,x_source_url,x_verified&netuid=eq."+netuid+"&limit=1");
-    const socialMap=socialMapRows?.[0]??null;
-    // The direct Taoswap subnet snapshot carries the owner-signed on-chain identity.
-    // Accept its x_id only while the snapshot is fresh and the source is the direct chain feed.
-    let chainXHandle: string | null = null;
-    try {
-      const identityRows = await db("taozoom_subnet_details?select=payload,source,captured_at&netuid=eq."+netuid+"&limit=1");
-      const identityRow = identityRows?.[0] ?? null;
-      chainXHandle = trustedOnChainXHandle({
-        source: identityRow?.source,
-        capturedAt: identityRow?.captured_at,
-        xId: identityRow?.payload?.identity?.x_id
-      });
-    } catch (_) {
-      // On-chain identity is optional; retain the existing verified-map and official-link fallbacks.
-    }
-    const rawBittensorSource=String(deepValue(taoMarketDetail,["twitter_source"])??"").toLowerCase();
-    const rawReadme=String(readmeXUrl||"");
-    const rawX=chainXHandle||(socialMap?.x_verified?(socialMap.x_handle||socialMap.x_url):rawReadme||deepValue(metagraphProfile,["x_url","twitter_url","x_profile","twitter"])||deepValue(taoMarketDetail,["x_url","twitter_url","x_profile","twitter","x"])||deepValue(subnetDetail,["x_url","twitter_url","x_profile","twitter","x"]));
-    const rawXString=typeof rawX==="string"?rawX:rawX&&typeof rawX==="object"?String(rawX.url||rawX.href||rawX.handle||rawX.username||""):"";
-    const handleMatch=rawXString.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i);
-    const handleCandidate=(handleMatch?.[1]||rawXString.replace(/^@/,"").trim()).toLowerCase();
-    const xHandle=/^[A-Za-z0-9_]{1,15}$/.test(handleCandidate)?handleCandidate:"";
-    const readmeMatch=rawReadme.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i)?.[1]?.toLowerCase()||"";
-    const xIdentityVerified=Boolean(chainXHandle)||Boolean(socialMap?.x_verified)||(["admin","chain","github"].includes(rawBittensorSource))||(Boolean(readmeMatch)&&readmeMatch===xHandle);
-    const xUrl=xHandle?"https://x.com/"+xHandle:"";
-    const cutoff=now.getTime()-30*86400000;
-    const parseXDate=(tweet:any):Date|null=>{
-      const raw=tweet?.createdAt??tweet?.created_at??tweet?.timestamp??tweet?.date;
-      if(raw===null||raw===undefined||raw==="")return null;
-      if(typeof raw==="number"||(typeof raw==="string"&&/^\d{10,13}$/.test(raw))){
-        const n=Number(raw);const d=new Date(n<1e12?n*1000:n);return Number.isFinite(d.getTime())?d:null;
-      }
-      const d=new Date(String(raw));return Number.isFinite(d.getTime())?d:null;
-    };
-    const xCacheRows=await db("taozoom_health_current?netuid=eq."+netuid+"&indicator=eq.x&select=status,value,source,verified_at&limit=1");
-    const xCache=xCacheRows?.[0]??null;
-    const xCacheAt=xCache?.verified_at?Date.parse(xCache.verified_at):0;
-    const xCacheFresh=xCache?.source==="GetXAPI · X timeline"&&Number.isFinite(xCacheAt)&&Date.now()-xCacheAt<24*60*60*1000;
-    if(xCacheFresh){
-      metrics.push({indicator:"x",status:xCache.status,value:xCache.value,source:xCache.source,verified_at:xCache.verified_at});
-    }else if(!xIdentityVerified||!xHandle){
-      const xAbsenceConfirmed = !xHandle && bittensorIdentityAbsenceEligible && !bittensorHasXLink;
-      metrics.push({indicator:"x",status:xAbsenceConfirmed?"red":"unknown",value:{
-        detail:xAbsenceConfirmed
-          ?"Aucun compte X officiel communiqué après 30 jours · "+identityRegistryChecks+" répertoires publics vérifiés"
-          :"Aucun compte X officiel vérifié pour ce subnet · absence non confirmée",
-        account_verified:false,account_url:null,absence_confirmed:xAbsenceConfirmed,
-        identity_registry_checks:identityRegistryChecks,bittensor_identity_checked:bittensorIdentityLinksChecked,
-        bittensor_has_x_link:bittensorHasXLink,subnet_age_days:subnetAgeDays,
-        window_days:30,coverage:xAbsenceConfirmed?"absence_confirmed":"unknown"
-      },source:xAbsenceConfirmed?"Bittensor.ai · TaoMarketCap · Metagraphed · absence confirmée":"Identité subnet · liens officiels",verified_at:xAbsenceConfirmed?nowIso:null});
-    }else{
-      const getXApiKey=(Deno.env.get("GETXAPI_API_KEY")||"").trim();
-      if(!getXApiKey){
-        metrics.push({indicator:"x",status:"unknown",value:{
-          detail:"Source X prête · clé GETXAPI_API_KEY à ajouter dans les secrets Supabase",
-          x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"not_configured",
-          subnet_age_days:subnetAgeDays,registration_date:registrationRaw||null,identity_registry_checks:identityRegistryChecks
-        },source:"GetXAPI · configuration requise",verified_at:null});
-      }else if(Number.isFinite(Date.parse(String(state.getxapi_retry_after_at||"")))&&Date.parse(String(state.getxapi_retry_after_at))>now.getTime()){
-        const cooldownCode=Number(state.getxapi_last_error_code)||402;
-        metrics.push({indicator:"x",status:"unknown",value:{
-          detail:"GetXAPI temporairement suspendu après HTTP "+cooldownCode+" · prochaine tentative après "+String(state.getxapi_retry_after_at),
-          x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"provider_cooldown",
-          retry_after:state.getxapi_retry_after_at,last_error_code:cooldownCode,subnet_age_days:subnetAgeDays,
-          registration_date:registrationRaw||null,identity_registry_checks:identityRegistryChecks
-        },source:"GetXAPI · pause anti-répétition HTTP "+cooldownCode,verified_at:null});
-      }else{
-        const endpoint="https://api.getxapi.com/twitter/user/tweets?userName="+encodeURIComponent(xHandle);
-        try{
-          const {data:payload}=await fetchJson(endpoint,18000,{Authorization:"Bearer "+getXApiKey});
-          delete state.getxapi_retry_after_at;
-          delete state.getxapi_last_error_code;
-          delete state.getxapi_last_error_at;
-          const rawTweets=Array.isArray(payload?.tweets)?payload.tweets:rowsFrom(payload);
-          if(!Array.isArray(payload?.tweets)&&!rawTweets.length)throw new Error("Réponse GetXAPI sans tableau tweets");
-          const responseHandle=String(payload?.userName||rawTweets[0]?.author?.userName||"").toLowerCase();
-          if(responseHandle&&responseHandle!==xHandle)throw new Error("Handle X retourné différent du compte officiel attendu");
-          const unique=new Map<string,any>();
-          for(const tweet of rawTweets){
-            if(tweet?.isReply===true)continue;
-            const key=String(tweet?.id||tweet?.url||tweet?.twitterUrl||"");
-            if(key)unique.set(key,tweet);
-          }
-          const tweets=[...unique.values()];
-          const dates=tweets.map(parseXDate);
-          const datesValid=dates.every((d:any)=>d instanceof Date);
-          const validDates=dates.filter((d:any)=>d instanceof Date) as Date[];
-          const oldest=validDates.length?Math.min(...validDates.map(d=>d.getTime())):null;
-          const recent=tweets.map((tweet:any)=>({tweet,date:parseXDate(tweet)}))
-            .filter((row:any)=>row.date&&row.date.getTime()>=cutoff&&row.date.getTime()<=now.getTime());
-          const hasMore=payload?.has_more===true;
-          const coverageComplete=datesValid&&(payload?.has_more===false||(oldest!==null&&oldest<=cutoff));
-          const lowerBoundGreen=!coverageComplete&&recent.length>=4;
-          const complete=coverageComplete||lowerBoundGreen;
-          const count=recent.length;
-          const last=recent.map((row:any)=>row.date.toISOString()).sort().slice(-1)[0]||null;
-          const inactivityEligible=subnetAgeDays!==null&&subnetAgeDays>=30;
-          const status=!complete?"unknown":count===0?(inactivityEligible?"red":"unknown"):count<=3?"yellow":"green";
-          const detail=!complete
-            ?"Historique X incomplet · "+count+" publication(s) confirmée(s) au minimum"
-            :count===0&&!inactivityEligible
-              ?"Aucune publication sur 30 jours · seuil d’inactivité de 30 jours non atteint ou âge inconnu"
-              :(lowerBoundGreen?"Au moins ":"")+count+" publication(s) sur 30 jours · @"+xHandle;
-          metrics.push({indicator:"x",status,value:{
-            detail,posts_30d:count,posts_30d_lower_bound:lowerBoundGreen,last_post_at:last,
-            x_handle:xHandle,x_handles:[xHandle],account_verified:true,account_url:xUrl,
-            account_source_url:endpoint,feed_items:tweets.length,
-            oldest_feed_item_at:oldest!==null?new Date(oldest).toISOString():null,
-            coverage:complete?(lowerBoundGreen?"minimum":"complete"):"partial",
-            window_days:30,subnet_age_days:subnetAgeDays,registration_date:registrationRaw||null,
-            thresholds:{red:0,yellow_min:1,yellow_max:3,green_min:4},
-            provider:"GetXAPI · user/tweets",has_more:hasMore
-          },source:"GetXAPI · X timeline",verified_at:complete&&(count>0||inactivityEligible)?nowIso:null});
-          if(!complete)errors.push("SN "+netuid+" X: historique GetXAPI incomplet");
-        }catch(e){
-          const message=String(e).slice(0,180);
-          const cooldown=getXApiCooldown(message,now.getTime());
-          if(cooldown){
-            state.getxapi_retry_after_at=cooldown.retryAfter;
-            state.getxapi_last_error_code=cooldown.statusCode;
-            state.getxapi_last_error_at=nowIso;
-          }
-          metrics.push({indicator:"x",status:"unknown",value:{
-            detail:"Compte X identifié · collecte GetXAPI indisponible · "+message,
-            x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"unavailable",error:message,
-            subnet_age_days:subnetAgeDays,registration_date:registrationRaw||null,identity_registry_checks:identityRegistryChecks
-          },source:"GetXAPI · erreur de collecte",verified_at:null});
-          errors.push("SN "+netuid+" X GetXAPI: "+message);
-        }
-      }
-    }
-    const oldRows = await db("taozoom_health_current?netuid=eq." + netuid + "&select=indicator,status,value,source,observed_at,verified_at");
-    const oldByIndicator = new Map((oldRows || []).map((r: any) => [r.indicator, r]));
-
-    // A provider outage/cooldown is not evidence that the subnet's X activity disappeared.
-    // Recover the latest genuinely measured timeline snapshot and show it as yellow (stale),
-    // rather than overwriting it with an unknown/grey status.
-    const xMetric = metrics.find((m: any) => m.indicator === "x");
-    const xNeedsFallback = xMetric && xMetric.status === "unknown" &&
-      ["provider_cooldown", "unavailable"].includes(String(xMetric.value?.coverage || ""));
-    if (xNeedsFallback) {
-      const hasMeasuredX = (row: any) => {
-        const value = row?.value || {};
-        const posts = value.posts_30d;
-        return row?.source === "GetXAPI · X timeline" &&
-          ["green", "yellow", "red"].includes(String(row.status)) &&
-          posts !== null && posts !== undefined && posts !== "" && Number.isFinite(Number(posts)) &&
-          ["complete", "minimum"].includes(String(value.coverage || ""));
-      };
-      let previousX: any = oldByIndicator.get("x");
-      if (!hasMeasuredX(previousX)) {
-        const xHistory = await db("taozoom_health_history?netuid=eq." + netuid +
-          "&indicator=eq.x&select=status,value,source,observed_at&order=observed_at.desc&limit=100");
-        previousX = (xHistory || []).find((row: any) => hasMeasuredX(row)) || null;
-      }
-      const previousAt = Date.parse(String(previousX?.observed_at || previousX?.verified_at || ""));
-      const previousAge = Number.isFinite(previousAt) ? Date.now() - previousAt : Infinity;
-      if (hasMeasuredX(previousX) && previousAge >= 0 && previousAge <= 48 * 60 * 60 * 1000) {
-        const lastMeasuredAt = new Date(previousAt).toISOString();
-        xMetric.status = "yellow";
-        xMetric.value = {
-          ...previousX.value,
-          detail: "Dernière mesure X vérifiée conservée · " +
-            Number(previousX.value.posts_30d) + " publication(s) sur 30 jours · collecte temporairement suspendue (" +
-            String(xMetric.value?.last_error_code || xMetric.value?.error || "fournisseur indisponible") +
-            ") · mesure du " + lastMeasuredAt,
-          coverage: "stale",
-          stale: true,
-          last_verified_at: lastMeasuredAt,
-          last_check_at: nowIso,
-          provider_outage: true
-        };
-        xMetric.source = "GetXAPI · dernière mesure vérifiée conservée";
-        xMetric.verified_at = lastMeasuredAt;
-      }
-    }
     // Keep the last measured Burn/Buyback figures when the live economics endpoint temporarily returns no values.
     // The health status remains unknown (neutral grey), while the preserved figures are explicitly marked stale.
     const burnMetric = metrics.find((m: any) => m.indicator === "burn");
