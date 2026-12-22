@@ -44,7 +44,7 @@ async function getDeliveryScores(){
  const byUrl=new Map(),now=Date.now(),windowMs=90*86400000;
  for(const item of payload.items){const url=String(item?.url||'');let parsed;try{parsed=new URL(url)}catch(_){continue;}if(parsed.protocol!=='https:'||!(parsed.hostname==='taodaily.io'||parsed.hostname.endsWith('.taodaily.io')))continue;const at=Date.parse(item.date||'');if(!Number.isFinite(at)||at>now||now-at>windowMs)continue;const key=url.replace(/\/$/,'').toLowerCase();if(!byUrl.has(key))byUrl.set(key,{...item,netuids:Array.isArray(item.netuids)?item.netuids.map(Number).filter(id=>Number.isInteger(id)&&id>=1&&id<=256):[]});}
  const counts=new Map();for(const item of byUrl.values()){const textValue=(String(item.title||'')+' '+String(item.excerpt||'')).toLowerCase(),partnership=/parten|partner|alliance|joint venture|collaboration/.test(textValue),launch=/launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(textValue);for(const id of item.netuids){const current=counts.get(id)||{launches:0,partnerships:0};if(partnership)current.partnerships++;else if(launch)current.launches++;else current.launches++;counts.set(id,current);}}
- const values=new Map();for(const [id,count] of counts){const points=count.launches+count.partnerships*2;if(points>0)values.set(id,clamp(Math.min(6,points)/6*100));}
+ const values=new Map(),complete=Number(payload.feedPages)>=3;for(const subnet of snapshot?.subnets||[]){const id=Number(subnet.netuid),count=counts.get(id)||{launches:0,partnerships:0},points=count.launches+count.partnerships*2;if(points>0||complete)values.set(id,clamp(Math.min(6,points)/6*100));}
  deliveryScoreCache={at:Date.now(),values};return values;
 }
 async function getRootScores(){
