@@ -188,24 +188,17 @@ async function load(force=false){
   if(body)body.innerHTML='<tr><td colspan="4">Lecture du répertoire des subnets…</td></tr>';
   try{
    if(force)gammaNetwork=null;
-   // Le classement des émissions Gamma est secondaire : ne pas le laisser retarder les KPI et le tableau.
-  const emissionTask=fetch('/api/data?path='+encodeURIComponent('taoswap/v2/subnets'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(20000)})
-   .then(async response=>{
-    if(!response.ok)throw new Error('Répartition Gamma HTTP '+response.status);
-    const gammaPayload=await response.json();
-    const list=Array.isArray(gammaPayload?.results)?gammaPayload.results:(Array.isArray(gammaPayload?.data?.results)?gammaPayload.data.results:[]);
-    gammaEmissionNetwork=list.filter(x=>Number.isInteger(Number(x?.id))&&Number(x.id)>0);
-    renderGammaEmissionRanking();
-   })
-   .catch(error=>{gammaEmissionNetwork=[];renderGammaEmissionRanking();const note=$('tz-revenue-updated');if(note)note.textContent='Données principales chargées · classement Gamma indisponible';});
-  const [directory,price]=await Promise.all([
+   const [directory,price,emissionDirectory]=await Promise.all([
     fetch('/api/data?path='+encodeURIComponent('bittensor-ai/subnets?include=buyback,meta'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(20000)}),
-    fetch('/api/data?path='+encodeURIComponent('tao/price/latest'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(12000)}).catch(()=>null)
+    fetch('/api/data?path='+encodeURIComponent('tao/price/latest'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(12000)}).catch(()=>null),
+    fetch('/api/data?path='+encodeURIComponent('taoswap/v2/subnets'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(20000)}).catch(()=>null)
    ]);
    if(!directory.ok)throw new Error('Répertoire des subnets HTTP '+directory.status);
    const payload=await directory.json();
    if(!payload||!Array.isArray(payload.data))throw new Error('Format du répertoire des subnets invalide');
    directoryMeta=payload.meta||null;
+   gammaEmissionNetwork=[];
+   if(emissionDirectory?.ok){try{const gammaPayload=await emissionDirectory.json();const list=Array.isArray(gammaPayload?.results)?gammaPayload.results:(Array.isArray(gammaPayload?.data?.results)?gammaPayload.data.results:[]);gammaEmissionNetwork=list.filter(x=>Number.isInteger(Number(x?.id))&&Number(x.id)>0);}catch(e){gammaEmissionNetwork=[];}}
    const seen=new Set();
    rows=payload.data.filter(r=>{
     const id=Number(r?.netuid);if(!Number.isInteger(id)||id<1||id>999||r.is_current_life===false||seen.has(id))return false;
