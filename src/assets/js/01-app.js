@@ -701,14 +701,14 @@ function setSubnetHealth(id,key,status,detail){
  if(el){el.className='health-dot '+normalized;el.setAttribute('style',healthInlineStyle(normalized));el.title=healthTitle(key,items[key]);}
 }
 function healthTitle(key,item){
- const labels={github:'GitHub',x:'X',api:'Disponibilité des interfaces publiques',owner:'Concentration de l’owner',lock:'Conviction owner',miners:'Mineurs rémunérés',burn:'Burns / buybacks',owner_economics:'Économie owner'};
+ const labels={github:'GitHub',x:'X',market:'Flux net & participants du marché',api:'Disponibilité des interfaces publiques',owner:'Concentration de l’owner',lock:'Conviction owner',miners:'Mineurs rémunérés',burn:'Burns / buybacks',owner_economics:'Économie owner'};
  if(!item)return labels[key]+': non vérifié · aucune donnée exploitable';
  const when=new Date(item.at||Date.now()).toLocaleString('fr-FR');
  const states={green:'VERT · signal confirmé / seuil atteint',good:'VERT · signal confirmé / seuil atteint',yellow:'JAUNE · signal intermédiaire',warn:'JAUNE · signal intermédiaire',red:'ROUGE · signal défavorable confirmé',bad:'ROUGE · signal défavorable confirmé',unknown:'GRIS · donnée non vérifiée'};
  const raw=String(item.status||'unknown');
  const freshness={fresh:'donnée fraîche',aging:'donnée à actualiser',stale:'donnée périmée',unverified:'fraîcheur non vérifiée'}[item.freshness||'unverified'];
  const age=Number.isFinite(Number(item.age_seconds))&&item.age_seconds!==null?' · âge '+(item.age_seconds<3600?Math.round(item.age_seconds/60)+' min':Math.round(item.age_seconds/3600)+' h'):'';
- const notes={github:" · vert = dépôt officiel avec au moins 15 commits sur 30 jours ; jaune = 5 à 14 ; rouge = 0 à 4",x:" · vert = compte ou publication officielle attribuable",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · vert = identité owner et part de supply mesurées ; la concentration reste à interpréter",lock:" · vert = auto-lock actif ou au moins 50 % de l’Alpha du hotkey owner verrouillée",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · vert = couverture complète et burn ou achat owner mesuré"};const note=notes[key]||"";
+ const notes={github:" · vert = dépôt officiel avec au moins 15 commits sur 30 jours ; jaune = 5 à 14 ; rouge = 0 à 4",x:" · vert = compte ou publication officielle attribuable",market:" · vert = flux net positif, volume brut ≥ 10 τ, au moins 5 acheteurs et 5 vendeurs distincts sur 30 jours ; jaune = flux positif mais seuils incomplets ; rouge = flux nul ou négatif avec données complètes ; gris = données incomplètes ou indisponibles",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · vert = identité owner et part de supply mesurées ; la concentration reste à interpréter",lock:" · vert = auto-lock actif ou au moins 50 % de l’Alpha du hotkey owner verrouillée",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · vert = couverture complète et burn ou achat owner mesuré"};const note=notes[key]||"";
  const source=item.source?' · source : '+item.source:'';
  const refreshError=item.value&&item.value.last_refresh_error?' · dernier échec de mise à jour : '+item.value.last_refresh_error:'';
  const coverageMissing=key==='owner_economics'?item.value?.coverage_complete_30d!==true:key==='emission_split'?!(Array.isArray(item.value?.complete_windows)?[1,7,30].every(day=>item.value.complete_windows.includes(day)):Array.isArray(item.value?.windows)&&[1,7,30].every(day=>item.value.windows.some(w=>w&&w.window_days===day&&w.validated_complete===true))):false;
@@ -733,6 +733,10 @@ function healthDisplayStatus(key,item,raw){
   const account=String(value.handle||value.username||value.account||value.account_handle||"");
   if(value.absence_confirmed===true)return "bad";
   if(account||/@[A-Za-z0-9_]{2,}/.test(detail))return "good";
+ }
+ if(key==="market"){
+  if(raw==="good"||raw==="warn"||raw==="bad")return raw;
+  if(/Flux net .* τ · volume brut .* τ · .* acheteurs \/ .* vendeurs/.test(detail))return "warn";
  }
  if(key==="api"){
   const total=Number(value.surfaces_total),ok=Number(value.surfaces_ok),failed=Number(value.surfaces_failed),verified=Number(value.surfaces_verified);
