@@ -78,19 +78,24 @@ async function load(){
    $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · transactions indisponibles'+staleNote+'.';
    return;
   }
-  const t=tr.value,trades=t._embedded?.trades||t.data||[];
+  const t=tr.value;
+  const trades=Array.isArray(t)?t:
+   Array.isArray(t?._embedded?.trades)?t._embedded.trades:
+   Array.isArray(t?.data?._embedded?.trades)?t.data._embedded.trades:
+   Array.isArray(t?.data)?t.data:
+   Array.isArray(t?.trades)?t.trades:[];
   const buyers=new Set(),sellers=new Set();
   trades.forEach(x=>{
-   const validator=String(x.validator||x.hotkey||'').trim();
+   const validator=String(x.validator||x.hotkey||x.validator_hotkey||x.signer_hotkey||'').trim();
    if(!validator)return;
-   const action=String(x.action||x.side||'').toLowerCase();
-   if(action==='buy'||action==='stake')buyers.add(validator);
-   if(action==='sell'||action==='unstake')sellers.add(validator);
+   const action=String(x.action||x.side||x.type||'').toLowerCase();
+   if(['buy','stake','add_stake','swap_buy'].includes(action))buyers.add(validator);
+   if(['sell','unstake','remove_stake','swap_sell'].includes(action))sellers.add(validator);
   });
-  $('tz-buy').textContent=String(buyers.size);
-  $('tz-sell').textContent=String(sellers.size);
+  $('tz-buy').textContent=trades.length?String(buyers.size):'0';
+  $('tz-sell').textContent=trades.length?String(sellers.size):'0';
   $('tz-trades').innerHTML=trades.slice(0,50).map(x=>'<tr><td>'+esc(x.timestamp||x.time?new Date(x.timestamp||x.time).toLocaleString('fr-FR'):'—')+'</td><td>'+esc(x.action||x.side||'—')+'</td><td>'+fmt(x.value_tao??(x.tao_rao?Number(x.tao_rao)/1e9:NaN),4)+' τ</td><td>'+esc(short(x.wallet||x.coldkey||x.signer))+'</td><td>'+esc(short(x.validator||x.hotkey))+'</td><td>'+fmt(x.block_number||x.height,0)+'</td></tr>').join('')||'<tr><td colspan="6">Aucun mouvement</td></tr>';
-  $('tz-status').textContent='Données chargées · '+rows.length+' validateurs Root · '+trades.length+' dernières transactions analysées · '+buyers.size+' acheteurs · '+sellers.size+' vendeurs'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
+  $('tz-status').textContent='Données chargées · '+rows.length+' validateurs Root · '+trades.length+' transactions analysées · '+buyers.size+' validateurs acheteurs · '+sellers.size+' validateurs vendeurs'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
  });
 }
 let selectionRequest=0;
