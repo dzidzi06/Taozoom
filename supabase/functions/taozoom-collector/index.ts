@@ -1318,7 +1318,7 @@ Deno.serve(async (req: Request) => {
         );
         // A successful Bittensor.ai links response is an independent identity-registry check,
         // even when it contains no verified links for this subnet.
-        identityRegistryChecks++;
+        if (!bittensorIdentityVerified) identityRegistryChecks++;
         bittensorIdentityVerified = true;
         const linkRows = Array.isArray(identityLinks?.data) ? identityLinks.data :
           Array.isArray(identityLinks) ? identityLinks : [];
