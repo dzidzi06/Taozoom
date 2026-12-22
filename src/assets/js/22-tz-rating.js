@@ -183,7 +183,7 @@ async function load(){
    }
    const apiRow=row('api'),api=value('api'),total=num(api?.surfaces_total),ok=num(api?.surfaces_ok),verified=num(api?.surfaces_verified);
    const apiAbsenceConfirmed=api?.absence_confirmed===true&&api?.bittensor_identity_verified===true&&Number(api?.subnet_age_days)>=31&&Number(api?.identity_registry_checks)>=3;
-   if(apiRow&&total===0&&apiAbsenceConfirmed){
+   if(apiRow&&apiAbsenceConfirmed){
     addMetric(items.find(x=>x.key==='health'),0,'Aucune interface publique identifiée après 31 jours et trois registres officiels vérifiés',apiRow.source||'Metagraphed · registre de sondes',apiRow);
    }else if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total){
     const websiteState=api?.website_declared===true?'site officiel identifié':apiAbsenceConfirmed?'absence de site officiel confirmée':'site officiel non confirmé';
