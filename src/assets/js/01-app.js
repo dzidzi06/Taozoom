@@ -496,7 +496,7 @@ async function fetchGlobalMarket(period){
     setSubnetHealth(subnet.netuid,'market',status,'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(values.total,2)+' τ · '+fmt(values.buyers,0)+' acheteurs / '+fmt(values.sellers,0)+' vendeurs distincts sur 30 jours');
    }else{
     const previous=readSubnetHealth(subnet.netuid).market;
-    if(!previous||!['good','warn','bad'].includes(previous.status))setSubnetHealth(subnet.netuid,'market','unknown','Données de flux ou de participants incomplètes');
+    /* Données incomplètes : conserver le dernier statut vérifié. */
    }
   }
  }catch(error){
@@ -504,7 +504,7 @@ async function fetchGlobalMarket(period){
   results[index]=fallback?{buy:fallback.buy,sell:fallback.sell,total:fallback.total,buyers:null,sellers:null}: {buy:null,sell:null,total:null,buyers:null,sellers:null};
   if(period==='30d'){
    const previous=readSubnetHealth(subnet.netuid).market;
-   if(!previous||!['good','warn','bad'].includes(previous.status))setSubnetHealth(subnet.netuid,'market','unknown','Flux du marché non vérifié · '+String(error?.message||error).slice(0,100));
+   /* Erreur transitoire : ne jamais transformer un statut vérifié en gris. */
   }
  }}};
  const task=Promise.all(Array.from({length:Math.min(18,subnets.length)},worker)).then(()=>{
@@ -683,7 +683,8 @@ async function loadSharedHealth(){
   // until the browser is idle so the health refresh cannot freeze table scrolling.
   // Publier la santé de tous les subnets en une seule mise à jour.
   sharedHealth.clear();localHealthCache.clear();
-  for(const [id,items] of next){sharedHealth.set(id,items);localHealthCache.set(id,items)}
+  // Le snapshot partagé ne doit pas masquer les statuts Flux vérifiés persistés localement.
+  for(const [id,items] of next){sharedHealth.set(id,items)}
   const persistHealthCache=()=>{try{localStorage.setItem('taozoom:health:all',JSON.stringify({savedAt:Date.now(),entries:[...next.entries()]}))}catch(error){console.warn('Cache santé groupé non enregistré',error)}};
   if(typeof requestIdleCallback==='function')requestIdleCallback(persistHealthCache,{timeout:2500});else setTimeout(persistHealthCache,1200);
   if(next.size)render();
@@ -1006,14 +1007,14 @@ async function loadMarketHealth(id){
   const complete=net!==null&&total!==null&&buyers!==null&&sellers!==null;
   if(!complete){
    const previous=readSubnetHealth(id).market;
-   if(!previous||!['good','warn','bad'].includes(previous.status))setSubnetHealth(id,'market','unknown','Données de flux ou de participants incomplètes');
+   /* Données incomplètes : conserver le dernier statut vérifié. */
    return;
   }
   const status=net<=0?'bad':total>=10&&buyers>=5&&sellers>=5?'good':'warn';
   setSubnetHealth(id,'market',status,'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(total,2)+' τ · '+fmt(buyers,0)+' acheteurs / '+fmt(sellers,0)+' vendeurs distincts sur 30 jours');
  }catch(error){
   const previous=readSubnetHealth(id).market;
-  if(!previous||!['good','warn','bad'].includes(previous.status))setSubnetHealth(id,'market','unknown','Flux du marché non vérifié · '+String(error?.message||error).slice(0,100));
+  /* Erreur transitoire : conserver le dernier statut vérifié. */
  }
 }
 function renderMarketActivity(data,period){
