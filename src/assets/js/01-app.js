@@ -728,8 +728,8 @@ function healthTitle(key,item){
  const coverageMissing=key==='owner_economics'?item.value?.coverage_complete_30d!==true:key==='emission_split'?!(Array.isArray(item.value?.complete_windows)?[1,7,30].every(day=>item.value.complete_windows.includes(day)):Array.isArray(item.value?.windows)&&[1,7,30].every(day=>item.value.windows.some(w=>w&&w.window_days===day&&w.validated_complete===true))):false;
  const isGreen=raw==='green'||raw==='good';
  const hasMeasuredStatus=['green','yellow','red','good','warn','bad'].includes(raw);
- const displayedState=item.freshness==='stale'&&hasMeasuredStatus?'JAUNE DE VIGILANCE · résultat mesuré mais ancien':(isGreen&&coverageMissing?'NON VÉRIFIÉ':(states[raw]||states.unknown));
- const neutralized=item.freshness==='stale'?(hasMeasuredStatus?' · jaune de vigilance : résultat historique, actualisation attendue':' · donnée périmée non réutilisée'):item.freshness==='unverified'?' · fraîcheur non vérifiée':isGreen&&coverageMissing?' · vert neutralisé : couverture 30 jours non démontrée':'';
+ const displayedState=item.freshness==='stale'?'GRIS · donnée périmée non retenue':(isGreen&&coverageMissing?'GRIS · couverture non démontrée':(states[raw]||states.unknown));
+ const neutralized=item.freshness==='stale'?' · donnée périmée exclue de la notation':item.freshness==='unverified'?' · fraîcheur non vérifiée':isGreen&&coverageMissing?' · vert neutralisé : couverture 30 jours non démontrée':'';
  return labels[key]+': '+displayedState+' · '+(item.detail||'Détail non publié')+note+' · '+freshness+age+' · mesure du '+when+source+refreshError+neutralized;
 }
 const HEALTH_GLYPHS={"github":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M12 .9a11.1 11.1 0 0 0-3.5 21.6c.5.1.7-.2.7-.5v-2.1c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.2-1.6-1.2-1.6-1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.7 2.6 1.2 3.2.9.1-.7.4-1.2.7-1.5-2.5-.3-5.1-1.2-5.1-5.5 0-1.2.4-2.2 1.2-3-.2-.3-.5-1.4.1-3 0 0 .9-.3 3.1 1.2a10.6 10.6 0 0 1 5.5 0c2.1-1.5 3-1.2 3-1.2.6 1.6.3 2.7.1 3 .7.8 1.2 1.8 1.2 3 0 4.3-2.6 5.2-5.1 5.5.4.4.8 1 .8 2.1V22c0 .3.2.6.8.5A11.1 11.1 0 0 0 12 .9Z\"/></svg>","x":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M18.9 2H22l-6.8 7.8L23.2 22h-6.3L12 14.7 5.6 22H2.5l7.2-8.3L1.8 2h6.4l4.4 6.8L18.9 2Zm-1.1 17.9h1.7L7.3 4H5.4l12.4 15.9Z\"/></svg>","api":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M4 3h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm0 10h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Zm2-7v2h2V6H6Zm0 10v2h2v-2H6Zm5-10v2h7V6h-7Zm0 10v2h7v-2h-7Z\"/></svg>","owner":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"m3 6 5.1 4.1L12 3l3.9 7.1L21 6l-1.7 12H4.7L3 6Zm2.2 14h13.6v2H5.2v-2Z\"/></svg>","lock":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M7 10V7a5 5 0 0 1 10 0v3h1.5A1.5 1.5 0 0 1 20 11.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20.5v-9A1.5 1.5 0 0 1 5.5 10H7Zm2 0h6V7a3 3 0 0 0-6 0v3Z\"/></svg>","miners":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M14.2 2.2a1 1 0 0 1 1.4 0l2.2 2.2a1 1 0 0 1 0 1.4l-1.3 1.3 2.7 2.7-2.1 2.1-2.7-2.7-5.7 5.7 2.7 2.7-2.1 2.1-2.7-2.7-1.3 1.3a1 1 0 0 1-1.4 0l-2.2-2.2a1 1 0 0 1 0-1.4L14.2 2.2ZM3 20h8v2H3v-2Z\"/></svg>","burn":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M13.2 2.2c.7 4.1-2.1 5.4-2.1 8.1 0 1.1.7 1.9 1.7 2.2-.1-2.3 1.5-3.8 2.9-5.1 2 2.2 3.3 4.5 3.3 7.2A7 7 0 0 1 5 14.7c0-2.4 1.2-4.6 3.7-7.1-.1 2.5.3 3.5 1.2 4.2.2-3.6 3.8-5.2 3.3-9.6Z\"/></svg>","works":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M14.7 2.3a4.2 4.2 0 0 0-5.5 5.5l-7 7a2.1 2.1 0 0 0 3 3l7-7a4.2 4.2 0 0 0 5.5-5.5l-2.5 2.5-2.5-.5-.5-2.5 2.5-2.5ZM4 16.3l1.7 1.7-1 1L3 17.3l1-1Z\"/></svg>"};
@@ -742,11 +742,11 @@ function healthDisplayStatus(key,item,raw){
  // explicitement verte/jaune/rouge reste colorée même si son horodatage manque.
  // Seul un résultat réellement non vérifié reste gris ; une donnée périmée
  // reste neutralisée et une panne fournisseur temporaire passe en jaune.
- if(transientUnavailable)return "warn";
+ if(transientUnavailable)return "unknown";
  const measuredStatus=["green","yellow","red","good","warn","bad"].includes(raw);
  // Une mesure ancienne mais réelle ne doit pas disparaître en gris :
- // jaune = résultat historique à actualiser, jamais une confirmation fraîche.
- if(freshness==="stale")return measuredStatus?"warn":"unknown";
+ // Une mesure périmée ne reçoit aucune couleur de performance : elle reste grise.
+ if(freshness==="stale")return "unknown";
  if(freshness==="unverified"&&!measuredStatus)return "unknown";
  if(raw==="red"||raw==="bad")return "bad";
  if(key==="github"){
@@ -790,7 +790,7 @@ function healthDisplayStatus(key,item,raw){
  const coverageVerified=key==="owner_economics"?value.coverage_complete_30d===true:key==="emission_split"?[1,7,30].every(day=>completeWindows.includes(day)):true;
  const isGreen=raw==="green"||raw==="good";
  if(isGreen&&!coverageVerified)return "unknown";
- return ({green:"good",yellow:"warn",red:"bad",good:"good",warn:"warn",bad:"bad",unknown:"warn"})[raw]||"unknown";
+ return ({green:"good",yellow:"warn",red:"bad",good:"good",warn:"warn",bad:"bad",unknown:"unknown"})[raw]||"unknown";
 }
 const SUBNET_WORKS={
  4:{status:"green",detail:"Targon · SDK v4 publié : cloud de calcul et outils développeurs accessibles."},
