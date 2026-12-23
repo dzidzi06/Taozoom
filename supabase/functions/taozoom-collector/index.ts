@@ -65,6 +65,70 @@ function extractOfficialWebsite(readme: string): string {
   return markdown || plain || html || "";
 }
 
+
+async function collectTaoDailyEvidence(netuid: number, subnetName: string): Promise<any> {
+  const name = String(subnetName || "").trim().slice(0, 80);
+  const terms = [...new Set(["SN" + netuid, "subnet " + netuid, ...(name.length >= 3 ? [name] : [])])];
+  const settled = await Promise.allSettled(terms.map(async (term) => {
+    const endpoint = "https://taodaily.io/wp-json/wp/v2/posts?search=" + encodeURIComponent(term) +
+      "&per_page=50&orderby=date&order=desc&_fields=id,date,link,title,excerpt,content";
+    const response = await fetch(endpoint, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error("TAO Daily HTTP " + response.status + " · " + term);
+    const payload = await response.json();
+    if (!Array.isArray(payload)) throw new Error("TAO Daily réponse invalide · " + term);
+    return { term, posts: payload };
+  }));
+  const successes = settled.filter((item) => item.status === "fulfilled").length;
+  if (successes !== terms.length) {
+    const errors = settled.filter((item: any) => item.status === "rejected")
+      .map((item: any) => String(item.reason || "recherche indisponible").slice(0, 120));
+    return { complete: false, search_successes: successes, search_total: terms.length, error: errors.join(" · ") };
+  }
+  const now = Date.now(), cutoff = now - 90 * 86400000;
+  const byUrl = new Map<string, any>();
+  const normalizedName = name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const numericPattern = new RegExp("\\b(?:SN|subnet|netuid)\\s*#?\\s*" + netuid + "\\b|\\bSN[-_ ]" + netuid + "\\b", "i");
+  for (const result of settled as PromiseFulfilledResult<any>[]) {
+    for (const post of result.value.posts) {
+      const title = String(post?.title?.rendered || post?.title || "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+      const excerpt = String(post?.excerpt?.rendered || post?.excerpt || "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+      const content = String(post?.content?.rendered || post?.content || "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+      const focused = (title + " " + excerpt).toLowerCase();
+      const fullText = (title + " " + excerpt + " " + content).toLowerCase();
+      const term = result.value.term;
+      const isNumericTerm = /^SN\d+$/i.test(term) || /^subnet\s+\d+$/i.test(term);
+      const matched = isNumericTerm ? numericPattern.test(focused) :
+        normalizedName.length >= 3 && fullText.replace(/[^a-z0-9]+/g, " ").includes(normalizedName);
+      if (!matched) continue;
+      const date = Date.parse(String(post?.date || ""));
+      if (!Number.isFinite(date) || date > now || date < cutoff) continue;
+      const link = String(post?.link || "");
+      let parsed: URL;
+      try { parsed = new URL(link); } catch (_) { continue; }
+      if (parsed.protocol !== "https:" || !(parsed.hostname === "taodaily.io" || parsed.hostname.endsWith(".taodaily.io"))) continue;
+      const key = link.replace(/\/$/, "").toLowerCase();
+      if (!byUrl.has(key)) byUrl.set(key, { title, excerpt, link, date });
+    }
+  }
+  let launches = 0, partnerships = 0;
+  for (const item of byUrl.values()) {
+    const text = (item.title + " " + item.excerpt).toLowerCase();
+    const partnership = /parten|partner|alliance|joint venture|collaboration/.test(text);
+    const launch = /launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(text);
+    if (partnership) partnerships++;
+    else if (launch) launches++;
+  }
+  const points = launches + partnerships * 2;
+  const score = Math.max(0, Math.min(100, Math.min(6, points) / 6 * 100));
+  const status = score >= 60 ? "green" : score > 0 ? "yellow" : "red";
+  return {
+    complete: true, search_successes: successes, search_total: terms.length,
+    publications: byUrl.size, launches, partnerships, points, score, status,
+    window_days: 90, verified_at: new Date(now).toISOString(),
+    detail: launches + " développement(s)/lancement(s) et " + partnerships + " partenariat(s) TAO Daily vérifiés sur 90 jours"
+  };
+}
+
 function deepNumber(obj: any, keys: string[]): number | null {
   const value = deepValue(obj, keys);
   if (value === null || value === undefined || value === "") return null;
@@ -1386,6 +1450,39 @@ Deno.serve(async (req: Request) => {
       ? Math.floor((now.getTime() - registrationMs) / 86400000)
       : null;
     const subnetOver30Days = subnetAgeDays !== null && subnetAgeDays >= 30;
+
+    // TAO Daily evidence is collected once per normal subnet cursor tick.
+    // The verified snapshot is kept in collector state, avoiding a schema change
+    // and avoiding 142 parallel requests from the browser.
+    const deliveryByNetuid = state.delivery_by_netuid && typeof state.delivery_by_netuid === "object"
+      ? state.delivery_by_netuid : {};
+    try {
+      const delivery = await collectTaoDailyEvidence(netuid, String(subnet.name || ""));
+      const previous = deliveryByNetuid[String(netuid)] || {};
+      if (delivery.complete === true) {
+        deliveryByNetuid[String(netuid)] = {
+          ...delivery, complete: true, verified_at: nowIso, last_attempt_at: nowIso,
+          last_error: null, source: "TAO Daily · recherches subnet vérifiées"
+        };
+      } else {
+        deliveryByNetuid[String(netuid)] = {
+          ...previous, complete: previous.complete === true,
+          last_attempt_at: nowIso, last_error: delivery.error || "Recherche TAO Daily incomplète",
+          last_search_successes: delivery.search_successes, last_search_total: delivery.search_total
+        };
+        errors.push("SN " + netuid + " TAO Daily: recherche incomplète · " + String(delivery.error || "source indisponible").slice(0, 140));
+      }
+      state.delivery_by_netuid = deliveryByNetuid;
+    } catch (deliveryError) {
+      const previous = deliveryByNetuid[String(netuid)] || {};
+      deliveryByNetuid[String(netuid)] = {
+        ...previous, complete: previous.complete === true,
+        last_attempt_at: nowIso, last_error: String(deliveryError).slice(0, 180)
+      };
+      state.delivery_by_netuid = deliveryByNetuid;
+      errors.push("SN " + netuid + " TAO Daily: " + String(deliveryError).slice(0, 140));
+    }
+
     const bittensorIdentityAbsenceEligible = subnetOver30Days && bittensorIdentityLinksChecked;
 
     // Reuse the official repository README already fetched for X identity.
