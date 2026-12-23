@@ -45,10 +45,15 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  if(apiRow&&total===0&&apiAbsence)add('health',0);
  else if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total)add('health',clamp(ok/total*100));
  const market=typeof window.tzGetMarketActivitySnapshot==='function'?window.tzGetMarketActivitySnapshot(Number(rows[0]?.netuid),'30d'):null;
- if(market&&['fresh','aging'].includes(String(market.freshness||''))&&[market.buy,market.sell,market.total,market.buyers,market.sellers].every(v=>n(v)!==null)){
-  const buy=n(market.buy),sell=n(market.sell),volume=n(market.total),buyers=n(market.buyers),sellers=n(market.sellers),net=buy-sell;
-  const participants=marketParticipantScore(buyers)+marketParticipantScore(sellers);
-  add('market',clamp(Math.min(volume<10?79:100,(net>0?60:0)+participants)));
+ const marketRow=valid('market'),marketValue=marketRow?.value||{};
+ const marketData=market&&['fresh','aging'].includes(String(market.freshness||''))?market:marketRow?marketValue:null;
+ if(marketData){
+  const buy=n(marketData.buy),sell=n(marketData.sell),volume=n(marketData.total),buyers=n(marketData.buyers),sellers=n(marketData.sellers);
+  if(buy!==null&&sell!==null){
+   const net=buy-sell;
+   if(volume!==null&&buyers!==null&&sellers!==null){const participants=marketParticipantScore(buyers)+marketParticipantScore(sellers);add('market',clamp(Math.min(volume<10?79:100,(net>0?60:0)+participants)));}
+   else {const status=String(marketRow?.status||'').toLowerCase();if(status==='good'||status==='green')add('market',100);else if(status==='warn'||status==='yellow')add('market',60);else if(status==='bad'||status==='red')add('market',0);}
+  }else if(marketRow){const status=String(marketRow.status||'').toLowerCase();if(status==='good'||status==='green')add('market',100);else if(status==='warn'||status==='yellow')add('market',60);else if(status==='bad'||status==='red')add('market',0);}
  }
  const burnRow=valid('burn'),burn=burnRow?.value||{},coverage=burn.field_coverage||{},required=['alpha_burn_30d','buyback_tao_30d','buyback_alpha_30d','owner_pool_buys_tao_30d','owner_pool_buys_alpha_30d'];
  const dataAt=Date.parse(burn.data_time||''),complete=!!burnRow&&burn.coverage==='complete'&&burn.stale!==true&&required.every(k=>coverage[k]===true)&&Number.isFinite(dataAt)&&Date.now()-dataAt<=45*86400000;
@@ -122,9 +127,14 @@ async function getRatingHealthRows(force=false){
  }).finally(()=>{ratingHealthPromise=null});
  return ratingHealthPromise;
 }
+async function mergeSharedMarketRows(grouped,ids=[...grouped.keys()]){
+ if(typeof window.tzGetSharedHealthRows!=='function')return grouped;
+ await Promise.all(ids.map(async id=>{try{const shared=await window.tzGetSharedHealthRows(id);const market=shared.find(row=>row.indicator==='market');if(market){const rows=grouped.get(Number(id))||[];const index=rows.findIndex(row=>row.indicator==='market');if(index>=0)rows[index]=market;else rows.push(market);grouped.set(Number(id),rows);}}catch(_){}}));
+ return grouped;
+}
 window.tzGetSubnetRating=async function(netuid){
  const id=Number(netuid);if(!Number.isInteger(id)||id<1)return null;
- const grouped=await getRatingHealthRows(false),rows=grouped.get(id)||[];
+ const grouped=await getRatingHealthRows(false);await mergeSharedMarketRows(grouped,[id]);const rows=grouped.get(id)||[];
  const [rootScores,deliveryScores]=await Promise.all([getRootScores(),getDeliveryScores().catch(()=>new Map())]);
  return {netuid:id,...scoreSubnet(rows,rootScores,deliveryScores)};
 };
@@ -133,7 +143,7 @@ async function loadRatingLeaderboard(force=false){
  if(!force&&ratingCache.items.length&&Date.now()-ratingCache.at<600000){renderRatingLeaderboard();return}
  host.innerHTML='<p>Calcul des notes à partir des indicateurs vérifiés…</p>';
  try{
-  const grouped=await getRatingHealthRows(force);
+  const grouped=await getRatingHealthRows(force);await mergeSharedMarketRows(grouped);
   const names=new Map((snapshot?.subnets||[]).map(x=>[Number(x.netuid),x.name]));
   const [rootScores,deliveryScores]=await Promise.all([getRootScores(),getDeliveryScores().catch(()=>new Map())]);
   ratingScoresBySubnet=new Map([...grouped.entries()].map(([id,rows])=>[id,{netuid:id,...scoreSubnet(rows,rootScores,deliveryScores)}]));
@@ -286,4 +296,4 @@ async function loadTaoReserves(){
   console.warn('TaoZoom · graphiques des réserves TAO :',error);
  }finally{reservesBusy=false}
 }
-function open(id){if(Number.isInteger(id)&&typeof window.openDetail==='function')window.openDetail(id)}document.addEventListener('click',e=>{const b=e.target.closest('.tz-home-row');if(b)open(Number(b.dataset.netuid))});$('tz-header-search-form')?.addEventListener('submit',e=>{e.preventDefault();const q=$('tz-header-search').value.trim();const a=snapshot?.subnets||[];const m=q.match(/^(?:sn\s*)?(\d{1,3})$/i);const x=m?a.find(v=>Number(v.netuid)===Number(m[1])):a.find(v=>String(v.name||'').toLowerCase().includes(q.toLowerCase())||String(v.symbol||'').toLowerCase()===q.toLowerCase());if(x)open(Number(x.netuid));else $('tz-header-search').setCustomValidity('Subnet introuvable.');$('tz-header-search').reportValidity()});$('tz-header-search')?.addEventListener('input',()=> $('tz-header-search').setCustomValidity(''));$('tz-home-search-form')?.addEventListener('submit',e=>{e.preventDefault();const q=$('tz-home-search').value.trim();$('tz-home-search').setCustomValidity('');if(!q)return;const a=snapshot?.subnets||[];const numeric=q.match(/^(?:sn\s*)?(\d{1,3})$/i);const x=numeric?a.find(v=>Number(v.netuid)===Number(numeric[1])):a.find(v=>String(v.name||'').toLowerCase().includes(q.toLowerCase())||String(v.symbol||'').toLowerCase()===q.toLowerCase());if(x)open(Number(x.netuid));else $('tz-home-search').setCustomValidity('Subnet introuvable dans les données chargées.');$('tz-home-search').reportValidity();});$('tz-home-up-period')?.addEventListener('change',updateRank);$('tz-home-down-period')?.addEventListener('change',updateRank);window.addEventListener('tz-home-data-updated',render);window.addEventListener('tz-subnet-prices-updated',render);window.addEventListener('tz-currency-changed',render);setTimeout(()=>{loadFearGreed();loadTaoReserves()},250);setTimeout(render,300);setTimeout(render,1500);})();
+function open(id){if(Number.isInteger(id)&&typeof window.openDetail==='function')window.openDetail(id)}document.addEventListener('click',e=>{const b=e.target.closest('.tz-home-row');if(b)open(Number(b.dataset.netuid))});$('tz-header-search-form')?.addEventListener('submit',e=>{e.preventDefault();const q=$('tz-header-search').value.trim();const a=snapshot?.subnets||[];const m=q.match(/^(?:sn\s*)?(\d{1,3})$/i);const x=m?a.find(v=>Number(v.netuid)===Number(m[1])):a.find(v=>String(v.name||'').toLowerCase().includes(q.toLowerCase())||String(v.symbol||'').toLowerCase()===q.toLowerCase());if(x)open(Number(x.netuid));else $('tz-header-search').setCustomValidity('Subnet introuvable.');$('tz-header-search').reportValidity()});$('tz-header-search')?.addEventListener('input',()=> $('tz-header-search').setCustomValidity(''));$('tz-home-search-form')?.addEventListener('submit',e=>{e.preventDefault();const q=$('tz-home-search').value.trim();$('tz-home-search').setCustomValidity('');if(!q)return;const a=snapshot?.subnets||[];const numeric=q.match(/^(?:sn\s*)?(\d{1,3})$/i);const x=numeric?a.find(v=>Number(v.netuid)===Number(numeric[1])):a.find(v=>String(v.name||'').toLowerCase().includes(q.toLowerCase())||String(v.symbol||'').toLowerCase()===q.toLowerCase());if(x)open(Number(x.netuid));else $('tz-home-search').setCustomValidity('Subnet introuvable dans les données chargées.');$('tz-home-search').reportValidity();});$('tz-home-up-period')?.addEventListener('change',updateRank);$('tz-home-down-period')?.addEventListener('change',updateRank);window.addEventListener('tz-home-data-updated',render);window.addEventListener('tz-market-health-updated',()=>loadRatingLeaderboard(true));window.addEventListener('tz-subnet-prices-updated',render);window.addEventListener('tz-currency-changed',render);setTimeout(()=>{loadFearGreed();loadTaoReserves()},250);setTimeout(render,300);setTimeout(render,1500);})();
