@@ -63,7 +63,8 @@ async function getHealthRows(id){
  if(cached?.promise)return cached.promise;
  // Le registre partagé peut être partiel : on conserve ses indicateurs valides
  // puis on complète uniquement les trous avec la route détaillée autoritaire.
- const missing=requiredIndicators.filter(key=>!sharedRows.some(row=>row.indicator===key));
+ const sharedRowUsable=row=>row&&['fresh','aging'].includes(String(row.freshness||''))&&String(row.status||'').toLowerCase()!=='unknown'&&Number.isFinite(Date.parse(row.verified_at||row.observed_at||''))&&Date.parse(row.verified_at||row.observed_at||'')<=Date.now()+5*60*1000;
+ const missing=requiredIndicators.filter(key=>!sharedRows.some(row=>row.indicator===key&&sharedRowUsable(row)));
  if(!missing.length){healthCache.set(id,{at:Date.now(),rows:sharedRows});return sharedRows;}
  const entry={at:0,rows:null,promise:null};
  entry.promise=fetch('/api/health?netuid='+encodeURIComponent(id)+'&detail=1',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000)}).then(async response=>{
