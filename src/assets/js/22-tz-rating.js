@@ -52,7 +52,7 @@ function renderHistory(id){
 }
 const healthCache=new Map();
 async function getHealthRows(id){
- const requiredIndicators=['github','owner','lock','api','burn','miners'];
+ const requiredIndicators=['github','owner','lock','api','burn','miners','delivery'];
  const shared=typeof window.tzGetSharedHealthRows==='function'?await window.tzGetSharedHealthRows(id):null;
  const sharedRows=Array.isArray(shared)?shared.filter(row=>row&&Number(row.netuid)===id).map(row=>({...row,value:row.value&&typeof row.value==='object'?row.value:{}})):[];
  const cached=healthCache.get(id);
@@ -225,6 +225,7 @@ async function load(){
     addMetric(marketItem,score,detail,source,{verified_at:verifiedAt,freshness,age_seconds:ageSeconds,status:net>0?(green?'green':'yellow'):'red'});
     marketItem.status=net>0?(green?'green':'yellow'):'red';
    };
+   if(typeof window.tzEnsureMarketActivitySnapshot==='function')await window.tzEnsureMarketActivitySnapshot(id);
    const sharedMarket=typeof window.tzGetMarketActivitySnapshot==='function'?window.tzGetMarketActivitySnapshot(id,'30d'):null;
    if(sharedMarket&&sharedMarket.freshness&&['fresh','aging'].includes(sharedMarket.freshness)&&[sharedMarket.buy,sharedMarket.sell,sharedMarket.total,sharedMarket.buyers,sharedMarket.sellers].every(v=>num(v)!==null)){
     try{applyMarketSnapshot(sharedMarket,sharedMarket.source||'Cache marché partagé',sharedMarket.verified_at,sharedMarket.freshness,Math.max(0,Math.floor((Date.now()-Date.parse(sharedMarket.verified_at))/1000)));}
@@ -249,6 +250,10 @@ async function load(){
    const minerCount=num(miners?.coldkeys_with_positive_incentive??miners?.distinct_rewarded_coldkeys??miners?.miners??miners?.rewarded_miners??miners?.miner_count);
    if(minerRow&&miners?.complete===true&&minerCount!==null){
     addMetric(items.find(x=>x.key==='miners'),minerScore(minerCount),minerCount+' coldkey(s) distincte(s) avec incentive mineur positive',minerRow.source||'Metagraph · incentives',minerRow);
+   }
+   const deliveryRow=row('delivery'),delivery=value('delivery'),deliveryScore=num(delivery?.score);
+   if(deliveryRow&&delivery?.complete===true&&deliveryScore!==null){
+    addMetric(items.find(x=>x.key==='delivery'),deliveryScore,String(delivery?.detail||('TAO Daily : '+num(delivery?.launches)+' développement(s) et '+num(delivery?.partnerships)+' partenariat(s)')),deliveryRow.source||'TAO Daily · collecteur partagé',deliveryRow);
    }
   }catch(error){
    healthError=error?.message||'erreur de lecture';
@@ -290,19 +295,6 @@ async function load(){
    const sum=amounts.reduce((a,b)=>a+b,0),hhi=amounts.reduce((s,x)=>s+(x/sum)**2,0);
    const breadth=clamp(count/100*100),dispersion=clamp((1-hhi)*100),score=breadth*.65+dispersion*.35;
    addMetric(items.find(x=>x.key==='root'),score,count+' validateur(s) Root · '+fmt(capital)+' τ liquidables · concentration mesurée', 'Snapshot on-chain · '+providers+' fournisseurs',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
-  }catch(e){}
- })());
- tasks.push((async()=>{
-  try{
-   if(typeof window.tzGetRealizationSummary!=='function')return;
-   const data=await window.tzGetRealizationSummary(id);if(run!==seq||!data)return;
-   const launches=num(data.launches),partnerships=num(data.partnerships),hasPositiveEvidence=(launches??0)+(partnerships??0)>0;
-   // Positive TAO Daily evidence remains usable when a secondary search failed; a zero requires a complete search.
-   if(data.complete!==true&&!hasPositiveEvidence)return;
-   const evidenceAt=Date.parse(hasPositiveEvidence?(data.latest_publication_at||''):(data.at||''));
-   if(launches===null||partnerships===null||!Number.isFinite(evidenceAt)||evidenceAt>Date.now()||Date.now()-evidenceAt>90*86400000)return;
-   const points=launches+partnerships*2,score=clamp(Math.min(6,points)/6*100);
-   addMetric(items.find(x=>x.key==='delivery'),score,launches+' publication(s) de développement/lancement · '+partnerships+' partenariat(s) documenté(s) sur 90 jours',data.source||'TAO Daily',{verified_at:new Date(evidenceAt).toISOString(),freshness:'fresh',age_seconds:Math.floor((Date.now()-evidenceAt)/1000)});
   }catch(e){}
  })());
  await Promise.allSettled(tasks);
