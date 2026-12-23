@@ -70,17 +70,20 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  const rootScore=rootScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(rootScore))add('root',rootScore);
  const deliveryScore=deliveryScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(deliveryScore))add('delivery',deliveryScore);
  const weight=items.reduce((s,x)=>s+x.weight,0),criteria=Object.fromEntries(Object.keys(ratingWeights).map(key=>[key,null]));for(const item of items)criteria[item.key]=item.score;
- return {score:items.length>0&&weight>0?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,eligibleForRanking:items.length>=6&&weight>=60,criteria};
+ return {score:items.length>0&&weight>0?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,eligibleForRanking:items.length>=6&&weight>=60,criteria,deliveryFeedAvailable};
 }
 let ratingScoresBySubnet=new Map();
 window.tzGetSubnetRatingSync=function(netuid){return ratingScoresBySubnet.get(Number(netuid))||null};
 let rootScoreCache={at:0,values:new Map()};
 let deliveryScoreCache={at:0,values:new Map()};
+let deliveryFeedAvailable=false;
 async function getDeliveryScores(){
  if(Date.now()-deliveryScoreCache.at<600000)return deliveryScoreCache.values;
+ deliveryFeedAvailable=false;
  const response=await fetch('/api/news',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
  if(!response.ok)throw Error('Flux TAO Daily HTTP '+response.status);
  const payload=await response.json();if(!Array.isArray(payload?.items))throw Error('Flux TAO Daily incomplet');
+ deliveryFeedAvailable=true;
  const byUrl=new Map(),now=Date.now(),windowMs=90*86400000;
  for(const item of payload.items){
   const url=String(item?.url||'');let parsed;try{parsed=new URL(url)}catch(_){continue;}
