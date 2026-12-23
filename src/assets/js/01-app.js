@@ -786,7 +786,7 @@ function healthDisplayStatus(key,item,raw){
  }
  if(key==="miners"){
   const count=toNum(value.coldkeys_with_positive_incentive??value.distinct_rewarded_coldkeys??value.rewarded_miners??value.miner_count);
-  const parsed=detail.match(/(\\d+) coldkey\\(s\\) distincte\\(s\\) avec incentive mineur positif/i);
+  const parsed=detail.match(/(\d+) coldkey\(s\) distincte\(s\) avec incentive mineur positif/i);
   const measured=Number.isFinite(count)?count:parsed?Number(parsed[1]):null;
   if(value.complete===true&&measured!==null){
    const score=measured===0?0:measured<=4?20:measured<=19?40:measured<=49?60:measured<=99?80:100;
