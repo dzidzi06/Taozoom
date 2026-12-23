@@ -85,12 +85,20 @@ async function load(){
   $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · '+trades.length+' dernières transactions'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
  });
  volumeTask.then(volr=>{
-  if(volr.status==='fulfilled'&&volr.value.current){
-   const buy=Number(volr.value.current.buy_volume_tao),sell=Number(volr.value.current.sell_volume_tao);
-   $('tz-buy').textContent=Number.isFinite(buy)?(window.tzFormatTao?window.tzFormatTao(buy,1):fmt(buy,1)+' τ'):'—';
-   $('tz-sell').textContent=Number.isFinite(sell)?(window.tzFormatTao?window.tzFormatTao(sell,1):fmt(sell,1)+' τ'):'—';
-  }else{$('tz-buy').textContent='—';$('tz-sell').textContent='—'}
-  if(volr.status==='rejected')$('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · volumes 24 h indisponibles'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
+  const payload=volr.status==='fulfilled'?volr.value:null;
+  const candidates=[payload?.current,payload?.data?.[payload?.data?.length-1],payload?.results?.[payload?.results?.length-1],payload?.data,payload].filter(x=>x&&typeof x==='object');
+  const readVolume=(item,side)=>{
+   const keys=side==='buy'?['buy_volume_tao','buy_volume','buy','buys_tao','buy_tao']:['sell_volume_tao','sell_volume','sell','sells_tao','sell_tao'];
+   for(const key of keys){const value=Number(item[key]);if(item[key]!==null&&item[key]!==undefined&&item[key]!==''&&Number.isFinite(value))return value;}
+   const raoKeys=side==='buy'?['buy_volume_rao','buy_rao']:['sell_volume_rao','sell_rao'];
+   for(const key of raoKeys){const value=Number(item[key]);if(item[key]!==null&&item[key]!==undefined&&item[key]!==''&&Number.isFinite(value))return value/1e9;}
+   return null;
+  };
+  let buy=null,sell=null;
+  for(const item of candidates){buy=readVolume(item,'buy');sell=readVolume(item,'sell');if(buy!==null&&sell!==null)break;}
+  $('tz-buy').textContent=buy!==null?(window.tzFormatTao?window.tzFormatTao(buy,1):fmt(buy,1)+' τ'):'—';
+  $('tz-sell').textContent=sell!==null?(window.tzFormatTao?window.tzFormatTao(sell,1):fmt(sell,1)+' τ'):'—';
+  if(volr.status==='rejected'||buy===null||sell===null)$('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · volumes 24 h indisponibles'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
  });
 }
 let selectionRequest=0;
