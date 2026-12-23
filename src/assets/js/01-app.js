@@ -650,27 +650,6 @@ async function performLoadSharedHealth(){
    if(!payload&&attempt<2)await new Promise(resolve=>setTimeout(resolve,1200*(attempt+1)));
   }
   if(!payload)throw lastHealthError||new Error('Registre Santé indisponible après trois tentatives');
-  // The fast endpoint may be served by an older Edge Function build that omits
-  // TAO Daily rows. Hydrate only this missing indicator from the detailed registry.
-  const fastRows=Array.isArray(payload.data)?payload.data:[];
-  const fastDeliveryRows=fastRows.filter(row=>row?.indicator==='delivery'&&row?.value?.complete===true);
-  const knownNetuids=new Set(fastRows.map(row=>Number(row?.netuid)).filter(Number.isInteger));
-  if(fastDeliveryRows.length<knownNetuids.size){
-   try{
-    const detailResponse=await fetch('/api/health?detail=1',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000)});
-    if(detailResponse.ok){
-     const detailPayload=await detailResponse.json();
-     const deliveryRows=Array.isArray(detailPayload?.data)?detailPayload.data.filter(row=>row?.indicator==='delivery'&&row?.value?.complete===true):[];
-     if(deliveryRows.length){
-      const byNetuid=new Map(fastDeliveryRows.map(row=>[Number(row.netuid),row]));
-      for(const row of deliveryRows)byNetuid.set(Number(row.netuid),row);
-      const retained=fastRows.filter(row=>row?.indicator!=='delivery');
-      const mergedDelivery=[...byNetuid.values()];
-      payload={...payload,data:[...retained,...mergedDelivery],count:retained.length+mergedDelivery.length};
-     }
-    }
-   }catch(error){console.warn('TAO Daily · hydratation du registre Santé différée',error?.message||error)}
-  }
   const next=new Map();
   const snapshotMonitor=$('tz-snapshot-status');
   if(snapshotMonitor&&payload.market_snapshots){
