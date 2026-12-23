@@ -55,36 +55,14 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  const minerRow=valid('miners'),miners=minerRow?.value||{},count=n(miners.coldkeys_with_positive_incentive??miners.distinct_rewarded_coldkeys??miners.miners??miners.rewarded_miners??miners.miner_count);
  if(minerRow&&miners.complete===true&&count!==null)add('miners',minerScore(count));
  const rootScore=rootScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(rootScore))add('root',rootScore);
- const deliveryScore=deliveryScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(deliveryScore))add('delivery',deliveryScore);
- const weight=items.reduce((s,x)=>s+x.weight,0);if(items.length<6||weight<60)return null;
+ const deliveryRow=valid('delivery'),delivery=deliveryRow?.value||{};
+ if(deliveryRow&&delivery.complete===true&&n(delivery.score)!==null)add('delivery',clamp(n(delivery.score)));
+ const weight=items.reduce((s,x)=>s+x.weight,0);if(items.length!==9||weight!==100)return null;
  return {score:items.reduce((s,x)=>s+x.score*x.weight,0)/weight,coverage:weight,count:items.length};
 }
 let rootScoreCache={at:0,values:new Map()};
 let deliveryScoreCache={at:0,values:new Map()};
-async function getDeliveryScores(){
- if(Date.now()-deliveryScoreCache.at<600000)return deliveryScoreCache.values;
- const response=await fetch('/api/news',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
- if(!response.ok)throw Error('Flux TAO Daily HTTP '+response.status);
- const payload=await response.json();if(!Array.isArray(payload?.items))throw Error('Flux TAO Daily incomplet');
- const byUrl=new Map(),now=Date.now(),windowMs=90*86400000;
- for(const item of payload.items){
-  const url=String(item?.url||'');let parsed;try{parsed=new URL(url)}catch(_){continue;}
-  if(parsed.protocol!=='https:'||!(parsed.hostname==='taodaily.io'||parsed.hostname.endsWith('.taodaily.io')))continue;
-  const at=Date.parse(item.date||'');if(!Number.isFinite(at)||at>now||now-at>windowMs)continue;
-  const ids=Array.isArray(item.netuids)?item.netuids.map(Number).filter(id=>Number.isInteger(id)&&id>=1&&id<=256):[];
-  if(!ids.length)continue;
-  const key=url.replace(/\/$/,'').toLowerCase();if(!byUrl.has(key))byUrl.set(key,{...item,netuids:ids});
- }
- const counts=new Map();
- for(const item of byUrl.values()){
-  const textValue=(String(item.title||'')+' '+String(item.excerpt||'')).toLowerCase();
-  const partnership=/parten|partner|alliance|joint venture|collaboration/.test(textValue);
-  const launch=/launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(textValue);
-  for(const id of item.netuids){const current=counts.get(id)||{launches:0,partnerships:0};if(partnership)current.partnerships++;else if(launch)current.launches++;else current.launches++;counts.set(id,current);}
- }
- const values=new Map();for(const [id,count] of counts){const points=count.launches+count.partnerships*2;if(points>0)values.set(id,clamp(Math.min(6,points)/6*100));}
- deliveryScoreCache={at:Date.now(),values};return values;
-}
+function getDeliveryScores(){return Promise.resolve(new Map());}
 async function getRootScores(){
  if(rootScoreCache.values.size&&Date.now()-rootScoreCache.at<300000)return rootScoreCache.values;
  try{
@@ -120,9 +98,9 @@ async function loadRatingLeaderboard(force=false){
 }
 function renderRatingLeaderboard(){
  const host=$('tz-home-rating-list'),tag=$('tz-home-rating-note');if(!host)return;
- if(!ratingCache.items.length){host.innerHTML='<p>Aucun subnet ne dispose actuellement d’une couverture suffisante pour une note fiable.</p>';if(tag)tag.textContent='Seuil : 6 critères vérifiés et 60 points de poids. Les réalisations sont évaluées à partir du flux TAO Daily mutualisé ; l’absence de publication détectée reste non notée.';return}
+ if(!ratingCache.items.length){host.innerHTML='<p>Aucun subnet ne dispose actuellement d’une couverture suffisante pour une note fiable.</p>';if(tag)tag.textContent='Classement strict : seuls les subnets disposant de 9 critères vérifiés sur 9 (100 % du poids) sont classés. Les réalisations proviennent du relevé TAO Daily par subnet.';return}
  host.innerHTML=ratingCache.items.map((x,i)=>'<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">#'+(i+1)+' · SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'<small class="tz-home-rating-coverage">'+x.count+'/9 critères évaluables · '+x.coverage+' % du poids</small></span><strong class="positive">'+x.score.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/100</strong></button>').join('');
- if(tag)tag.textContent='Score pondéré des 9 critères suivis · Réalisations TAO Daily est évalué sur les publications rattachées au subnet sur 90 jours ; les subnets sans publication identifiée restent non notés pour ce critère. Seuil minimal : 6 critères vérifiés et 60 points de poids.';
+ if(tag)tag.textContent='Score pondéré des 9 critères suivis · Réalisations TAO Daily est évalué sur les publications rattachées au subnet sur 90 jours ; les subnets sans publication identifiée restent non notés pour ce critère. Seuil du Top 5 : 9 critères vérifiés sur 9 et 100 % du poids.';
 }
 async function loadFearGreed(){
  const value=$('tz-home-sentiment'),note=$('tz-home-sentiment-note');if(!value||!note)return;
