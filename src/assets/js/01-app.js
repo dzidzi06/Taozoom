@@ -112,8 +112,9 @@ async function readRootBasketSnapshotData(force=false){
   if(!response.ok)throw Error('Root Basket snapshot HTTP '+response.status);
   const bundle=await response.json();
   if(!bundle?.rootBasket?.payload||!Array.isArray(bundle.rootBasket.payload.validators))throw Error('Snapshot des validateurs Root invalide');
-  if(!bundle?.rootBasketFlows?.payload||!Array.isArray(bundle.rootBasketFlows.payload.alpha_positions))throw Error('Snapshot des flux Root invalide');
-  const result={rootBasket:bundle.rootBasket,rootBasketFlows:bundle.rootBasketFlows,readAt:Date.now()};
+  // The Root score depends only on the validators snapshot. A missing flow-history payload must not discard it.
+  const rootBasketFlows=bundle?.rootBasketFlows?.payload&&Array.isArray(bundle.rootBasketFlows.payload.alpha_positions)?bundle.rootBasketFlows:null;
+  const result={rootBasket:bundle.rootBasket,rootBasketFlows,readAt:Date.now()};
   rootBasketSnapshotCache=result;rootBasketSnapshotReadAt=Date.now();window.dispatchEvent(new CustomEvent('tz-root-basket-snapshot-updated'));return result;
  })();
  try{return await rootBasketSnapshotPromise}finally{rootBasketSnapshotPromise=null}
