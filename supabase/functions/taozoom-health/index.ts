@@ -29,8 +29,42 @@ function freshnessLimits(indicator: string) {
   if (indicator === "api") return { fresh: 30 * 60, aging: 2 * 60 * 60 };
   if (indicator === "owner") return { fresh: 30 * 60 * 60, aging: 48 * 60 * 60 };
   if (indicator === "burn") return { fresh: 36 * 60 * 60, aging: 72 * 60 * 60 };
+  if (indicator === "delivery") return { fresh: 8 * 60 * 60, aging: 14 * 60 * 60 };
   return { fresh: 8 * 60 * 60, aging: 14 * 60 * 60 };
 }
+
+function deliveryRowsFromState(stateValue: any, onlyNetuid?: number | null) {
+  const cache = stateValue?.delivery_by_netuid && typeof stateValue.delivery_by_netuid === "object"
+    ? stateValue.delivery_by_netuid : {};
+  const rows: any[] = [];
+  for (const [key, record] of Object.entries(cache)) {
+    const netuid = Number(key);
+    if (!Number.isInteger(netuid) || netuid < 1 || (onlyNetuid !== undefined && onlyNetuid !== null && netuid !== onlyNetuid)) continue;
+    const value: any = record && typeof record === "object" ? record : {};
+    const verifiedAt = Date.parse(String(value.verified_at || ""));
+    const score = Number(value.score);
+    if (value.complete !== true || !Number.isFinite(verifiedAt) || !Number.isFinite(score) || score < 0 || score > 100) continue;
+    rows.push({
+      netuid, indicator: "delivery",
+      status: ["green", "yellow", "red"].includes(String(value.status)) ? value.status : score >= 60 ? "green" : score > 0 ? "yellow" : "red",
+      value: {
+        detail: String(value.detail || "Vérification TAO Daily complète"),
+        complete: true, score, publications: Number(value.publications) || 0,
+        launches: Number(value.launches) || 0, partnerships: Number(value.partnerships) || 0,
+        points: Number(value.points) || 0, window_days: Number(value.window_days) || 90,
+        search_successes: Number(value.search_successes) || 0,
+        search_total: Number(value.search_total) || 0,
+        last_attempt_at: value.last_attempt_at || null,
+        last_error: value.last_error || null
+      },
+      source: String(value.source || "TAO Daily · collecteur par subnet"),
+      observed_at: value.last_attempt_at || value.verified_at,
+      verified_at: value.verified_at
+    });
+  }
+  return rows;
+}
+
 
 function addFreshness(row: any, nowMs: number) {
   const verified = row.verified_at ? Date.parse(row.verified_at) : NaN;
@@ -54,6 +88,7 @@ const HEALTH_VALUE_FIELDS: Record<string, string[]> = {
   burn: ["detail", "coverage", "field_coverage", "missing_fields", "stale", "alpha_burn_30d", "buybacks_30d", "buyback_alpha_30d", "buyback_tao_30d", "buyback_tao_30d_rao", "owner_pool_buys_tao_30d", "owner_pool_buys_alpha_30d", "data_time", "last_refresh_error"],
   owner_economics: ["detail", "coverage_complete_30d", "health_has_measured_owner_amount", "owner_extra_emission_detected", "owner_extra_emission_alpha_30d", "owner_extra_emission_share_sum_30d", "last_refresh_error"],
   emission_split: ["detail", "complete_windows", "windows", "health_has_positive_emission_amount", "last_refresh_error"],
+  delivery: ["detail", "complete", "score", "publications", "launches", "partnerships", "points", "window_days", "search_successes", "search_total", "last_attempt_at", "last_error"],
 };
 
 // Remove large diagnostic point arrays before the response leaves Supabase.
@@ -160,6 +195,7 @@ Deno.serve(async (req: Request) => {
       const { data: logoState, error: logoStateError } = await supabase.from("taozoom_collector_state")
         .select("value").eq("key", "subnet_cursor").maybeSingle();
       if (logoStateError) throw logoStateError;
+      data.push(...deliveryRowsFromState(logoState?.value));
       const savedLogos = Array.isArray(logoState?.value?.subnet_logos) ? logoState.value.subnet_logos : [];
       const logoByNetuid = new Map<number, any>();
       for (const row of savedLogos) {
@@ -216,6 +252,10 @@ Deno.serve(async (req: Request) => {
     }
 
     if (detailedMode) {
+      const { data: deliveryStateRow, error: deliveryStateError } = await supabase.from("taozoom_collector_state")
+        .select("value").eq("key", "subnet_cursor").maybeSingle();
+      if (deliveryStateError) throw deliveryStateError;
+      data.push(...deliveryRowsFromState(deliveryStateRow?.value, Number(netuidParam)));
       const now = new Date();
       const detailedData = data.map(row => addFreshness(row, now.getTime())).map(row => compactHealthRow(row, true));
       const responseBody = { ok: true, count: detailedData.length, generated_at: now.toISOString(), data: detailedData };
@@ -235,6 +275,7 @@ Deno.serve(async (req: Request) => {
     const stateRow = (collectorStateRows || []).find((row: any) => row.key === "subnet_cursor");
     const snapshotStateRow = (collectorStateRows || []).find((row: any) => row.key === "market_snapshot_collector");
     const stateValue = stateRow?.value && typeof stateRow.value === "object" ? stateRow.value : {};
+    data.push(...deliveryRowsFromState(stateValue));
     const snapshotState = snapshotStateRow?.value && typeof snapshotStateRow.value === "object" ? snapshotStateRow.value : {};
     const snapshotNow = Date.now();
     const snapshotLimits: Record<string, number> = {
