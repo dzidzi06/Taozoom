@@ -761,14 +761,14 @@ function healthDisplayStatus(key,item,raw){
   if(Number.isFinite(total)&&total>0&&Number.isFinite(ok)&&verified>=total)return scoreStatus(Math.max(0,Math.min(100,ok/total*100)));
  }
  if(key==="market"){
-  const buy=Number(value.buy_volume_tao_30d??value.buy_volume_tao??value.buys_tao);
-  const sell=Number(value.sell_volume_tao_30d??value.sell_volume_tao??value.sells_tao);
-  const buyers=Number(value.unique_buyers??value.buyers_count??value.distinct_buyers);
-  const sellers=Number(value.unique_sellers??value.sellers_count??value.distinct_sellers);
-  const total=Number(value.volume_tao_30d??value.volume_tao??value.total_volume_tao);
+  const buy=toNum(value.buy_volume_tao_30d??value.buy_volume_tao??value.buys_tao);
+  const sell=toNum(value.sell_volume_tao_30d??value.sell_volume_tao??value.sells_tao);
+  const buyers=toNum(value.unique_buyers??value.buyers_count??value.distinct_buyers);
+  const sellers=toNum(value.unique_sellers??value.sellers_count??value.distinct_sellers);
+  const total=toNum(value.volume_tao_30d??value.volume_tao??value.total_volume_tao);
   if([buy,sell,buyers,sellers,total].every(Number.isFinite)){
    const net=buy-sell,participant=Math.min(20,Math.max(0,buyers)/10*20)+Math.min(20,Math.max(0,sellers)/10*20);
-   return scoreStatus(Math.min(total<10?79:100,(net>0?60:0)+participant));
+   return net<=0?'bad':scoreStatus(Math.min(total<10?79:100,(net>0?60:0)+participant));
   }
   if(raw==="green"||raw==="yellow"||raw==="red"||raw==="good"||raw==="warn"||raw==="bad")return ({green:"good",yellow:"warn",red:"bad",good:"good",warn:"warn",bad:"bad"})[raw];
  }
