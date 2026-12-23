@@ -8,12 +8,12 @@ const clamp=v=>Math.max(0,Math.min(100,v));
 const commitScore=v=>v===0?0:v<=4?20:v<=9?40:v<=14?60:v<=19?80:100;
 const minerScore=v=>v===0?0:v<=4?20:v<=19?40:v<=49?60:v<=99?80:100;
 const marketParticipantScore=v=>v===null?null:Math.min(20,Math.max(0,v)/10*20);
-function scoreSubnet(rows,rootScores,deliveryScores){
+function scoreSubnet(rows,rootScores){
  const items=[],by=new Map(rows.map(r=>[r.indicator,r]));
  const valid=k=>{
   const r=by.get(k);if(!r)return null;
   const freshness=String(r.freshness||'').toLowerCase();if(!['fresh','aging'].includes(freshness))return null;
-  const maxAge=k==='api'?2*3600000:k==='owner'?48*3600000:14*3600000;
+  const maxAge=k==='api'?2*3600000:k==='owner'?48*3600000:k==='delivery'?14*3600000:14*3600000;
   let observed=Date.parse(r.verified_at||r.observed_at||'');
   let ageSeconds=n(r.age_seconds);
   if(ageSeconds===null&&Number.isFinite(observed))ageSeconds=Math.max(0,(Date.now()-observed)/1000);
@@ -68,10 +68,10 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  const minerRow=valid('miners'),miners=minerRow?.value||{},count=n(miners.coldkeys_with_positive_incentive??miners.distinct_rewarded_coldkeys??miners.miners??miners.rewarded_miners??miners.miner_count);
  if(minerRow&&miners.complete===true&&count!==null)add('miners',minerScore(count));
  const rootScore=rootScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(rootScore))add('root',rootScore);
- const deliveryScore=deliveryScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(deliveryScore))add('delivery',deliveryScore);
+ const deliveryRow=valid('delivery'),delivery=deliveryRow?.value||{};if(deliveryRow&&delivery.complete===true&&n(delivery.score)!==null)add('delivery',clamp(n(delivery.score)));
  const measuredKeys=new Set(items.map(item=>item.key));
  // If the detailed metric is incomplete but the same fresh, verified health registry has a definitive color, retain a conservative status-derived score instead of dropping a measurable criterion.
- const statusFallback={github:'commits',owner:'owner',lock:'conviction',api:'health',market:'market',burn:'economy',miners:'miners'};
+ const statusFallback={github:'commits',owner:'owner',lock:'conviction',api:'health',market:'market',burn:'economy',miners:'miners',delivery:'delivery'};
  const statusScores={green:100,good:100,yellow:60,warn:60,red:0,bad:0};
  const details={};
  for(const [indicator,key] of Object.entries(statusFallback)){
@@ -82,40 +82,11 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  }
  for(const item of items){if(!details[item.key]){const indicator=Object.entries(statusFallback).find(([,key])=>key===item.key)?.[0];const row=indicator?by.get(indicator):null;details[item.key]={basis:'detailed_metric',status:row?.status||'measured',source:row?.source||'Moteur central TaoZoom',verified_at:row?.verified_at||row?.observed_at||null,freshness:row?.freshness||null,detail:row?.value?.detail||'Mesure calculée à partir des données vérifiées'};}}
  const weight=items.reduce((s,x)=>s+x.weight,0),criteria=Object.fromEntries(Object.keys(ratingWeights).map(key=>[key,null]));for(const item of items)criteria[item.key]=item.score;
- return {score:items.length>0&&weight>0?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,eligibleForRanking:items.length>=6&&weight>=60,criteria,details,deliveryFeedAvailable};
+ return {score:items.length>0&&weight>0?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,eligibleForRanking:items.length>=6&&weight>=60,criteria,details};
 }
 let ratingScoresBySubnet=new Map();
 window.tzGetSubnetRatingSync=function(netuid){return ratingScoresBySubnet.get(Number(netuid))||null};
 let rootScoreCache={at:0,values:new Map()};
-let deliveryScoreCache={at:0,values:new Map()};
-let deliveryFeedAvailable=false;
-async function getDeliveryScores(){
- if(Date.now()-deliveryScoreCache.at<600000)return deliveryScoreCache.values;
- deliveryFeedAvailable=false;
- const response=await fetch('/api/news',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
- if(!response.ok)throw Error('Flux TAO Daily HTTP '+response.status);
- const payload=await response.json();if(!Array.isArray(payload?.items))throw Error('Flux TAO Daily incomplet');
- deliveryFeedAvailable=true;
- const byUrl=new Map(),now=Date.now(),windowMs=90*86400000;
- for(const item of payload.items){
-  const url=String(item?.url||'');let parsed;try{parsed=new URL(url)}catch(_){continue;}
-  if(parsed.protocol!=='https:'||!(parsed.hostname==='taodaily.io'||parsed.hostname.endsWith('.taodaily.io')))continue;
-  const at=Date.parse(item.date||'');if(!Number.isFinite(at)||at>now||now-at>windowMs)continue;
-  const ids=Array.isArray(item.netuids)?item.netuids.map(Number).filter(id=>Number.isInteger(id)&&id>=1&&id<=256):[];
-  if(!ids.length)continue;
-  const key=url.replace(/\/$/,'').toLowerCase();if(!byUrl.has(key))byUrl.set(key,{...item,netuids:ids});
- }
- const counts=new Map();
- for(const item of byUrl.values()){
-  const textValue=(String(item.title||'')+' '+String(item.excerpt||'')).toLowerCase();
-  const partnership=/parten|partner|alliance|joint venture|collaboration/.test(textValue);
-  const launch=/launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(textValue);
-  if(!partnership&&!launch)continue;
-  for(const id of item.netuids){const current=counts.get(id)||{launches:0,partnerships:0};if(partnership)current.partnerships++;else current.launches++;counts.set(id,current);}
- }
- const values=new Map();for(const [id,count] of counts){const points=count.launches+count.partnerships*2;if(points>0)values.set(id,clamp(Math.min(6,points)/6*100));}
- deliveryScoreCache={at:Date.now(),values};return values;
-}
 async function getRootScores(){
  if(rootScoreCache.values.size&&Date.now()-rootScoreCache.at<300000)return rootScoreCache.values;
  try{
@@ -155,8 +126,8 @@ async function mergeSharedMarketRows(grouped,ids=[...grouped.keys()]){
 window.tzGetSubnetRating=async function(netuid){
  const id=Number(netuid);if(!Number.isInteger(id)||id<1)return null;
  const grouped=await getRatingHealthRows(false);await mergeSharedMarketRows(grouped,[id]);const rows=grouped.get(id)||[];
- const [rootScores,deliveryScores]=await Promise.all([getRootScores(),getDeliveryScores().catch(()=>new Map())]);
- const result={netuid:id,...scoreSubnet(rows,rootScores,deliveryScores)};
+ const [rootScores]=await Promise.all([getRootScores()]);
+ const result={netuid:id,...scoreSubnet(rows,rootScores)};
  ratingScoresBySubnet.set(id,result);window.dispatchEvent(new Event('tz-rating-cache-updated'));
  return result;
 };
@@ -168,8 +139,8 @@ async function loadRatingLeaderboard(force=false){
  try{
   const grouped=await getRatingHealthRows(force);await mergeSharedMarketRows(grouped);
   const names=new Map((snapshot?.subnets||[]).map(x=>[Number(x.netuid),x.name]));
-  const [rootScores,deliveryScores]=await Promise.all([getRootScores(),getDeliveryScores().catch(()=>new Map())]);
-  ratingScoresBySubnet=new Map([...grouped.entries()].map(([id,rows])=>[id,{netuid:id,...scoreSubnet(rows,rootScores,deliveryScores)}]));
+  const [rootScores]=await Promise.all([getRootScores()]);
+  ratingScoresBySubnet=new Map([...grouped.entries()].map(([id,rows])=>[id,{netuid:id,...scoreSubnet(rows,rootScores)}]));
   window.dispatchEvent(new Event('tz-rating-cache-updated'));
   ratingCache.items=[...ratingScoresBySubnet.values()].map(score=>score?.eligibleForRanking?{...score,name:names.get(score.netuid)||'Subnet '+score.netuid}:null).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,5);
   ratingCache.at=Date.now();renderRatingLeaderboard();
