@@ -89,24 +89,6 @@ window.tzGetSubnetRatingSync=function(netuid){return ratingScoresBySubnet.get(Nu
 let rootScoreCache={at:0,values:new Map()};
 let deliveryScoreCache={at:0,values:new Map()};
 let deliveryFeedAvailable=false;
-const deliverySubnetCache=new Map();
-async function getVerifiedSubnetDeliveryScore(netuid){
- const id=Number(netuid),cached=deliverySubnetCache.get(id);
- if(cached&&Date.now()-cached.at<600000)return cached;
- const subnet=(snapshot?.subnets||[]).find(x=>Number(x.netuid)===id),name=String(subnet?.name||subnet?.symbol||'').trim();
- const params=new URLSearchParams({netuid:String(id)});if(name)params.set('name',name);
- const response=await fetch('/api/taodaily?'+params.toString(),{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(20000)});
- if(!response.ok)throw Error('Recherche TAO Daily incomplète pour SN'+id);
- const payload=await response.json();
- if(payload.complete!==true||Number(payload.netuid)!==id||!Array.isArray(payload.items))throw Error('Couverture TAO Daily non confirmée pour SN'+id);
- const now=Date.now(),items=payload.items.filter(item=>{const at=Date.parse(item.date||'');return Number.isFinite(at)&&at<=now&&now-at<=90*86400000&&/^https:\/\//i.test(String(item.link||''));});
- const unique=new Map();for(const item of items){const key=String(item.link).replace(/\/$/,'').toLowerCase();if(!unique.has(key))unique.set(key,item);}
- let launches=0,partnerships=0;
- for(const item of unique.values()){const textValue=(String(item.title||'')+' '+String(item.excerpt||'')).toLowerCase();if(/parten|partner|alliance|joint venture|collaboration/.test(textValue))partnerships++;else if(/launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(textValue)||item.relevance?.level==='high')launches++;}
- const points=launches+partnerships*2,score=clamp(Math.min(6,points)/6*100);
- const result={at:now,score,count:unique.size,launches,partnerships,complete:true,source:'TAO Daily · recherche subnet confirmée',verified_at:payload.fetchedAt||new Date(now).toISOString(),detail:unique.size+' publication(s) confirmée(s) sur 90 jours · '+launches+' développement(s)/lancement(s) · '+partnerships+' partenariat(s) · recherche complète ('+payload.search_successes+'/'+payload.search_total+')'};
- deliverySubnetCache.set(id,result);return result;
-}
 async function getDeliveryScores(){
  if(Date.now()-deliveryScoreCache.at<600000)return deliveryScoreCache.values;
  deliveryFeedAvailable=false;
@@ -173,10 +155,8 @@ async function mergeSharedMarketRows(grouped,ids=[...grouped.keys()]){
 window.tzGetSubnetRating=async function(netuid){
  const id=Number(netuid);if(!Number.isInteger(id)||id<1)return null;
  const grouped=await getRatingHealthRows(false);await mergeSharedMarketRows(grouped,[id]);const rows=grouped.get(id)||[];
- const [rootScores,deliveryScores,deliveryEvidence]=await Promise.all([getRootScores(),getDeliveryScores().catch(()=>new Map()),getVerifiedSubnetDeliveryScore(id).catch(()=>null)]);
- if(deliveryEvidence?.complete)deliveryScores.set(id,deliveryEvidence.score);
+ const [rootScores,deliveryScores]=await Promise.all([getRootScores(),getDeliveryScores().catch(()=>new Map())]);
  const result={netuid:id,...scoreSubnet(rows,rootScores,deliveryScores)};
- if(deliveryEvidence?.complete){result.details.delivery={basis:'verified_subnet_search',status:'measured',source:deliveryEvidence.source,verified_at:deliveryEvidence.verified_at,freshness:'fresh',detail:deliveryEvidence.detail};result.deliveryEvidence=deliveryEvidence;}
  ratingScoresBySubnet.set(id,result);window.dispatchEvent(new Event('tz-rating-cache-updated'));
  return result;
 };
