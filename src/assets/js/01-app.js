@@ -793,6 +793,7 @@ function healthDisplayStatus(key,item,raw){
  if(key==="api"){
   const total=Number(value.surfaces_total),ok=Number(value.surfaces_ok),verified=Number(value.surfaces_verified);
   if(value.absence_confirmed===true&&Number(value.subnet_age_days)>=30&&Number(value.identity_registry_checks)>=3&&value.bittensor_identity_checked===true&&total===0)return "bad";
+  if(value.website_reachable===true&&Number.isFinite(total)&&total>0&&Number.isFinite(ok)&&verified>=total)return scoreStatus(Math.max(0,Math.min(100,ok/total*100)));
   if(Number.isFinite(total)&&total>0&&Number.isFinite(ok)&&verified>=total)return scoreStatus(Math.max(0,Math.min(100,ok/total*100)));
  }
  if(key==="market"){
