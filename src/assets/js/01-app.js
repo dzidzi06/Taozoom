@@ -122,8 +122,7 @@ window.tzReadRootBasketSnapshotData=readRootBasketSnapshotData;
 function chainSubnetRows(chain){
  return [...chain.dynamic.entries()].map(([netuid,row])=>{
   const p=row.payload||{},identity=p.subnet_identity||{};
-  const xMatch=String(identity.additional||'').match(/(?:^|\s)X:\s*(https?:\/\/[^\s|]+)/i);
-  return {netuid,name:identity.subnet_name||p.subnet_name||('Sous-réseau '+netuid),symbol:p.token_symbol||'α',price_tao:chain.priceMap.get(netuid)||null,github_repo:identity.github_repo||null,logo_url:identity.logo_url||null,subnet_url:identity.subnet_url||null,website:identity.subnet_url||null,x_url:xMatch?.[1]||null,additional:identity.additional||null,description:identity.description||null,owner_hotkey:p.owner_hotkey||null,owner_coldkey:p.owner_coldkey||null};
+  return {netuid,name:identity.subnet_name||p.subnet_name||('Sous-réseau '+netuid),symbol:p.token_symbol||'α',price_tao:chain.priceMap.get(netuid)||null,github_repo:identity.github_repo||null,logo_url:identity.logo_url||null,subnet_url:identity.subnet_url||null,website:identity.subnet_url||null,additional:identity.additional||null,description:identity.description||null,owner_hotkey:p.owner_hotkey||null,owner_coldkey:p.owner_coldkey||null};
  }).filter(x=>Number.isInteger(x.netuid));
 }
 function chainPoolRows(chain){
@@ -404,7 +403,7 @@ async function load(){
         all.forEach(x=>{
           const direct=chain.priceMap.get(x.netuid),onchain=byNetuid.get(x.netuid);
           if(Number.isFinite(direct)&&direct>0)x.price=direct;
-          if(onchain){x.name=onchain.name||x.name;x.symbol=onchain.symbol||x.symbol;x.github_repo=onchain.github_repo||x.github_repo;x.repo_url=onchain.github_repo||x.repo_url;x.logo_url=onchain.logo_url||x.logo_url;x.website=onchain.website||x.website;x.subnet_url=onchain.subnet_url||x.subnet_url;x.x_url=onchain.x_url||x.x_url;x.owner_hotkey=onchain.owner_hotkey||x.owner_hotkey;x.owner_coldkey=onchain.owner_coldkey||x.owner_coldkey;}
+          if(onchain){x.name=onchain.name||x.name;x.symbol=onchain.symbol||x.symbol;x.github_repo=onchain.github_repo||x.github_repo;x.repo_url=onchain.github_repo||x.repo_url;x.logo_url=onchain.logo_url||x.logo_url;x.website=onchain.website||x.website;x.subnet_url=onchain.subnet_url||x.subnet_url;x.owner_hotkey=onchain.owner_hotkey||x.owner_hotkey;x.owner_coldkey=onchain.owner_coldkey||x.owner_coldkey;}
         });
       }
       const directPools=chain?chainPoolRows(chain):[];
@@ -594,13 +593,12 @@ function normalizeConfirmedMissingLinksRow(row){
  if(explicitAbsenceConfirmed)return {...row,status:"red",verified_at:row.verified_at||row.updated_at||row.observed_at||null,value:{...row.value,absence_confirmed:true}};
  const detail=String(row.value.detail||"").toLowerCase();
  const missingGithub=row.indicator==="github"&&(detail.includes("dépôt github officiel non identifié")||detail.includes("aucun dépôt github officiel communiqué")||detail.includes("aucun dépôt github officiel trouvé")||detail.includes("aucun dépôt github officiel identifié"));
- const missingX=row.indicator==="x"&&(detail.includes("aucun compte x officiel attribuable")||detail.includes("aucun compte x officiel communiqué")||detail.includes("aucun compte x officiel vérifié pour ce subnet")||detail.includes("aucun compte x officiel trouvé")||detail.includes("compte ou flux x non attribuable"));
  const missingApi=row.indicator==="api"&&(detail.includes("aucune interface publique suivie par le registre")||detail.includes("aucune interface publique déclarée et suivie dans le registre contrôlé")||detail.includes("aucune interface publique vérifiée dans le registre")||detail.includes("site officiel")||detail.includes("api/interface publique"));
- if(!missingGithub&&!missingX&&!missingApi)return row;
+ if(!missingGithub&&!missingApi)return row;
  // Never turn a missing-link message into red before day 31 or while identity registries are incomplete.
  const absenceConfirmed=row.value.absence_confirmed===true&&Number.isFinite(ageDays)&&ageDays>=31&&Number.isFinite(registryChecks)&&registryChecks>=3;
  if(!absenceConfirmed)return {...row,status:"unknown",verified_at:null,value:{...row.value,absence_confirmed:false,detail:String(row.value.detail||"Lien officiel non communiqué")+" · absence non confirmée (31 jours et trois registres requis)"}};
- const confirmedDetail=missingGithub?"Aucun dépôt GitHub officiel communiqué après 31 jours":missingX?"Aucun compte X officiel communiqué après 31 jours":"Site officiel ou API/interface publique absent après 31 jours";
+ const confirmedDetail=missingGithub?"Aucun dépôt GitHub officiel communiqué après 31 jours":"Site officiel ou API/interface publique absent après 31 jours";
  return {...row,status:"red",verified_at:row.verified_at||row.updated_at||row.observed_at||null,value:{...row.value,absence_confirmed:true,detail:confirmedDetail}};
 }
 function normalizeOwnerLockRow(row){
@@ -737,7 +735,7 @@ function healthTitle(key,item){
  const raw=String(item.status||'unknown');
  const freshness={fresh:'donnée fraîche',aging:'donnée à actualiser',stale:'donnée périmée',unverified:'fraîcheur non vérifiée'}[item.freshness||'unverified'];
  const age=Number.isFinite(Number(item.age_seconds))&&item.age_seconds!==null?' · âge '+(item.age_seconds<3600?Math.round(item.age_seconds/60)+' min':Math.round(item.age_seconds/3600)+' h'):'';
- const notes={github:" · vert = dépôt officiel avec au moins 15 commits sur 30 jours ; jaune = 5 à 14 ; rouge = 0 à 4",x:" · vert = compte ou publication officielle attribuable",market:" · vert = flux net positif, volume brut ≥ 10 τ, au moins 5 acheteurs et 5 vendeurs distincts sur 30 jours ; jaune = flux positif mais seuils incomplets ; rouge = flux nul ou négatif avec données complètes ; gris = données incomplètes ou indisponibles",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · vert = identité owner et part de supply mesurées ; la concentration reste à interpréter",lock:" · vert = auto-lock actif ou au moins 50 % de l’Alpha du hotkey owner verrouillée",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · vert = couverture complète et burn ou achat owner mesuré"};const note=notes[key]||"";
+ const notes={github:" · vert = dépôt officiel avec au moins 15 commits sur 30 jours ; jaune = 5 à 14 ; rouge = 0 à 4",market:" · vert = flux net positif, volume brut ≥ 10 τ, au moins 5 acheteurs et 5 vendeurs distincts sur 30 jours ; jaune = flux positif mais seuils incomplets ; rouge = flux nul ou négatif avec données complètes ; gris = données incomplètes ou indisponibles",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · vert = identité owner et part de supply mesurées ; la concentration reste à interpréter",lock:" · vert = auto-lock actif ou au moins 50 % de l’Alpha du hotkey owner verrouillée",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · vert = couverture complète et burn ou achat owner mesuré"};const note=notes[key]||"";
  const source=item.source?' · source : '+item.source:'';
  const refreshError=item.value&&item.value.last_refresh_error?' · dernier échec de mise à jour : '+item.value.last_refresh_error:'';
  const coverageMissing=key==='owner_economics'?item.value?.coverage_complete_30d!==true:key==='emission_split'?!(Array.isArray(item.value?.complete_windows)?[1,7,30].every(day=>item.value.complete_windows.includes(day)):Array.isArray(item.value?.windows)&&[1,7,30].every(day=>item.value.windows.some(w=>w&&w.window_days===day&&w.validated_complete===true))):false;
@@ -1102,17 +1100,15 @@ function externalHttpUrl(value){
  try{const u=new URL(raw);if(!['http:','https:'].includes(u.protocol))return null;return u.toString()}catch{return null}
 }
 function subnetSocialLinks(id,taoData){
- const x=all.find(s=>s.netuid===id),raw=x?.raw||{},identities=[taoData?.identity,taoData?.subnet_identity,raw.identity,raw.subnet_identity,raw.subnetIdentity].filter(v=>v&&typeof v==='object'),sources=[taoData||{},raw,...identities];
+ const subnet=all.find(s=>s.netuid===id),raw=subnet?.raw||{},identities=[taoData?.identity,taoData?.subnet_identity,raw.identity,raw.subnet_identity,raw.subnetIdentity].filter(v=>v&&typeof v==='object'),sources=[taoData||{},raw,...identities];
  const github=externalHttpUrl(firstValue(sources,['repo_url','github_repo','github_url','github']));
- let xValue=firstValue(sources,['x_url','twitter_url','twitter','x','twitter_handle','x_handle','x_id']);
- let xUrl=externalHttpUrl(xValue);
- if(!xUrl&&typeof xValue==='string'){const handle=xValue.trim().replace(/^@/,'');if(/^[A-Za-z0-9_]{1,15}$/.test(handle))xUrl='https://x.com/'+encodeURIComponent(handle)}
  const website=externalHttpUrl(firstValue(sources,['website_url','website','subnet_url','homepage','web','external_url','url']));
  const link=(label,url,detail)=>'<a class="subnet-social-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer"><b>'+label+' ↗</b><span>'+esc(detail||url.replace(/^https?:\/\//,''))+'</span></a>';
  const missing=label=>'<div class="subnet-social-link unavailable"><b>'+label+'</b><span>Non publié par les sources consultées</span></div>';
  const box=$('socialarea');if(!box)return;
- box.innerHTML='<div class="subnet-social-grid">'+(github?link('GitHub',github,'Dépôt public'):missing('GitHub'))+(xUrl?link('X',xUrl,'Compte officiel'):missing('X'))+(website?link('Site officiel',website,'Site du subnet'):missing('Site officiel'))+'</div>';
+ box.innerHTML='<div class="subnet-social-grid">'+(github?link('GitHub',github,'Dépôt public'):missing('GitHub'))+(website?link('Site officiel',website,'Site du subnet'):missing('Site officiel'))+'</div>';
 }
+
 function emissionDailyTao(neuron,fallbackPrice=null){
  const direct=numericValue(neuron?.daily_rewards);
  if(direct!==null)return direct;
@@ -1253,7 +1249,6 @@ async function loadTaoswapSubnet(id){
    data.github_repo=identity.github_repo||data.github_repo;
    data.subnet_url=identity.subnet_url||data.subnet_url;
    data.discord=identity.discord||data.discord;
-   const xMatch=String(identity.additional||'').match(/(?:^|\s)X:\s*(https?:\/\/[^\s|]+)/i);if(xMatch)data.x_url=xMatch[1];
    data.description=identity.description||data.description;
    data.logo_url=identity.logo_url||data.logo_url;
    data.additional=identity.additional||data.additional;
