@@ -102,7 +102,7 @@ async function getVerifiedSubnetDeliveryScore(netuid){
  const now=Date.now(),items=payload.items.filter(item=>{const at=Date.parse(item.date||'');return Number.isFinite(at)&&at<=now&&now-at<=90*86400000&&/^https:\/\//i.test(String(item.link||''));});
  const unique=new Map();for(const item of items){const key=String(item.link).replace(/\/$/,'').toLowerCase();if(!unique.has(key))unique.set(key,item);}
  let launches=0,partnerships=0;
- for(const item of unique.values()){const textValue=(String(item.title||'')+' '+String(item.excerpt||'')).toLowerCase();if(/parten|partner|alliance|joint venture|collaboration/.test(textValue))partnerships++;else if(/launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(textValue))launches++;}
+ for(const item of unique.values()){const textValue=(String(item.title||'')+' '+String(item.excerpt||'')).toLowerCase();if(/parten|partner|alliance|joint venture|collaboration/.test(textValue))partnerships++;else if(/launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(textValue)||item.relevance?.level==='high')launches++;}
  const points=launches+partnerships*2,score=clamp(Math.min(6,points)/6*100);
  const result={at:now,score,count:unique.size,launches,partnerships,complete:true,source:'TAO Daily · recherche subnet confirmée',verified_at:payload.fetchedAt||new Date(now).toISOString(),detail:unique.size+' publication(s) confirmée(s) sur 90 jours · '+launches+' développement(s)/lancement(s) · '+partnerships+' partenariat(s) · recherche complète ('+payload.search_successes+'/'+payload.search_total+')'};
  deliverySubnetCache.set(id,result);return result;
