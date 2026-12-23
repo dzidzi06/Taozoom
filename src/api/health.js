@@ -6,7 +6,8 @@ const HEALTH_VALUE_FIELDS = {
   miners: ["detail", "rewarded_miners", "miner_count", "miners", "distinct_rewarded_coldkeys", "coldkeys_with_positive_incentive", "total_neurons", "rewarded_neurons", "complete", "coldkey_coverage", "last_refresh_error"],
   burn: ["detail", "coverage", "field_coverage", "missing_fields", "stale", "alpha_burn_30d", "buybacks_30d", "buyback_alpha_30d", "buyback_tao_30d", "buyback_tao_30d_rao", "owner_pool_buys_tao_30d", "owner_pool_buys_alpha_30d", "data_time", "last_refresh_error"],
   owner_economics: ["detail", "coverage_complete_30d", "health_has_measured_owner_amount", "owner_extra_emission_detected", "owner_extra_emission_alpha_30d", "owner_extra_emission_share_sum_30d", "last_refresh_error"],
-  emission_split: ["detail", "complete_windows", "windows", "health_has_positive_emission_amount", "last_refresh_error"]
+  emission_split: ["detail", "complete_windows", "windows", "health_has_positive_emission_amount", "last_refresh_error"],
+  delivery: ["detail", "complete", "score", "publications", "launches", "partnerships", "points", "window_days", "search_successes", "search_total", "last_attempt_at", "last_error"]
 };
 
 function compactHealthRow(row) {
