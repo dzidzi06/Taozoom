@@ -29,7 +29,7 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  };
  const add=(key,score)=>{if(Number.isFinite(score))items.push({key,score:clamp(score),weight:ratingWeights[key]})};
  const gh=valid('github'),g=gh?.value||{},commits=n(g.commits_30d),repo=String(g.repository||'');
- if(gh&&commits!==null&&(commits>0||n(g.subnet_age_days)>=30))add('commits',commitScore(commits));
+ if(gh&&commits!==null)add('commits',commitScore(commits));
  else if(gh&&g.absence_confirmed===true&&n(g.subnet_age_days)>=30&&n(g.identity_registry_checks)>=3)add('commits',0);
  const ownerRow=valid('owner'),owner=ownerRow?.value||{},ownerPct=n(owner.owner_pct);
  if(ownerRow&&ownerPct!==null)add('owner',clamp(100-2*ownerPct));
