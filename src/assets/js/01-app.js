@@ -707,7 +707,7 @@ function healthInlineStyle(status){
 }
 function setSubnetHealth(id,key,status,detail){
  const normalized=({green:'good',yellow:'warn',red:'bad',blue:'unknown',unknown:'unknown',good:'good',warn:'warn',bad:'bad'})[status]||'unknown';
- const items=readSubnetHealth(id);items[key]={status:normalized,detail:detail||'',at:Date.now(),freshness:'fresh'};saveSubnetHealth(id,items);
+ const items=readSubnetHealth(id),entry={status:normalized,detail:detail||'',at:Date.now(),freshness:'fresh'};items[key]=entry;saveSubnetHealth(id,items);sharedHealth.set(Number(id),{...(sharedHealth.get(Number(id))||{}),[key]:entry});
  const el=document.querySelector('[data-health="'+id+'-'+key+'"]');
  if(el){el.className='health-dot '+normalized;el.setAttribute('style',healthInlineStyle(normalized));el.title=healthTitle(key,items[key]);}
 }
