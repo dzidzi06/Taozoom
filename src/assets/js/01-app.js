@@ -493,16 +493,17 @@ async function fetchGlobalMarket(period){
    const directional=net!==null;
    const complete=directional&&values.total!==null&&values.buyers!==null&&values.sellers!==null;
    const status=!directional?'unknown':net<=0?'bad':complete&&values.total>=10&&values.buyers>=5&&values.sellers>=5?'good':'warn';
-   setSubnetHealth(subnet.netuid,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(values.total,2)+' τ · '+fmt(values.buyers,0)+' acheteurs / '+fmt(values.sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes');
+   setSubnetHealth(subnet.netuid,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(values.total,2)+' τ · '+fmt(values.buyers,0)+' acheteurs / '+fmt(values.sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes',values);
   }
  }catch(error){
   const fallback=period==='24h'?marketActivityFallback(subnet.netuid,'24h'):null;
   results[index]=fallback?{buy:fallback.buy,sell:fallback.sell,total:fallback.total,buyers:null,sellers:null}: {buy:null,sell:null,total:null,buyers:null,sellers:null};
-  if(period==='30d')setSubnetHealth(subnet.netuid,'market','unknown','Flux du marché non vérifié · '+String(error?.message||error).slice(0,100));
+  if(period==='30d')setSubnetHealth(subnet.netuid,'market','unknown','Flux du marché non vérifié · '+String(error?.message||error).slice(0,100),results[index]);
  }}};
  const task=Promise.all(Array.from({length:Math.min(18,subnets.length)},worker)).then(()=>{
   const data=globalMarketTotals(results.filter(Boolean),subnets.length);
   tzGlobalMarketCache.set(cacheKey,{at:Date.now(),data});
+  if(period==='30d')window.dispatchEvent(new Event('tz-market-health-updated'));
   return data;
  }).finally(()=>tzGlobalMarketInflight.delete(cacheKey));
  tzGlobalMarketInflight.set(cacheKey,task);
@@ -720,9 +721,9 @@ function healthInlineStyle(status){
  const styles={good:'background:#123a30!important;border-color:#48e0a7!important;color:#48e0a7!important',warn:'background:#423719!important;border-color:#ffd05c!important;color:#ffd05c!important',bad:'background:#421f2a!important;border-color:#ff7186!important;color:#ff7186!important',unknown:'background:#252b33!important;border-color:#65707d!important;color:#c0c8d2!important'};
  return styles[status]||styles.unknown;
 }
-function setSubnetHealth(id,key,status,detail){
+function setSubnetHealth(id,key,status,detail,value=null){
  const normalized=({green:'good',yellow:'warn',red:'bad',blue:'unknown',unknown:'unknown',good:'good',warn:'warn',bad:'bad'})[status]||'unknown';
- const items=readSubnetHealth(id),entry={status:normalized,detail:detail||'',at:Date.now(),freshness:'fresh'};items[key]=entry;saveSubnetHealth(id,items);sharedHealth.set(Number(id),{...(sharedHealth.get(Number(id))||{}),[key]:entry});
+ const items=readSubnetHealth(id),at=Date.now(),entry={status:normalized,detail:detail||'',at,freshness:'fresh',source:key==='market'?'Taoswap trading-volume':'TaoZoom',verified_at:new Date(at).toISOString(),observed_at:new Date(at).toISOString(),value:value&&typeof value==='object'?value:null};items[key]=entry;saveSubnetHealth(id,items);sharedHealth.set(Number(id),{...(sharedHealth.get(Number(id))||{}),[key]:entry});
  const el=document.querySelector('[data-health="'+id+'-'+key+'"]');
  if(el){el.className='health-dot '+normalized;el.setAttribute('style',healthInlineStyle(normalized));el.title=healthTitle(key,items[key]);}
 }
