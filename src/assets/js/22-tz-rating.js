@@ -323,16 +323,16 @@ async function load(){
  if(run!==seq||id!==Number(window.__tzSelectedSubnet)){if(run===seq)loadingFor=null;return;}
  const available=items.filter(x=>x.score!==null);
  if(recordsEl)recordsEl.textContent=available.length+'/9';
- const weight=available.reduce((a,x)=>a+x.weight,0),enough=available.length>=6&&weight>=60;
- const score=enough?available.reduce((a,x)=>a+x.score*x.weight,0)/weight:null;
+ const weight=available.reduce((a,x)=>a+x.weight,0),eligible=available.length>=6&&weight>=60;
+ const score=available.length>0&&weight>0?available.reduce((a,x)=>a+x.score*x.weight,0)/weight:null;
  scoreEl.textContent=score===null?'—':fmt(score);
- statusEl.textContent=score===null?'Couverture insuffisante · '+available.length+'/9 critères':weight<70?'Note partielle · '+available.length+'/9 critères':score>=90?'Très solide':score>=70?'Solide':score>=50?'Intermédiaire':score>=30?'Fragile':'Faible';
+ statusEl.textContent=score===null?'Aucune donnée vérifiée':!eligible?'Note provisoire · '+available.length+'/9 critères':weight<70?'Note partielle · '+available.length+'/9 critères':score>=90?'Très solide':score>=70?'Solide':score>=50?'Intermédiaire':score>=30?'Fragile':'Faible';
  coverageEl.textContent=weight+' % des poids';
  bar.style.width=weight+'%';
  const aging=available.filter(x=>x.freshness==='aging').length;
- coverageNote.textContent=available.length+' critère(s) réellement noté(s) sur 9 · '+aging+' donnée(s) vieillissante(s). Les critères non vérifiés restent visibles mais ne sont pas transformés en zéros. La note apparaît à partir de 6 critères et 60 % du poids.'+(healthCache.get(id)?.backup?' Sauvegarde historique utilisée : ses données ne sont pas notées.':'')+(healthError?' Registre santé indisponible : '+healthError+'.':'');
+ coverageNote.textContent=available.length+' critère(s) réellement noté(s) sur 9 · '+aging+' donnée(s) vieillissante(s). Les critères non vérifiés restent visibles mais ne sont pas transformés en zéros. En dessous de 6 critères et 60 % du poids, la note globale est provisoire et n’entre pas dans le Top 5.'+(healthCache.get(id)?.backup?' Sauvegarde historique utilisée : ses données ne sont pas notées.':'')+(healthError?' Registre santé indisponible : '+healthError+'.':'');
  renderRows(items);document.getElementById('tz-rating-radar').innerHTML=radar(items);
- if(score!==null){
+ if(score!==null&&eligible){
   try{const key=historyKey(id),hist=JSON.parse(localStorage.getItem(key)||'[]'),last=hist[hist.length-1];if(!last||Date.now()-last.at>6*3600000){hist.push({at:Date.now(),score,coverage:weight});localStorage.setItem(key,JSON.stringify(hist.slice(-90)))}}catch(e){}
   renderHistory(id);
  }
