@@ -13,7 +13,7 @@ function scoreSubnet(rows,rootScores,deliveryScores){
   const r=by.get(k);if(!r)return null;
   const freshness=String(r.freshness||'').toLowerCase();if(!['fresh','aging'].includes(freshness))return null;
   const v=r.value||{},ageDays=n(v.subnet_age_days);
-  if(v.absence_confirmed===true&&['github','x','api'].includes(k)&&!(ageDays!==null&&ageDays>=30&&v.bittensor_identity_checked===true))return null;
+  if(v.absence_confirmed===true&&['github','api'].includes(k)&&!(ageDays!==null&&ageDays>=30&&v.bittensor_identity_checked===true))return null;
   const noOwnerAlphaConfirmed=k==='lock'&&v.locks_known===true&&v.stale!==true&&n(v.owner_locked_alpha)===0&&n(v.owner_total_alpha)===0&&n(v.lock_entries)===0&&!!v.owner_coldkey&&v.owner_lock_decaying==null&&v.owner_cut_auto_lock_enabled===false&&v.owner_auto_lock_enabled!==true&&String(r.source||'').toLowerCase().includes('bittensor.ai');
   if(String(r.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed)return null;
   let verified=Date.parse(r.verified_at||r.observed_at||'');
