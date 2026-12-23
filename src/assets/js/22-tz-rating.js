@@ -205,7 +205,7 @@ async function load(){
     marketItem.status=net>0?(green?'green':'yellow'):'red';
    };
    const sharedMarket=typeof window.tzGetMarketActivitySnapshot==='function'?window.tzGetMarketActivitySnapshot(id,'30d'):null;
-   if(sharedMarket&&sharedMarket.freshness&&['fresh','aging'].includes(sharedMarket.freshness)){
+   if(sharedMarket&&sharedMarket.freshness&&['fresh','aging'].includes(sharedMarket.freshness)&&[sharedMarket.buy,sharedMarket.sell,sharedMarket.total,sharedMarket.buyers,sharedMarket.sellers].every(v=>num(v)!==null)){
     try{applyMarketSnapshot(sharedMarket,sharedMarket.source||'Cache marché partagé',sharedMarket.verified_at,sharedMarket.freshness,Math.max(0,Math.floor((Date.now()-Date.parse(sharedMarket.verified_at))/1000)));}
     catch(error){marketItem.detail='Flux du marché partagé incomplet : '+String(error?.message||error).slice(0,120);marketItem.status='unknown';}
    }else{
