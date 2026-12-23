@@ -104,7 +104,7 @@ function verifiedRow(rows,key){
   row.value?.owner_auto_lock_enabled!==true&&String(row.source||'').toLowerCase().includes('bittensor.ai');
  const absenceFlag=row.value?.absence_confirmed===true;
  const ageDays=Number(row.value?.subnet_age_days),registryChecks=Number(row.value?.identity_registry_checks);
- if(absenceFlag&&(['github','x','api'].includes(key))&&!(Number.isFinite(ageDays)&&ageDays>=30&&row.value?.bittensor_identity_checked===true))return null;
+ if(absenceFlag&&(['github','x','api'].includes(key))&&!(Number.isFinite(ageDays)&&ageDays>=30&&Number.isFinite(registryChecks)&&registryChecks>=3))return null;
  if(String(row.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed)return null;
  // Les collecteurs peuvent publier observed_at sans verified_at.
  // La fraîcheur calculée par le registre reste la règle de référence par indicateur.
@@ -179,7 +179,7 @@ async function load(){
    if(gh){
     const commits=num(gv?.commits_30d),repo=String(gv?.repository||'');
     if(commits!==null&&(commits>0||Number(gv?.subnet_age_days)>=30))addMetric(items.find(x=>x.key==='commits'),commitScore(commits),commits+' commit(s) sur 30 jours · '+(commits===0?'inactivité confirmée après 30 jours · ':'')+(repo?'dépôt officiel vérifié':'activité GitHub mesurée'),gh.source||'GitHub API',gh);
-    else if(!repo&&Number(gv?.subnet_age_days)>=30&&gv?.bittensor_identity_checked===true&&gv?.bittensor_has_github_link===false&&(gv?.absence_confirmed===true||/dépôt github introuvable/i.test(String(gv?.detail||''))))addMetric(items.find(x=>x.key==='commits'),0,'Aucun dépôt GitHub exploitable après 30 jours · trois registres officiels vérifiés',gh.source||'Répertoires publics',gh);
+    else if(gv?.absence_confirmed===true&&Number(gv?.subnet_age_days)>=30&&Number(gv?.identity_registry_checks)>=3)addMetric(items.find(x=>x.key==='commits'),0,'Aucun dépôt GitHub exploitable après 30 jours · '+Number(gv.identity_registry_checks)+' registres officiels vérifiés',gh.source||'Répertoires publics',gh);
    }
    const ownerRow=row('owner'),owner=value('owner'),ownerPct=num(owner?.owner_pct);
    if(ownerRow&&ownerPct!==null){
@@ -207,7 +207,7 @@ async function load(){
     addMetric(items.find(x=>x.key==='conviction'),score,lockDetail,lockRow.source||'Données de verrouillage on-chain',lockRow);
    }
    const apiRow=row('api'),api=value('api'),total=num(api?.surfaces_total),ok=num(api?.surfaces_ok),verified=num(api?.surfaces_verified);
-   const apiAbsenceConfirmed=api?.absence_confirmed===true&&Number(api?.subnet_age_days)>=30&&Number(api?.identity_registry_checks)>=3&&api?.bittensor_identity_checked===true;
+   const apiAbsenceConfirmed=api?.absence_confirmed===true&&Number(api?.subnet_age_days)>=30&&Number(api?.identity_registry_checks)>=3;
    if(apiRow&&total===0&&apiAbsenceConfirmed){
     addMetric(items.find(x=>x.key==='health'),0,'Aucune interface publique identifiée après 30 jours et trois registres officiels vérifiés',apiRow.source||'Metagraphed · registre de sondes',apiRow);
    }else if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total){
