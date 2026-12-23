@@ -556,18 +556,25 @@ function updateBreadth(){loadGlobalMarket(tzGlobalMarketPeriod)}
 function healthFreshness(row){
  const explicit=String(row?.freshness||"").toLowerCase();
  const status=String(row?.status||"").toLowerCase();
- // Une collecte récente peut être exploitable même si le vérificateur n'a pas
- // renseigné verified_at. On ne fait ce rattrapage que pour un statut mesuré.
- const canUseObservation=explicit==="unverified"&&["green","yellow","red"].includes(status);
- if(["fresh","aging","stale"].includes(explicit))return explicit;
- if(explicit==="unverified"&&!canUseObservation)return "unverified";
- const stamp=Date.parse(row?.verified_at||row?.observed_at||"");
- if(!Number.isFinite(stamp))return "unverified";
- const age=Math.max(0,Date.now()-stamp);
+ // Recalculer l'âge côté navigateur : le statut "fresh" du cache serveur
+ // ne doit jamais conserver une couleur si le relevé a vieilli depuis sa collecte.
  const indicator=String(row?.indicator||"");
  const freshLimit=indicator==="api"?30*60*1000:indicator==="owner"?30*60*60*1000:8*60*60*1000;
  const agingLimit=indicator==="api"?2*60*60*1000:indicator==="owner"?48*60*60*1000:14*60*60*1000;
- return age<=freshLimit?"fresh":age<=agingLimit?"aging":"stale";
+ const stamp=Date.parse(row?.verified_at||row?.observed_at||"");
+ const suppliedAge=Number(row?.age_seconds);
+ const age=Number.isFinite(suppliedAge)&&row?.age_seconds!==null&&row?.age_seconds!==undefined
+  ?Math.max(0,suppliedAge*1000)
+  :Number.isFinite(stamp)?Math.max(0,Date.now()-stamp):null;
+ if(explicit==="stale"||(age!==null&&age>agingLimit))return "stale";
+ if(explicit==="aging"||(age!==null&&age>freshLimit))return "aging";
+ // Une collecte récente peut être exploitable même si le vérificateur n'a pas
+ // renseigné verified_at. On ne fait ce rattrapage que pour un statut mesuré.
+ const canUseObservation=explicit==="unverified"&&["green","yellow","red"].includes(status);
+ if(explicit==="unverified"&&!canUseObservation)return "unverified";
+ if(explicit==="fresh"&&age===null)return "unverified";
+ if(age===null)return "unverified";
+ return "fresh";
 }
 function healthAgeSeconds(row){
  const value=Number(row?.age_seconds);
