@@ -485,15 +485,17 @@ async function fetchGlobalMarket(period){
  const params=new URLSearchParams({start:start.toISOString(),end:end.toISOString(),resolution:period==='24h'?'1h':'1d'});
  const results=new Array(subnets.length);let cursor=0;
  const worker=async()=>{while(true){const index=cursor++;if(index>=subnets.length)return;const subnet=subnets[index];try{
-  const raw=await get('/bittensor/subnets/'+subnet.netuid+'/trading-volume?'+params.toString());
-  const values=globalPeriodValues(raw);
+  const sharedEntry=period==='30d'?marketActivityCache.get(Number(subnet.netuid)+'|30d'):null;
+  let values=sharedEntry&&Date.now()-sharedEntry.at<4*3600000?sharedEntry.data:null;
+  if(!values){const raw=await get('/bittensor/subnets/'+subnet.netuid+'/trading-volume?'+params.toString());values=globalPeriodValues(raw);}
   results[index]=values;
   if(period==='30d'){
+   marketActivityCache.set(Number(subnet.netuid)+'|30d',{at:Date.now(),data:values});
    const net=values.buy!==null&&values.sell!==null?values.buy-values.sell:null;
    const directional=net!==null;
    const complete=directional&&values.total!==null&&values.buyers!==null&&values.sellers!==null;
    const status=!directional?'unknown':net<=0?'bad':complete&&values.total>=10&&values.buyers>=5&&values.sellers>=5?'good':'warn';
-   setSubnetHealth(subnet.netuid,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(values.total,2)+' τ · '+fmt(values.buyers,0)+' acheteurs / '+fmt(values.sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes');
+   setSubnetHealth(subnet.netuid,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(values.total,2)+' τ · '+fmt(values.buyers,0)+' acheteurs / '+fmt(values.sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes',values);
   }
  }catch(error){
   const fallback=period==='24h'?marketActivityFallback(subnet.netuid,'24h'):null;
@@ -1038,7 +1040,7 @@ async function loadMarketActivity(id,period){
    const net=data.buy!==null&&data.sell!==null?data.buy-data.sell:null;
    const complete=net!==null&&data.total!==null&&data.buyers!==null&&data.sellers!==null;
    const status=!complete?'unknown':net<=0?'bad':data.total>=10&&data.buyers>=5&&data.sellers>=5?'good':'warn';
-   setSubnetHealth(id,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(data.total,2)+' τ · '+fmt(data.buyers,0)+' acheteurs / '+fmt(data.sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes');
+   setSubnetHealth(id,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(data.total,2)+' τ · '+fmt(data.buyers,0)+' acheteurs / '+fmt(data.sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes',data);
   }
   renderMarketActivity(data,period);
  }catch(e){
@@ -1066,7 +1068,7 @@ async function loadMarketHealth(id){
    const data={buy,sell,total,buyers,sellers};
    marketActivityCache.set(key,{at:Date.now(),data});
    const status=!directional?'unknown':net<=0?'bad':complete&&total>=10&&buyers>=5&&sellers>=5?'good':'warn';
-   setSubnetHealth(id,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(total,2)+' τ · '+fmt(buyers,0)+' acheteurs / '+fmt(sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes');
+   setSubnetHealth(id,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(total,2)+' τ · '+fmt(buyers,0)+' acheteurs / '+fmt(sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes',data);
    return data;
   }catch(error){setSubnetHealth(id,'market','unknown','Flux du marché non vérifié · '+String(error?.message||error).slice(0,100));return null}
  })();
@@ -2047,7 +2049,7 @@ async function loadChainDetail(id){
   const alphaTotal=neurons.reduce((sum,n)=>sum+(chainStakeAlpha(n)||0),0);
   const minerEmissionValues=miners.map(n=>{const direct=chainVal(n,['emission_alpha']);if(direct!==null){const v=Number(direct);return Number.isFinite(v)?v:null}return chainNum(n,['emission_alpha_rao','miner_emission_alpha_rao','miner_emission_rao','emission_rao'],1e9)}).filter(v=>v!==null);
   const rewardedMiners=minerEmissionValues.filter(v=>v>0).length;
-  const minerPct=minerEmissionValues.length?rewardedMiners/minerEmissionValues.length*100:null;setSubnetHealth(id,'miners',minerPct===null?'unknown':rewardedMiners===0?'bad':minerPct<50?'warn':'good',minerPct===null?'Émission Alpha mineur non publiée':rewardedMiners+' / '+minerEmissionValues.length+' mineurs avec émission Alpha positive au dernier epoch ('+fmt(minerPct,1)+'%)');
+  // The Explorer miners badge uses the same verified distinct-coldkey incentive row as Notation; local neuron counts are not a substitute.
   const convictionData=extraRequests[0].status==='fulfilled'?extraRequests[0].value:null;
   const economicsData=extraRequests[1].status==='fulfilled'?extraRequests[1].value:null;
   const convObj=convictionData?.data||convictionData||{};
