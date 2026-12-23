@@ -194,26 +194,39 @@ async function load(){
     addMetric(items.find(x=>x.key==='health'),clamp(ok/total*100),ok+'/'+total+' interface(s) mesurée(s) et vérifiées · '+websiteState,apiRow.source||'Sondes publiques',apiRow);
    }
    const marketItem=items.find(x=>x.key==='market');
-   try{
-    const end=new Date(),start=new Date(end.getTime()-30*86400000);
-    const params=new URLSearchParams({start:start.toISOString(),end:end.toISOString(),resolution:'1d'});
-    const response=await fetch('/api/data?path='+encodeURIComponent('/bittensor/subnets/'+id+'/trading-volume?'+params.toString()),{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
-    if(!response.ok)throw Error('Trading-volume HTTP '+response.status);
-    const raw=await response.json();
-    const read=(keys)=>{const v=deepValue(raw,keys);if(v===null||v===undefined||v==='')return null;const candidate=v&&typeof v==='object'?(v.current_value??v.current??v.total??v.value??v.amount??v.sum??v.volume):v;const n=Number(candidate);if(!Number.isFinite(n))return null;return keys.some(k=>k.endsWith('_rao'))?n/1e9:n;};
-    const buy=read(['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']);
-    const sell=read(['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']);
-    const total=read(['volume_tao_rao','total_volume_tao_rao','volume_rao','total_volume_rao','volume_tao','total_volume','volume'])??(buy!==null&&sell!==null?buy+sell:null);
-    const buyers=read(['unique_buyers','unique_buyers_count','buyers_count','buyer_count','distinct_buyers']);
-    const sellers=read(['unique_sellers','unique_sellers_count','sellers_count','seller_count','distinct_sellers']);
+   const applyMarketSnapshot=(data,source,verifiedAt,freshness='fresh',ageSeconds=0)=>{
+    const buy=num(data.buy),sell=num(data.sell),total=num(data.total),buyers=num(data.buyers),sellers=num(data.sellers);
     if(buy===null||sell===null||total===null||buyers===null||sellers===null)throw Error('Champs de trading incomplets');
     const net=buy-sell,participantScore=marketParticipantScore(buyers)+marketParticipantScore(sellers);
     const score=clamp(Math.min(total<10?79:100,(net>0?60:0)+participantScore));
     const green=net>0&&total>=10&&buyers>=5&&sellers>=5;
     const detail='Flux net '+fmt(net)+' τ · achats '+fmt(buy)+' τ · ventes '+fmt(sell)+' τ · volume brut '+fmt(total)+' τ · '+fmt(buyers,0)+' acheteurs / '+fmt(sellers,0)+' vendeurs distincts sur 30 jours';
-    addMetric(marketItem,score,detail,'API trading-volume Bittensor',{verified_at:new Date().toISOString(),freshness:'fresh',age_seconds:0,status:net>0?(green?'measured':'partial'):'measured'});
+    addMetric(marketItem,score,detail,source,{verified_at:verifiedAt,freshness,age_seconds:ageSeconds,status:net>0?(green?'green':'yellow'):'red'});
     marketItem.status=net>0?(green?'green':'yellow'):'red';
-   }catch(error){marketItem.detail='Flux du marché non vérifié : '+String(error?.message||error).slice(0,120);marketItem.status='unknown';}
+   };
+   const sharedMarket=typeof window.tzGetMarketActivitySnapshot==='function'?window.tzGetMarketActivitySnapshot(id,'30d'):null;
+   if(sharedMarket&&sharedMarket.freshness&&['fresh','aging'].includes(sharedMarket.freshness)){
+    try{applyMarketSnapshot(sharedMarket,sharedMarket.source||'Cache marché partagé',sharedMarket.verified_at,sharedMarket.freshness,Math.max(0,Math.floor((Date.now()-Date.parse(sharedMarket.verified_at))/1000)));}
+    catch(error){marketItem.detail='Flux du marché partagé incomplet : '+String(error?.message||error).slice(0,120);marketItem.status='unknown';}
+   }else{
+    try{
+     const end=new Date(),start=new Date(end.getTime()-30*86400000);
+     const params=new URLSearchParams({start:start.toISOString(),end:end.toISOString(),resolution:'1d'});
+     const response=await fetch('/api/data?path='+encodeURIComponent('/bittensor/subnets/'+id+'/trading-volume?'+params.toString()),{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
+     if(!response.ok)throw Error('Trading-volume HTTP '+response.status);
+     const raw=await response.json();
+     const read=(keys)=>{const v=deepValue(raw,keys);if(v===null||v===undefined||v==='')return null;const candidate=v&&typeof v==='object'?(v.current_value??v.current??v.total??v.value??v.amount??v.sum??v.volume):v;const n=Number(candidate);if(!Number.isFinite(n))return null;return keys.some(k=>k.endsWith('_rao'))?n/1e9:n;};
+     const data={
+      buy:read(['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']),
+      sell:read(['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']),
+      total:read(['volume_tao_rao','total_volume_tao_rao','volume_rao','total_volume_rao','volume_tao','total_volume','volume']),
+      buyers:read(['unique_buyers','unique_buyers_count','buyers_count','buyer_count','distinct_buyers']),
+      sellers:read(['unique_sellers','unique_sellers_count','sellers_count','seller_count','distinct_sellers'])
+     };
+     if(data.total===null&&data.buy!==null&&data.sell!==null)data.total=data.buy+data.sell;
+     applyMarketSnapshot(data,'API trading-volume Bittensor',new Date().toISOString());
+    }catch(error){marketItem.detail='Flux du marché non vérifié : '+String(error?.message||error).slice(0,120);marketItem.status='unknown';}
+   }
    
    const burnRow=row('burn'),burn=value('burn'),coverage=burn?.field_coverage||{};
    const required=['alpha_burn_30d','buyback_tao_30d','buyback_alpha_30d','owner_pool_buys_tao_30d','owner_pool_buys_alpha_30d'];
