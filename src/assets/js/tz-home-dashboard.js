@@ -13,7 +13,7 @@ function scoreSubnet(rows,rootScores,deliveryScores){
   const r=by.get(k);if(!r)return null;
   const freshness=String(r.freshness||'').toLowerCase();if(!['fresh','aging'].includes(freshness))return null;
   const v=r.value||{},ageDays=n(v.subnet_age_days);
-  if(v.absence_confirmed===true&&['github','x','api'].includes(k)&&!(ageDays!==null&&ageDays>=30&&v.bittensor_identity_checked===true))return null;
+  if(v.absence_confirmed===true&&['github','x','api'].includes(k)&&!(ageDays!==null&&ageDays>=30&&n(v.identity_registry_checks)>=3))return null;
   const noOwnerAlphaConfirmed=k==='lock'&&v.locks_known===true&&v.stale!==true&&n(v.owner_locked_alpha)===0&&n(v.owner_total_alpha)===0&&n(v.lock_entries)===0&&!!v.owner_coldkey&&v.owner_lock_decaying==null&&v.owner_cut_auto_lock_enabled===false&&v.owner_auto_lock_enabled!==true&&String(r.source||'').toLowerCase().includes('bittensor.ai');
   if(String(r.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed)return null;
   let verified=Date.parse(r.verified_at||r.observed_at||'');
@@ -24,7 +24,7 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  const add=(key,score)=>{if(Number.isFinite(score))items.push({key,score:clamp(score),weight:ratingWeights[key]})};
  const gh=valid('github'),g=gh?.value||{},commits=n(g.commits_30d),repo=String(g.repository||'');
  if(gh&&commits!==null&&(commits>0||n(g.subnet_age_days)>=30))add('commits',commitScore(commits));
- else if(gh&&!repo&&n(g.subnet_age_days)>=30&&g.bittensor_identity_checked===true&&g.bittensor_has_github_link===false&&(g.absence_confirmed===true||/dépôt github introuvable/i.test(String(g.detail||''))))add('commits',0);
+ else if(gh&&g.absence_confirmed===true&&n(g.subnet_age_days)>=30&&n(g.identity_registry_checks)>=3)add('commits',0);
  const ownerRow=valid('owner'),owner=ownerRow?.value||{},ownerPct=n(owner.owner_pct);
  if(ownerRow&&ownerPct!==null)add('owner',clamp(100-2*ownerPct));
  const lockRow=valid('lock'),lock=lockRow?.value||{},ratio=n(lock.owner_locked_ratio_pct),lockedAlpha=n(lock.owner_locked_alpha),ownerTotalAlpha=n(lock.owner_total_alpha);
@@ -35,7 +35,7 @@ function scoreSubnet(rows,rootScores,deliveryScores){
   add('conviction',decaying||noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0)));
  }
  const apiRow=valid('api'),api=apiRow?.value||{},total=n(api.surfaces_total),ok=n(api.surfaces_ok),verified=n(api.surfaces_verified);
- const apiAbsence=api.absence_confirmed===true&&n(api.subnet_age_days)>=30&&n(api.identity_registry_checks)>=3&&api.bittensor_identity_checked===true;
+ const apiAbsence=api.absence_confirmed===true&&n(api.subnet_age_days)>=30&&n(api.identity_registry_checks)>=3;
  if(apiRow&&total===0&&apiAbsence)add('health',0);
  else if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total)add('health',clamp(ok/total*100));
  const market=typeof window.tzGetMarketActivitySnapshot==='function'?window.tzGetMarketActivitySnapshot(Number(rows[0]?.netuid),'30d'):null;
