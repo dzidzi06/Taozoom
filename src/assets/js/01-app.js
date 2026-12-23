@@ -727,6 +727,32 @@ function healthTitle(key,item){
  return labels[key]+': '+(isGreen&&coverageMissing?'NON VÉRIFIÉ':(states[raw]||states.unknown))+' · '+(item.detail||'Détail non publié')+note+' · '+freshness+age+' · mesure du '+when+source+refreshError+neutralized;
 }
 const HEALTH_GLYPHS={"github":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M12 .9a11.1 11.1 0 0 0-3.5 21.6c.5.1.7-.2.7-.5v-2.1c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.2-1.6-1.2-1.6-1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.7 2.6 1.2 3.2.9.1-.7.4-1.2.7-1.5-2.5-.3-5.1-1.2-5.1-5.5 0-1.2.4-2.2 1.2-3-.2-.3-.5-1.4.1-3 0 0 .9-.3 3.1 1.2a10.6 10.6 0 0 1 5.5 0c2.1-1.5 3-1.2 3-1.2.6 1.6.3 2.7.1 3 .7.8 1.2 1.8 1.2 3 0 4.3-2.6 5.2-5.1 5.5.4.4.8 1 .8 2.1V22c0 .3.2.6.8.5A11.1 11.1 0 0 0 12 .9Z\"/></svg>","x":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M18.9 2H22l-6.8 7.8L23.2 22h-6.3L12 14.7 5.6 22H2.5l7.2-8.3L1.8 2h6.4l4.4 6.8L18.9 2Zm-1.1 17.9h1.7L7.3 4H5.4l12.4 15.9Z\"/></svg>","api":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M4 3h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm0 10h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Zm2-7v2h2V6H6Zm0 10v2h2v-2H6Zm5-10v2h7V6h-7Zm0 10v2h7v-2h-7Z\"/></svg>","owner":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"m3 6 5.1 4.1L12 3l3.9 7.1L21 6l-1.7 12H4.7L3 6Zm2.2 14h13.6v2H5.2v-2Z\"/></svg>","lock":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M7 10V7a5 5 0 0 1 10 0v3h1.5A1.5 1.5 0 0 1 20 11.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20.5v-9A1.5 1.5 0 0 1 5.5 10H7Zm2 0h6V7a3 3 0 0 0-6 0v3Z\"/></svg>","miners":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M14.2 2.2a1 1 0 0 1 1.4 0l2.2 2.2a1 1 0 0 1 0 1.4l-1.3 1.3 2.7 2.7-2.1 2.1-2.7-2.7-5.7 5.7 2.7 2.7-2.1 2.1-2.7-2.7-1.3 1.3a1 1 0 0 1-1.4 0l-2.2-2.2a1 1 0 0 1 0-1.4L14.2 2.2ZM3 20h8v2H3v-2Z\"/></svg>","burn":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M13.2 2.2c.7 4.1-2.1 5.4-2.1 8.1 0 1.1.7 1.9 1.7 2.2-.1-2.3 1.5-3.8 2.9-5.1 2 2.2 3.3 4.5 3.3 7.2A7 7 0 0 1 5 14.7c0-2.4 1.2-4.6 3.7-7.1-.1 2.5.3 3.5 1.2 4.2.2-3.6 3.8-5.2 3.3-9.6Z\"/></svg>","works":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M14.7 2.3a4.2 4.2 0 0 0-5.5 5.5l-7 7a2.1 2.1 0 0 0 3 3l7-7a4.2 4.2 0 0 0 5.5-5.5l-2.5 2.5-2.5-.5-.5-2.5 2.5-2.5ZM4 16.3l1.7 1.7-1 1L3 17.3l1-1Z\"/></svg>"};
+const SUBNET_WORKS={
+ 4:{status:"green",detail:"Targon · SDK v4 publié : cloud de calcul et outils développeurs accessibles."},
+ 9:{status:"yellow",detail:"IOTA · entraînement distribué et modèle IOTA Decide 4B rapportés ; performances et adoption à confirmer."},
+ 18:{status:"green",detail:"Zeus · benchmark public de prévision face aux références ECMWF publié ; produit professionnel également présenté."},
+ 23:{status:"green",detail:"Trishool · HaloGuard 2.0 publié en open-weight avec résultats sur six benchmarks."},
+ 25:{status:"yellow",detail:"UR · tableau de bord public et métriques d’usage réseau rapportées ; chiffres non assimilés à des clients payants."},
+ 41:{status:"yellow",detail:"Almanac · changement on-chain de répartition des allocations rapporté ; configuration à recontrôler."},
+ 44:{status:"green",detail:"Score / Manako · cas d’usage de vision IA présenté en environnement industriel avec Cémoi et PwC."},
+ 51:{status:"yellow",detail:"Lium · facturations GPU et activité commerciale rapportées ; chiffres non audités."},
+ 53:{status:"yellow",detail:"Engy · volumes d’inférence et intégrations multi-subnets rapportés ; revenus non vérifiés."},
+ 54:{status:"yellow",detail:"Yanez · traction commerciale et ARR estimé déclarés par le fondateur ; chiffres non audités."},
+ 60:{status:"yellow",detail:"Bitsec · résultats de test et commercialisation de Sentios rapportés ; preuve externe limitée."},
+ 61:{status:"yellow",detail:"RedTeam · intégrations bancaires en pipeline annoncées ; pipeline distinct de contrats signés."},
+ 64:{status:"yellow",detail:"Chutes · partenariats de lancement et intégrations de modèles annoncés ; portée commerciale à confirmer."},
+ 65:{status:"yellow",detail:"TPN · utilisateurs et exécutions payantes rapportés, avec compétition technique active."},
+ 66:{status:"green",detail:"Conjectures · résultat TorchLean publié, accélération d’inférence rapportée jusqu’à 137× avec preuve d’équivalence."},
+ 75:{status:"yellow",detail:"Hippius · évolution vers Arion et calcul confidentiel rapportée ; adoption industrielle non établie."},
+ 80:{status:"yellow",detail:"OpenRoboto · accord de collecte de données robotiques annoncé ; livraison complète non démontrée."},
+ 85:{status:"green",detail:"Vidaio · benchmark comparatif publié et produit Studio/API présenté comme disponible."},
+ 91:{status:"yellow",detail:"Cascade · benchmark et produits/API présentés ; résultat à reproduire indépendamment."},
+ 92:{status:"green",detail:"REAX · REAX 1.4 publié et classé premier sur le Hugging Face Decision Index."},
+ 93:{status:"yellow",detail:"Bitcast · activité d’inférence et modèle économique rapportés ; chiffres à vérifier au niveau du subnet."},
+ 99:{status:"yellow",detail:"Axonry · résultats de benchmark et classement rapportés ; reproduction indépendante à confirmer."},
+ 116:{status:"yellow",detail:"Carbon · lancement mainnet et première compétition de physique IA ; adoption commerciale non démontrée."},
+ 127:{status:"yellow",detail:"Zils · z3-mini classé dans le top 10 de JevBench ; classement daté et évolutif."}
+};
 function healthDisplayStatus(key,item,raw){
  const value=item?.value&&typeof item.value==="object"?item.value:{};
  const toNum=v=>v===null||v===undefined||v===""?NaN:Number(v);
