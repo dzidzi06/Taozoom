@@ -90,7 +90,7 @@ async function load(){
   const readVolume=(item,side)=>{
    const keys=side==='buy'?['buy_volume_tao','buy_volume','buy','buys_tao','buy_tao']:['sell_volume_tao','sell_volume','sell','sells_tao','sell_tao'];
    for(const key of keys){const value=Number(item[key]);if(item[key]!==null&&item[key]!==undefined&&item[key]!==''&&Number.isFinite(value))return value;}
-   const raoKeys=side==='buy'?['buy_volume_rao','buy_rao']:['sell_volume_rao','sell_rao'];
+   const raoKeys=side==='buy'?['tao_buy_volume_24_hr','buy_volume_rao','buy_rao']:['tao_sell_volume_24_hr','sell_volume_rao','sell_rao'];
    for(const key of raoKeys){const value=Number(item[key]);if(item[key]!==null&&item[key]!==undefined&&item[key]!==''&&Number.isFinite(value))return value/1e9;}
    return null;
   };
