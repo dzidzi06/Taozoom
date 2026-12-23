@@ -729,14 +729,15 @@ function healthTitle(key,item){
 const HEALTH_GLYPHS={"github":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M12 .9a11.1 11.1 0 0 0-3.5 21.6c.5.1.7-.2.7-.5v-2.1c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.2-1.6-1.2-1.6-1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.7 2.6 1.2 3.2.9.1-.7.4-1.2.7-1.5-2.5-.3-5.1-1.2-5.1-5.5 0-1.2.4-2.2 1.2-3-.2-.3-.5-1.4.1-3 0 0 .9-.3 3.1 1.2a10.6 10.6 0 0 1 5.5 0c2.1-1.5 3-1.2 3-1.2.6 1.6.3 2.7.1 3 .7.8 1.2 1.8 1.2 3 0 4.3-2.6 5.2-5.1 5.5.4.4.8 1 .8 2.1V22c0 .3.2.6.8.5A11.1 11.1 0 0 0 12 .9Z\"/></svg>","x":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M18.9 2H22l-6.8 7.8L23.2 22h-6.3L12 14.7 5.6 22H2.5l7.2-8.3L1.8 2h6.4l4.4 6.8L18.9 2Zm-1.1 17.9h1.7L7.3 4H5.4l12.4 15.9Z\"/></svg>","api":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M4 3h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm0 10h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Zm2-7v2h2V6H6Zm0 10v2h2v-2H6Zm5-10v2h7V6h-7Zm0 10v2h7v-2h-7Z\"/></svg>","owner":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"m3 6 5.1 4.1L12 3l3.9 7.1L21 6l-1.7 12H4.7L3 6Zm2.2 14h13.6v2H5.2v-2Z\"/></svg>","lock":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M7 10V7a5 5 0 0 1 10 0v3h1.5A1.5 1.5 0 0 1 20 11.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20.5v-9A1.5 1.5 0 0 1 5.5 10H7Zm2 0h6V7a3 3 0 0 0-6 0v3Z\"/></svg>","miners":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M14.2 2.2a1 1 0 0 1 1.4 0l2.2 2.2a1 1 0 0 1 0 1.4l-1.3 1.3 2.7 2.7-2.1 2.1-2.7-2.7-5.7 5.7 2.7 2.7-2.1 2.1-2.7-2.7-1.3 1.3a1 1 0 0 1-1.4 0l-2.2-2.2a1 1 0 0 1 0-1.4L14.2 2.2ZM3 20h8v2H3v-2Z\"/></svg>","burn":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M13.2 2.2c.7 4.1-2.1 5.4-2.1 8.1 0 1.1.7 1.9 1.7 2.2-.1-2.3 1.5-3.8 2.9-5.1 2 2.2 3.3 4.5 3.3 7.2A7 7 0 0 1 5 14.7c0-2.4 1.2-4.6 3.7-7.1-.1 2.5.3 3.5 1.2 4.2.2-3.6 3.8-5.2 3.3-9.6Z\"/></svg>","works":"<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M14.7 2.3a4.2 4.2 0 0 0-5.5 5.5l-7 7a2.1 2.1 0 0 0 3 3l7-7a4.2 4.2 0 0 0 5.5-5.5l-2.5 2.5-2.5-.5-.5-2.5 2.5-2.5ZM4 16.3l1.7 1.7-1 1L3 17.3l1-1Z\"/></svg>"};
 function healthDisplayStatus(key,item,raw){
  const value=item?.value&&typeof item.value==="object"?item.value:{};
+ const toNum=v=>v===null||v===undefined||v===""?NaN:Number(v);
  const detail=String(value.detail||item?.detail||"");
  const freshness=item?.freshness||"unverified";
- const transientUnavailable=freshness==="unverified"&&/(?:temporarily unavailable|temporairement indisponible|timeout|timed out|signal timed out|comptage github temporairement indisponible|HTTP\\s*503|service unavailable)/i.test(detail);
+ const transientUnavailable=freshness==="unverified"&&/(?:temporarily unavailable|temporairement indisponible|timeout|timed out|signal timed out|comptage github temporairement indisponible|HTTP\s*503|service unavailable)/i.test(detail);
  if((freshness==="stale"||freshness==="unverified")&&!transientUnavailable)return "unknown";
  if(transientUnavailable)return "warn";
  const scoreStatus=n=>n>=80?"good":n>=40?"warn":"bad";
  if(key==="github"){
-  const commits=Number(value.commits_30d),age=Number(value.subnet_age_days);
+  const commits=toNum(value.commits_30d),age=toNum(value.subnet_age_days);
   if(value.repository&&Number.isFinite(commits)){
    if(commits===0&&!(age>=30))return "unknown";
    const score=commits===0?0:commits<=4?20:commits<=9?40:commits<=14?60:commits<=19?80:100;
@@ -745,11 +746,11 @@ function healthDisplayStatus(key,item,raw){
   if(value.absence_confirmed===true&&age>=30&&Number(value.identity_registry_checks)>=3)return "bad";
  }
  if(key==="owner"){
-  const pct=Number(value.owner_pct);
+  const pct=toNum(value.owner_pct);
   if(Number.isFinite(pct)&&pct>=0)return scoreStatus(Math.max(0,Math.min(100,100-2*pct)));
  }
  if(key==="lock"){
-  const ratio=Number(value.owner_locked_ratio_pct),auto=value.owner_cut_auto_lock_enabled===true||value.owner_auto_lock_enabled===true;
+  const ratio=toNum(value.owner_locked_ratio_pct),auto=value.owner_cut_auto_lock_enabled===true||value.owner_auto_lock_enabled===true;
   if(value.owner_lock_decaying===true||Number(value.owner_decaying_locked_alpha_rao)>0)return "bad";
   if(value.locks_known===true&&Number(value.owner_locked_alpha)===0&&Number(value.owner_total_alpha)===0&&auto===false)return "bad";
   if(Number.isFinite(ratio))return scoreStatus(Math.max(0,Math.min(100,ratio*.8+(auto?20:0))));
@@ -784,7 +785,7 @@ function healthDisplayStatus(key,item,raw){
   }
  }
  if(key==="miners"){
-  const count=Number(value.coldkeys_with_positive_incentive??value.distinct_rewarded_coldkeys??value.rewarded_miners??value.miner_count);
+  const count=toNum(value.coldkeys_with_positive_incentive??value.distinct_rewarded_coldkeys??value.rewarded_miners??value.miner_count);
   const parsed=detail.match(/(\\d+) coldkey\\(s\\) distincte\\(s\\) avec incentive mineur positif/i);
   const measured=Number.isFinite(count)?count:parsed?Number(parsed[1]):null;
   if(value.complete===true&&measured!==null){
