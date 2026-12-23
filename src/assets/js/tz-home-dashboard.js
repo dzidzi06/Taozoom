@@ -139,7 +139,9 @@ window.tzGetSubnetRating=async function(netuid){
  const id=Number(netuid);if(!Number.isInteger(id)||id<1)return null;
  const grouped=await getRatingHealthRows(false);await mergeSharedMarketRows(grouped,[id]);const rows=grouped.get(id)||[];
  const [rootScores,deliveryScores]=await Promise.all([getRootScores(),getDeliveryScores().catch(()=>new Map())]);
- return {netuid:id,...scoreSubnet(rows,rootScores,deliveryScores)};
+ const result={netuid:id,...scoreSubnet(rows,rootScores,deliveryScores)};
+ ratingScoresBySubnet.set(id,result);window.dispatchEvent(new Event('tz-rating-cache-updated'));
+ return result;
 };
 window.addEventListener('tz-market-health-updated',()=>{ratingCache.at=0;loadRatingLeaderboard().catch(()=>{});});
 async function loadRatingLeaderboard(force=false){
