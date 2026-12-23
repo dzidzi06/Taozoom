@@ -687,6 +687,10 @@ async function performLoadSharedHealth(){
    const liveAt=Number(live?.at||0),liveFresh=live?.freshness==='fresh'&&Number.isFinite(liveAt)&&Date.now()-liveAt<4*3600000;
    const incomingVerified=incoming&&['fresh','aging'].includes(incoming.freshness)&&['good','warn','bad'].includes(incoming.status);
    if(liveFresh&&!incomingVerified){const items=next.get(id)||{};items.market=live;next.set(id,items)}
+   const liveDelivery=currentItems?.delivery,incomingDelivery=next.get(id)?.delivery;
+   const deliveryAt=Number(liveDelivery?.at||Date.parse(liveDelivery?.verified_at||'')),deliveryFresh=liveDelivery?.freshness==='fresh'&&Number.isFinite(deliveryAt)&&Date.now()-deliveryAt<8*3600000&&liveDelivery.status!=='unknown';
+   const incomingDeliveryVerified=incomingDelivery&&['fresh','aging'].includes(incomingDelivery.freshness)&&['good','warn','bad'].includes(incomingDelivery.status);
+   if(deliveryFresh&&!incomingDeliveryVerified){const items=next.get(id)||{};items.delivery=liveDelivery;next.set(id,items)}
   }
   // Keep the live map update small; localStorage parsing/writes are deferred
   // until the browser is idle so the health refresh cannot freeze table scrolling.
@@ -730,9 +734,11 @@ function setSubnetHealth(id,key,status,detail,value=null){
  const normalized=({green:'good',yellow:'warn',red:'bad',blue:'unknown',unknown:'unknown',good:'good',warn:'warn',bad:'bad'})[status]||'unknown';
  const now=Date.now(),iso=new Date(now).toISOString();
  const items=readSubnetHealth(id),entry={status:normalized,detail:detail||'',at:now,verified_at:iso,observed_at:iso,freshness:'fresh',value:value&&typeof value==='object'?value:{}};items[key]=entry;saveSubnetHealth(id,items);sharedHealth.set(Number(id),{...(sharedHealth.get(Number(id))||{}),[key]:entry});
- const el=document.querySelector('[data-health="'+id+'-'+key+'"]');
+ const targetKey=key==='delivery'?'works':key;
+ const el=document.querySelector('[data-health="'+id+'-'+targetKey+'"]');
  if(el){el.className='health-dot '+normalized;el.setAttribute('style',healthInlineStyle(normalized));el.title=healthTitle(key,items[key]);}
 }
+window.tzSetSubnetHealth=setSubnetHealth;
 function healthTitle(key,item){
  const labels={github:'GitHub · activité du code',market:'Flux net & participants du marché',api:'Site officiel & disponibilité API',owner:'Concentration du coldkey Owner',lock:'Conviction · Alpha verrouillée',root:'Présence dans le Root Basket',miners:'Mineurs réellement rémunérés',economy:'Burn & rachats mesurés',works:'Réalisations documentées'};
  if(!item)return labels[key]+': non vérifié · aucune donnée exploitable';
