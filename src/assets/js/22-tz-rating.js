@@ -157,155 +157,8 @@ async function load(){
  rules.innerHTML=Object.keys(weights).map(k=>'<div class="tz-rating-rule"><strong>'+esc(labels[k])+' · '+weights[k]+' %</strong><p>'+esc(rulesText(k))+'</p></div>').join('');
  renderRows(items);
  let healthError='';
- const tasks=[];
- tasks.push((async()=>{
-  try{
-   const health=await getHealthRows(id);if(run!==seq)return;
-   const healthBackup=healthCache.get(id)?.backup===true;
-   for(const item of items){
-    const raw=health.find(x=>x&&x.indicator===item.key);
-    if(raw){
-     const rawValue=raw.value&&typeof raw.value==='object'?raw.value:{};
-     item.detail=String(rawValue.detail||raw.detail||(healthBackup?'Donnée issue de la sauvegarde historique ; exclue du score':'Mesure non vérifiable actuellement'));
-     item.source=String(raw.source||'Registre Santé');
-     item.at=raw.verified_at||raw.observed_at||'';
-     item.freshness=raw.freshness||(healthBackup?'stale':'');
-     item.ageSeconds=num(raw.age_seconds);
-     item.status=raw.status||'unknown';
-    }
-   }
-   const row=k=>verifiedRow(health,k),value=k=>row(k)?.value||null;
-   const gh=row('github'),gv=value('github');
-   if(gh){
-    const commits=num(gv?.commits_30d),repo=String(gv?.repository||'');
-    if(commits!==null&&(commits>0||Number(gv?.subnet_age_days)>=30))addMetric(items.find(x=>x.key==='commits'),commitScore(commits),commits+' commit(s) sur 30 jours · '+(commits===0?'inactivité confirmée après 30 jours · ':'')+(repo?'dépôt officiel vérifié':'activité GitHub mesurée'),gh.source||'GitHub API',gh);
-    else if(gv?.absence_confirmed===true&&Number(gv?.subnet_age_days)>=30&&Number(gv?.identity_registry_checks)>=3)addMetric(items.find(x=>x.key==='commits'),0,'Aucun dépôt GitHub exploitable après 30 jours · '+Number(gv.identity_registry_checks)+' registres officiels vérifiés',gh.source||'Répertoires publics',gh);
-   }
-   const ownerRow=row('owner'),owner=value('owner'),ownerPct=num(owner?.owner_pct);
-   if(ownerRow&&ownerPct!==null){
-    const concentration=clamp(100-2*ownerPct);
-    const econRow=row('owner_economics'),econ=value('owner_economics');
-    const measured=econ?.health_has_measured_owner_amount===true&&typeof econ?.owner_extra_emission_detected==='boolean';
-    const extraText=!measured?' · signal L2 non vérifié (informatif uniquement)':econ.owner_extra_emission_detected?' · émission L2 vers des UID détenus par l’Owner détectée (hors calcul de la note)':' · aucune émission L2 vers des UID détenus par l’Owner détectée';
-    // L2 measures emissions assigned to owner-held UIDs, not the share ultimately retained by the team.
-    // Keep this signal informational until L3/L4 attribution is measurable; score only verified owner concentration.
-    addMetric(items.find(x=>x.key==='owner'),concentration,'Owner : '+fmt(ownerPct)+' % de l’offre'+extraText,ownerRow.source||'TaoMarketCap + données on-chain',ownerRow);
-   }
-   const lockRow=row('lock'),lock=value('lock'),ratio=num(lock?.owner_locked_ratio_pct);
-   const lockedAlpha=num(lock?.owner_locked_alpha),ownerTotalAlpha=num(lock?.owner_total_alpha);
-   const auto=lock?.owner_cut_auto_lock_enabled===true||lock?.owner_auto_lock_enabled===true;
-   // A complete provider snapshot can confirm that the owner has no Alpha and no lock.
-   // In that case the denominator is zero, so the ratio is undefined but the verified score is zero.
-   const noOwnerAlphaConfirmed=lock?.locks_known===true&&ratio===null&&lockedAlpha===0&&ownerTotalAlpha===0&&
-    lock?.owner_lock_decaying==null&&auto===false;
-   if(lockRow&&lock?.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed)){
-    const decaying=lock.owner_lock_decaying===true||num(lock.owner_decaying_locked_alpha_rao)>0;
-    const score=decaying?0:noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0));
-    const lockDetail=noOwnerAlphaConfirmed
-     ?'Aucun Alpha détenu par le coldkey Owner sur ce subnet · absence de lock confirmée'
-     :'Alpha verrouillée : '+fmt(ratio)+' % · auto-lock '+(auto?'activé':'désactivé')+(decaying?' · mode décroissant':'');
-    addMetric(items.find(x=>x.key==='conviction'),score,lockDetail,lockRow.source||'Données de verrouillage on-chain',lockRow);
-   }
-   const apiRow=row('api'),api=value('api'),total=num(api?.surfaces_total),ok=num(api?.surfaces_ok),verified=num(api?.surfaces_verified);
-   const apiAbsenceConfirmed=api?.absence_confirmed===true&&Number(api?.subnet_age_days)>=30&&Number(api?.identity_registry_checks)>=3;
-   if(apiRow&&total===0&&apiAbsenceConfirmed){
-    addMetric(items.find(x=>x.key==='health'),0,'Aucune interface publique identifiée après 30 jours et trois registres officiels vérifiés',apiRow.source||'Metagraphed · registre de sondes',apiRow);
-   }else if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total){
-    const websiteState=api?.website_reachable===true?'site officiel accessible et vérifié':api?.website_declared===true?'site officiel déclaré':'site officiel non confirmé';
-    addMetric(items.find(x=>x.key==='health'),clamp(ok/total*100),ok+'/'+total+' interface(s) vérifiée(s) · '+websiteState,apiRow.source||'Sondes publiques',apiRow);
-   }
-   const marketItem=items.find(x=>x.key==='market');
-   const applyMarketSnapshot=(data,source,verifiedAt,freshness='fresh',ageSeconds=0)=>{
-    const buy=num(data.buy),sell=num(data.sell),total=num(data.total),buyers=num(data.buyers),sellers=num(data.sellers);
-    if(buy===null||sell===null||total===null||buyers===null||sellers===null)throw Error('Champs de trading incomplets');
-    const net=buy-sell,participantScore=marketParticipantScore(buyers)+marketParticipantScore(sellers);
-    const score=clamp(Math.min(total<10?79:100,(net>0?60:0)+participantScore));
-    const green=net>0&&total>=10&&buyers>=5&&sellers>=5;
-    const detail='Flux net '+fmt(net)+' τ · achats '+fmt(buy)+' τ · ventes '+fmt(sell)+' τ · volume brut '+fmt(total)+' τ · '+fmt(buyers,0)+' acheteurs / '+fmt(sellers,0)+' vendeurs distincts sur 30 jours';
-    addMetric(marketItem,score,detail,source,{verified_at:verifiedAt,freshness,age_seconds:ageSeconds,status:net>0?(green?'green':'yellow'):'red'});
-    marketItem.status=net>0?(green?'green':'yellow'):'red';
-   };
-   const sharedMarket=typeof window.tzGetMarketActivitySnapshot==='function'?window.tzGetMarketActivitySnapshot(id,'30d'):null;
-   if(sharedMarket&&sharedMarket.freshness&&['fresh','aging'].includes(sharedMarket.freshness)&&[sharedMarket.buy,sharedMarket.sell,sharedMarket.total,sharedMarket.buyers,sharedMarket.sellers].every(v=>num(v)!==null)){
-    try{applyMarketSnapshot(sharedMarket,sharedMarket.source||'Cache marché partagé',sharedMarket.verified_at,sharedMarket.freshness,Math.max(0,Math.floor((Date.now()-Date.parse(sharedMarket.verified_at))/1000)));}
-    catch(error){marketItem.detail='Flux du marché partagé incomplet : '+String(error?.message||error).slice(0,120);marketItem.status='unknown';}
-   }else{
-    marketItem.detail='Flux non disponible dans le cache partagé des 30 jours ; critère laissé non noté pour préserver le même périmètre que le classement global.';
-    marketItem.status='unknown';
-   }
-   
-   const burnRow=row('burn'),burn=value('burn'),coverage=burn?.field_coverage||{};
-   const required=['alpha_burn_30d','buyback_tao_30d','buyback_alpha_30d','owner_pool_buys_tao_30d','owner_pool_buys_alpha_30d'];
-   const dataAt=Date.parse(burn?.data_time||'');
-   const complete=burnRow&&burn?.coverage==='complete'&&burn?.stale!==true&&required.every(k=>coverage[k]===true)&&Number.isFinite(dataAt)&&Date.now()-dataAt<=45*86400000;
-   const alphaBurn=num(burn?.alpha_burn_30d),buyback=num(burn?.buyback_alpha_30d),buybackTaoValue=num(burn?.buyback_tao_30d??burn?.buybacks_30d),buybackTaoRao=num(burn?.buyback_tao_30d_rao),buybackTao=buybackTaoValue!==null?buybackTaoValue:(coverage.buyback_tao_30d===true&&buybackTaoRao!==null?buybackTaoRao/1e9:null),poolBuysTao=num(burn?.owner_pool_buys_tao_30d);
-   if(complete&&alphaBurn!==null&&buyback!==null&&buybackTao!==null&&poolBuysTao!==null){
-    const networkBurnPositive=alphaBurn>=1;
-    const ownerBuybackPositive=buyback>=1||buybackTao>=1||poolBuysTao>=1;
-    const active=(networkBurnPositive?1:0)+(ownerBuybackPositive?1:0),score=active===2?100:active===1?75:0;
-    addMetric(items.find(x=>x.key==='economy'),score,'Burn réseau 30 j : '+fmt(alphaBurn)+' α · burn rachat Owner : '+fmt(buyback)+' α / '+fmt(buybackTao)+' τ · achats pool Owner : '+fmt(poolBuysTao)+' τ · seuils : 1 α / 1 τ',burnRow.source||'Bittensor.ai · données vérifiées',burnRow);
-   }
-   const minerRow=row('miners'),miners=value('miners');
-   const minerCount=num(miners?.coldkeys_with_positive_incentive??miners?.distinct_rewarded_coldkeys??miners?.miners??miners?.rewarded_miners??miners?.miner_count);
-   if(minerRow&&miners?.complete===true&&minerCount!==null){
-    addMetric(items.find(x=>x.key==='miners'),minerScore(minerCount),minerCount+' coldkey(s) distincte(s) avec incentive mineur positive',minerRow.source||'Metagraph · incentives',minerRow);
-   }
-  }catch(error){
-   healthError=error?.message||'erreur de lecture';
-  }
- })());
- tasks.push((async()=>{
-  try{
-   let chain;
-   if(typeof window.tzReadRootBasketSnapshotData==='function'){
-    chain=await window.tzReadRootBasketSnapshotData();
-   }else{
-    const response=await fetch('/api/root-basket',{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)});
-    if(!response.ok)throw Error('Root Basket snapshot HTTP '+response.status);
-    const bundle=await response.json();
-    chain={rootBasket:bundle.rootBasket,rootBasketFlows:bundle.rootBasketFlows};
-   }
-   if(run!==seq)return;
-   const snapshot=chain?.rootBasket,payload=snapshot?.payload;
-   const captured=Date.parse(snapshot?.captured_at||''),providers=num(snapshot?.provider_count);
-   if(!payload||!Array.isArray(payload.validators)||!Array.isArray(payload.subnet_aggregates)||!Number.isFinite(captured)||Date.now()-captured>2*3600000||providers===null||providers<2)return;
-   const aggregate=payload.subnet_aggregates.find(x=>Number(x.netuid)===id);
-   const holders=payload.validators.map(v=>({holding:(v.holdings||[]).find(h=>Number(h.netuid)===id)})).filter(x=>x.holding);
-   const expectedValidators=num(payload.validator_count);
-   const validatorSnapshotComplete=expectedValidators!==null&&payload.validators.length===expectedValidators&&payload.validators.every(validator=>Array.isArray(validator?.holdings));
-   if(!aggregate&&!holders.length&&validatorSnapshotComplete){
-    addMetric(items.find(x=>x.key==='root'),0,'Aucune position Root Basket identifiée dans un snapshot complet · '+providers+' fournisseurs','Snapshot Root Basket on-chain',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
-    return;
-   }
-   if(!aggregate&&!holders.length)return;
-   const amounts=holders.map(x=>num(x.holding.realizable_tao??x.holding.spot_tao)).filter(x=>x!==null&&x>0);
-   const capital=num(aggregate?.realizable_tao)??amounts.reduce((sum,x)=>sum+x,0);
-   const count=num(aggregate?.validators_count)??holders.length;
-   if(aggregate&&count===0){
-    addMetric(items.find(x=>x.key==='root'),0,'Aucune position Root Basket : absence confirmée dans le snapshot complet · '+providers+' fournisseurs','Snapshot Root Basket on-chain',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
-    return;
-   }
-   if(!aggregate&&!holders.length)return;
-   if(capital<=0||count<=0||!amounts.length)return;
-   const sum=amounts.reduce((a,b)=>a+b,0),hhi=amounts.reduce((s,x)=>s+(x/sum)**2,0);
-   const breadth=clamp(count/100*100),dispersion=clamp((1-hhi)*100),score=breadth*.65+dispersion*.35;
-   addMetric(items.find(x=>x.key==='root'),score,count+' validateur(s) Root · '+fmt(capital)+' τ liquidables · concentration mesurée', 'Snapshot on-chain · '+providers+' fournisseurs',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
-  }catch(e){}
- })());
- tasks.push((async()=>{
-  try{
-   if(typeof window.tzGetRealizationSummary!=='function')return;
-   const data=await window.tzGetRealizationSummary(id);if(run!==seq||!data)return;
-   const launches=num(data.launches),partnerships=num(data.partnerships),hasPositiveEvidence=(launches??0)+(partnerships??0)>0;
-   // Positive TAO Daily evidence remains usable when a secondary search failed; a zero requires a complete search.
-   if(data.complete!==true&&!hasPositiveEvidence)return;
-   const evidenceAt=Date.parse(hasPositiveEvidence?(data.latest_publication_at||''):(data.at||''));
-   if(launches===null||partnerships===null||!Number.isFinite(evidenceAt)||evidenceAt>Date.now()||Date.now()-evidenceAt>90*86400000)return;
-   const points=launches+partnerships*2,score=clamp(Math.min(6,points)/6*100);
-   addMetric(items.find(x=>x.key==='delivery'),score,launches+' publication(s) de développement/lancement · '+partnerships+' partenariat(s) documenté(s) sur 90 jours',data.source||'TAO Daily',{verified_at:new Date(evidenceAt).toISOString(),freshness:'fresh',age_seconds:Math.floor((Date.now()-evidenceAt)/1000)});
-  }catch(e){}
- })());
- await Promise.allSettled(tasks);
+ // La fiche Notation ne lance plus de collectes locales par subnet.
+ // Elle consomme exclusivement le moteur partagé qui alimente aussi le classement.
  // The shared homepage engine is the single source of truth for all nine criterion scores.
  if(typeof window.tzGetSubnetRating==='function'){
   try{
@@ -314,8 +167,12 @@ async function load(){
     for(const item of items){
      const score=shared.criteria[item.key];
      item.score=Number.isFinite(score)?clamp(score):null;
-     if(item.score===null&&item.status!=='unknown')item.detail+=' · mesure non retenue par le calcul central';
-     else if(item.score!==null)item.detail+=' · score synchronisé avec le moteur central';
+     item.status=item.score===null?'unknown':'measured';
+     item.source=item.score===null?'Moteur central · mesure non vérifiée':'Moteur central TaoZoom';
+     item.detail=item.score===null?'Aucune mesure suffisamment fraîche et vérifiée dans le registre commun':'Score calculé par le moteur commun avec les pondérations officielles';
+     item.at=shared.details?.[item.key]?.verified_at||'';
+     item.freshness=shared.details?.[item.key]?.freshness||'';
+     item.ageSeconds=shared.details?.[item.key]?.age_seconds??null;
     }
    }
   }catch(error){healthError=(healthError?healthError+' · ':'')+'synchronisation centrale indisponible : '+String(error?.message||error).slice(0,100);}
