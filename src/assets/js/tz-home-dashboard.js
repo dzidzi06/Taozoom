@@ -82,7 +82,7 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  }
  for(const item of items){if(!details[item.key]){const indicator=Object.entries(statusFallback).find(([,key])=>key===item.key)?.[0];const row=indicator?by.get(indicator):null;details[item.key]={basis:'detailed_metric',status:row?.status||'measured',source:row?.source||'Moteur central TaoZoom',verified_at:row?.verified_at||row?.observed_at||null,freshness:row?.freshness||null,detail:row?.value?.detail||'Mesure calculée à partir des données vérifiées'};}}
  const weight=items.reduce((s,x)=>s+x.weight,0),criteria=Object.fromEntries(Object.keys(ratingWeights).map(key=>[key,null]));for(const item of items)criteria[item.key]=item.score;
- return {score:items.length>0&&weight>0?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,eligibleForRanking:items.length===9&&weight===100,criteria,details,deliveryFeedAvailable};
+ return {score:items.length>0&&weight>0?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,eligibleForRanking:items.length>=6&&weight>=60,criteria,details,deliveryFeedAvailable};
 }
 let ratingScoresBySubnet=new Map();
 window.tzGetSubnetRatingSync=function(netuid){return ratingScoresBySubnet.get(Number(netuid))||null};
@@ -197,9 +197,9 @@ async function loadRatingLeaderboard(force=false){
 }
 function renderRatingLeaderboard(){
  const host=$('tz-home-rating-list'),tag=$('tz-home-rating-note');if(!host)return;
- if(!ratingCache.items.length){host.innerHTML='<p>Aucun subnet ne dispose actuellement d’une couverture suffisante pour une note fiable.</p>';if(tag)tag.textContent='Classement strict : 9 critères sur 9 et 100 % du poids doivent être vérifiés. Les réalisations non confirmées restent non notées.';return}
+ if(!ratingCache.items.length){host.innerHTML='<p>Aucun subnet ne dispose actuellement d’une couverture suffisante pour une note fiable.</p>';if(tag)tag.textContent='Seuil : 6 critères vérifiés et 60 points de poids. Les réalisations sont évaluées à partir du flux TAO Daily mutualisé ; l’absence de publication détectée reste non notée.';return}
  host.innerHTML=ratingCache.items.map((x,i)=>'<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">#'+(i+1)+' · SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'<small class="tz-home-rating-coverage">'+x.count+'/9 critères évaluables · '+x.coverage+' % du poids</small></span><strong class="positive">'+x.score.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/100</strong></button>').join('');
- if(tag)tag.textContent='Score pondéré des 9 critères suivis · Réalisations TAO Daily est évalué sur les publications rattachées au subnet sur 90 jours ; les subnets sans publication identifiée restent non notés pour ce critère. Classement strict : 9 critères sur 9 et 100 % du poids vérifiés. Une donnée absente, périmée ou non confirmée exclut le subnet du Top 5.';
+ if(tag)tag.textContent='Score pondéré des 9 critères suivis · Réalisations TAO Daily est évalué sur les publications rattachées au subnet sur 90 jours ; les subnets sans publication identifiée restent non notés pour ce critère. Seuil minimal : 6 critères vérifiés et 60 points de poids.';
 }
 async function loadFearGreed(){
  const value=$('tz-home-sentiment'),note=$('tz-home-sentiment-note');if(!value||!note)return;
