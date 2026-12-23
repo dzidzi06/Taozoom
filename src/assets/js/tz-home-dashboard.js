@@ -35,7 +35,7 @@ function scoreSubnet(rows,rootScores,deliveryScores){
   add('conviction',decaying||noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0)));
  }
  const apiRow=valid('api'),api=apiRow?.value||{},total=n(api.surfaces_total),ok=n(api.surfaces_ok),verified=n(api.surfaces_verified);
- const apiAbsence=api.absence_confirmed===true&&n(api.subnet_age_days)>=30&&api.bittensor_identity_checked===true;
+ const apiAbsence=api.absence_confirmed===true&&n(api.subnet_age_days)>=30&&n(api.identity_registry_checks)>=3&&api.bittensor_identity_checked===true;
  if(apiRow&&total===0&&apiAbsence)add('health',0);
  else if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total)add('health',clamp(ok/total*100));
  const market=typeof window.tzGetMarketActivitySnapshot==='function'?window.tzGetMarketActivitySnapshot(Number(rows[0]?.netuid),'30d'):null;
