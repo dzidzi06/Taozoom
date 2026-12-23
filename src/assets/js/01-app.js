@@ -731,87 +731,72 @@ function healthDisplayStatus(key,item,raw){
  const value=item?.value&&typeof item.value==="object"?item.value:{};
  const detail=String(value.detail||item?.detail||"");
  const freshness=item?.freshness||"unverified";
- const transientUnavailable=freshness==="unverified"&&/(?:temporarily unavailable|temporairement indisponible|timeout|timed out|signal timed out|comptage github temporairement indisponible|HTTP\s*503|service unavailable)/i.test(detail);
+ const transientUnavailable=freshness==="unverified"&&/(?:temporarily unavailable|temporairement indisponible|timeout|timed out|signal timed out|comptage github temporairement indisponible|HTTP\\s*503|service unavailable)/i.test(detail);
  if((freshness==="stale"||freshness==="unverified")&&!transientUnavailable)return "unknown";
  if(transientUnavailable)return "warn";
- if(raw==="red"||raw==="bad")return "bad";
+ const scoreStatus=n=>n>=80?"good":n>=40?"warn":"bad";
  if(key==="github"){
-  const commits=Number(value.commits_30d);
-  if(value.repository&&Number.isFinite(commits))return commits>=15?"good":commits>=5?"warn":"bad";
- }
- if(key==="x"){
-  const account=String(value.handle||value.username||value.account||value.account_handle||"");
-  if(value.absence_confirmed===true)return "bad";
-  if(account||/@[A-Za-z0-9_]{2,}/.test(detail))return "good";
- }
- if(key==="market"){
-  if(raw==="good"||raw==="warn"||raw==="bad")return raw;
-  if(/Flux net .* τ · volume brut .* τ · .* acheteurs \/ .* vendeurs/.test(detail))return "warn";
- }
- if(key==="api"){
-  const total=Number(value.surfaces_total),ok=Number(value.surfaces_ok),failed=Number(value.surfaces_failed),verified=Number(value.surfaces_verified);
-  if(Number.isFinite(total)&&total>0&&verified>0){
-   if(failed>=total)return "bad";
-   if(failed===0&&ok>0)return "good";
-   return "warn";
+  const commits=Number(value.commits_30d),age=Number(value.subnet_age_days);
+  if(value.repository&&Number.isFinite(commits)){
+   if(commits===0&&!(age>=30))return "unknown";
+   const score=commits===0?0:commits<=4?20:commits<=9?40:commits<=14?60:commits<=19?80:100;
+   return scoreStatus(score);
   }
- }
- if(key==="burn"){
-  const fields=value.field_coverage&&typeof value.field_coverage==="object"?Object.values(value.field_coverage):[];
-  const complete=value.coverage==="complete"&&fields.length>=5&&fields.every(Boolean)&&(!Array.isArray(value.missing_fields)||value.missing_fields.length===0)&&value.stale!==true;
-  const burn=Number(value.alpha_burn_30d),buyback=Number(value.buyback_tao_30d),ownerBuy=Number(value.owner_pool_buys_tao_30d);
-  if(complete&&[burn,buyback,ownerBuy].some(n=>Number.isFinite(n)&&n>0))return "good";
- }
- if(key==="lock"){
-  const ratio=Number(value.owner_locked_ratio_pct);
-  const auto=value.owner_cut_auto_lock_enabled===true||value.owner_auto_lock_enabled===true;
-  const decaying=value.owner_lock_decaying===true;
-  if(decaying||(Number.isFinite(ratio)&&ratio<10))return "bad";
-  if(auto||(Number.isFinite(ratio)&&ratio>=50))return "good";
-  if(Number.isFinite(ratio))return "warn";
- }
- if(key==="miners"){
-  const count=Number(value.rewarded_miners??value.miner_count??value.coldkeys_with_positive_incentive);
-  const parsed=detail.match(/(\\d+) coldkey\\(s\\) distincte\\(s\\) avec incentive mineur positif/i);
-  const measured=Number.isFinite(count)?count:parsed?Number(parsed[1]):null;
-  if(measured!==null)return measured>=20?"good":measured>0?"warn":"bad";
+  if(value.absence_confirmed===true&&age>=30&&Number(value.identity_registry_checks)>=3)return "bad";
  }
  if(key==="owner"){
-  const pct=detail.match(/Owner\\s+([0-9]+(?:[.,][0-9]+)?)% de la supply/i);
-  if(value.owner_coldkey&&pct)return "good";
+  const pct=Number(value.owner_pct);
+  if(Number.isFinite(pct)&&pct>=0)return scoreStatus(Math.max(0,Math.min(100,100-2*pct)));
  }
- const completeWindows=Array.isArray(value.complete_windows)?value.complete_windows:Array.isArray(value.windows)?value.windows.filter(w=>w&&w.validated_complete===true).map(w=>Number(w.window_days)):[];
- const coverageVerified=key==="owner_economics"?value.coverage_complete_30d===true:key==="emission_split"?[1,7,30].every(day=>completeWindows.includes(day)):true;
- const isGreen=raw==="green"||raw==="good";
- if(isGreen&&!coverageVerified)return "unknown";
- return ({green:"good",yellow:"warn",red:"bad",good:"good",warn:"warn",bad:"bad",unknown:"warn"})[raw]||"unknown";
+ if(key==="lock"){
+  const ratio=Number(value.owner_locked_ratio_pct),auto=value.owner_cut_auto_lock_enabled===true||value.owner_auto_lock_enabled===true;
+  if(value.owner_lock_decaying===true||Number(value.owner_decaying_locked_alpha_rao)>0)return "bad";
+  if(value.locks_known===true&&Number(value.owner_locked_alpha)===0&&Number(value.owner_total_alpha)===0&&auto===false)return "bad";
+  if(Number.isFinite(ratio))return scoreStatus(Math.max(0,Math.min(100,ratio*.8+(auto?20:0))));
+ }
+ if(key==="api"){
+  const total=Number(value.surfaces_total),ok=Number(value.surfaces_ok),verified=Number(value.surfaces_verified);
+  if(value.absence_confirmed===true&&Number(value.subnet_age_days)>=30&&value.bittensor_identity_checked===true&&total===0)return "bad";
+  if(Number.isFinite(total)&&total>0&&Number.isFinite(ok)&&verified>=total)return scoreStatus(Math.max(0,Math.min(100,ok/total*100)));
+ }
+ if(key==="market"){
+  const buy=Number(value.buy_volume_tao_30d??value.buy_volume_tao??value.buys_tao);
+  const sell=Number(value.sell_volume_tao_30d??value.sell_volume_tao??value.sells_tao);
+  const buyers=Number(value.unique_buyers??value.buyers_count??value.distinct_buyers);
+  const sellers=Number(value.unique_sellers??value.sellers_count??value.distinct_sellers);
+  const total=Number(value.volume_tao_30d??value.volume_tao??value.total_volume_tao);
+  if([buy,sell,buyers,sellers,total].every(Number.isFinite)){
+   const net=buy-sell,participant=Math.min(20,Math.max(0,buyers)/10*20)+Math.min(20,Math.max(0,sellers)/10*20);
+   return scoreStatus(Math.min(total<10?79:100,(net>0?60:0)+participant));
+  }
+  if(raw==="green"||raw==="yellow"||raw==="red"||raw==="good"||raw==="warn"||raw==="bad")return ({green:"good",yellow:"warn",red:"bad",good:"good",warn:"warn",bad:"bad"})[raw];
+ }
+ if(key==="burn"){
+  const fields=value.field_coverage&&typeof value.field_coverage==="object"?value.field_coverage:{};
+  const required=["alpha_burn_30d","buyback_tao_30d","buyback_alpha_30d","owner_pool_buys_tao_30d","owner_pool_buys_alpha_30d"];
+  const complete=value.coverage==="complete"&&value.stale!==true&&required.every(k=>fields[k]===true);
+  if(complete){
+   const burn=Number(value.alpha_burn_30d),buybackAlpha=Number(value.buyback_alpha_30d),buybackTao=Number(value.buyback_tao_30d??value.buybacks_30d),poolBuy=Number(value.owner_pool_buys_tao_30d);
+   if([burn,buybackAlpha,buybackTao,poolBuy].every(Number.isFinite)){
+    const network=burn>=1,owner=buybackAlpha>=1||buybackTao>=1||poolBuy>=1;
+    return scoreStatus(network&&owner?100:network||owner?75:0);
+   }
+  }
+ }
+ if(key==="miners"){
+  const count=Number(value.coldkeys_with_positive_incentive??value.distinct_rewarded_coldkeys??value.rewarded_miners??value.miner_count);
+  const parsed=detail.match(/(\\d+) coldkey\\(s\\) distincte\\(s\\) avec incentive mineur positif/i);
+  const measured=Number.isFinite(count)?count:parsed?Number(parsed[1]):null;
+  if(value.complete===true&&measured!==null){
+   const score=measured===0?0:measured<=4?20:measured<=19?40:measured<=49?60:measured<=99?80:100;
+   return scoreStatus(score);
+  }
+ }
+ if(raw==="red"||raw==="bad")return "bad";
+ if(raw==="green"||raw==="good")return "good";
+ if(raw==="yellow"||raw==="warn")return "warn";
+ return "unknown";
 }
-const SUBNET_WORKS={
- 4:{status:"green",detail:"Targon · SDK v4 publié : cloud de calcul et outils développeurs accessibles."},
- 9:{status:"yellow",detail:"IOTA · entraînement distribué et modèle IOTA Decide 4B rapportés ; performances et adoption à confirmer."},
- 18:{status:"green",detail:"Zeus · benchmark public de prévision face aux références ECMWF publié ; produit professionnel également présenté."},
- 23:{status:"green",detail:"Trishool · HaloGuard 2.0 publié en open-weight avec résultats sur six benchmarks."},
- 25:{status:"yellow",detail:"UR · tableau de bord public et métriques d’usage réseau rapportées ; chiffres non assimilés à des clients payants."},
- 41:{status:"yellow",detail:"Almanac · changement on-chain de répartition des allocations rapporté ; configuration à recontrôler."},
- 44:{status:"green",detail:"Score / Manako · cas d’usage de vision IA présenté en environnement industriel avec Cémoi et PwC."},
- 51:{status:"yellow",detail:"Lium · facturations GPU et activité commerciale rapportées ; chiffres non audités."},
- 53:{status:"yellow",detail:"Engy · volumes d’inférence et intégrations multi-subnets rapportés ; revenus non vérifiés."},
- 54:{status:"yellow",detail:"Yanez · traction commerciale et ARR estimé déclarés par le fondateur ; chiffres non audités."},
- 60:{status:"yellow",detail:"Bitsec · résultats de test et commercialisation de Sentios rapportés ; preuve externe limitée."},
- 61:{status:"yellow",detail:"RedTeam · intégrations bancaires en pipeline annoncées ; pipeline distinct de contrats signés."},
- 64:{status:"yellow",detail:"Chutes · partenariats de lancement et intégrations de modèles annoncés ; portée commerciale à confirmer."},
- 65:{status:"yellow",detail:"TPN · utilisateurs et exécutions payantes rapportés, avec compétition technique active."},
- 66:{status:"green",detail:"Conjectures · résultat TorchLean publié, accélération d’inférence rapportée jusqu’à 137× avec preuve d’équivalence."},
- 75:{status:"yellow",detail:"Hippius · évolution vers Arion et calcul confidentiel rapportée ; adoption industrielle non établie."},
- 80:{status:"yellow",detail:"OpenRoboto · accord de collecte de données robotiques annoncé ; livraison complète non démontrée."},
- 85:{status:"green",detail:"Vidaio · benchmark comparatif publié et produit Studio/API présenté comme disponible."},
- 91:{status:"yellow",detail:"Cascade · benchmark et produits/API présentés ; résultat à reproduire indépendamment."},
- 92:{status:"green",detail:"REAX · REAX 1.4 publié et classé premier sur le Hugging Face Decision Index."},
- 93:{status:"yellow",detail:"Bitcast · activité d’inférence et modèle économique rapportés ; chiffres à vérifier au niveau du subnet."},
- 99:{status:"yellow",detail:"Axonry · résultats de benchmark et classement rapportés ; reproduction indépendante à confirmer."},
- 116:{status:"yellow",detail:"Carbon · lancement mainnet et première compétition de physique IA ; adoption commerciale non démontrée."},
- 127:{status:"yellow",detail:"Zils · z3-mini classé dans le top 10 de JevBench ; classement daté et évolutif."}
-};
 function healthLogo(key){
  const paths={
  github:'<path d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.76-.24.76-.54v-2.1c-3.1.67-3.76-1.32-3.76-1.32-.5-1.28-1.23-1.62-1.23-1.62-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 .1.75 2.01 3.2 1.53.1-.72.39-1.21.7-1.49-2.48-.28-5.09-1.24-5.09-5.52 0-1.22.44-2.21 1.15-2.99-.12-.28-.5-1.42.11-2.96 0 0 .94-.3 3.08 1.14a10.7 10.7 0 0 1 5.61 0c2.14-1.44 3.08-1.14 3.08-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.77 1.15 2.99 0 4.29-2.61 5.23-5.1 5.51.4.35.75 1.03.75 2.08v3.08c0 .3.2.65.77.54A11.2 11.2 0 0 0 12 .8Z"/>',
