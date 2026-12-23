@@ -54,14 +54,17 @@ const healthCache=new Map();
 async function getHealthRows(id){
  const requiredIndicators=['github','owner','lock','api','burn','miners'];
  const shared=typeof window.tzGetSharedHealthRows==='function'?await window.tzGetSharedHealthRows(id):null;
- // Older shared Explorer caches may omit indicators such as burn. Never let a
- // partial shared cache suppress the authoritative /api/health fallback.
- if(Array.isArray(shared)&&shared.length&&requiredIndicators.every(key=>shared.some(row=>row?.indicator===key))){
-  const rows=shared.map(row=>({...row,value:row.value&&typeof row.value==='object'?row.value:{}}));healthCache.set(id,{at:Date.now(),rows});return rows;
- }
+ const sharedRows=Array.isArray(shared)?shared.filter(row=>row&&Number(row.netuid)===id).map(row=>({...row,value:row.value&&typeof row.value==='object'?row.value:{}})):[];
  const cached=healthCache.get(id);
- if(cached&&cached.rows&&Date.now()-cached.at<60000)return cached.rows;
+ if(cached&&cached.rows&&Date.now()-cached.at<60000){
+  const merged=new Map([...cached.rows,...sharedRows].map(row=>[row.indicator,row]));
+  return [...merged.values()];
+ }
  if(cached?.promise)return cached.promise;
+ // Le registre partagé peut être partiel : on conserve ses indicateurs valides
+ // puis on complète uniquement les trous avec la route détaillée autoritaire.
+ const missing=requiredIndicators.filter(key=>!sharedRows.some(row=>row.indicator===key));
+ if(!missing.length){healthCache.set(id,{at:Date.now(),rows:sharedRows});return sharedRows;}
  const entry={at:0,rows:null,promise:null};
  entry.promise=fetch('/api/health?netuid='+encodeURIComponent(id)+'&detail=1',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000)}).then(async response=>{
   if(!response.ok)throw Error('Registre santé HTTP '+response.status);
@@ -70,11 +73,21 @@ async function getHealthRows(id){
   const backup=payload.backup===true;
   const generated=Date.parse(payload.generated_at||'');
   if(!backup&&(!Number.isFinite(generated)||Date.now()-generated>10*60*1000))throw Error('Registre santé trop ancien');
-  const rows=payload.data.filter(row=>Number(row.netuid)===id);
-  if(!rows.length)throw Error('Aucun indicateur publié pour ce subnet');
+  const apiRows=payload.data.filter(row=>Number(row.netuid)===id);
+  if(!apiRows.length&&!sharedRows.length)throw Error('Aucun indicateur publié pour ce subnet');
   entry.backup=backup;
-  if(backup)rows.forEach(row=>{row.freshness='stale';row.status='unknown';row.backup_stale=true;const verified=Date.parse(row.verified_at||row.updated_at||'');row.age_seconds=Number.isFinite(verified)?Math.max(0,Math.floor((Date.now()-verified)/1000)):null;});
-  entry.rows=rows;entry.at=Date.now();return rows;
+  if(backup)apiRows.forEach(row=>{row.freshness='stale';row.status='unknown';row.backup_stale=true;const verified=Date.parse(row.verified_at||row.updated_at||row.observed_at||'');row.age_seconds=Number.isFinite(verified)?Math.max(0,Math.floor((Date.now()-verified)/1000)):null;});
+  const merged=new Map();
+  for(const row of apiRows)merged.set(row.indicator,row);
+  // A fresh shared row wins only when the detailed endpoint did not return
+  // that indicator; stale/unknown API rows must not erase a verified tab value.
+  for(const row of sharedRows){
+   const current=merged.get(row.indicator);
+   const usable=['fresh','aging'].includes(String(row.freshness||''))&&String(row.status||'').toLowerCase()!=='unknown';
+   const currentUsable=current&&['fresh','aging'].includes(String(current.freshness||''))&&String(current.status||'').toLowerCase()!=='unknown';
+   if(!current||(!currentUsable&&usable))merged.set(row.indicator,row);
+  }
+  entry.rows=[...merged.values()];entry.at=Date.now();return entry.rows;
  }).finally(()=>{entry.promise=null});
  healthCache.set(id,entry);
  return entry.promise;
@@ -92,14 +105,21 @@ function verifiedRow(rows,key){
  const ageDays=Number(row.value?.subnet_age_days),registryChecks=Number(row.value?.identity_registry_checks);
  if(absenceFlag&&(['github','x','api'].includes(key))&&!(Number.isFinite(ageDays)&&ageDays>=30&&row.value?.bittensor_identity_checked===true))return null;
  if(String(row.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed)return null;
- const verified=Date.parse(row.verified_at||'');
- if(!Number.isFinite(verified)||Date.now()-verified>48*3600000)return null;
+ // Les collecteurs peuvent publier observed_at sans verified_at.
+ // La fraîcheur calculée par le registre reste la règle de référence par indicateur.
+ let verified=Date.parse(row.verified_at||row.observed_at||'');
+ if(!Number.isFinite(verified)){
+  const ageSeconds=num(row.age_seconds);
+  if(ageSeconds!==null&&ageSeconds>=0)verified=Date.now()-ageSeconds*1000;
+ }
+ if(!Number.isFinite(verified)||verified>Date.now()+5*60*1000)return null;
+ row.__rating_verified_at=new Date(verified).toISOString();
  return row;
 }
 function addMetric(item,score,detail,source,row=null){
  if(!Number.isFinite(score))return;
  item.score=clamp(score);item.detail=detail;item.source=source||'Source vérifiée';
- item.at=row?.verified_at||row?.observed_at||'';
+ item.at=row?.verified_at||row?.observed_at||row?.__rating_verified_at||'';
  item.freshness=row?.freshness||'fresh';
  item.ageSeconds=num(row?.age_seconds);
  item.status=row?.status||'measured';
