@@ -69,8 +69,20 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  if(minerRow&&miners.complete===true&&count!==null)add('miners',minerScore(count));
  const rootScore=rootScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(rootScore))add('root',rootScore);
  const deliveryScore=deliveryScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(deliveryScore))add('delivery',deliveryScore);
+ const measuredKeys=new Set(items.map(item=>item.key));
+ // If the detailed metric is incomplete but the same fresh, verified health registry has a definitive color, retain a conservative status-derived score instead of dropping a measurable criterion.
+ const statusFallback={github:'commits',owner:'owner',lock:'conviction',api:'health',market:'market',burn:'economy',miners:'miners'};
+ const statusScores={green:100,good:100,yellow:60,warn:60,red:0,bad:0};
+ const details={};
+ for(const [indicator,key] of Object.entries(statusFallback)){
+  if(measuredKeys.has(key))continue;
+  const row=valid(indicator);if(!row)continue;
+  const status=String(row.status||'').toLowerCase(),score=statusScores[status];
+  if(Number.isFinite(score)){add(key,score);details[key]={basis:'verified_health_status',status,source:row.source||'Registre santé partagé',verified_at:row.verified_at||row.observed_at||null,freshness:row.freshness||null,detail:row.value?.detail||'Score indicatif issu du statut santé vérifié'};}
+ }
+ for(const item of items){if(!details[item.key]){const indicator=Object.entries(statusFallback).find(([,key])=>key===item.key)?.[0];const row=indicator?by.get(indicator):null;details[item.key]={basis:'detailed_metric',status:row?.status||'measured',source:row?.source||'Moteur central TaoZoom',verified_at:row?.verified_at||row?.observed_at||null,freshness:row?.freshness||null,detail:row?.value?.detail||'Mesure calculée à partir des données vérifiées'};}}
  const weight=items.reduce((s,x)=>s+x.weight,0),criteria=Object.fromEntries(Object.keys(ratingWeights).map(key=>[key,null]));for(const item of items)criteria[item.key]=item.score;
- return {score:items.length>0&&weight>0?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,eligibleForRanking:items.length>=6&&weight>=60,criteria,deliveryFeedAvailable};
+ return {score:items.length>0&&weight>0?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,eligibleForRanking:items.length>=6&&weight>=60,criteria,details,deliveryFeedAvailable};
 }
 let ratingScoresBySubnet=new Map();
 window.tzGetSubnetRatingSync=function(netuid){return ratingScoresBySubnet.get(Number(netuid))||null};
