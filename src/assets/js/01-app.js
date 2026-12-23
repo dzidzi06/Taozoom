@@ -489,6 +489,8 @@ async function fetchGlobalMarket(period){
   const values=globalPeriodValues(raw);
   results[index]=values;
   if(period==='30d'){
+   // Partage le résultat exact du collecteur global avec le moteur de notation.
+   marketActivityCache.set(Number(subnet.netuid)+'|30d',{at:Date.now(),data:{buy:values.buy??null,sell:values.sell??null,total:values.total??null,buyers:values.buyers??null,sellers:values.sellers??null}});
    const net=values.buy!==null&&values.sell!==null?values.buy-values.sell:null;
    const directional=net!==null;
    const complete=directional&&values.total!==null&&values.buyers!==null&&values.sellers!==null;
@@ -876,7 +878,7 @@ function healthDot(id,key,glyph){
  const criterion={github:'commits',owner:'owner',lock:'conviction',root:'root',api:'health',market:'market',works:'delivery',economy:'economy',miners:'miners'}[key];
  const rating=typeof window.tzGetSubnetRatingSync==='function'?window.tzGetSubnetRatingSync(id):null;
  const score=rating?.criteria?.[criterion];
- const status=Number.isFinite(score)?(score>=80?'good':score>=50?'warn':'bad'):'unknown';
+ const status=Number.isFinite(score)?(score>=80?'good':score>=40?'warn':'bad'):'unknown';
  const detail=Number.isFinite(score)?'Notation centrale : '+score.toFixed(1)+'/100 · '+(rating.count||0)+'/9 critères évaluables':'Aucune mesure suffisamment fraîche et vérifiée dans le moteur commun';
  return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-'+key+'" data-status="'+status+'" data-freshness="'+(Number.isFinite(score)?'shared':'unverified')+'" title="'+esc(healthTitle(key,null)+' · '+detail)+'">'+healthLogo(key)+'</span>';
 }
