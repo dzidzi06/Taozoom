@@ -756,7 +756,7 @@ function healthDisplayStatus(key,item,raw){
  }
  if(key==="api"){
   const total=Number(value.surfaces_total),ok=Number(value.surfaces_ok),verified=Number(value.surfaces_verified);
-  if(value.absence_confirmed===true&&Number(value.subnet_age_days)>=30&&value.bittensor_identity_checked===true&&total===0)return "bad";
+  if(value.absence_confirmed===true&&Number(value.subnet_age_days)>=30&&Number(value.identity_registry_checks)>=3&&value.bittensor_identity_checked===true&&total===0)return "bad";
   if(Number.isFinite(total)&&total>0&&Number.isFinite(ok)&&verified>=total)return scoreStatus(Math.max(0,Math.min(100,ok/total*100)));
  }
  if(key==="market"){
@@ -823,7 +823,8 @@ function rootBasketHealthStatus(id){
  const capital=Number(aggregate?.realizable_tao)||amounts.reduce((a,b)=>a+b,0),count=Number(aggregate?.validators_count??holdings.length);
  if((!aggregate&&!holdings.length)||!amounts.length||!(capital>0)||!(count>0))return {status:'unknown',detail:'Positions Root Basket non suffisamment documentées'};
  const sum=amounts.reduce((a,b)=>a+b,0),hhi=amounts.reduce((a,b)=>a+(b/sum)**2,0);
- const score=Math.max(0,Math.min(100,count/100*65+(1-hhi)*100*35));
+ if(aggregate&&count===0)return {status:'bad',detail:'Aucune position Root Basket : absence confirmée dans le snapshot complet'};
+ const score=Math.max(0,Math.min(100,Math.min(100,count)/100*65+(1-hhi)*100*35));
  return {status:score>=80?'good':score>=40?'warn':'bad',detail:count+' validateurs Root · '+capital.toFixed(2)+' τ liquidables · score '+score.toFixed(1)+'/100 · '+providers+' fournisseurs'};
 }
 function healthDot(id,key,glyph){
