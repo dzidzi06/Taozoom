@@ -702,7 +702,7 @@ async function loadSharedHealth(){
  return sharedHealthPromise;
 }
 async function loadSubnetHealth(id){const current=sharedHealth.get(Number(id))||{};if(current.github?.value&&Number.isFinite(Number(current.github.value.commits_30d)))return current.github;try{const response=await fetch('/api/health?netuid='+encodeURIComponent(id),{headers:{accept:'application/json'},cache:'no-store'});if(!response.ok)throw new Error('Health API '+response.status);const payload=await response.json(),items={...current},statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};for(const rawRow of payload.data||[]){const row=normalizeLegacyEmissionSplitRow(normalizeOwnerLockRow(normalizeOwnerEconomicsRow(normalizeConfirmedMissingLinksRow(rawRow))));if(Number(row.netuid)!==Number(id))continue;const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();items[row.indicator]={status:statusMap[row.status]||'unknown',detail:row.value?.detail||'',at,source:row.source||'',value:row.value||null,freshness:healthFreshness(row),age_seconds:row.age_seconds??null}}sharedHealth.set(Number(id),items);return items.github||null}catch(error){console.warn('Subnet health unavailable for SN'+id,error.message);return current.github||null}}
-window.tzGetSharedHealthRows=async function(id){const key=Number(id);if(!sharedHealth.has(key)||!Object.keys(sharedHealth.get(key)||{}).length)await loadSharedHealth();const items=readSubnetHealth(key);const reverse={good:'green',warn:'yellow',bad:'red',unknown:'unknown'};return Object.entries(items).filter(([indicator])=>indicator!=='logo').map(([indicator,item])=>({netuid:key,indicator,status:reverse[item.status]||'unknown',value:item.value||{},source:item.source||'',verified_at:item.verified_at||null,observed_at:item.observed_at||null,freshness:item.freshness||'unverified',age_seconds:item.age_seconds??null}));};
+window.tzGetSharedHealthRows=async function(id){const key=Number(id);if(!sharedHealth.has(key)||!Object.keys(sharedHealth.get(key)||{}).length)await loadSharedHealth();const items=readSubnetHealth(key);const reverse={good:'green',warn:'yellow',bad:'red',unknown:'unknown'};return Object.entries(items).filter(([indicator])=>indicator!=='logo').map(([indicator,item])=>({netuid:key,indicator,status:reverse[item.status]||'unknown',value:item.value||{},source:item.source||'',verified_at:item.verified_at||null,observed_at:item.observed_at||(Number.isFinite(Number(item.at))?new Date(Number(item.at)).toISOString():null),freshness:item.freshness||'unverified',age_seconds:item.age_seconds??(Number.isFinite(Number(item.at))?Math.max(0,Math.floor((Date.now()-Number(item.at))/1000)):null)}));};
 function readSubnetHealth(id){
  const key=Number(id);let local=localHealthCache.get(key);
  if(!local){local={};try{const x=JSON.parse(localStorage.getItem('taozoom:health:'+key)||'null');if(x&&Date.now()-x.savedAt<=7*86400000)local=x.items||{}}catch(e){}localHealthCache.set(key,local)}
@@ -716,9 +716,10 @@ function healthInlineStyle(status){
  const styles={good:'background:#123a30!important;border-color:#48e0a7!important;color:#48e0a7!important',warn:'background:#423719!important;border-color:#ffd05c!important;color:#ffd05c!important',bad:'background:#421f2a!important;border-color:#ff7186!important;color:#ff7186!important',unknown:'background:#252b33!important;border-color:#65707d!important;color:#c0c8d2!important'};
  return styles[status]||styles.unknown;
 }
-function setSubnetHealth(id,key,status,detail){
+function setSubnetHealth(id,key,status,detail,value=null){
  const normalized=({green:'good',yellow:'warn',red:'bad',blue:'unknown',unknown:'unknown',good:'good',warn:'warn',bad:'bad'})[status]||'unknown';
- const items=readSubnetHealth(id),entry={status:normalized,detail:detail||'',at:Date.now(),freshness:'fresh'};items[key]=entry;saveSubnetHealth(id,items);sharedHealth.set(Number(id),{...(sharedHealth.get(Number(id))||{}),[key]:entry});
+ const now=Date.now(),iso=new Date(now).toISOString();
+ const items=readSubnetHealth(id),entry={status:normalized,detail:detail||'',at:now,verified_at:iso,observed_at:iso,freshness:'fresh',value:value&&typeof value==='object'?value:{}};items[key]=entry;saveSubnetHealth(id,items);sharedHealth.set(Number(id),{...(sharedHealth.get(Number(id))||{}),[key]:entry});
  const el=document.querySelector('[data-health="'+id+'-'+key+'"]');
  if(el){el.className='health-dot '+normalized;el.setAttribute('style',healthInlineStyle(normalized));el.title=healthTitle(key,items[key]);}
 }
@@ -873,9 +874,9 @@ function healthDot(id,key,glyph){
   return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-root" data-status="'+status+'" data-freshness="'+(status==='unknown'?'unverified':'fresh')+'" title="'+esc('Root Basket : '+item.detail)+'">'+healthLogo("root")+'</span>';
  }
  if(key==="works"){
-  const work=SUBNET_WORKS[Number(id)]||{status:"red",detail:"Aucune réalisation suffisamment documentée dans l’onglet Réalisations. Rouge signifie absence de preuve publique retenue, pas preuve absolue d’inactivité."};
-  const status=work.status==="green"?"good":work.status==="yellow"?"warn":"bad";
-  return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-works" data-status="'+status+'" data-freshness="curated" title="'+esc("Travaux : "+work.detail)+'">'+healthLogo("works")+'</span>';
+  const item=readSubnetHealth(id).delivery,raw=item?.status||"unknown";
+  const status=healthDisplayStatus("delivery",item,raw),freshness=item?.freshness||"unverified";
+  return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-works" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc("Réalisations · TAO Daily : "+(item?.detail||"preuve publique non vérifiée"))+'">'+healthLogo("works")+'</span>';
  }
  const sourceKey=key==='economy'?'burn':key;
  const item=readSubnetHealth(id)[sourceKey],raw=item&&item.status?item.status:"unknown";
@@ -2199,6 +2200,8 @@ document.querySelectorAll('[data-tz-global-period]').forEach(b=>b.addEventListen
 document.querySelectorAll('[data-market-period]').forEach(b=>b.onclick=()=>loadMarketActivity(selected,b.dataset.marketPeriod));document.querySelectorAll('[data-chart]').forEach(b=>b.onclick=()=>drawChart(b.dataset.chart));const closeSubnetDetail=()=>{$('modal').classList.remove('open');window.__tzSelectedSubnet=null;window.__tzDetailRequestId=(window.__tzDetailRequestId||0)+1};$('close').onclick=closeSubnetDetail;$('modal').onclick=e=>{if(e.target===$('modal'))closeSubnetDetail()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('modal').classList.contains('open'))closeSubnetDetail()});window.addEventListener('error',()=>{const s=document.querySelector('header .status');if(s){s.style.color='#e7b45b';s.firstChild.textContent='● AFFICHAGE PROTÉGÉ '}});window.addEventListener('unhandledrejection',()=>{const s=document.querySelector('header .status');if(s){s.style.color='#e7b45b';s.firstChild.textContent='● SOURCE EN RETARD '}});load();
 const scheduleHealthRefresh=()=>{if(document.visibilityState!=='visible')return;loadSharedHealth()};
 scheduleHealthRefresh();
+// Prime the same Root Basket snapshot used by both Explorer and Notation before the user opens a subnet.
+readRootBasketSnapshotData().catch(error=>console.warn('Root Basket initial snapshot unavailable',error));
 setInterval(()=>{if(document.visibilityState==='visible'){load();scheduleHealthRefresh()}},60000);window.addEventListener('online',()=>load());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
 
 async function runGlobalLookup(){
