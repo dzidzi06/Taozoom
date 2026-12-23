@@ -1,7 +1,4 @@
 import { classifyOwnerLockHealth } from "./owner-lock-health.ts";
-import { trustedOnChainXHandle } from "./x-account-identity.ts";
-import { getXApiCooldown } from "./getxapi-cooldown.ts";
-import { persistSocialMapIndependently } from "./social-map-persistence.ts";
 import { getBittensorApiCooldown } from "./bittensor-api-cooldown.ts";
 import { blake2b } from "npm:@noble/hashes@2.4.0/blake2.js";
 const jsonHeaders = { "Content-Type": "application/json" };
@@ -849,37 +846,6 @@ async function refreshAllBurnMetrics(
   const dataBlock = meta?.at?.height == null ? null : String(meta.at.height);
   const dataTime = typeof meta?.at?.time === "string" ? meta.at.time : null;
   const dataVersion = typeof meta?.data_version === "string" ? meta.data_version : null;
-  // Bittensor.ai publishes the source of each subnet's X handle. Persist only
-  // links whose provenance is explicit (admin, chain or GitHub), never guesses.
-  const socialRows = liveRows.flatMap((row: any) => {
-    const links = row?.meta?.links && typeof row.meta.links === "object" ? row.meta.links : row?.links && typeof row.links === "object" ? row.links : {};
-    const raw = links.twitter ?? row?.twitter ?? row?.identity?.twitter;
-    const source = String(links.twitter_source ?? row?.twitter_source ?? "").toLowerCase();
-    if (!raw || !["admin", "chain", "github"].includes(source)) return [];
-    const rawValue = typeof raw === "string" ? raw : String(raw.url || raw.href || raw.handle || raw.username || "");
-    const match = rawValue.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i);
-    const handle = (match?.[1] || rawValue.replace(/^@/, "").trim()).toLowerCase();
-    if (!/^[A-Za-z0-9_]{1,15}$/.test(handle)) return [];
-    return [{
-      netuid: Number(row.netuid),
-      x_url: "https://x.com/" + handle,
-      x_handle: handle,
-      x_source_url: "https://api.bittensor.ai/api/v2/subnets/" + Number(row.netuid),
-      x_verified: true,
-      updated_at: nowIso
-    }];
-  });
-  // Social identity enrichment and Burn/Buyback are independent datasets.
-  // A social-map constraint or write failure must never abort the network-wide
-  // Burn snapshot before its subnet measurements are persisted.
-  const identityError = await persistSocialMapIndependently(socialRows, rows =>
-    db("taozoom_social_account_map?on_conflict=netuid", {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify(rows)
-    })
-  );
-
   const currentRows = liveRows.map((row: any) => {
     const burnAlpha = toUnits(row.alpha_burned_30d_rao);
     const buybackTao = toUnits(row.owner_buyback_burn_30d_tao_rao);
@@ -1311,7 +1277,6 @@ Deno.serve(async (req: Request) => {
     let identityRegistryChecks = 0;
     let bittensorIdentityLinksChecked = false;
     let bittensorHasGithubLink = false;
-    let bittensorHasXLink = false;
     let bittensorHasWebsiteLink = false;
     const bittensorIdentityCheckedAt = Date.parse(String(subnet.bittensor_identity_checked_at || ""));
     if (Number.isFinite(bittensorIdentityCheckedAt) &&
@@ -1395,7 +1360,6 @@ Deno.serve(async (req: Request) => {
           const safeUrl = linkRow.url.trim();
           const field = String(linkRow.field || "").toLowerCase();
           if (field === "github_repo" && /^https:\/\/github\.com\/[^/]+\/[^/#?]+/i.test(safeUrl)) bittensorHasGithubLink = true;
-          if (["x", "twitter", "twitter_url", "x_url", "twitter_profile"].includes(field) && /https:\/\/(?:www\.)?(?:x\.com|twitter\.com)\//i.test(safeUrl)) bittensorHasXLink = true;
           if (["subnet_url", "website", "website_url", "site_url"].includes(field) && normalizeProjectWebsite(safeUrl)) bittensorHasWebsiteLink = true;
           if (!/^https:\/\/[^/]+/i.test(safeUrl)) continue;
           if (linkRow.field === "github_repo" && !subnet.repo &&
@@ -1485,10 +1449,9 @@ Deno.serve(async (req: Request) => {
 
     const bittensorIdentityAbsenceEligible = subnetOver30Days && bittensorIdentityLinksChecked;
 
-    // Reuse the official repository README already fetched for X identity.
+    // Reuse the official repository README already fetched for project metadata.
     // An explicitly labelled Website link is an additional verified website source.
     let officialReadme = "";
-    let readmeXUrl = "";
     const repoMatch = String(subnet.repo || "").match(/^https?:\/\/github\.com\/([^/]+)\/([^/#?]+)/i);
     if (repoMatch) {
       try {
@@ -1496,12 +1459,6 @@ Deno.serve(async (req: Request) => {
         const readmeResponse = await fetch(rawUrl, { headers: { "User-Agent": "TaoZoom-health-collector/1.0" }, signal: AbortSignal.timeout(9000) });
         if (readmeResponse.ok) officialReadme = await readmeResponse.text();
       } catch (_) {}
-      const xRegex = /https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})(?:[/?#][^\s)"'<>]*)?/ig;
-      for (const match of officialReadme.matchAll(xRegex)) {
-        const pos = match.index ?? 0;
-        const context = officialReadme.slice(Math.max(0, pos - 140), Math.min(officialReadme.length, pos + match[0].length + 100)).toLowerCase();
-        if (/(twitter|follow|social|official|our x|x account)/.test(context)) { readmeXUrl = match[0]; break; }
-      }
     }
     const registeredWebsite = [
       deepValue(metagraphProfile, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
@@ -1571,7 +1528,6 @@ Deno.serve(async (req: Request) => {
           identity_registry_checks: identityRegistryChecks,
           bittensor_identity_checked: bittensorIdentityLinksChecked,
           bittensor_has_github_link: bittensorHasGithubLink,
-          bittensor_has_x_link: bittensorHasXLink,
           bittensor_has_website_link: bittensorHasWebsiteLink,
           surfaces_total: surfaces.length,
           surfaces_verified: known.length,
@@ -2073,53 +2029,9 @@ Deno.serve(async (req: Request) => {
     // Burn/Buyback is maintained by the network-wide 4-hour snapshot above.
     // No per-subnet Bittensor.ai request is made in this collector cycle.
 
-    // X activity collection is intentionally disabled: TaoZoom now uses Flux for social presence.
-    // Do not call GetXAPI or persist the legacy `x` indicator; the health schema excludes it.
     const oldRows = await db("taozoom_health_current?netuid=eq." + netuid + "&select=indicator,status,value,source,observed_at,verified_at");
     const oldByIndicator = new Map((oldRows || []).map((r: any) => [r.indicator, r]));
 
-    // A provider outage/cooldown is not evidence that the subnet's X activity disappeared.
-    // Recover the latest genuinely measured timeline snapshot and show it as yellow (stale),
-    // rather than overwriting it with an unknown/grey status.
-    const xMetric = metrics.find((m: any) => m.indicator === "x");
-    const xNeedsFallback = xMetric && xMetric.status === "unknown" &&
-      ["provider_cooldown", "unavailable"].includes(String(xMetric.value?.coverage || ""));
-    if (xNeedsFallback) {
-      const hasMeasuredX = (row: any) => {
-        const value = row?.value || {};
-        const posts = value.posts_30d;
-        return row?.source === "GetXAPI · X timeline" &&
-          ["green", "yellow", "red"].includes(String(row.status)) &&
-          posts !== null && posts !== undefined && posts !== "" && Number.isFinite(Number(posts)) &&
-          ["complete", "minimum"].includes(String(value.coverage || ""));
-      };
-      let previousX: any = oldByIndicator.get("x");
-      if (!hasMeasuredX(previousX)) {
-        const xHistory = await db("taozoom_health_history?netuid=eq." + netuid +
-          "&indicator=eq.x&select=status,value,source,observed_at&order=observed_at.desc&limit=100");
-        previousX = (xHistory || []).find((row: any) => hasMeasuredX(row)) || null;
-      }
-      const previousAt = Date.parse(String(previousX?.observed_at || previousX?.verified_at || ""));
-      const previousAge = Number.isFinite(previousAt) ? Date.now() - previousAt : Infinity;
-      if (hasMeasuredX(previousX) && previousAge >= 0 && previousAge <= 48 * 60 * 60 * 1000) {
-        const lastMeasuredAt = new Date(previousAt).toISOString();
-        xMetric.status = "yellow";
-        xMetric.value = {
-          ...previousX.value,
-          detail: "Dernière mesure X vérifiée conservée · " +
-            Number(previousX.value.posts_30d) + " publication(s) sur 30 jours · collecte temporairement suspendue (" +
-            String(xMetric.value?.last_error_code || xMetric.value?.error || "fournisseur indisponible") +
-            ") · mesure du " + lastMeasuredAt,
-          coverage: "stale",
-          stale: true,
-          last_verified_at: lastMeasuredAt,
-          last_check_at: nowIso,
-          provider_outage: true
-        };
-        xMetric.source = "GetXAPI · dernière mesure vérifiée conservée";
-        xMetric.verified_at = lastMeasuredAt;
-      }
-    }
     // Keep the last measured Burn/Buyback figures when the live economics endpoint temporarily returns no values.
     // The health status remains unknown (neutral grey), while the preserved figures are explicitly marked stale.
     const burnMetric = metrics.find((m: any) => m.indicator === "burn");
