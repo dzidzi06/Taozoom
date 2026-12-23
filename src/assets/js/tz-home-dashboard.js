@@ -65,6 +65,8 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  const weight=items.reduce((s,x)=>s+x.weight,0),criteria=Object.fromEntries(Object.keys(ratingWeights).map(key=>[key,null]));for(const item of items)criteria[item.key]=item.score;
  return {score:items.length>0&&weight>0?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,eligibleForRanking:items.length>=6&&weight>=60,criteria};
 }
+let ratingScoresBySubnet=new Map();
+window.tzGetSubnetRatingSync=function(netuid){return ratingScoresBySubnet.get(Number(netuid))||null};
 let rootScoreCache={at:0,values:new Map()};
 let deliveryScoreCache={at:0,values:new Map()};
 async function getDeliveryScores(){
@@ -134,7 +136,9 @@ async function loadRatingLeaderboard(force=false){
   const grouped=await getRatingHealthRows(force);
   const names=new Map((snapshot?.subnets||[]).map(x=>[Number(x.netuid),x.name]));
   const [rootScores,deliveryScores]=await Promise.all([getRootScores(),getDeliveryScores().catch(()=>new Map())]);
-  ratingCache.items=[...grouped.entries()].map(([id,rows])=>{const score=scoreSubnet(rows,rootScores,deliveryScores);return score?.eligibleForRanking?{netuid:id,name:names.get(id)||'Subnet '+id,...score}:null}).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,5);
+  ratingScoresBySubnet=new Map([...grouped.entries()].map(([id,rows])=>[id,{netuid:id,...scoreSubnet(rows,rootScores,deliveryScores)}]));
+  window.dispatchEvent(new Event('tz-rating-cache-updated'));
+  ratingCache.items=[...ratingScoresBySubnet.values()].map(score=>score?.eligibleForRanking?{...score,name:names.get(score.netuid)||'Subnet '+score.netuid}:null).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,5);
   ratingCache.at=Date.now();renderRatingLeaderboard();
  }catch(error){host.innerHTML='<p>Classement temporairement indisponible : '+esc(error.message||error)+'.</p>';if(tag)tag.textContent='Source de notation indisponible'}
 }
