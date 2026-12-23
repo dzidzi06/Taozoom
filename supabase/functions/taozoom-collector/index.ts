@@ -2076,8 +2076,15 @@ Deno.serve(async (req: Request) => {
     // X activity uses GetXAPI's documented public-user timeline endpoint.
     // The endpoint returns ~20 authored posts per $0.001 call; one page is
     // sufficient to decide the 0/1-3/4+ thresholds over a 30-day window.
-    const socialMapRows=await db("taozoom_social_account_map?select=x_url,x_handle,x_source_url,x_verified&netuid=eq."+netuid+"&limit=1");
-    const socialMap=socialMapRows?.[0]??null;
+    // The verified social map is an optional enrichment table. Some deployments do not
+    // have it; its absence must never stop the subnet collector or the other health metrics.
+    let socialMap: any = null;
+    try {
+      const socialMapRows = await db("taozoom_social_account_map?select=x_url,x_handle,x_source_url,x_verified&netuid=eq."+netuid+"&limit=1");
+      socialMap = socialMapRows?.[0] ?? null;
+    } catch (_) {
+      // Continue with chain identity, README and provider metadata fallbacks below.
+    }
     // The direct Taoswap subnet snapshot carries the owner-signed on-chain identity.
     // Accept its x_id only while the snapshot is fresh and the source is the direct chain feed.
     let chainXHandle: string | null = null;
