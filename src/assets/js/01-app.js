@@ -8,7 +8,7 @@ window.tzFormatAlphaPrice=(value,decimals=6)=>window.tzFormatTao(value,decimals)
 const fmt=(v,d=3)=>v!==null&&v!==undefined&&Number.isFinite(Number(v))?Number(v).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';const signed=(v,d=2)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':(Number(v)>0?'+':'')+fmt(v,d);const money=v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))?'$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:2}):'—';const rao=v=>v===null||v===undefined?null:Number(v)/1e9;
 const pick=(o,keys)=>{for(const k of keys){if(o&&o[k]!==undefined&&o[k]!==null)return o[k]}return null};
 const embedded=x=>{if(Array.isArray(x))return x;if(!x||typeof x!=='object')return [];const containers=[x._embedded,x.data,x.result,x.payload,x];for(const container of containers){if(Array.isArray(container))return container;if(container&&typeof container==='object'){for(const key of ['subnets','items','results','records','subnet_pools','pools','emissions'])if(Array.isArray(container[key]))return container[key];for(const value of Object.values(container))if(Array.isArray(value))return value}}return []};
-const apiMemory=new Map();const apiInflight=new Map();let apiStaleCount=0,apiStaleAgeMs=0,apiLoading=false,lastSuccessfulLoad=0;
+const apiMemory=new Map();const apiInflight=new Map();let apiStaleCount=0,apiStaleAgeMs=0,apiLoading=false,apiLoadQueued=false,lastSuccessfulLoad=0,startupRetryCount=0;
 const CACHEABLE=['/subnets/latest','/subnet-pools/latest','/tao/price/latest','/subnet-emissions/latest'];
 const CENTRAL_SNAPSHOT_DATASETS={
   '/subnets/latest':'subnet_metrics',
@@ -328,7 +328,9 @@ async function commitWindowStats(repo){
 }
 async function commitStats(repo){if(analysisCache[repo])return analysisCache[repo];const p=repoParts(repo);if(!p)throw Error('URL GitHub invalide');analysisCache[repo]=(async()=>{const base='https://api.github.com/repos/'+encodeURIComponent(p.owner)+'/'+encodeURIComponent(p.name),h={accept:'application/vnd.github+json'};const r=await fetch(base+'/commits?per_page=5',{headers:h});if(!r.ok)throw Error('GitHub commits '+r.status);const cs=await r.json();if(!Array.isArray(cs)||!cs.length)throw Error('Aucun commit public');const ds=await Promise.all(cs.map(async c=>{const x=await fetch(base+'/commits/'+c.sha,{headers:h});if(!x.ok)throw Error('Détail commit '+x.status);const j=await x.json();return {date:j.commit?.author?.date||j.commit?.committer?.date,lines:Number(j.stats?.additions||0)+Number(j.stats?.deletions||0)}}));const a=ds.filter(x=>x.date).sort((x,y)=>new Date(y.date)-new Date(x.date)),sum=a.reduce((n,x)=>n+x.lines,0),days=a.length>1?Math.max(1,(new Date(a[0].date)-new Date(a[a.length-1].date))/86400000):1;return {big:Math.max(...a.map(x=>x.lines)),avg:sum/a.length,perDay:sum/days,count:a.length}})();return analysisCache[repo]}
 async function load(){
-  if(apiLoading)return;apiLoading=true;apiStaleCount=0;apiStaleAgeMs=0;
+  // Ne pas perdre un rafraîchissement demandé pendant un chargement déjà actif.
+  // Plusieurs vues peuvent demander les données au démarrage : on fusionne ces demandes.
+  if(apiLoading){apiLoadQueued=true;return;}apiLoading=true;apiStaleCount=0;apiStaleAgeMs=0;
   // Afficher immédiatement le dernier snapshot local pendant que les sources distantes se mettent à jour.
   if(!all.length&&!window.__tzHomeCacheBootRendered){
     window.__tzHomeCacheBootRendered=true;
@@ -453,7 +455,17 @@ async function load(){
     $('count').textContent=all.length?'Source indisponible · affichage des dernières données':'Connexion en attente · nouvelle tentative automatique';
     if(all.length){await loadVolumes();render()}
     const status=document.querySelector('header .status'),indicator=$('tz-live-indicator'),label=$('tz-live-label');if(status){const color=all.length?'#e7b45b':'#ff7185';status.style.color=color;if(indicator)indicator.style.color=color;if(label)label.textContent=all.length?'DONNÉES EN CACHE':'DONNÉES INDISPONIBLES'}
-  }finally{apiLoading=false}
+  }finally{
+    apiLoading=false;
+    if(apiLoadQueued){apiLoadQueued=false;queueMicrotask(()=>{void load()});}
+    else if(!lastSuccessfulLoad&&!all.length&&startupRetryCount<3){
+      // Relance bornée après un premier démarrage sans répertoire : évite le rechargement manuel
+      // et limite strictement les tentatives supplémentaires en cas d'indisponibilité durable.
+      startupRetryCount++;
+      const delay=[3000,8000,16000][startupRetryCount-1];
+      setTimeout(()=>{if(document.visibilityState==='visible'&&!all.length)void load()},delay);
+    }
+  }
 }
 let tzGlobalMarketPeriod='24h';
 const tzGlobalMarketCache=new Map(),tzGlobalMarketInflight=new Map();
