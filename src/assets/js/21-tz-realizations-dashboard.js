@@ -8,17 +8,20 @@ const date=v=>{if(!v)return "Date non précisée";const d=new Date(v);return Num
 const category=x=>{const s=(x.title+" "+x.summary+" "+x.status).toLowerCase();if(/parten|partner|alliance|joint venture|collaboration/.test(s))return "Partenariats";if(/launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(s))return "Lancements";if(/annonce|announc|roadmap|plan|prévoit|prévu/.test(s))return "Annonces";return "Développements"};
 async function getFeed(id,n){const key=String(id);if(cache.has(key))return cache.get(key);const pms=new URLSearchParams({netuid:String(id),name:n||""});const p=fetch(endpoint+"?"+pms,{headers:{accept:"application/json"}}).then(async r=>{const j=await r.json();if(!r.ok)throw Error(j.detail||j.error||"Source indisponible");return {items:j.items||[],complete:j.complete===true,fetchedAt:j.fetchedAt||null}}).catch(e=>{cache.delete(key);throw e});cache.set(key,p);return p}
 function norm(rows,source){return (rows||[]).map(x=>({title:x.titleFr||x.title||"Publication sans titre",summary:x.excerptFr||x.excerpt||"Résumé non disponible. Consultez la publication originale.",status:x.evidence?.label||x.relevance?.label||"Publication détectée",date:x.date||"",link:x.link||"",source})).filter(x=>/^https:\/\//i.test(x.link))}
+let sharedNewsPromise=null;
+async function getSharedNews(){
+ if(!sharedNewsPromise)sharedNewsPromise=fetch("/api/news",{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(15000)}).then(async r=>{if(!r.ok)throw Error("TAO Daily HTTP "+r.status);const j=await r.json();if(!Array.isArray(j.items))throw Error("Flux TAO Daily incomplet");return j.items}).catch(e=>{sharedNewsPromise=null;throw e});
+ return sharedNewsPromise;
+}
 window.tzGetRealizationSummary=async function(id){
- const n=nameNow(),daily=await getFeed(Number(id),n);
- const rows=norm(daily.items,"TAO Daily");
- const unique=new Map();for(const row of rows){const key=row.link.replace(/\/$/,"").toLowerCase();if(!unique.has(key))unique.set(key,row)}
- const now=Date.now(),windowMs=90*86400000;
- // A missing or invalid publication date is not evidence of recent activity.
+ const all=await getSharedNews(),now=Date.now(),windowMs=90*86400000;
+ const rows=all.filter(x=>Array.isArray(x.netuids)&&x.netuids.map(Number).includes(Number(id))&&/^https:\/\//i.test(String(x.url||"")));
+ const unique=new Map();for(const x of rows){const key=String(x.url).replace(/\/$/,"").toLowerCase();if(!unique.has(key))unique.set(key,{title:String(x.title||""),summary:String(x.excerpt||""),status:"Publication détectée",date:x.date||"",link:x.url,source:"TAO Daily"});}
  const list=[...unique.values()].filter(x=>{const at=Date.parse(x.date||"");return Number.isFinite(at)&&at<=now&&now-at<=windowMs;});
- const launches=list.filter(x=>["Lancements","Développements"].includes(category(x))).length;
- const partnerships=list.filter(x=>category(x)==="Partenariats").length;
+ const launches=list.filter(x=>!(/parten|partner|alliance|joint venture|collaboration/i.test(x.title+" "+x.summary))).length;
+ const partnerships=list.length-launches;
  const latestAt=list.reduce((latest,x)=>Math.max(latest,Date.parse(x.date)),0);
- return {count:list.length,launches,partnerships,source:"TAO Daily",at:daily.fetchedAt||new Date(now).toISOString(),latest_publication_at:latestAt?new Date(latestAt).toISOString():null,complete:daily.complete===true};
+ return {count:list.length,launches,partnerships,source:"TAO Daily · flux mutualisé",at:new Date(now).toISOString(),latest_publication_at:latestAt?new Date(latestAt).toISOString():null,complete:false};
 };
 function style(){if($("tzrd-style"))return;const s=document.createElement("style");s.id="tzrd-style";s.textContent=[
 "#tz-detail-panel-realisations .tzrd{display:grid;gap:12px;color:var(--text,#e8eefb)}",
