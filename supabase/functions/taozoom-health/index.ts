@@ -29,7 +29,6 @@ function freshnessLimits(indicator: string) {
   if (indicator === "api") return { fresh: 30 * 60, aging: 2 * 60 * 60 };
   if (indicator === "owner") return { fresh: 30 * 60 * 60, aging: 48 * 60 * 60 };
   if (indicator === "burn") return { fresh: 36 * 60 * 60, aging: 72 * 60 * 60 };
-  if (indicator === "x") return { fresh: 24 * 60 * 60, aging: 48 * 60 * 60 };
   return { fresh: 8 * 60 * 60, aging: 14 * 60 * 60 };
 }
 
@@ -47,9 +46,8 @@ function addFreshness(row: any, nowMs: number) {
 }
 
 const HEALTH_VALUE_FIELDS: Record<string, string[]> = {
-  github: ["detail", "absence_confirmed", "subnet_age_days", "identity_registry_checks", "bittensor_identity_checked", "bittensor_has_github_link", "bittensor_has_x_link", "bittensor_has_website_link", "repository", "commits_30d", "commits_7d", "last_refresh_error"],
-  x: ["detail", "absence_confirmed", "subnet_age_days", "identity_registry_checks", "bittensor_identity_checked", "bittensor_has_x_link", "handle", "username", "account", "account_handle", "x_handle", "x_handles", "account_url", "account_verified", "account_source_url", "posts_30d", "last_post_at", "last_refresh_error"],
-  api: ["detail", "absence_confirmed", "website_declared", "website_url", "subnet_age_days", "identity_registry_checks", "bittensor_identity_checked", "bittensor_has_github_link", "bittensor_has_x_link", "bittensor_has_website_link", "surfaces_total", "surfaces_ok", "surfaces_failed", "surfaces_verified", "last_refresh_error"],
+  github: ["detail", "absence_confirmed", "subnet_age_days", "identity_registry_checks", "bittensor_identity_checked", "bittensor_has_github_link", "bittensor_has_website_link", "repository", "commits_30d", "commits_7d", "last_refresh_error"],
+  api: ["detail", "absence_confirmed", "website_declared", "website_url", "subnet_age_days", "identity_registry_checks", "bittensor_identity_checked", "bittensor_has_github_link", "bittensor_has_website_link", "surfaces_total", "surfaces_ok", "surfaces_failed", "surfaces_verified", "last_refresh_error"],
   owner: ["detail", "owner_coldkey", "owner_pct", "owner_rank", "holders_count", "top5_pct", "top10_pct", "top20_pct", "percentage_basis", "threshold_defined", "thresholds", "last_refresh_error"],
   lock: ["detail", "owner_coldkey", "owner_cut_auto_lock_enabled", "owner_auto_lock_enabled", "owner_lock_decaying", "owner_locked_ratio_pct", "owner_locked_alpha", "owner_total_alpha", "locks_known", "ratio_basis", "owner_decaying_locked_alpha_rao", "last_verified_at", "last_refresh_error"],
   miners: ["detail", "rewarded_miners", "miner_count", "miners", "distinct_rewarded_coldkeys", "coldkeys_with_positive_incentive", "total_neurons", "rewarded_neurons", "complete", "coldkey_coverage", "last_refresh_error"],
