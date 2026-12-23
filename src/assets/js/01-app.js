@@ -932,6 +932,12 @@ async function loadEconomics(id){
 }
 
 const marketActivityCache=new Map();
+window.tzGetMarketActivitySnapshot=function(id,period='30d'){
+ const entry=marketActivityCache.get(Number(id)+'|'+period);
+ if(!entry||!entry.data||Date.now()-entry.at>4*3600000)return null;
+ const d=entry.data,age=Date.now()-entry.at;
+ return {buy:d.buy??null,sell:d.sell??null,total:d.total??null,buyers:d.buyers??null,sellers:d.sellers??null,verified_at:new Date(entry.at).toISOString(),freshness:age<=2*3600000?'fresh':'aging',source:'Cache marché partagé'};
+};
 function activityValue(obj,keys){
  const raw=deepValue(obj,keys);
  if(raw===null)return null;
@@ -1004,6 +1010,7 @@ async function loadMarketHealth(id){
   const sellers=activityValue(raw,['unique_sellers','unique_sellers_count','sellers_count','seller_count','distinct_sellers']);
   const net=buy!==null&&sell!==null?buy-sell:null;
   const complete=net!==null&&total!==null&&buyers!==null&&sellers!==null;
+  marketActivityCache.set(id+'|30d',{at:Date.now(),data:{buy,sell,total,buyers,sellers}});
   const status=!complete?'unknown':net<=0?'bad':total>=10&&buyers>=5&&sellers>=5?'good':'warn';
   setSubnetHealth(id,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(total,2)+' τ · '+fmt(buyers,0)+' acheteurs / '+fmt(sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes');
  }catch(error){setSubnetHealth(id,'market','unknown','Flux du marché non vérifié · '+String(error?.message||error).slice(0,100))}
