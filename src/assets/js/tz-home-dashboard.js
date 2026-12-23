@@ -126,7 +126,7 @@ async function loadRatingLeaderboard(force=false){
  if(!force&&ratingCache.items.length&&Date.now()-ratingCache.at<600000){renderRatingLeaderboard();return}
  host.innerHTML='<p>Calcul des notes à partir des indicateurs vérifiés…</p>';
  try{
-  const grouped=await getRatingHealthRows(true);
+  const grouped=await getRatingHealthRows(force);
   const names=new Map((snapshot?.subnets||[]).map(x=>[Number(x.netuid),x.name]));
   const [rootScores,deliveryScores]=await Promise.all([getRootScores(),getDeliveryScores().catch(()=>new Map())]);
   ratingCache.items=[...grouped.entries()].map(([id,rows])=>{const score=scoreSubnet(rows,rootScores,deliveryScores);return score?.score!==null?{netuid:id,name:names.get(id)||'Subnet '+id,...score}:null}).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,5);
