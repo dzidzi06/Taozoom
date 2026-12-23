@@ -104,7 +104,7 @@ function verifiedRow(rows,key){
   row.value?.owner_auto_lock_enabled!==true&&String(row.source||'').toLowerCase().includes('bittensor.ai');
  const absenceFlag=row.value?.absence_confirmed===true;
  const ageDays=Number(row.value?.subnet_age_days),registryChecks=Number(row.value?.identity_registry_checks);
- if(absenceFlag&&(['github','x','api'].includes(key))&&!(Number.isFinite(ageDays)&&ageDays>=30&&Number.isFinite(registryChecks)&&registryChecks>=3))return null;
+ if(absenceFlag&&(['github','api'].includes(key))&&!(Number.isFinite(ageDays)&&ageDays>=30&&Number.isFinite(registryChecks)&&registryChecks>=3))return null;
  if(String(row.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed)return null;
  // Les collecteurs peuvent publier observed_at sans verified_at.
  // La fraîcheur calculée par le registre reste la règle de référence par indicateur.
