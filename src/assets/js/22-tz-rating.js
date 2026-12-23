@@ -215,16 +215,34 @@ async function load(){
      const response=await fetch('/api/data?path='+encodeURIComponent('/bittensor/subnets/'+id+'/trading-volume?'+params.toString()),{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
      if(!response.ok)throw Error('Trading-volume HTTP '+response.status);
      const raw=await response.json();
-     const read=(keys)=>{const v=deepValue(raw,keys);if(v===null||v===undefined||v==='')return null;const candidate=v&&typeof v==='object'?(v.current_value??v.current??v.total??v.value??v.amount??v.sum??v.volume):v;const n=Number(candidate);if(!Number.isFinite(n))return null;return keys.some(k=>k.endsWith('_rao'))?n/1e9:n;};
+     // The trading-volume endpoint publishes the 30-day aggregates in
+     // raw.current. Read that canonical object first; only then use root-level
+     // compatibility fields. Do not accidentally pick a daily bucket.
+     const current=raw?.current||raw?.data?.current||raw?.result?.current||null;
+     const read=(keys)=>{
+      let foundKey='',v=null;
+      for(const source of [current,raw]){
+       if(!source||typeof source!=='object')continue;
+       for(const key of keys){
+        if(source[key]!==undefined&&source[key]!==null&&source[key]!==''){foundKey=key;v=source[key];break;}
+       }
+       if(v!==null)break;
+      }
+      if(v===null){v=deepValue(raw,keys);foundKey=keys.find(k=>k.endsWith('_rao'))||'';}
+      if(v===null||v===undefined||v==='')return null;
+      const candidate=v&&typeof v==='object'?(v.current_value??v.current??v.total??v.value??v.amount??v.sum??v.volume):v;
+      const n=Number(candidate);if(!Number.isFinite(n))return null;
+      return foundKey.endsWith('_rao')?n/1e9:n;
+     };
      const data={
-      buy:read(['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']),
-      sell:read(['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']),
-      total:read(['volume_tao_rao','total_volume_tao_rao','volume_rao','total_volume_rao','volume_tao','total_volume','volume']),
+      buy:read(['buy_volume_tao','buy_volume_tao_rao','buy_volume_rao','buy_volume','tao_buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']),
+      sell:read(['sell_volume_tao','sell_volume_tao_rao','sell_volume_rao','sell_volume','tao_sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']),
+      total:read(['total_volume_tao','volume_tao','total_volume_tao_rao','volume_tao_rao','total_volume_rao','volume_rao','total_volume','volume']),
       buyers:read(['unique_buyers','unique_buyers_count','buyers_count','buyer_count','distinct_buyers']),
       sellers:read(['unique_sellers','unique_sellers_count','sellers_count','seller_count','distinct_sellers'])
      };
      if(data.total===null&&data.buy!==null&&data.sell!==null)data.total=data.buy+data.sell;
-     applyMarketSnapshot(data,'API trading-volume Bittensor',new Date().toISOString());
+     applyMarketSnapshot(data,'API trading-volume Bittensor · agrégats current 30 j',raw?.as_of_time||new Date().toISOString());
     }catch(error){marketItem.detail='Flux du marché non vérifié : '+String(error?.message||error).slice(0,120);marketItem.status='unknown';}
    }
    
