@@ -306,6 +306,20 @@ async function load(){
   }catch(e){}
  })());
  await Promise.allSettled(tasks);
+ // The shared homepage engine is the single source of truth for all nine criterion scores.
+ if(typeof window.tzGetSubnetRating==='function'){
+  try{
+   const shared=await window.tzGetSubnetRating(id);
+   if(shared?.criteria){
+    for(const item of items){
+     const score=shared.criteria[item.key];
+     item.score=Number.isFinite(score)?clamp(score):null;
+     if(item.score===null&&item.status!=='unknown')item.detail+=' · mesure non retenue par le calcul central';
+     else if(item.score!==null)item.detail+=' · score synchronisé avec le moteur central';
+    }
+   }
+  }catch(error){healthError=(healthError?healthError+' · ':'')+'synchronisation centrale indisponible : '+String(error?.message||error).slice(0,100);}
+ }
  if(run!==seq||id!==Number(window.__tzSelectedSubnet)){if(run===seq)loadingFor=null;return;}
  const available=items.filter(x=>x.score!==null);
  if(recordsEl)recordsEl.textContent=available.length+'/9';
