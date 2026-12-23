@@ -168,11 +168,12 @@ async function load(){
      const score=shared.criteria[item.key];
      item.score=Number.isFinite(score)?clamp(score):null;
      item.status=item.score===null?'unknown':'measured';
-     item.source=item.score===null?'Moteur central · mesure non vérifiée':'Moteur central TaoZoom';
-     item.detail=item.score===null?'Aucune mesure suffisamment fraîche et vérifiée dans le registre commun':'Score calculé par le moteur commun avec les pondérations officielles';
-     item.at=shared.details?.[item.key]?.verified_at||'';
-     item.freshness=shared.details?.[item.key]?.freshness||'';
-     item.ageSeconds=shared.details?.[item.key]?.age_seconds??null;
+     const detail=shared.details?.[item.key]||{};
+     item.source=item.score===null?'Moteur central · mesure non vérifiée':detail.basis==='verified_health_status'?'Statut santé vérifié · '+String(detail.source||'registre partagé'):'Moteur central TaoZoom';
+     item.detail=item.score===null?'Aucune mesure suffisamment fraîche et vérifiée dans le registre commun':detail.basis==='verified_health_status'?'Note de repli issue du statut santé vérifié ('+String(detail.status||'')+') : '+String(detail.detail||'mesure détaillée incomplète'):'Score calculé à partir des mesures détaillées vérifiées';
+     item.at=detail.verified_at||'';
+     item.freshness=detail.freshness||'';
+     item.ageSeconds=detail.age_seconds??null;
     }
    }
   }catch(error){healthError=(healthError?healthError+' · ':'')+'synchronisation centrale indisponible : '+String(error?.message||error).slice(0,100);}
