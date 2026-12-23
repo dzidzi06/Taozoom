@@ -19,7 +19,7 @@ function scoreSubnet(rows,rootScores){
   if(ageSeconds===null&&Number.isFinite(observed))ageSeconds=Math.max(0,(Date.now()-observed)/1000);
   if(ageSeconds!==null&&ageSeconds*1000>maxAge)return null;
   const v=r.value||{},ageDays=n(v.subnet_age_days);
-  if(v.absence_confirmed===true&&['github','x','api'].includes(k)&&!(ageDays!==null&&ageDays>=30&&n(v.identity_registry_checks)>=3))return null;
+  if(v.absence_confirmed===true&&['github','api'].includes(k)&&!(ageDays!==null&&ageDays>=30&&n(v.identity_registry_checks)>=3))return null;
   const noOwnerAlphaConfirmed=k==='lock'&&v.locks_known===true&&v.stale!==true&&n(v.owner_locked_alpha)===0&&n(v.owner_total_alpha)===0&&n(v.lock_entries)===0&&!!v.owner_coldkey&&v.owner_lock_decaying==null&&v.owner_cut_auto_lock_enabled===false&&v.owner_auto_lock_enabled!==true&&String(r.source||'').toLowerCase().includes('bittensor.ai');
   const confirmedAbsence=['github','api'].includes(k)&&v.absence_confirmed===true&&ageDays!==null&&ageDays>=30&&n(v.identity_registry_checks)>=3;
   if(String(r.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed&&!confirmedAbsence)return null;
