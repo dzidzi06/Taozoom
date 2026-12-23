@@ -1,5 +1,5 @@
 
-const API='/api/data';const localHealthCache=new Map();const sharedHealth=new Map();let sharedHealthLoading=false,sharedHealthPromise=null;let all=[],pools=[],emissions=[],volumes=new Map(),chart=null,selected=null,selectedOwnerKey=null,ownerEventsCache=new Map(),ownerEventsInFlight=new Map(),repoCache={},analysisCache={};
+const API='/api/data';const localHealthCache=new Map();const sharedHealth=new Map();let sharedHealthLoading=false,sharedHealthPromise=null,sharedHealthRetryTimer=null;let all=[],pools=[],emissions=[],volumes=new Map(),chart=null,selected=null,selectedOwnerKey=null,ownerEventsCache=new Map(),ownerEventsInFlight=new Map(),repoCache={},analysisCache={};
 const $=id=>document.getElementById(id);
 const currencyMode=(()=>{try{return localStorage.getItem('taozoom:currency')==='usd'?'usd':'tao'}catch(_){return 'tao'}})();
 window.__tzCurrencyMode=currencyMode;window.__tzTaoUsd=null;
@@ -625,21 +625,28 @@ function normalizeLegacyEmissionSplitRow(row){
 }
 async function performLoadSharedHealth(){
  try{
-  // Le endpoint rapide est prioritaire ; en cas de timeout/503, utiliser la route compacte avec snapshot de secours.
-  let payload=null;
-  try{
-   const response=await fetch('/api/health-fast',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(8000)});
-   if(response.ok){
+  // Charger le registre santé de façon résiliente : un seul snapshot complet est publié.
+  let payload=null,lastHealthError=null;
+  for(let attempt=0;attempt<3&&!payload;attempt++){
+   try{
+    const response=await fetch('/api/health-fast',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw new Error('Santé rapide HTTP '+response.status);
     const candidate=await response.json();
-    if(Array.isArray(candidate?.data)&&candidate.data.length)payload=candidate;
+    if(candidate?.mode!=='fast-live'||!Array.isArray(candidate.data)||!candidate.data.length||Number(candidate.count)!==candidate.data.length)throw new Error('Snapshot Santé rapide incomplet');
+    payload=candidate;
+   }catch(error){lastHealthError=error}
+   if(!payload){
+    try{
+     const fallback=await fetch('/api/health?detail=1',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000)});
+     if(!fallback.ok)throw new Error('Registre Santé HTTP '+fallback.status);
+     const candidate=await fallback.json();
+     if(!Array.isArray(candidate?.data)||!candidate.data.length)throw new Error('Registre Santé de secours incomplet');
+     payload=candidate;
+    }catch(error){lastHealthError=error}
    }
-  }catch(_){}
-  if(!payload){
-   const fallback=await fetch('/api/health?detail=1',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(10000)});
-   if(!fallback.ok)throw new Error('shared health and fallback unavailable');
-   payload=await fallback.json();
-   if(!Array.isArray(payload?.data)||!payload.data.length)throw new Error('shared health fallback incomplete');
+   if(!payload&&attempt<2)await new Promise(resolve=>setTimeout(resolve,1200*(attempt+1)));
   }
+  if(!payload)throw lastHealthError||new Error('Registre Santé indisponible après trois tentatives');
   const next=new Map();
   const snapshotMonitor=$('tz-snapshot-status');
   if(snapshotMonitor&&payload.market_snapshots){
@@ -693,7 +700,7 @@ async function performLoadSharedHealth(){
    const activeState=chainCache[activeId];
    if(activeState)renderConviction(activeState.conviction||{},activeState.economics||{});
   }
- }catch(e){}finally{sharedHealthLoading=false}
+ }catch(e){console.warn('Registre Santé partagé indisponible ; nouvelle tentative automatique',e?.message||e);if(!sharedHealthRetryTimer)sharedHealthRetryTimer=setTimeout(()=>{sharedHealthRetryTimer=null;if(document.visibilityState==='visible')loadSharedHealth()},5000)}finally{sharedHealthLoading=false}
 }
 async function loadSharedHealth(){
  if(sharedHealthPromise)return sharedHealthPromise;
