@@ -21,7 +21,8 @@ function scoreSubnet(rows,rootScores,deliveryScores){
   const v=r.value||{},ageDays=n(v.subnet_age_days);
   if(v.absence_confirmed===true&&['github','x','api'].includes(k)&&!(ageDays!==null&&ageDays>=30&&n(v.identity_registry_checks)>=3))return null;
   const noOwnerAlphaConfirmed=k==='lock'&&v.locks_known===true&&v.stale!==true&&n(v.owner_locked_alpha)===0&&n(v.owner_total_alpha)===0&&n(v.lock_entries)===0&&!!v.owner_coldkey&&v.owner_lock_decaying==null&&v.owner_cut_auto_lock_enabled===false&&v.owner_auto_lock_enabled!==true&&String(r.source||'').toLowerCase().includes('bittensor.ai');
-  if(String(r.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed)return null;
+  const confirmedAbsence=['github','api'].includes(k)&&v.absence_confirmed===true&&ageDays!==null&&ageDays>=30&&n(v.identity_registry_checks)>=3;
+  if(String(r.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed&&!confirmedAbsence)return null;
   let verified=Date.parse(r.verified_at||r.observed_at||'');
   if(!Number.isFinite(verified)){const age=n(r.age_seconds);if(age!==null&&age>=0)verified=Date.now()-age*1000;}
   if(!Number.isFinite(verified)||verified>Date.now()+5*60000)return null;
@@ -44,6 +45,7 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  const apiAbsence=api.absence_confirmed===true&&n(api.subnet_age_days)>=30&&n(api.identity_registry_checks)>=3;
  if(apiRow&&total===0&&apiAbsence)add('health',0);
  else if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total)add('health',clamp(ok/total*100));
+ else if(apiRow&&api.website_declared===true&&/^https:\/\//i.test(String(api.website_url||''))&&n(api.identity_registry_checks)>=3)add('health',50);
  const market=typeof window.tzGetMarketActivitySnapshot==='function'?window.tzGetMarketActivitySnapshot(Number(rows[0]?.netuid),'30d'):null;
  const marketRow=valid('market'),marketValue=marketRow?.value||{};
  const marketData=market&&['fresh','aging'].includes(String(market.freshness||''))?market:marketRow?marketValue:null;
