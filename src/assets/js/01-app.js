@@ -490,8 +490,9 @@ async function fetchGlobalMarket(period){
   results[index]=values;
   if(period==='30d'){
    const net=values.buy!==null&&values.sell!==null?values.buy-values.sell:null;
-   const complete=net!==null&&values.total!==null&&values.buyers!==null&&values.sellers!==null;
-   const status=!complete?'unknown':net<=0?'bad':values.total>=10&&values.buyers>=5&&values.sellers>=5?'good':'warn';
+   const directional=net!==null;
+   const complete=directional&&values.total!==null&&values.buyers!==null&&values.sellers!==null;
+   const status=!directional?'unknown':net<=0?'bad':complete&&values.total>=10&&values.buyers>=5&&values.sellers>=5?'good':'warn';
    setSubnetHealth(subnet.netuid,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(values.total,2)+' τ · '+fmt(values.buyers,0)+' acheteurs / '+fmt(values.sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes');
   }
  }catch(error){
@@ -1036,9 +1037,10 @@ async function loadMarketHealth(id){
   const buyers=activityValue(raw,['unique_buyers','unique_buyers_count','buyers_count','buyer_count','distinct_buyers']);
   const sellers=activityValue(raw,['unique_sellers','unique_sellers_count','sellers_count','seller_count','distinct_sellers']);
   const net=buy!==null&&sell!==null?buy-sell:null;
-  const complete=net!==null&&total!==null&&buyers!==null&&sellers!==null;
+  const directional=net!==null;
+  const complete=directional&&total!==null&&buyers!==null&&sellers!==null;
   marketActivityCache.set(id+'|30d',{at:Date.now(),data:{buy,sell,total,buyers,sellers}});
-  const status=!complete?'unknown':net<=0?'bad':total>=10&&buyers>=5&&sellers>=5?'good':'warn';
+  const status=!directional?'unknown':net<=0?'bad':complete&&total>=10&&buyers>=5&&sellers>=5?'good':'warn';
   setSubnetHealth(id,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(total,2)+' τ · '+fmt(buyers,0)+' acheteurs / '+fmt(sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes');
  }catch(error){setSubnetHealth(id,'market','unknown','Flux du marché non vérifié · '+String(error?.message||error).slice(0,100))}
 }
