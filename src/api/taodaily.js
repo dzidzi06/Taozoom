@@ -233,15 +233,37 @@ module.exports = async function handler(req, res) {
       }
     }
     // Filtrer par subnet avant traduction : les 12 publications affichées doivent toutes être traduites.
-    const result = [...unique.values()]
+    const subnetItems = [...unique.values()]
       .filter(item => !netuid || (item.subnets || []).includes(netuid))
-      .sort((a,b) => (Date.parse(b.date)||0) - (Date.parse(a.date)||0))
-      .slice(0,12);
+      .sort((a,b) => (Date.parse(b.date)||0) - (Date.parse(a.date)||0));
+    const now = Date.now(), windowMs = 90 * 86400000;
+    const evidence = netuid ? subnetItems.filter(item => {
+      const at = Date.parse(item.date || "");
+      return Number.isFinite(at) && at <= now && now - at <= windowMs;
+    }) : [];
+    let launches = 0, partnerships = 0;
+    for (const item of evidence) {
+      const text = (item.title + " " + item.excerpt).toLowerCase();
+      if (/parten|partner|alliance|joint venture|collaboration/.test(text)) partnerships++;
+      else if (/launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(text)) launches++;
+    }
+    const points = launches + partnerships * 2;
+    const score = Math.max(0, Math.min(100, Math.min(6, points) / 6 * 100));
+    const latestAt = evidence.reduce((latest, item) => Math.max(latest, Date.parse(item.date || "") || 0), 0);
+    const delivery = netuid ? {
+      complete: searchComplete, launches, partnerships, publications: evidence.length,
+      points, score, status: score >= 60 ? "green" : score > 0 ? "yellow" : "red",
+      window_days: 90, verified_at: new Date(now).toISOString(),
+      latest_publication_at: latestAt ? new Date(latestAt).toISOString() : null,
+      search_successes: searchSuccesses, search_total: searchTotal,
+      detail: launches + " développement(s)/lancement(s) et " + partnerships + " partenariat(s) TAO Daily vérifiés sur 90 jours"
+    } : null;
+    const result = subnetItems.slice(0,12);
     await enrichFrenchTitles(result);
     for (const item of result) item.relevance = classifyRelevance(item);
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "s-maxage=600, stale-while-revalidate=600, stale-if-error=3600");
-    return res.status(200).json({ items: result, fetchedAt: new Date().toISOString(), count: result.length, source, netuid, complete: searchComplete, search_successes: searchSuccesses, search_total: searchTotal });
+    return res.status(200).json({ items: result, delivery, fetchedAt: new Date(now).toISOString(), count: result.length, source, netuid, complete: searchComplete, search_successes: searchSuccesses, search_total: searchTotal });
   } catch (_) {
     res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
     return res.status(502).json({ error: "Subnet publications temporarily unavailable", items: [], detail: "The saved subnet dossiers remain available; retry the live search shortly." });
