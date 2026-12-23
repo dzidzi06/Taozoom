@@ -878,8 +878,9 @@ function healthDot(id,key,glyph){
  const criterion={github:'commits',owner:'owner',lock:'conviction',root:'root',api:'health',market:'market',works:'delivery',economy:'economy',miners:'miners'}[key];
  const rating=typeof window.tzGetSubnetRatingSync==='function'?window.tzGetSubnetRatingSync(id):null;
  const score=rating?.criteria?.[criterion];
- const status=Number.isFinite(score)?(score>=80?'good':score>=40?'warn':'bad'):'unknown';
- const detail=Number.isFinite(score)?'Notation centrale : '+score.toFixed(1)+'/100 · '+(rating.count||0)+'/9 critères évaluables':'Aucune mesure suffisamment fraîche et vérifiée dans le moteur commun';
+ const partialDelivery=key==='works'&&!Number.isFinite(score)&&rating?.deliveryFeedAvailable===true;
+ const status=Number.isFinite(score)?(score>=80?'good':score>=40?'warn':'bad'):partialDelivery?'warn':'unknown';
+ const detail=Number.isFinite(score)?'Notation centrale : '+score.toFixed(1)+'/100 · '+(rating.count||0)+'/9 critères évaluables':partialDelivery?'TAO Daily accessible · couverture éditoriale partielle · aucune note attribuée faute de preuve subnet':'Aucune mesure suffisamment fraîche et vérifiée dans le moteur commun';
  return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-'+key+'" data-status="'+status+'" data-freshness="'+(Number.isFinite(score)?'shared':'unverified')+'" title="'+esc(healthTitle(key,null)+' · '+detail)+'">'+healthLogo(key)+'</span>';
 }
 function healthCell(id){return '<div class="health-icons">'+healthDot(id,"github","GH")+healthDot(id,"owner","👑")+healthDot(id,"lock","🔒")+healthDot(id,"root","RB")+healthDot(id,"api","API")+healthDot(id,"market","↔")+healthDot(id,"works","🛠")+healthDot(id,"economy","💣")+healthDot(id,"miners","⛏")+'</div>';}
