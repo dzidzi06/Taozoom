@@ -93,7 +93,8 @@ async function getDeliveryScores(){
   const textValue=(String(item.title||'')+' '+String(item.excerpt||'')).toLowerCase();
   const partnership=/parten|partner|alliance|joint venture|collaboration/.test(textValue);
   const launch=/launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(textValue);
-  for(const id of item.netuids){const current=counts.get(id)||{launches:0,partnerships:0};if(partnership)current.partnerships++;else if(launch)current.launches++;else current.launches++;counts.set(id,current);}
+  if(!partnership&&!launch)continue;
+  for(const id of item.netuids){const current=counts.get(id)||{launches:0,partnerships:0};if(partnership)current.partnerships++;else current.launches++;counts.set(id,current);}
  }
  const values=new Map();for(const [id,count] of counts){const points=count.launches+count.partnerships*2;if(points>0)values.set(id,clamp(Math.min(6,points)/6*100));}
  deliveryScoreCache={at:Date.now(),values};return values;
@@ -113,6 +114,8 @@ async function getRootScores(){
    const total=amounts.reduce((x,y)=>x+y,0),hhi=amounts.reduce((sum,x)=>sum+(x/total)**2,0),breadth=clamp(count),dispersion=clamp((1-hhi)*100);
    values.set(id,clamp(breadth*.65+dispersion*.35));
   }
+  // Un snapshot complet permet aussi de confirmer les subnets sans position Root.
+  for(const subnet of snapshot?.subnets||[]){const id=Number(subnet.netuid);if(!Number.isInteger(id)||values.has(id))continue;const aggregate=p.subnet_aggregates.find(a=>Number(a.netuid)===id);const holdings=p.validators.map(v=>(v.holdings||[]).find(h=>Number(h.netuid)===id)).filter(Boolean);if(!aggregate&&!holdings.length)values.set(id,0);}
   rootScoreCache={at:Date.now(),values};return values;
  }catch(_){return new Map();}
 }
@@ -138,6 +141,7 @@ window.tzGetSubnetRating=async function(netuid){
  const [rootScores,deliveryScores]=await Promise.all([getRootScores(),getDeliveryScores().catch(()=>new Map())]);
  return {netuid:id,...scoreSubnet(rows,rootScores,deliveryScores)};
 };
+window.addEventListener('tz-market-health-updated',()=>{ratingCache.at=0;loadRatingLeaderboard().catch(()=>{});});
 async function loadRatingLeaderboard(force=false){
  const host=$('tz-home-rating-list'),tag=$('tz-home-rating-note');if(!host)return;
  if(!force&&ratingCache.items.length&&Date.now()-ratingCache.at<600000){renderRatingLeaderboard();return}
