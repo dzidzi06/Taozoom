@@ -1056,11 +1056,12 @@ async function loadMarketHealth(id){
    const end=new Date(),start=new Date(end.getTime()-30*86400000);
    const params=new URLSearchParams({start:start.toISOString(),end:end.toISOString(),resolution:'1d'});
    const raw=await get('/bittensor/subnets/'+id+'/trading-volume?'+params.toString());
-   const buy=activityValue(raw,['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']);
-   const sell=activityValue(raw,['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']);
-   const total=activityValue(raw,['volume_tao_rao','total_volume_tao_rao','volume_rao','total_volume_rao','volume_tao','total_volume','volume']);
-   const buyers=activityValue(raw,['unique_buyers','unique_buyers_count','buyers_count','buyer_count','distinct_buyers']);
-   const sellers=activityValue(raw,['unique_sellers','unique_sellers_count','sellers_count','seller_count','distinct_sellers']);
+   const fallback=marketActivityFallback(Number(id),'30d');
+   const buy=activityValue(raw,['buy_volume_30d_tao_rao','buy_volume_30d_tao','buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao'])??fallback.buy;
+   const sell=activityValue(raw,['sell_volume_30d_tao_rao','sell_volume_30d_tao','sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao'])??fallback.sell;
+   const total=activityValue(raw,['volume_30d_tao_rao','volume_30d_tao','volume_30d','volume_tao_rao','total_volume_tao_rao','volume_rao','total_volume_rao','volume_tao','total_volume','volume'])??fallback.total??(buy!==null&&sell!==null?buy+sell:null);
+   const buyers=activityValue(raw,['unique_buyers_30d','unique_buyers','unique_buyers_count','buyers_count','buyer_count','distinct_buyers']);
+   const sellers=activityValue(raw,['unique_sellers_30d','unique_sellers','unique_sellers_count','sellers_count','seller_count','distinct_sellers']);
    const net=buy!==null&&sell!==null?buy-sell:null,directional=net!==null,complete=directional&&total!==null&&buyers!==null&&sellers!==null;
    const data={buy,sell,total,buyers,sellers};
    marketActivityCache.set(key,{at:Date.now(),data});
