@@ -966,7 +966,7 @@ async function loadEconomics(id){
  }catch(error){if(selected!==id)return;box.innerHTML='<div class="small">Les données économiques on-chain sont temporairement indisponibles. Aucun chiffre n’est remplacé par zéro.</div>'}
 }
 
-const marketActivityCache=new Map();
+const marketActivityCache=new Map(),marketHealthInFlight=new Map();
 window.tzGetMarketActivitySnapshot=function(id,period='30d'){
  const entry=marketActivityCache.get(Number(id)+'|'+period);
  if(!entry||!entry.data||Date.now()-entry.at>4*3600000)return null;
@@ -1034,23 +1034,31 @@ async function loadMarketActivity(id,period){
  }
 }
 async function loadMarketHealth(id){
- try{
-  const end=new Date(),start=new Date(end.getTime()-30*86400000);
-  const params=new URLSearchParams({start:start.toISOString(),end:end.toISOString(),resolution:'1d'});
-  const raw=await get('/bittensor/subnets/'+id+'/trading-volume?'+params.toString());
-  const buy=activityValue(raw,['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']);
-  const sell=activityValue(raw,['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']);
-  const total=activityValue(raw,['volume_tao_rao','total_volume_tao_rao','volume_rao','total_volume_rao','volume_tao','total_volume','volume']);
-  const buyers=activityValue(raw,['unique_buyers','unique_buyers_count','buyers_count','buyer_count','distinct_buyers']);
-  const sellers=activityValue(raw,['unique_sellers','unique_sellers_count','sellers_count','seller_count','distinct_sellers']);
-  const net=buy!==null&&sell!==null?buy-sell:null;
-  const directional=net!==null;
-  const complete=directional&&total!==null&&buyers!==null&&sellers!==null;
-  marketActivityCache.set(id+'|30d',{at:Date.now(),data:{buy,sell,total,buyers,sellers}});
-  const status=!directional?'unknown':net<=0?'bad':complete&&total>=10&&buyers>=5&&sellers>=5?'good':'warn';
-  setSubnetHealth(id,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(total,2)+' τ · '+fmt(buyers,0)+' acheteurs / '+fmt(sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes');
- }catch(error){setSubnetHealth(id,'market','unknown','Flux du marché non vérifié · '+String(error?.message||error).slice(0,100))}
+ const key=Number(id)+'|30d',cached=marketActivityCache.get(key);
+ if(cached&&Date.now()-cached.at<4*3600000&&[cached.data?.buy,cached.data?.sell,cached.data?.total,cached.data?.buyers,cached.data?.sellers].every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))))return cached.data;
+ if(marketHealthInFlight.has(key))return marketHealthInFlight.get(key);
+ const task=(async()=>{
+  try{
+   const end=new Date(),start=new Date(end.getTime()-30*86400000);
+   const params=new URLSearchParams({start:start.toISOString(),end:end.toISOString(),resolution:'1d'});
+   const raw=await get('/bittensor/subnets/'+id+'/trading-volume?'+params.toString());
+   const buy=activityValue(raw,['buy_volume_tao_rao','buy_volume_rao','buy_volume_tao','tao_buy_volume','buy_volume','buy_tao','buy_amount_tao','buy_amount_rao']);
+   const sell=activityValue(raw,['sell_volume_tao_rao','sell_volume_rao','sell_volume_tao','tao_sell_volume','sell_volume','sell_tao','sell_amount_tao','sell_amount_rao']);
+   const total=activityValue(raw,['volume_tao_rao','total_volume_tao_rao','volume_rao','total_volume_rao','volume_tao','total_volume','volume']);
+   const buyers=activityValue(raw,['unique_buyers','unique_buyers_count','buyers_count','buyer_count','distinct_buyers']);
+   const sellers=activityValue(raw,['unique_sellers','unique_sellers_count','sellers_count','seller_count','distinct_sellers']);
+   const net=buy!==null&&sell!==null?buy-sell:null,directional=net!==null,complete=directional&&total!==null&&buyers!==null&&sellers!==null;
+   const data={buy,sell,total,buyers,sellers};
+   marketActivityCache.set(key,{at:Date.now(),data});
+   const status=!directional?'unknown':net<=0?'bad':complete&&total>=10&&buyers>=5&&sellers>=5?'good':'warn';
+   setSubnetHealth(id,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(total,2)+' τ · '+fmt(buyers,0)+' acheteurs / '+fmt(sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes');
+   return data;
+  }catch(error){setSubnetHealth(id,'market','unknown','Flux du marché non vérifié · '+String(error?.message||error).slice(0,100));return null}
+ })();
+ marketHealthInFlight.set(key,task);
+ try{return await task}finally{if(marketHealthInFlight.get(key)===task)marketHealthInFlight.delete(key)}
 }
+window.tzEnsureMarketActivitySnapshot=loadMarketHealth;
 function renderMarketActivity(data,period){
  const d=data||{},buy=numericValue(d.buy),sell=numericValue(d.sell),total=numericValue(d.total)??(buy!==null&&sell!==null?buy+sell:null);
  const buys=numericValue(d.buys),sells=numericValue(d.sells),buyers=numericValue(d.buyers),sellers=numericValue(d.sellers),traders=numericValue(d.traders);
