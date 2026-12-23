@@ -673,6 +673,14 @@ async function loadSharedHealth(){
    const id=Number(logo.netuid);if(!Number.isInteger(id)||typeof logo.logo_url!=='string')continue;
    const items=next.get(id)||{};items.logo={status:'unknown',detail:'Logo officiel enregistré dans les métadonnées du subnet',value:{logo_url:logo.logo_url,name:logo.name||null,symbol:logo.symbol||null},source:'Métadonnées publiques du subnet'};next.set(id,items);
   }
+  // Preserve a fresh live market measurement when the shared health payload omits
+  // the market indicator or replaces it with an unverified placeholder.
+  for(const [id,currentItems] of sharedHealth){
+   const live=currentItems?.market, incoming=next.get(id)?.market;
+   const liveAt=Number(live?.at||0),liveFresh=live?.freshness==='fresh'&&Number.isFinite(liveAt)&&Date.now()-liveAt<4*3600000;
+   const incomingVerified=incoming&&['fresh','aging'].includes(incoming.freshness)&&['good','warn','bad'].includes(incoming.status);
+   if(liveFresh&&!incomingVerified){const items=next.get(id)||{};items.market=live;next.set(id,items)}
+  }
   // Keep the live map update small; localStorage parsing/writes are deferred
   // until the browser is idle so the health refresh cannot freeze table scrolling.
   // Publier la santé de tous les subnets en une seule mise à jour.
