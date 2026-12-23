@@ -254,6 +254,14 @@ async function load(){
    const deliveryRow=row('delivery'),delivery=value('delivery'),deliveryScore=num(delivery?.score);
    if(deliveryRow&&delivery?.complete===true&&deliveryScore!==null){
     addMetric(items.find(x=>x.key==='delivery'),deliveryScore,String(delivery?.detail||('TAO Daily : '+num(delivery?.launches)+' développement(s) et '+num(delivery?.partnerships)+' partenariat(s)')),deliveryRow.source||'TAO Daily · collecteur partagé',deliveryRow);
+   }else if(typeof window.tzGetRealizationSummary==='function'){
+    const summary=await window.tzGetRealizationSummary(id),score=num(summary?.score),verifiedAt=Date.parse(summary?.verified_at||summary?.at||'');
+    if(run===seq&&summary?.complete===true&&score!==null&&Number.isFinite(verifiedAt)&&verifiedAt<=Date.now()&&Date.now()-verifiedAt<=8*3600000){
+     const detail=String(summary.detail||('TAO Daily : '+num(summary.launches)+' développement(s) et '+num(summary.partnerships)+' partenariat(s)'));
+     const rowData={verified_at:new Date(verifiedAt).toISOString(),freshness:'fresh',age_seconds:Math.max(0,Math.floor((Date.now()-verifiedAt)/1000)),status:summary.status||'measured'};
+     addMetric(items.find(x=>x.key==='delivery'),score,detail,summary.source||'TAO Daily · recherches subnet vérifiées',rowData);
+     if(typeof window.tzSetSubnetHealth==='function')window.tzSetSubnetHealth(id,'delivery',summary.status||'unknown',detail,summary);
+    }
    }
   }catch(error){
    healthError=error?.message||'erreur de lecture';
