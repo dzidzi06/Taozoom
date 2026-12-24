@@ -179,7 +179,7 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
       const components = window?.emitted_by_component_alpha_rao && typeof window.emitted_by_component_alpha_rao === "object"
         ? window.emitted_by_component_alpha_rao : {};
       const credited = Object.values(components).reduce((sum: number, raw: any) => sum + (units(raw) || 0), 0);
-      const minerIncentive = units(components.miner_incentive);
+      const minerIncentive = complete ? (components.miner_incentive === undefined ? 0 : units(components.miner_incentive)) : null;
       const withheld = complete && participants !== null ? Math.max(0, participants - credited) : null;
       const minerWithheldBase = minerIncentive !== null && withheld !== null ? minerIncentive + withheld : null;
       return {
