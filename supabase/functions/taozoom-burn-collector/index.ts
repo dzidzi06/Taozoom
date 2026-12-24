@@ -1,6 +1,5 @@
 import { getBurnStatus, uniqueBurnOperations } from "./burn-policy.ts";
 
-const jsonHeaders = { "Content-Type": "application/json" };
 const WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const CACHE_HOURS = 8;
 const MAX_PAGES_PER_EVENT = 3;
