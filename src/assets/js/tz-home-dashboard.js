@@ -9,7 +9,7 @@ const clamp=v=>Math.max(0,Math.min(100,v));
 const commitScore=v=>v>=30?100:v>=6?60:0;
 const minerScore=v=>v===0?0:v<=4?20:v<=19?40:v<=49?60:v<=99?80:100;
 const marketParticipantScore=v=>v===null?null:Math.min(20,Math.max(0,v)/10*20);
-function scoreSubnet(rows,rootScores,deliveryScores){
+function scoreSubnet(rows,rootScores){
  const items=[],by=new Map(rows.map(r=>[r.indicator,r]));
  const valid=k=>{
   const r=by.get(k);if(!r)return null;
@@ -61,8 +61,6 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  return {score:items.reduce((s,x)=>s+x.score*x.weight,0)/weight,coverage:weight,count:items.length};
 }
 let rootScoreCache={at:0,values:new Map()};
-let deliveryScoreCache={at:0,values:new Map()};
-function getDeliveryScores(){return Promise.resolve(new Map());}
 async function getRootScores(){
  if(rootScoreCache.values.size&&Date.now()-rootScoreCache.at<300000)return rootScoreCache.values;
  try{
@@ -71,8 +69,16 @@ async function getRootScores(){
   const snap=chain?.rootBasket,p=snap?.payload,captured=Date.parse(snap?.captured_at||''),providers=n(snap?.provider_count);
   if(!p||!Array.isArray(p.validators)||!Array.isArray(p.subnet_aggregates)||!Number.isFinite(captured)||Date.now()-captured>2*3600000||providers===null||providers<2)return new Map();
   const expected=n(p.validator_count),complete=expected!==null&&p.validators.length===expected&&p.validators.every(v=>Array.isArray(v?.holdings));if(!complete)return new Map();
+  // Un snapshot complet avec tous les validateurs et au moins deux fournisseurs
+  // permet de confirmer à zéro les subnets absents des agrégats Root Basket.
+  // Sans cette initialisation, seuls les subnets avec une position pouvaient être notés,
+  // ce qui supprimait artificiellement toutes les notes strictes 9/9.
   const values=new Map();
-  for(const agg of p.subnet_aggregates){const id=Number(agg.netuid),count=n(agg.validators_count),capital=n(agg.realizable_tao??agg.spot_tao);if(!Number.isInteger(id)||count===null||capital===null||capital<0)continue;values.set(id,capital>800?100:capital>=300?60:0);
+  for(let id=1;id<=255;id++)values.set(id,0);
+  for(const agg of p.subnet_aggregates){
+   const id=Number(agg.netuid),count=n(agg.validators_count),capital=n(agg.realizable_tao??agg.spot_tao);
+   if(!Number.isInteger(id)||id<1||id>255||count===null||capital===null||capital<0)continue;
+   values.set(id,capital>800?100:capital>=300?60:0);
   }
   rootScoreCache={at:Date.now(),values};return values;
  }catch(_){return new Map();}
@@ -106,11 +112,8 @@ async function loadRatingLeaderboard(force=false){
    const marketWarmup=typeof window.tzWarmMarketHealth==='function'?window.tzWarmMarketHealth():Promise.resolve(null);
    marketWarmup.then(()=>{ratingCache.loaded=false;loadRatingLeaderboard(true)}).catch(error=>console.warn('Actualisation différée du score marché indisponible',error));
   }
-  const [rootScores,deliveryScores]=await Promise.all([
-   getRootScores(),
-   getDeliveryScores().catch(()=>new Map())
-  ]);
-  ratingCache.allItems=[...grouped.entries()].map(([id,rows])=>{const score=scoreSubnet(rows,rootScores,deliveryScores);return score?{netuid:id,name:names.get(id)||'Subnet '+id,...score}:null}).filter(Boolean);ratingCache.items=ratingCache.allItems.slice().sort((a,b)=>b.score-a.score).slice(0,5);window.__tzNotationScores=new Map(ratingCache.allItems.map(item=>[Number(item.netuid),item]));window.dispatchEvent(new Event('tz-rating-scores-updated'));
+  const rootScores=await getRootScores();
+  ratingCache.allItems=[...grouped.entries()].map(([id,rows])=>{const score=scoreSubnet(rows,rootScores);return score?{netuid:id,name:names.get(id)||'Subnet '+id,...score}:null}).filter(Boolean);ratingCache.items=ratingCache.allItems.slice().sort((a,b)=>b.score-a.score).slice(0,5);window.__tzNotationScores=new Map(ratingCache.allItems.map(item=>[Number(item.netuid),item]));window.dispatchEvent(new Event('tz-rating-scores-updated'));
   ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=false;renderRatingLeaderboard();
  }catch(error){ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=true;host.innerHTML='<p>Classement temporairement indisponible : '+esc(error.message||error)+'.</p>';if(tag)tag.textContent='Source de notation indisponible'}finally{ratingCache.loading=false}
 }
