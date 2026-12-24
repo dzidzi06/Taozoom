@@ -1174,7 +1174,7 @@ async function loadEconomics(id){
   card('burn','Burn · 24 h',pairedMetric(burn24h,' α'),'Alpha effectivement détruits')+
   card('burn','Burn · 7 jours',pairedMetric(burn7d,' α'),'Alpha effectivement détruits')+
   card('burn','Burn · 30 jours',pairedMetric(burn,' α'),'Alpha effectivement détruits')+
-  card('burn','Burn cumulé · vie actuelle',pairedMetric(burnLifetime,' α'),'Compteur on-chain depuis l’enregistrement de cette vie')+
+  card('burn','Burn cumulé · vie actuelle',pairedMetric(burnLifetime,' α'),'Compteur on-chain de la génération actuelle (v446+)')+
   card('recycle','Recycle · 24 h',pairedMetric(recycle24h,' α'),'Alpha recyclés')+
   card('recycle','Recycle · 7 jours',pairedMetric(recycle7d,' α'),'Alpha recyclés')+
   card('recycle','Recycle · 30 jours',pairedMetric(recycle30d,' α'),'Alpha recyclés')+
