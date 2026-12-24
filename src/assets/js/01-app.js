@@ -1104,6 +1104,15 @@ async function loadEconomics(id){
   const gammaShares=Array.isArray(emissionSplit?.gamma_shares)?emissionSplit.gamma_shares:[];
   const gammaShareTotal=emissionSplit?gammaShares.reduce((sum,item)=>sum+(Number(item?.share_ratio)||0),0):null;
   const gammaShareRows=gammaShares.map(item=>'<div class="tz-econ-detail"><span>Gamma routé vers SN'+esc(item.target_netuid??'—')+'</span><strong>'+sharePct(item.share_ratio)+'</strong><small>Part de l’émission du subnet payeur</small></div>').join('');
+  const netEmissionWindows=Array.isArray(chain.net_emission_windows)?chain.net_emission_windows:[];
+  const netWindow=days=>netEmissionWindows.find(item=>Number(item.window_days)===days&&item.complete===true)||null;
+  const net1d=netWindow(1),net7d=netWindow(7),net30d=netWindow(30);
+  const autoBurnPerDay=net1d?.auto_burn_estimate_alpha??null;
+  const autoRecyclePerDay=net1d?.auto_recycle_estimate_alpha??null;
+  const minerWithheld1d=net1d?.miner_withheld_alpha??null;
+  const minerWithheld7d=net7d?.miner_withheld_alpha??null;
+  const minerWithheld30d=net30d?.miner_withheld_alpha??null;
+  const minerWithheldRatio=net1d?.miner_withheld_ratio??null;
   const eventWallet=event=>{const address=String(event?.coldkey?.ss58||'');return address?address.slice(0,8)+'…'+address.slice(-5):'Wallet non publié';};
   const manualRows=manualEvents.slice().sort((a,b)=>(fromRao(b.burned_alpha_rao)||0)-(fromRao(a.burned_alpha_rao)||0)).slice(0,5).map(event=>{
    const alpha=fromRao(event.burned_alpha_rao),tao=fromRao(event.paid_tao_rao),date=event.block_time?new Date(event.block_time).toLocaleString('fr-FR'):'Date non publiée';
@@ -1150,8 +1159,17 @@ async function loadEconomics(id){
   card('pool','Part Miners',sharePct(emissionSplit?.miner_ratio),'Part du slot mineurs')+
   card('gamma','Part Gamma routée',sharePct(gammaShareTotal),'Émission convertie en Gamma sur des subnets cibles')+
   card('burn','Supply Alpha brûlée',sharePct(chain.alpha_burned_supply_ratio),'Part de l’issuance cumulée déjà détruite')+
-  '</div>'+(gammaShareRows?'<div class="tz-econ-detail-grid">'+gammaShareRows+'</div>':'')+'<p class="tz-econ-note">'+(emissionSplit?'Split '+(emissionSplit.is_default?'par défaut':'personnalisé')+(emissionSplit.set_height?' · défini au bloc '+esc(emissionSplit.set_height):' · bloc de définition non publié')+'.':'Répartition automatique non publiée par la source.')+' La part de burn peut aussi intégrer les incentives mineurs retenus par le protocole ; TaoZoom ne les isole pas encore dans un montant distinct. Les parts Gamma sont converties à chaque epoch et brûlent l’Alpha du subnet cible, pas celui du subnet payeur.</p>'+
-  '<div class="tz-econ-subhead"><span>02</span><div><h4>Burn et recyclage réellement observés</h4><p>Compteurs on-chain sur plusieurs fenêtres.</p></div></div>'+
+  '</div>'+(gammaShareRows?'<div class="tz-econ-detail-grid">'+gammaShareRows+'</div>':'')+'<p class="tz-econ-note">'+(emissionSplit?'Split '+(emissionSplit.is_default?'par défaut':'personnalisé')+(emissionSplit.set_height?' · défini au bloc '+esc(emissionSplit.set_height):' · bloc de définition non publié')+'.':'Répartition automatique non publiée par la source.')+' Le taux de burn est le paramètre automatique du split ; les incentives mineurs retenus sont calculés séparément ci-dessous. Les parts Gamma sont converties à chaque epoch et brûlent l’Alpha du subnet cible, pas celui du subnet payeur.</p>'+
+  '<div class="tz-econ-subhead"><span>02</span><div><h4>Burn automatique estimé et incentives mineurs retenus</h4><p>Fenêtre 24 h complète · projection au split actuel.</p></div></div>'+
+  '<div class="tz-econ-kpis">'+
+  card('burn','Burn automatique estimé · 24 h',pairedMetric(autoBurnPerDay,' α'),'Émission totale 24 h × burn_ratio actuel')+
+  card('recycle','Recycle automatique estimé · 24 h',pairedMetric(autoRecyclePerDay,' α'),'Émission totale 24 h × recycle_ratio actuel')+
+  card('owner','Incentive mineur retenu · 24 h',pairedMetric(minerWithheld1d,' α'),'Part non créditée sur UID owner / UID immunisés')+
+  card('owner','Part retenue des incentives mineurs',sharePct(minerWithheldRatio),'Retenu ÷ (incentive crédité + retenu)')+
+  card('owner','Mineurs retenus · 7 jours',pairedMetric(minerWithheld7d,' α'),'Incentive non crédité sur la fenêtre complète')+
+  card('owner','Mineurs retenus · 30 jours',pairedMetric(minerWithheld30d,' α'),'Incentive non crédité sur la fenêtre complète')+
+  '</div><p class="tz-econ-note">Le burn automatique estimé est calculé avec l’émission totale observée sur 24 h et le taux burn actuel : ce n’est pas un compteur de transactions. Les incentives retenus sur des UID owner ou immunisés sont calculés par différence entre l’émission drainée et les composants crédités. Le protocole les brûle ou les recycle selon son paramètre ; cette destination n’est pas confirmée séparément ici.</p>'+
+  '<div class="tz-econ-subhead"><span>03</span><div><h4>Burn et recyclage réellement observés</h4><p>Compteurs on-chain sur plusieurs fenêtres.</p></div></div>'+
   '<div class="tz-econ-kpis">'+
   card('burn','Burn · 24 h',pairedMetric(burn24h,' α'),'Alpha effectivement détruits')+
   card('burn','Burn · 7 jours',pairedMetric(burn7d,' α'),'Alpha effectivement détruits')+
@@ -1161,7 +1179,7 @@ async function loadEconomics(id){
   card('recycle','Recycle · 7 jours',pairedMetric(recycle7d,' α'),'Alpha recyclés')+
   card('recycle','Recycle · 30 jours',pairedMetric(recycle30d,' α'),'Alpha recyclés')+
   '</div>'+burnChart+
-  '<div class="tz-econ-subhead"><span>03</span><div><h4>Buyback owner · destruction dédiée</h4><p>add_stake_burn et achats bruts du pool restent séparés.</p></div></div>'+
+  '<div class="tz-econ-subhead"><span>04</span><div><h4>Buyback owner · destruction dédiée</h4><p>add_stake_burn et achats bruts du pool restent séparés.</p></div></div>'+
   '<div class="tz-econ-kpis">'+
   card('buyback','Owner · TAO brûlés',pairedMetric(chain.owner_buyback_burn_30d_tao??buyTao,' τ'),'TAO réellement engagés dans add_stake_burn')+
   card('buyback','Owner · Alpha brûlés',pairedMetric(chain.owner_buyback_burn_30d_alpha??buyAlpha,' α'),'Alpha achetés puis détruits par add_stake_burn')+
