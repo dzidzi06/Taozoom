@@ -1103,6 +1103,8 @@ async function loadEconomics(id){
   const emissionGammaAlpha=emissionEvents.reduce((sum,event)=>sum+(fromRao(event.burned_alpha_rao)||0),0);
   const gammaShares=Array.isArray(emissionSplit?.gamma_shares)?emissionSplit.gamma_shares:[];
   const gammaShareTotal=emissionSplit?gammaShares.reduce((sum,item)=>sum+(Number(item?.share_ratio)||0),0):null;
+  const gammaEnabledLabel=chain.gamma_enabled===true?'Actif':chain.gamma_enabled===false?'Inactif':'Non publié';
+  const gammaTargetLabel=chain.is_gamma_emission_target===true?'Oui':chain.is_gamma_emission_target===false?'Non':'Non publié';
   const gammaShareRows=gammaShares.map(item=>'<div class="tz-econ-detail"><span>Gamma routé vers SN'+esc(item.target_netuid??'—')+'</span><strong>'+sharePct(item.share_ratio)+'</strong><small>Part de l’émission du subnet payeur</small></div>').join('');
   const netEmissionWindows=Array.isArray(chain.net_emission_windows)?chain.net_emission_windows:[];
   const netWindow=days=>netEmissionWindows.find(item=>Number(item.window_days)===days&&item.complete===true)||null;
@@ -1158,6 +1160,8 @@ async function loadEconomics(id){
   card('buyback','Part Validators',sharePct(emissionSplit?.validator_ratio),'Part du slot validateurs')+
   card('pool','Part Miners',sharePct(emissionSplit?.miner_ratio),'Part du slot mineurs')+
   card('gamma','Part Gamma routée',sharePct(gammaShareTotal),'Émission convertie en Gamma sur des subnets cibles')+
+  card('gamma','Gamma activé',gammaEnabledLabel,'Crédits de service obtenus en brûlant l’Alpha du subnet')+
+  card('gamma','Cible d’émissions Gamma',gammaTargetLabel,'D’autres subnets peuvent router leur émission ici')+
   card('burn','Supply Alpha brûlée',sharePct(chain.alpha_burned_supply_ratio),'Part de l’issuance cumulée déjà détruite')+
   '</div>'+(gammaShareRows?'<div class="tz-econ-detail-grid">'+gammaShareRows+'</div>':'')+'<p class="tz-econ-note">'+(emissionSplit?'Split '+(emissionSplit.is_default?'par défaut':'personnalisé')+(emissionSplit.set_height?' · défini au bloc '+esc(emissionSplit.set_height):' · bloc de définition non publié')+'.':'Répartition automatique non publiée par la source.')+' Le taux de burn est le paramètre automatique du split ; les incentives mineurs retenus sont calculés séparément ci-dessous. Les parts Gamma sont converties à chaque epoch et brûlent l’Alpha du subnet cible, pas celui du subnet payeur.</p>'+
   '<div class="tz-econ-subhead"><span>02</span><div><h4>Burn automatique estimé et incentives mineurs retenus</h4><p>Fenêtre 24 h complète · projection au split actuel.</p></div></div>'+
