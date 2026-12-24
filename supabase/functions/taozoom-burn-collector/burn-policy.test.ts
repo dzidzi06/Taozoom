@@ -12,7 +12,7 @@ Deno.test("Burn thresholds: >2 green, 1-2 yellow, 0 red only on complete coverag
 Deno.test("same extrinsic emitted through both event types is counted once", () => {
   const rows = [
     { id: "a", extrinsic_id: "9193382-5", event: { name: "AlphaBurned" } },
-    { id: "b", extrinsic_hash: "0xabc", event: { name: "AddStakeBurn" } },
+    { id: "b", extrinsic_id: "9193382-5", event: { name: "AddStakeBurn" } },
     { id: "c", extrinsic_id: "9193374-4", event: { name: "AlphaBurned" } },
   ];
   assertEquals(uniqueBurnOperations(rows).length, 2);
