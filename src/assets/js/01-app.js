@@ -1048,7 +1048,7 @@ function renderCore(){if(!tzMarketHealthWarmupStarted&&all.length){tzMarketHealt
  if(av===null&&bv===null)return a.netuid-b.netuid;
  if(av===null)return 1;
  if(bv===null)return -1;
- return bv-av||a.netuid-b.netuid;
+ return (order==='rating-asc'?av-bv:bv-av)||a.netuid-b.netuid;
 });;$('count').textContent=list.length+' / '+all.length+' subnets';$('rows').innerHTML=list.map(x=>{return '<tr data-id="'+x.netuid+'"><td><div class="subnet-identity">'+subnetMark(x)+'<span class="subnet-identity-copy"><span class="name">SN '+x.netuid+'</span><span class="ticker">'+esc(x.name)+' · '+esc(x.symbol)+'</span></span></div></td>'+healthPriceCell(x)+healthRatingCell(x.netuid)+TZ_HEALTH_COLUMNS.map(column=>healthMetricCell(x.netuid,column)).join('')+healthCoverageCell(x.netuid)+'</tr>'}).join('')||'<tr><td colspan="13" class="muted">Aucun résultat.</td></tr>';$('rows').querySelectorAll('tr[data-id]').forEach(tr=>{tr.setAttribute('role','button');tr.setAttribute('tabindex','0');tr.onclick=()=>openDetail(Number(tr.dataset.id));tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openDetail(Number(tr.dataset.id))}}})}
 function render(){
  try{
