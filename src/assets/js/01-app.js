@@ -1218,8 +1218,6 @@ function renderTaoswapEmissionSplit(data){
   {key:'validator',label:'Validators',pct:validatorShare,tao:validatorTao,cls:'validator'},
   {key:'miner',label:'Miners',pct:minerShare,tao:minerTao,cls:'miner'},
   {key:'owner',label:'Owner',pct:ownerShare,tao:ownerTaoDay??amountFromShare(ownerShare),cls:'owner'},
-  {key:'staker',label:'Stakers / délégateurs',pct:null,tao:null,cls:'staker'},
-  {key:'unknown',label:'Rôle non classé',pct:null,tao:null,cls:'unknown'}
  ];
  // Lorsque le metagraph fournit une émission Alpha complète pour chaque UID,
  // les deux panneaux utilisent exactement le même snapshot et le même dénominateur.
@@ -1559,12 +1557,13 @@ function renderEmissionMix(rows,meta){
   const pct=(v)=>total.epochKnown&&total.epoch!==0?(v/total.epoch*100).toFixed(1)+'%':'—';
   const epochComplete=total.count>0&&total.epochKnown===total.count;
   const dailyComplete=total.count>0&&total.dailyKnown===total.count;
-  const pieRoles=['miner','validator','owner','staker','unknown'].map(role=>({role,label:labels[role],value:metrics[role].epoch,share:total.epoch>0?metrics[role].epoch/total.epoch*100:null})).filter(x=>x.value>0);
+  const visibleRoles=['miner','validator','owner'];
+  const pieRoles=visibleRoles.map(role=>({role,label:labels[role],value:metrics[role].epoch,share:total.epoch>0?metrics[role].epoch/total.epoch*100:null})).filter(x=>x.value>0);
   const pieColors={miner:'#35c994',validator:'#438ff0',owner:'#b18ae8',staker:'#e5ad52',unknown:'#8795a8'};
   let pieCursor=0;
   const pieStops=pieRoles.map(x=>{const start=pieCursor;pieCursor+=x.share||0;return pieColors[x.role]+' '+start.toFixed(2)+'% '+pieCursor.toFixed(2)+'%'}).join(',');
   const pieHtml=pieRoles.length&&total.epoch>0?'<div class="emission-visual-grid"><section class="emission-visual-card"><h4>Répartition Alpha par rôle · camembert</h4><div class="emission-pie-layout"><div class="emission-pie" style="background:conic-gradient('+pieStops+')" role="img" aria-label="Répartition Alpha des émissions connues par rôle"><div><strong>'+fmt(total.epoch,0)+'</strong><span>Alpha connus / epoch</span></div></div><div class="emission-pie-legend">'+pieRoles.map(x=>'<div><i style="background:'+pieColors[x.role]+'"></i><span>'+esc(x.label)+'</span><b>'+fmt(x.share,1)+'%</b></div>').join('')+'</div></div><div class="small">'+(epochComplete?'Couverture complète du metagraph.':'Vue partielle : parts calculées uniquement sur les émissions Alpha effectivement publiées.')+'</div></section></div>':'<div class="emission-visual-card"><h4>Répartition Alpha par rôle</h4><div class="notice">Graphique indisponible : aucune émission Alpha exploitable ou total nul. Les données manquantes ne sont pas assimilées à zéro.</div></div>';
-  const roleTable='<div class="emission-role-table-wrap"><table class="emission-role-table"><thead><tr><th>Rôle</th><th>UID</th><th>Émission / epoch</th><th>Alpha / jour</th><th>Équiv. TAO / jour</th></tr></thead><tbody>'+Object.entries(labels).map(([role,label])=>{const m=metrics[role],dayKnown=m.count>0&&m.dailyKnown===m.count,tao=dayKnown&&typeof alphaToTao==='function'?alphaToTao(m.daily,selected):null;return '<tr><td>'+esc(label)+'</td><td>'+fmt(m.count,0)+'</td><td>'+(m.epochKnown===m.count&&m.count?fmt(m.epoch,2)+' α':'—')+'</td><td>'+(dayKnown?fmt(m.daily,2)+' α':'—')+'</td><td>'+(tao===null?'—':(window.tzFormatTao?window.tzFormatTao(tao,2):fmt(tao,2)+' τ'))+'</td></tr>'}).join('')+'</tbody></table></div>';
+  const roleTable='<div class="emission-role-table-wrap"><table class="emission-role-table"><thead><tr><th>Rôle</th><th>UID</th><th>Émission / epoch</th><th>Alpha / jour</th><th>Équiv. TAO / jour</th></tr></thead><tbody>'+visibleRoles.map(role=>{const label=labels[role],m=metrics[role],dayKnown=m.count>0&&m.dailyKnown===m.count,tao=dayKnown&&typeof alphaToTao==='function'?alphaToTao(m.daily,selected):null;return '<tr><td>'+esc(label)+'</td><td>'+fmt(m.count,0)+'</td><td>'+(m.epochKnown===m.count&&m.count?fmt(m.epoch,2)+' α':'—')+'</td><td>'+(dayKnown?fmt(m.daily,2)+' α':'—')+'</td><td>'+(tao===null?'—':(window.tzFormatTao?window.tzFormatTao(tao,2):fmt(tao,2)+' τ'))+'</td></tr>'}).join('')+'</tbody></table></div>';
   const visualStyle='<style>.emission-visual-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.emission-visual-card{min-width:0;padding:14px;border:1px solid var(--line,rgba(130,155,185,.2));border-radius:13px;background:var(--panel,rgba(15,28,44,.5))}.emission-visual-card h4{margin:0 0 14px;font-size:14px}.emission-pie-layout{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.emission-pie{width:170px;height:170px;max-width:45vw;border-radius:50%;display:grid;place-items:center;flex:none}.emission-pie>div{width:58%;height:58%;border-radius:50%;background:var(--card,#101d2d);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}.emission-pie strong{font-size:15px}.emission-pie span{font-size:10px;color:var(--muted,#9eafc4)}.emission-pie-legend{flex:1;min-width:140px}.emission-pie-legend>div,.emission-role-bar>div:first-child{display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:12px;margin:8px 0}.emission-pie-legend i{width:9px;height:9px;border-radius:50%;flex:none}.emission-pie-legend span{flex:1}.emission-role-bar>div:last-child{height:8px;border-radius:99px;background:rgba(130,155,185,.16);overflow:hidden}.emission-role-bar i{display:block;height:100%;border-radius:99px}.emission-role-table-wrap{max-width:100%;overflow-x:auto;margin:12px 0}.emission-role-table{width:100%;border-collapse:collapse;min-width:600px;font-size:12px}.emission-role-table th,.emission-role-table td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line,rgba(130,155,185,.16));white-space:nowrap}.emission-role-table th:first-child,.emission-role-table td:first-child{text-align:left}@media(max-width:700px){.emission-visual-grid{grid-template-columns:1fr}.emission-pie-layout{justify-content:center}.emission-pie{width:150px;height:150px}}</style>';
   const totalCard='<div class="emission-role-card total"><div class="emission-role-head"><b>Couverture metagraph</b><span>'+fmt(total.count)+' UID</span></div><div class="small">Émission Alpha connue : '+fmt(total.epochKnown,0)+' / '+fmt(total.count,0)+' UID · Alpha / jour connu : '+fmt(total.dailyKnown,0)+' / '+fmt(total.count,0)+' UID · '+total.positive+' UID avec émission positive · '+(meta&&meta.as_of_block?'Bloc '+esc(meta.as_of_block):'Bloc non publié')+' · '+(meta&&meta.as_of_time?esc(new Date(meta.as_of_time).toLocaleString('fr-FR')):'horodatage non publié')+'</div></div>';
   const snapshot={metrics,total,epochComplete,dailyComplete,asOfBlock:meta&&meta.as_of_block||null,asOfTime:meta&&meta.as_of_time||null};
@@ -1747,8 +1746,15 @@ function renderMinerValidatorInsights(id,miners,validators){
  const epoch=n=>{const v=chainEmission(n);return validNum(v)?Number(v):null};
  const med=values=>{const a=values.filter(validNum).map(Number).sort((x,y)=>x-y);if(!a.length)return null;const m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2};
  const minerDaily=miners.map(daily).filter(validNum),validatorDaily=validators.map(daily).filter(validNum);
- const minerTotal=minerDaily.reduce((a,b)=>a+b,0),validatorTotal=validatorDaily.reduce((a,b)=>a+b,0);
- const totalMeasured=minerTotal+validatorTotal;
+ // Source canonique commune aux onglets « Émission » et « Mineurs & validateurs ».
+ // Si le relevé quotidien n'est pas complet pour tous les UID, ne pas recalculer
+ // un total partiel avec un dénominateur différent : afficher les parts comme indisponibles.
+ const sharedRoleSnapshot=window.__tzEmissionRoleSnapshot||null;
+ const sharedDailyComplete=!!(sharedRoleSnapshot&&sharedRoleSnapshot.dailyComplete&&sharedRoleSnapshot.total&&sharedRoleSnapshot.total.count>0&&sharedRoleSnapshot.total.dailyKnown===sharedRoleSnapshot.total.count);
+ const sharedDaily=role=>sharedDailyComplete?Number(sharedRoleSnapshot.metrics?.[role]?.daily):null;
+ const minerTotal=sharedDailyComplete?sharedDaily('miner'):null;
+ const validatorTotal=sharedDailyComplete?sharedDaily('validator'):null;
+ const totalMeasured=sharedDailyComplete?Number(sharedRoleSnapshot.total.daily):null;
  const epochValues=miners.map(epoch).filter(validNum),rewarded=epochValues.filter(v=>v>0).length;
  const activeValues=miners.map(n=>chainVal(n,['active','is_active'])).filter(v=>v===true||v===false||v===1||v===0);
  const active=activeValues.filter(v=>v===true||v===1).length;
@@ -1761,7 +1767,7 @@ function renderMinerValidatorInsights(id,miners,validators){
  const topShare=count=>shareTop(vStake.filter(v=>v>0),count);
  const nominators=validators.map(n=>{const v=chainVal(n,['nominator_count']);return validNum(v)?Number(v):null}).filter(validNum);
  const avgNominators=nominators.length?nominators.reduce((a,b)=>a+b,0)/nominators.length:null;
- const minerTao=minerDaily.length?alphaToTao(minerTotal,id):null,validatorTao=validatorDaily.length?alphaToTao(validatorTotal,id):null;
+ const minerTao=minerTotal!==null?alphaToTao(minerTotal,id):null,validatorTao=validatorTotal!==null?alphaToTao(validatorTotal,id):null;
  const fmtTao=v=>v===null?'—':(window.tzFormatTao?window.tzFormatTao(v,2):fmt(v,2)+' τ');
  const cards=[
   ['Mineurs recensés',fmt(miners.length,0),'Entrées classées mineurs dans le metagraph'],
@@ -1774,7 +1780,8 @@ function renderMinerValidatorInsights(id,miners,validators){
  const cardHtml=cards.map(([k,v,n])=>'<div class="tz-mv-kpi"><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong><small>'+esc(n)+'</small></div>').join('');
  const minerTop=miners.filter(n=>validNum(daily(n))).sort((a,b)=>daily(b)-daily(a)).slice(0,10);
  const validatorTop=validators.filter(n=>validNum(daily(n))||validNum(chainStakeAlpha(n))).sort((a,b)=>(daily(b)??-1)-(daily(a)??-1)||((chainStakeAlpha(b)??-1)-(chainStakeAlpha(a)??-1))).slice(0,10);
- const shareMiner=totalMeasured>0?minerTotal/totalMeasured*100:null,shareValidator=totalMeasured>0?validatorTotal/totalMeasured*100:null;
+ const shareMiner=totalMeasured>0&&minerTotal!==null?minerTotal/totalMeasured*100:null,shareValidator=totalMeasured>0&&validatorTotal!==null?validatorTotal/totalMeasured*100:null;
+ const sharedOtherRoles=['owner'].map(role=>({role,label:'Owner',value:sharedDaily(role),tao:sharedDaily(role)!==null?alphaToTao(sharedDaily(role),id):null}));
  const bar=(label,value,total,tao)=>{const pct=total>0?value/total*100:0;return '<div class="tz-mv-role"><div><b>'+label+'</b><strong>'+(validNum(value)?fmt(value,2)+' α / j':'—')+'</strong></div><div class="tz-mv-track"><i style="width:'+Math.max(0,Math.min(100,pct)).toFixed(2)+'%"></i></div><small>'+(total>0?fmt(pct,1)+' % des émissions quotidiennes mesurées':'Part indisponible')+' · '+fmtTao(tao)+'</small></div>'};
  const pctText=v=>v===null?'—':fmt(v,1)+' %';
  const concentrationRows=(title,values,labels,accent)=>'<section class="tz-mv-analysis '+accent+'"><h4>'+title+'</h4>'+labels.map((label,i)=>'<div class="tz-mv-analysis-row"><span>'+label+'</span><strong>'+pctText(values[i])+'</strong></div>').join('')+'<div class="tz-mv-analysis-row total"><span>Reste des '+(title.includes('mineurs')?'mineurs':'validateurs')+'</span><strong>'+(values[2]===null?'—':pctText(Math.max(0,100-values[2])))+'</strong></div></section>';
@@ -1796,7 +1803,7 @@ function renderMinerValidatorInsights(id,miners,validators){
  '</style>'+
  '<div class="sectionhead"><h3>Mineurs & validateurs · Vue d’ensemble</h3><span class="tag">Metagraph · instantané on-chain</span></div>'+
  '<div class="tz-mv-kpis">'+cardHtml+'</div>'+
- '<div class="tz-mv-grid"><section class="tz-mv-panel"><h4>Répartition des émissions quotidiennes mesurées</h4>'+bar('Mineurs',minerTotal,totalMeasured,minerTao)+bar('Validateurs',validatorTotal,totalMeasured,validatorTao)+'<div class="small" style="margin-top:12px">Répartition calculée uniquement sur les émissions quotidiennes publiées pour ces deux rôles ; l’owner et les valeurs manquantes ne sont pas inclus.</div></section></div>'+
+ '<div class="tz-mv-grid"><section class="tz-mv-panel"><h4>Répartition des émissions quotidiennes · même relevé que l’onglet Émission</h4>'+(sharedDailyComplete?bar('Mineurs',minerTotal,totalMeasured,minerTao)+bar('Validateurs',validatorTotal,totalMeasured,validatorTao)+sharedOtherRoles.map(x=>bar(x.label,x.value,totalMeasured,x.tao)).join(''):'<div class="notice">Répartition non affichée : le relevé quotidien du metagraph n’est pas complet pour tous les UID. Les deux onglets restent alignés et aucun total partiel n’est substitué.</div>')+'<div class="small" style="margin-top:12px">Source unique : snapshot metagraph et même dénominateur global que l’onglet Émission. Le rôle owner reste inclus dans la répartition.</div></section></div>'+
  analysisHtml+
  '<div class="tz-mv-tablegrid"><div><div class="sectionhead"><h3>Top mineurs · émission quotidienne</h3><span class="tag">Top 10</span></div>'+(minerTop.length?chainTable(minerTop,'miners'):'<div class="chain-empty">Aucune émission quotidienne exploitable publiée pour les mineurs.</div>')+'</div><div><div class="sectionhead"><h3>Top validateurs · stake Alpha</h3><span class="tag">Top 10</span></div>'+(validatorTop.length?chainTable(validatorTop,'validators'):'<div class="chain-empty">Aucun stake ou émission exploitable publié pour les validateurs.</div>')+'</div></div>'+
  '<div class="small" style="margin-top:12px">Les données affichées proviennent du metagraph disponible pour ce subnet. Les équivalents TAO sont des conversions au prix spot, pas des revenus encaissés. Les parts Top 5 / 10 / 20 sont calculées sur les valeurs positives mesurées ; le reste correspond à la part non détenue par ce groupe. Les mineurs sans émission mesurée ne sont pas assimilés à des mineurs à zéro émission. Cet instantané ne permet pas de reconstituer une évolution 24 h / 7 j / 30 j, les nouveaux entrants, les sorties, l’uptime ou la latence : ces indicateurs restent masqués tant qu’une source historique fiable n’est pas disponible. Une donnée absente n’est jamais assimilée à zéro.</div>';
