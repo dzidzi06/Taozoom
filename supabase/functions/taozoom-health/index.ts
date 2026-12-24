@@ -175,7 +175,9 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
       const components = window?.emitted_by_component_alpha_rao && typeof window.emitted_by_component_alpha_rao === "object"
         ? window.emitted_by_component_alpha_rao : {};
       const credited = Object.values(components).reduce((sum: number, raw: any) => sum + (units(raw) || 0), 0);
+      const minerIncentive = units(components.miner_incentive);
       const withheld = complete && participants !== null ? Math.max(0, participants - credited) : null;
+      const minerWithheldBase = minerIncentive !== null && withheld !== null ? minerIncentive + withheld : null;
       return {
         window_days: Number(window?.window_days),
         complete,
@@ -184,8 +186,9 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
         injected_alpha: complete ? units(window?.injected_alpha_rao) : null,
         burned_alpha: complete ? units(window?.burned_alpha_rao) : null,
         recycled_alpha: complete ? units(window?.recycled_alpha_rao) : null,
+        miner_incentive_credited_alpha: complete ? minerIncentive : null,
         miner_withheld_alpha: withheld,
-        miner_withheld_ratio: withheld !== null && participants !== null && participants > 0 ? withheld / participants : null,
+        miner_withheld_ratio: minerWithheldBase !== null && minerWithheldBase > 0 ? withheld / minerWithheldBase : null,
         auto_burn_estimate_alpha: complete && emitted !== null && split?.burn_ratio !== null ? emitted * split.burn_ratio : null,
         auto_recycle_estimate_alpha: complete && emitted !== null && split?.recycle_ratio !== null ? emitted * split.recycle_ratio : null,
         floored_at_life: window?.floored_at_life === true,
