@@ -67,7 +67,7 @@ async function getHealthRows(id){
  const missing=requiredIndicators.filter(key=>!sharedRows.some(row=>row.indicator===key&&sharedRowUsable(row)));
  if(!missing.length){healthCache.set(id,{at:Date.now(),rows:sharedRows});return sharedRows;}
  const entry={at:0,rows:null,promise:null};
- entry.promise=fetch('/api/health?netuid='+encodeURIComponent(id)+'&detail=1',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000)}).then(async response=>{
+ entry.promise=fetch('/api/health?netuid='+encodeURIComponent(id)+'&detail=1',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(22000)}).then(async response=>{
   if(!response.ok)throw Error('Registre santé HTTP '+response.status);
   const payload=await response.json();
   if(!Array.isArray(payload?.data)||(payload.ok!==true&&payload.backup!==true))throw Error('Réponse du registre santé incomplète');
