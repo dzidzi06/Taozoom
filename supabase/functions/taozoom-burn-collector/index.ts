@@ -81,6 +81,22 @@ Deno.serve(async (req: Request) => {
 
     const fromTime = new Date(now - WINDOW_MS).toISOString();
     const toTime = new Date(now).toISOString();
+
+    // Compare the events index floor with the first block in this 30-day window.
+    // Requiring complete_from_genesis would keep the subnet grey while the index
+    // is still backfilling history older than the requested window.
+    const blockParams = new URLSearchParams({
+      from_time: fromTime, to_time: toTime, order: "asc", limit: "1",
+    });
+    const blockResponse = await fetch("https://api.bittensor.ai/api/v2/blocks?" + blockParams.toString(), {
+      headers: { accept: "application/json", Authorization: "Bearer " + apiKey },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!blockResponse.ok) throw new Error("Bittensor.ai blocks HTTP " + blockResponse.status);
+    const blockPayload = await blockResponse.json();
+    const firstWindowBlock = Number(blockPayload?.data?.[0]?.height);
+    if (!Number.isInteger(firstWindowBlock)) throw new Error("Could not verify the first block of the 30-day window");
+
     const allRows: any[] = [];
     const query = new URLSearchParams({
       netuid: String(subnet.netuid),
@@ -96,6 +112,7 @@ Deno.serve(async (req: Request) => {
     let nextCursor = "";
     let exhausted = false;
     let completeFromGenesis = false;
+    let payloadCoverageFloor: number | null = null;
     let pages = 0;
     do {
       const pageQuery = new URLSearchParams(query);
@@ -112,11 +129,14 @@ Deno.serve(async (req: Request) => {
       if (!Array.isArray(payload?.data) || !payload?.meta) throw new Error("Bittensor.ai event response schema invalid");
       allRows.push(...payload.data);
       completeFromGenesis = payload.meta?.coverage?.complete_from_genesis === true;
+      const floor = Number(payload.meta?.coverage?.from_height);
+      if (Number.isInteger(floor)) payloadCoverageFloor = payloadCoverageFloor === null ? floor : Math.min(payloadCoverageFloor, floor);
       nextCursor = String(payload.meta?.page?.next_cursor || "");
       pages++;
       exhausted = !nextCursor;
     } while (nextCursor && pages < MAX_PAGES_PER_EVENT);
-    const complete = completeFromGenesis && exhausted;
+    const coverageFloor = payloadCoverageFloor === null ? NaN : payloadCoverageFloor;
+    const complete = exhausted && Number.isInteger(coverageFloor) && coverageFloor <= firstWindowBlock;
 
     const validRows = allRows.filter((row: any) => {
       const pallet = String(row?.event?.pallet || "");
