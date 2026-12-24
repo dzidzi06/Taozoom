@@ -33,6 +33,9 @@ Deno.serve(async (req: Request) => {
     });
     if (valid !== true) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
+    // Mark expired Burn rows grey without making any upstream API request.
+    await db("rpc/taozoom_burn_mark_expired_cache", { method: "POST", body: "{}" });
+
     const lock = await db("rpc/taozoom_burn_try_lock", { method: "POST", body: "{}" });
     if (lock !== true) return Response.json({ ok: true, skipped: "lock_held" }, { status: 202 });
     lockHeld = true;
