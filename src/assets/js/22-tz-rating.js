@@ -153,7 +153,7 @@ async function load(){
  const method=document.getElementById('tz-rating-method'),rules=document.getElementById('tz-rating-rules');
  scoreEl.textContent='—';statusEl.textContent='Collecte des données';coverageEl.textContent='0 %';if(recordsEl)recordsEl.textContent='0/9';bar.style.width='0%';
  coverageNote.textContent='Lecture des indicateurs vérifiés pour SN'+id+'…';
- method.innerHTML='<p>Les neuf critères suivis sont toujours présentés individuellement : code, concentration Owner, verrouillage, Root Basket, disponibilité, flux net et participants, réalisations, burn/rachats et mineurs rémunérés. Le signal d’émission L2 vers les UID de l’Owner reste informatif et est exclu du calcul, car il ne mesure pas le montant finalement conservé par l’équipe.</p><p>Les données sont contrôlées par date et par source. Une absence confirmée dans les répertoires officiels est notée 0. Une collecte en panne, incomplète ou périmée reste non notée. Le score global n’apparaît qu’avec au moins six critères et 60 % du poids total disponibles.</p>';
+ method.innerHTML='<p>Les neuf critères suivis sont toujours présentés individuellement : code, concentration Owner, verrouillage, Root Basket, disponibilité, flux net et participants, réalisations, burn/rachats et mineurs rémunérés. Le signal d’émission L2 vers les UID de l’Owner reste informatif et est exclu du calcul, car il ne mesure pas le montant finalement conservé par l’équipe.</p><p>Les données sont contrôlées par date et par source. Une absence confirmée dans les répertoires officiels est notée 0. Une collecte en panne, incomplète ou périmée reste non notée. Le score global officiel apparaît uniquement avec les neuf critères vérifiés et 100 % du poids.</p>';
  rules.innerHTML=Object.keys(weights).map(k=>'<div class="tz-rating-rule"><strong>'+esc(labels[k])+' · '+weights[k]+' %</strong><p>'+esc(rulesText(k))+'</p></div>').join('');
  renderRows(items);
  let healthError='';
@@ -308,15 +308,25 @@ async function load(){
  await Promise.allSettled(tasks);
  if(run!==seq||id!==Number(window.__tzSelectedSubnet)){if(run===seq)loadingFor=null;return;}
  const available=items.filter(x=>x.score!==null);
- if(recordsEl)recordsEl.textContent=available.length+'/9';
- const weight=available.reduce((a,x)=>a+x.weight,0),enough=available.length>=6&&weight>=60;
- const score=enough?available.reduce((a,x)=>a+x.score*x.weight,0)/weight:null;
+ const official=typeof window.tzGetNotationScores==='function'?window.tzGetNotationScores().get(id):null;
+ const officialComplete=!!official&&official.complete===true&&official.count===9&&official.coverage===100&&Number.isFinite(official.score);
+ if(officialComplete){
+  for(const item of items){
+   const officialCriterion=official.criteria?.[item.key];
+   item.score=Number.isFinite(officialCriterion)?officialCriterion:null;
+   if(item.score!==null){item.detail='Score issu du moteur officiel commun au Top 5 et à la fiche Notation';item.source='Notation TaoZoom · 9 critères vérifiés';}
+  }
+ }
+ const finalAvailable=items.filter(x=>x.score!==null);
+ if(recordsEl)recordsEl.textContent=officialComplete?'9/9':finalAvailable.length+'/9';
+ const weight=finalAvailable.reduce((a,x)=>a+x.weight,0);
+ const score=officialComplete?official.score:null;
  scoreEl.textContent=score===null?'—':fmt(score);
- statusEl.textContent=score===null?'Couverture insuffisante · '+available.length+'/9 critères':weight<70?'Note partielle · '+available.length+'/9 critères':score>=90?'Très solide':score>=70?'Solide':score>=50?'Intermédiaire':score>=30?'Fragile':'Faible';
- coverageEl.textContent=weight+' % des poids';
- bar.style.width=weight+'%';
- const aging=available.filter(x=>x.freshness==='aging').length;
- coverageNote.textContent=available.length+' critère(s) réellement noté(s) sur 9 · '+aging+' donnée(s) vieillissante(s). Les critères non vérifiés restent visibles mais ne sont pas transformés en zéros. La note apparaît à partir de 6 critères et 60 % du poids.'+(healthCache.get(id)?.backup?' Sauvegarde historique utilisée : ses données ne sont pas notées.':'')+(healthError?' Registre santé indisponible : '+healthError+'.':'');
+ statusEl.textContent=score===null?'Note officielle indisponible · '+finalAvailable.length+'/9 critères vérifiés':score>=90?'Très solide':score>=70?'Solide':score>=50?'Intermédiaire':score>=30?'Fragile':'Faible';
+ coverageEl.textContent=officialComplete?'100 %':weight+' %';
+ bar.style.width=(officialComplete?100:weight)+'%';
+ const aging=finalAvailable.filter(x=>x.freshness==='aging').length;
+ coverageNote.textContent=officialComplete?'Note officielle identique au Top 5 : 9 critères vérifiés sur 9 et 100 % du poids. '+aging+' donnée(s) vieillissante(s).':'Aucune note globale officielle affichée : le moteur commun au Top 5 n’a pas confirmé les 9 critères sur 9. Les critères disponibles restent visibles à titre informatif ; les inconnues ne sont jamais transformées en zéros.'+(healthCache.get(id)?.backup?' Sauvegarde historique utilisée : ses données ne sont pas notées.':'')+(healthError?' Registre santé indisponible : '+healthError+'.':'');
  renderRows(items);document.getElementById('tz-rating-radar').innerHTML=radar(items);
  if(score!==null){
   try{const key=historyKey(id),hist=JSON.parse(localStorage.getItem(key)||'[]'),last=hist[hist.length-1];if(!last||Date.now()-last.at>6*3600000){hist.push({at:Date.now(),score,coverage:weight});localStorage.setItem(key,JSON.stringify(hist.slice(-90)))}}catch(e){}
@@ -340,4 +350,5 @@ document.getElementById('tz-rating-refresh')?.addEventListener('click',()=>{cons
 const obs=new MutationObserver(()=>{if(modal?.classList.contains('open')&&panel.classList.contains('active'))safeLoad()});
 obs.observe(modal,{attributes:true,attributeFilter:['class']});
 window.addEventListener('tz-subnet-selected',()=>{loadingFor=null;if(modal?.classList.contains('open')&&panel.classList.contains('active'))setTimeout(safeLoad,0)});
+window.addEventListener('tz-rating-scores-updated',()=>{if(modal?.classList.contains('open')&&panel.classList.contains('active')){loadingFor=null;safeLoad()}});
 })();
