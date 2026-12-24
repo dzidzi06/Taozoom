@@ -1239,7 +1239,7 @@ function renderTaoswapEmissionSplit(data){
  const gamma=Array.isArray(d.gamma_emission_shares)?d.gamma_emission_shares:[];
  const gammaEntries=gamma.map((g,i)=>({key:'gamma-'+i,label:'Gamma · SN'+(g.netuid??'?'),pct:fraction(g.share),tao:numericValue(g.tao_per_day),cls:'gamma'}));
  const recycleShare=chainWeights?chainPercent(chainWeights.recycle):fraction(weights.recycle??d.recycle_emission);
- const gammaAllocationKnown=Array.isArray(d.gamma_emission_shares);
+ const gammaAllocationKnown=d._gammaDirectoryVerified===true&&Array.isArray(d.gamma_emission_shares);
  const gammaAllocationShare=gammaAllocationKnown&&gammaEntries.every(item=>item.pct!==null)?gammaEntries.reduce((sum,item)=>sum+item.pct,0):null;
  const economicSlices=[
   {key:'owner',label:'Owner',value:ownerShare,color:'#b18ae8'},
@@ -1290,14 +1290,38 @@ async function readCentralTaoswapSubnetDetail(id){
  const capturedAt=Date.parse(row.captured_at||row.last_success_at||'');
  return {...row,capturedAt:Number.isFinite(capturedAt)?capturedAt:null};
 }
+let taoswapGammaDirectoryCache=null,taoswapGammaDirectoryAt=0,taoswapGammaDirectoryPromise=null;
+async function readTaoswapGammaDirectory(force=false){
+ if(!force&&Array.isArray(taoswapGammaDirectoryCache)&&Date.now()-taoswapGammaDirectoryAt<4*60*60*1000)return taoswapGammaDirectoryCache;
+ if(taoswapGammaDirectoryPromise)return taoswapGammaDirectoryPromise;
+ taoswapGammaDirectoryPromise=fetch('/api/data?path='+encodeURIComponent('taoswap/v2/subnets'),{headers:{Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(18000)})
+  .then(response=>{if(!response.ok)throw Error('Répertoire Gamma TaoSwap HTTP '+response.status);return response.json()})
+  .then(payload=>{
+   const rows=Array.isArray(payload)?payload:Array.isArray(payload?.results)?payload.results:Array.isArray(payload?.data?.results)?payload.data.results:Array.isArray(payload?.data)?payload.data:[];
+   const directory=rows.filter(row=>row&&Number.isInteger(Number(row.id))&&Number(row.id)>0).map(row=>({...row,id:Number(row.id),gamma_emission_shares:Array.isArray(row.gamma_emission_shares)?row.gamma_emission_shares:[]}));
+   if(!directory.length)throw Error('Répertoire Gamma TaoSwap vide ou invalide');
+   taoswapGammaDirectoryCache=directory;taoswapGammaDirectoryAt=Date.now();return directory;
+  }).finally(()=>{taoswapGammaDirectoryPromise=null});
+ return taoswapGammaDirectoryPromise;
+}
 async function loadTaoswapSubnet(id){
  const social=$('socialarea'),split=$('emissionsplit');
  if(social)social.innerHTML='<div class="bubble-empty">Lecture des liens GitHub, X et site officiel…</div>';
  if(split)split.innerHTML='<div class="bubble-empty">Lecture de la répartition des émissions…</div>';
- let chain=null;
- try{chain=await readChainSnapshotData()}catch(error){console.warn('Direct subnet chain snapshot unavailable',error)}
+ let chain=null,gammaDirectory=null;
+ const [chainResult,gammaResult]=await Promise.allSettled([readChainSnapshotData(),readTaoswapGammaDirectory()]);
+ if(chainResult.status==='fulfilled')chain=chainResult.value;else console.warn('Direct subnet chain snapshot unavailable',chainResult.reason);
+ if(gammaResult.status==='fulfilled')gammaDirectory=gammaResult.value;else console.warn('TaoSwap Gamma directory unavailable',gammaResult.reason);
  const enrich=(source)=>{
   const data={...(source||{})},dynamic=chain?.dynamic.get(id),emission=chain?.emissions.get(id);
+  const gammaSubnet=gammaDirectory?.find(row=>Number(row.id)===Number(id));
+  if(gammaSubnet){
+   data.gamma_emission_shares=gammaSubnet.gamma_emission_shares;
+   data.gamma_enabled=gammaSubnet.gamma_enabled;
+   data.gamma_emission_whitelisted=gammaSubnet.gamma_emission_whitelisted;
+   data._gammaDirectoryVerified=true;
+   data._gammaDirectoryCapturedAt=taoswapGammaDirectoryAt;
+  }
   if(dynamic){
    const p=dynamic.payload||{},identity=p.subnet_identity||{};
    data._chainDynamicInfo={...p,block_number:dynamic.block_number,captured_at:dynamic.captured_at,provider_count:dynamic.provider_count};
