@@ -1,4 +1,4 @@
-import { getBurnStatus, getRetryAfterMs, uniqueBurnOperations } from "./burn-policy.ts";
+import { getBurnStatus, uniqueBurnOperations } from "./burn-policy.ts";
 
 const jsonHeaders = { "Content-Type": "application/json" };
 const WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
@@ -62,8 +62,10 @@ Deno.serve(async (req: Request) => {
     const cursor = Number.isInteger(Number(state.cursor)) ? Number(state.cursor) : 0;
     const index = ((cursor % subnets.length) + subnets.length) % subnets.length;
     const subnet = subnets[index];
-    const apiKey = await db("rpc/taozoom_get_bittensor_api_key", { method: "POST", body: "{}" });
-    if (typeof apiKey !== "string" || apiKey.length < 20) throw new Error("Bittensor.ai API key unavailable in Vault");
+    const apiKeys = await db("rpc/taozoom_get_bittensor_api_keys", { method: "POST", body: "{}" });
+    const validApiKeys = Array.isArray(apiKeys) ? apiKeys.filter((key: any) => typeof key === "string" && key.length >= 20) : [];
+    if (!validApiKeys.length) throw new Error("Bittensor.ai API keys unavailable in Vault");
+    const apiKey = validApiKeys[0];
 
     const fromTime = new Date(now - WINDOW_MS).toISOString();
     const toTime = new Date(now).toISOString();
@@ -135,34 +137,58 @@ Deno.serve(async (req: Request) => {
       cache_ttl_hours: CACHE_HOURS,
       cache_expires_at: new Date(now + CACHE_HOURS * 60 * 60 * 1000).toISOString(),
     };
+    let publishedStatus = status;
+    let publishedValue = value;
+    let verifiedAt: string | null = complete ? observedAt : null;
+    const previousCacheRows = await db("taozoom_burn_cache?netuid=eq." + subnet.netuid + "&select=status,value,source,verified_at,event_count_30d&limit=1");
+    const previousCache = previousCacheRows?.[0] || null;
+    if (!complete && previousCache) {
+      // Never replace a complete measurement with a partial event-index response.
+      publishedStatus = "unknown";
+      publishedValue = {
+        ...(previousCache.value || {}),
+        coverage: "stale",
+        stale: true,
+        last_verified_at: previousCache.verified_at,
+        last_attempt_at: observedAt,
+        last_attempt_event_count_min: operations.length,
+        last_attempt_error: "Event history/pagination incomplete; previous verified cache retained",
+      };
+      verifiedAt = null;
+    }
     const cacheRow = {
-      netuid: subnet.netuid, subnet_name: subnet.name, status, event_count_30d: operations.length,
-      value, source: "Bittensor.ai API v2 · AlphaBurned + AddStakeBurn",
-      verified_at: observedAt, updated_at: observedAt,
+      netuid: subnet.netuid, subnet_name: subnet.name, status: publishedStatus,
+      event_count_30d: complete ? operations.length : Number(previousCache?.event_count_30d ?? operations.length),
+      value: publishedValue,
+      source: complete ? "Bittensor.ai API v2 · AlphaBurned + AddStakeBurn" : (previousCache?.source || "Bittensor.ai API v2") + " · cache conservé",
+      verified_at: verifiedAt || previousCache?.verified_at || null,
+      updated_at: observedAt,
       cache_expires_at: new Date(now + CACHE_HOURS * 60 * 60 * 1000).toISOString(),
     };
 
-    await db("taozoom_burn_cache?on_conflict=netuid", {
-      method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(cacheRow),
-    });
+    if (complete || !previousCache) {
+      await db("taozoom_burn_cache?on_conflict=netuid", {
+        method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(cacheRow),
+      });
+    }
 
     // Keep the existing UI contract: only the Burn row is projected into the shared health table.
     // No other indicator or collector state is modified here.
     await db("taozoom_health_current?on_conflict=netuid,indicator", {
       method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify([{
-        netuid: subnet.netuid, indicator: "burn", status, value, source: cacheRow.source,
-        observed_at: observedAt, verified_at: complete ? observedAt : null, updated_at: observedAt,
+        netuid: subnet.netuid, indicator: "burn", status: publishedStatus, value: publishedValue, source: cacheRow.source,
+        observed_at: observedAt, verified_at: verifiedAt, updated_at: observedAt,
       }]),
     });
     const previousRows = await db("taozoom_health_history?netuid=eq." + subnet.netuid +
       "&indicator=eq.burn&select=status,value&order=observed_at.desc&limit=1");
     const previous = previousRows?.[0];
-    if (!previous || previous.status !== status || JSON.stringify(previous.value) !== JSON.stringify(value)) {
+    if (!previous || previous.status !== publishedStatus || JSON.stringify(previous.value) !== JSON.stringify(publishedValue)) {
       await db("taozoom_health_history", {
         method: "POST", headers: { Prefer: "return=minimal" },
         body: JSON.stringify([{
-          netuid: subnet.netuid, indicator: "burn", status, value,
+          netuid: subnet.netuid, indicator: "burn", status: publishedStatus, value: publishedValue,
           source: cacheRow.source, observed_at: observedAt,
         }]),
       });
@@ -181,7 +207,7 @@ Deno.serve(async (req: Request) => {
       method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify({ key: "burn_collector", value: state, updated_at: observedAt }),
     });
-    return Response.json({ ok: true, netuid: subnet.netuid, status, event_count_30d: operations.length, complete, cache_hours: CACHE_HOURS });
+    return Response.json({ ok: true, netuid: subnet.netuid, status: publishedStatus, event_count_30d: operations.length, complete, cache_hours: CACHE_HOURS });
   } catch (error) {
     const message = String(error).slice(0, 220);
     try {
