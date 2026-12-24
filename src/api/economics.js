@@ -25,6 +25,8 @@ async function detailedHealth(netuid) {
   const url = new URL(HEALTH_URL);
   url.searchParams.set("netuid", String(netuid));
   url.searchParams.set("detail", "1");
+  url.searchParams.set("burn_activity", "1");
+  url.searchParams.set("burn_days", "7");
   const response = await fetch(url.toString(), {
     headers: { apikey: PUBLIC_KEY, accept: "application/json" },
     cache: "no-store",
@@ -32,7 +34,7 @@ async function detailedHealth(netuid) {
   });
   if (!response.ok) throw new Error("Health economics HTTP " + response.status);
   const payload = await response.json();
-  return Array.isArray(payload?.data) ? payload.data : [];
+  return payload && typeof payload === "object" ? payload : { data: [] };
 }
 
 function metric(value) {
@@ -62,14 +64,16 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const [dynamicRow, weightsRow, blockRow, usdRow, healthRows] = await Promise.all([
+    const [dynamicRow, weightsRow, blockRow, usdRow, healthPayload] = await Promise.all([
       latest("dynamic_info", netuid),
       latest("emission_weights", netuid),
       latest("block_emission", -1),
       latest("tao_usd_price", -1),
-      detailedHealth(netuid).catch(() => []),
+      detailedHealth(netuid).catch(() => ({ data: [] })),
     ]);
     if (!dynamicRow) return res.status(503).json({ error: "Snapshot blockchain du subnet indisponible" });
+    const healthRows = Array.isArray(healthPayload?.data) ? healthPayload.data : [];
+    const burnActivity = healthPayload?.burn_activity || null;
 
     const dynamic = dynamicRow.payload || {};
     const weights = weightsRow?.payload || {};
@@ -130,6 +134,7 @@ module.exports = async function handler(req, res) {
       ownerBuyCount: null,
       revenues: [],
       burn,
+      burnActivity,
       ownerEconomics,
       emissionSplit,
       networkEmissionPerBlockTao: blockRow?.payload?.emission_tao_per_block ?? null,
