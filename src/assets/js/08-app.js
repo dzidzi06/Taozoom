@@ -86,33 +86,19 @@ async function load(){
  });
  volumeTask.then(volr=>{
   const payload=volr.status==='fulfilled'?volr.value:null;
-  const objects=[],seen=new Set();
-  const walk=(value,depth=0)=>{
-   if(!value||typeof value!=='object'||seen.has(value)||depth>5)return;
-   seen.add(value);
-   if(Array.isArray(value)){for(const child of value)walk(child,depth+1);return;}
-   objects.push(value);
-   for(const [key,child] of Object.entries(value)){if(key!=='_links'&&key!=='pagination'&&child&&typeof child==='object')walk(child,depth+1);}
-  };
-  walk(payload);
-  const readVolume=(item,side)=>{
-   const keys=side==='buy'
-    ?['tao_buy_volume_24_hr','buy_volume_tao','buy_volume_tao_24h','buy_volume_tao_24_hr','buy_volume','buy','buys_tao','buy_tao']
-    :['tao_sell_volume_24_hr','sell_volume_tao','sell_volume_tao_24h','sell_volume_tao_24_hr','sell_volume','sell','sells_tao','sell_tao'];
-   for(const key of keys){const raw=item[key];if(raw===null||raw===undefined||raw==='')continue;const value=Number(raw);if(Number.isFinite(value))return key.includes('_rao')||(key.startsWith('tao_')&&key.endsWith('_24_hr'))?value/1e9:value;}
-   const raoKeys=side==='buy'?['buy_volume_rao','buy_rao']:['sell_volume_rao','sell_rao'];
-   for(const key of raoKeys){const raw=item[key];if(raw===null||raw===undefined||raw==='')continue;const value=Number(raw);if(Number.isFinite(value))return value/1e9;}
-   return null;
-  };
-  let buy=null,sell=null;
-  for(const item of objects){const b=readVolume(item,'buy'),s=readVolume(item,'sell');if(b!==null&&buy===null)buy=b;if(s!==null&&sell===null)sell=s;if(buy!==null&&sell!==null)break;}
-  $('tz-buy').textContent=buy!==null?(window.tzFormatTao?window.tzFormatTao(buy,1):fmt(buy,1)+' τ'):'—';
-  $('tz-sell').textContent=sell!==null?(window.tzFormatTao?window.tzFormatTao(sell,1):fmt(sell,1)+' τ'):'—';
-  if(volr.status==='rejected'||buy===null||sell===null){
-   const reason=volr.status==='rejected'?(volr.reason?.message||'API indisponible'):('champs reconnus absents · '+objects.slice(0,3).flatMap(x=>Object.keys(x)).slice(0,18).join(', '));
+  const current=payload?.current;
+  const complete=payload?.coverage?.current_complete===true;
+  const read=(raw)=>{if(raw===null||raw===undefined||raw==='')return null;const value=Number(raw);return Number.isFinite(value)&&value>=0?value:null};
+  const buy=read(current?.buy_volume_tao),sell=read(current?.sell_volume_tao);
+  if(complete&&buy!==null&&sell!==null){
+   $('tz-buy').textContent=window.tzFormatTao?window.tzFormatTao(buy,1):fmt(buy,1)+' τ';
+   $('tz-sell').textContent=window.tzFormatTao?window.tzFormatTao(sell,1):fmt(sell,1)+' τ';
+  }else{
+   $('tz-buy').textContent='—';$('tz-sell').textContent='—';
+   const reason=volr.status==='rejected'?(volr.reason?.message||'API indisponible'):'snapshot 24 h incomplet ou champs absents';
    $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · volumes 24 h indisponibles ('+reason+')'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
   }
- });
+ }););
 }
 let selectionRequest=0;
 async function readValidatorBasket(hotkey){
