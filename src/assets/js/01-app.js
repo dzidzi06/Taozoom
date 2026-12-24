@@ -1237,21 +1237,33 @@ function renderTaoswapEmissionSplit(data){
   chainUnallocated=0;
  }
  const gamma=Array.isArray(d.gamma_emission_shares)?d.gamma_emission_shares:[];
- const gammaEntries=gamma.map((g,i)=>({key:'gamma-'+i,label:'Gamma · SN'+(g.netuid??'?'),pct:fraction(g.share),tao:numericValue(g.tao_per_day),cls:'gamma'}));
- const recycleShare=chainWeights?chainPercent(chainWeights.recycle):fraction(weights.recycle??d.recycle_emission);
+ const gammaByNetuid=new Map(),gammaDuplicates=new Set();
+ for(const g of gamma){
+  const netuid=Number(g?.netuid);
+  if(!Number.isInteger(netuid)||netuid<=0)continue;
+  const entry={key:'gamma-'+netuid,label:'Gamma · SN'+netuid,pct:fraction(g.share),tao:numericValue(g.tao_per_day),cls:'gamma'};
+  if(gammaByNetuid.has(netuid)){
+   const previous=gammaByNetuid.get(netuid);
+   if(previous.pct!==entry.pct||previous.tao!==entry.tao)gammaDuplicates.add(netuid);
+   continue;
+  }
+  gammaByNetuid.set(netuid,entry);
+ }
+ const gammaEntries=[...gammaByNetuid.entries()].filter(([netuid])=>!gammaDuplicates.has(netuid)).map(([,entry])=>entry);
  const gammaAllocationKnown=d._gammaDirectoryVerified===true&&Array.isArray(d.gamma_emission_shares);
- const gammaAllocationShare=gammaAllocationKnown&&gammaEntries.every(item=>item.pct!==null)?gammaEntries.reduce((sum,item)=>sum+item.pct,0):null;
- const economicSlices=[
-  {key:'owner',label:'Owner',value:ownerShare,color:'#b18ae8'},
-  {key:'validator',label:'Validateurs',value:validatorShare,color:'#438ff0'},
-  {key:'miner',label:'Mineurs',value:minerShare,color:'#35c994'},
-  {key:'recycle',label:'Recyclé',value:recycleShare,color:'#e5ad52'},
-  {key:'gamma',label:'Gamma',value:gammaAllocationShare,color:'#56b8d8'}
- ];
- const economicTotal=economicSlices.reduce((sum,item)=>sum+(item.value??0),0);
- const economicComplete=economicSlices.every(item=>item.value!==null&&Number.isFinite(item.value))&&economicTotal>=99.5&&economicTotal<=100.5;
- const economicPieStops=(()=>{let cursor=0;return economicSlices.filter(item=>item.value>0).map(item=>{const start=cursor;cursor+=item.value;return item.color+' '+start.toFixed(2)+'% '+cursor.toFixed(2)+'%'}).join(',')})();
- const economicPie=economicComplete?'<section class="emission-economic-pie-card"><div class="emission-economic-pie-head"><strong>Répartition complète de l’émission</strong><span>'+fmt(economicTotal,1)+' % · source on-chain</span></div><div class="emission-economic-pie-layout"><div class="emission-economic-pie" style="background:conic-gradient('+economicPieStops+')" role="img" aria-label="Owner '+fmt(ownerShare,1)+' %, validateurs '+fmt(validatorShare,1)+' %, mineurs '+fmt(minerShare,1)+' %, recyclé '+fmt(recycleShare,1)+' %, Gamma '+fmt(gammaAllocationShare,1)+' %"><div><strong>'+fmt(economicTotal,1)+' %</strong><span>émission répartie</span></div></div><div class="emission-economic-pie-legend">'+economicSlices.map(item=>'<div><i style="background:'+item.color+'"></i><span>'+item.label+'</span><b>'+fmt(item.value,2)+' %</b></div>').join('')+'</div></div><p class="small">Le Gamma est détaillé séparément par subnet bénéficiaire. Les parts sont affichées telles que publiées ; aucun ajustement artificiel n’est appliqué.</p></section>':'<section class="emission-economic-pie-card"><div class="emission-economic-pie-head"><strong>Répartition complète de l’émission</strong><span>Couverture insuffisante</span></div><div class="small">Le camembert global n’est pas calculé : une ou plusieurs parts (Owner, validateurs, mineurs, recyclé ou Gamma) ne sont pas publiées, ou le total ne concorde pas avec 100 %. Les valeurs disponibles restent détaillées ci-dessous sans inventer les parts manquantes.</div></section>';
+ // Le camembert reprend strictement le même snapshot et le même dénominateur
+ // que « Mineur / Validateur ». Gamma reste un flux d'allocation distinct.
+ const rolePieSlices=roleSnapshotApplied?[
+  {key:'miner',label:'Mineurs',metric:roleSnapshot.metrics.miner,color:'#35c994'},
+  {key:'validator',label:'Validateurs',metric:roleSnapshot.metrics.validator,color:'#438ff0'},
+  {key:'owner',label:'Owner',metric:roleSnapshot.metrics.owner,color:'#b18ae8'},
+  {key:'staker',label:'Stakers / délégateurs',metric:roleSnapshot.metrics.staker,color:'#e5ad52'},
+  {key:'unknown',label:'Rôle non classé',metric:roleSnapshot.metrics.unknown,color:'#8795a8'}
+ ].map(item=>({...item,value:item.metric&&item.metric.epochKnown===item.metric.count&&item.metric.count>0?item.metric.epoch/roleSnapshot.total.epoch*100:null})):null;
+ const rolePieTotal=rolePieSlices?rolePieSlices.reduce((sum,item)=>sum+(item.value??0),0):0;
+ const rolePieComplete=!!(roleSnapshotApplied&&roleSnapshot.epochComplete&&rolePieSlices.every(item=>item.value!==null&&Number.isFinite(item.value))&&rolePieTotal>=99.5&&rolePieTotal<=100.5);
+ const economicPieStops=(()=>{let cursor=0;return (rolePieSlices||[]).filter(item=>item.value>0).map(item=>{const start=cursor;cursor+=item.value;return item.color+' '+start.toFixed(2)+'% '+cursor.toFixed(2)+'%'}).join(',')})();
+ const economicPie=rolePieComplete?'<section class="emission-economic-pie-card"><div class="emission-economic-pie-head"><strong>Répartition Alpha par rôle</strong><span>'+fmt(rolePieTotal,1)+' % · même snapshot que Mineur / Validateur</span></div><div class="emission-economic-pie-layout"><div class="emission-economic-pie" style="background:conic-gradient('+economicPieStops+')" role="img" aria-label="Répartition Alpha par rôle issue du snapshot metagraph"><div><strong>'+fmt(rolePieTotal,1)+' %</strong><span>Alpha · epoch</span></div></div><div class="emission-economic-pie-legend">'+rolePieSlices.filter(item=>item.value>0).map(item=>'<div><i style="background:'+item.color+'"></i><span>'+item.label+'</span><b>'+fmt(item.value,2)+' %</b></div>').join('')+'</div></div><p class="small">Valeurs et dénominateur identiques à l’onglet « Mineur / Validateur ». Les allocations Gamma sont affichées séparément et ne sont jamais ajoutées à cette répartition.</p></section>':'<section class="emission-economic-pie-card"><div class="emission-economic-pie-head"><strong>Répartition Alpha par rôle</strong><span>Couverture insuffisante</span></div><div class="small">Le camembert est masqué tant que le snapshot metagraph complet utilisé dans « Mineur / Validateur » ne permet pas de vérifier les cinq rôles sur un même dénominateur. Les allocations Gamma restent séparées.</div></section>';
 
  const principalRoles=main.filter(e=>['validator','miner','owner'].includes(e.key));
  const pctSum=principalRoles.reduce((s,e)=>s+(e.pct??0),0),pctComplete=principalRoles.every(e=>e.pct!==null),barValid=pctComplete&&(chainWeights?Math.abs(pctSum+chainUnallocated-100)<=0.5:pctSum>=99.5&&pctSum<=100.5);
@@ -1272,7 +1284,8 @@ function renderTaoswapEmissionSplit(data){
 
  if(ownerAmountEstimated)notes.push('Montant Owner/jour estimé à partir de l’émission quotidienne du subnet et de sa part Owner ; ce n’est pas une récompense individuelle observée.');
  if(protocolFallback)notes.push('Répartition protocolaire indicative affichée (41 % validateurs / 41 % mineurs / 18 % owner), car les parts TaoSwap sont absentes ou incohérentes ; ce graphique ne représente pas une mesure individuelle vérifiée du subnet.');
- if(gammaEntries.length)notes.push('Gamma est présenté séparément : ses parts sont des allocations sur l’émission Alpha et ne sont pas ajoutées une seconde fois à la barre principale.');
+ if(gammaEntries.length)notes.push('Gamma est présenté séparément : ses parts sont des allocations sur l’émission Alpha et ne sont pas ajoutées à la répartition par rôle.');
+ if(gammaDuplicates.size)notes.push('Certaines allocations Gamma comportent des netuid dupliqués avec des valeurs divergentes : '+[...gammaDuplicates].map(id=>'SN'+id).join(', ')+'. Ces lignes ambiguës sont exclues du détail afin de ne pas compter deux fois une allocation.');
  const chartRoles=main.filter(e=>e.pct!==null&&Number.isFinite(e.pct));
  const verticalChart=chartRoles.length?'<section class="emission-split-chart"><div class="emission-split-chart-head"><strong>Répartition par acteur</strong><span>Part de l’émission · %</span></div><div class="emission-split-columns-chart" role="img" aria-label="Graphique vertical des parts d’émission">'+main.map(e=>'<div class="emission-split-column"><div class="emission-split-column-value">'+(e.pct===null?'—':fmt(e.pct,1)+' %')+'</div><div class="emission-split-column-track"><i class="'+e.cls+'" style="height:'+Math.max(0,Math.min(100,e.pct||0)).toFixed(2)+'%"></i></div><div class="emission-split-column-label">'+esc(e.label)+'</div></div>').join('')+'</div><div class="small">'+(pctComplete?'Répartition complète publiée.':'Les barres représentent uniquement les parts disponibles ; les rôles sans donnée restent indiqués par « — ».')+'</div></section>':'<div class="bubble-empty">Graphique indisponible : aucune part d’émission exploitable n’est publiée.</div>';
  const economicPieCss='<style>.emission-economic-pie-card{margin:12px 0;padding:15px;border:1px solid var(--line,rgba(130,155,185,.2));border-radius:14px;background:var(--panel,rgba(15,28,44,.45))}.emission-economic-pie-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}.emission-economic-pie-head strong{font-size:14px}.emission-economic-pie-head span{font-size:11px;color:var(--muted,#9eafc4)}.emission-economic-pie-layout{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.emission-economic-pie{width:178px;height:178px;max-width:48vw;border-radius:50%;display:grid;place-items:center;flex:none}.emission-economic-pie>div{width:59%;height:59%;border-radius:50%;background:var(--card,#101d2d);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}.emission-economic-pie>div strong{font-size:17px}.emission-economic-pie>div span{font-size:10px;color:var(--muted,#9eafc4)}.emission-economic-pie-legend{flex:1;min-width:150px}.emission-economic-pie-legend>div{display:flex;align-items:center;gap:8px;margin:9px 0;font-size:12px}.emission-economic-pie-legend i{width:10px;height:10px;border-radius:50%;flex:none}.emission-economic-pie-legend span{flex:1}.emission-economic-pie-legend b{white-space:nowrap}@media(max-width:520px){.emission-economic-pie-layout{justify-content:center}.emission-economic-pie{width:150px;height:150px}}</style>';
