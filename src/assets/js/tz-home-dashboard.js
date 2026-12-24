@@ -3,7 +3,7 @@ const dominance=[{key:'ACHAT',count:up.length},{key:'VENTE',count:down.length},{
 const ratingWeights={commits:12,owner:12,conviction:12,root:10,health:12,market:10,delivery:10,economy:10,miners:12};
 const ratingCache={at:0,items:[],allItems:[],loaded:false,failed:false,loading:false};
 window.tzGetNotationScores=()=>window.__tzNotationScores instanceof Map?window.__tzNotationScores:new Map();
-let ratingMarketWarmupStarted=false;
+let ratingMarketWarmupStarted=false,ratingRetryPending=false;
 const n=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);
 const clamp=v=>Math.max(0,Math.min(100,v));
 const commitScore=v=>v>=30?100:v>=6?60:0;
@@ -123,12 +123,12 @@ async function loadRatingLeaderboard(force=false){
   if(!ratingMarketWarmupStarted){
    ratingMarketWarmupStarted=true;
    const marketWarmup=typeof window.tzWarmMarketHealth==='function'?window.tzWarmMarketHealth():Promise.resolve(null);
-   marketWarmup.then(()=>{ratingCache.loaded=false;loadRatingLeaderboard(true)}).catch(error=>console.warn('Actualisation différée du score marché indisponible',error));
+   marketWarmup.then(()=>{ratingCache.loaded=false;if(ratingCache.loading){ratingRetryPending=true;return}loadRatingLeaderboard(true)}).catch(error=>console.warn('Actualisation différée du score marché indisponible',error));
   }
   const rootScores=await getRootScores();
   ratingCache.allItems=[...grouped.entries()].map(([id,rows])=>{const score=scoreSubnet(rows,rootScores);return score?{netuid:id,name:names.get(id)||'Subnet '+id,...score}:null}).filter(Boolean);ratingCache.items=ratingCache.allItems.slice().sort((a,b)=>b.score-a.score).slice(0,5);window.__tzNotationScores=new Map(ratingCache.allItems.map(item=>[Number(item.netuid),item]));window.dispatchEvent(new Event('tz-rating-scores-updated'));
   ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=false;renderRatingLeaderboard();
- }catch(error){ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=true;host.innerHTML='<p>Classement temporairement indisponible : '+esc(error.message||error)+'.</p>';if(tag)tag.textContent='Source de notation indisponible'}finally{ratingCache.loading=false}
+ }catch(error){ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=true;host.innerHTML='<p>Classement temporairement indisponible : '+esc(error.message||error)+'.</p>';if(tag)tag.textContent='Source de notation indisponible'}finally{ratingCache.loading=false;if(ratingRetryPending){ratingRetryPending=false;ratingCache.loaded=false;setTimeout(()=>loadRatingLeaderboard(true),0)}}
 }
 let ratingScheduled=false;
 function scheduleRatingLeaderboard(){
