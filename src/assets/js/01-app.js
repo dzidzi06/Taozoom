@@ -1747,8 +1747,15 @@ function renderMinerValidatorInsights(id,miners,validators){
  const epoch=n=>{const v=chainEmission(n);return validNum(v)?Number(v):null};
  const med=values=>{const a=values.filter(validNum).map(Number).sort((x,y)=>x-y);if(!a.length)return null;const m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2};
  const minerDaily=miners.map(daily).filter(validNum),validatorDaily=validators.map(daily).filter(validNum);
- const minerTotal=minerDaily.reduce((a,b)=>a+b,0),validatorTotal=validatorDaily.reduce((a,b)=>a+b,0);
- const totalMeasured=minerTotal+validatorTotal;
+ // Source canonique commune aux onglets « Émission » et « Mineurs & validateurs ».
+ // Si le relevé quotidien n'est pas complet pour tous les UID, ne pas recalculer
+ // un total partiel avec un dénominateur différent : afficher les parts comme indisponibles.
+ const sharedRoleSnapshot=window.__tzEmissionRoleSnapshot||null;
+ const sharedDailyComplete=!!(sharedRoleSnapshot&&sharedRoleSnapshot.dailyComplete&&sharedRoleSnapshot.total&&sharedRoleSnapshot.total.count>0&&sharedRoleSnapshot.total.dailyKnown===sharedRoleSnapshot.total.count);
+ const sharedDaily=role=>sharedDailyComplete?Number(sharedRoleSnapshot.metrics?.[role]?.daily):null;
+ const minerTotal=sharedDailyComplete?sharedDaily('miner'):null;
+ const validatorTotal=sharedDailyComplete?sharedDaily('validator'):null;
+ const totalMeasured=sharedDailyComplete?Number(sharedRoleSnapshot.total.daily):null;
  const epochValues=miners.map(epoch).filter(validNum),rewarded=epochValues.filter(v=>v>0).length;
  const activeValues=miners.map(n=>chainVal(n,['active','is_active'])).filter(v=>v===true||v===false||v===1||v===0);
  const active=activeValues.filter(v=>v===true||v===1).length;
@@ -1761,7 +1768,7 @@ function renderMinerValidatorInsights(id,miners,validators){
  const topShare=count=>shareTop(vStake.filter(v=>v>0),count);
  const nominators=validators.map(n=>{const v=chainVal(n,['nominator_count']);return validNum(v)?Number(v):null}).filter(validNum);
  const avgNominators=nominators.length?nominators.reduce((a,b)=>a+b,0)/nominators.length:null;
- const minerTao=minerDaily.length?alphaToTao(minerTotal,id):null,validatorTao=validatorDaily.length?alphaToTao(validatorTotal,id):null;
+ const minerTao=minerTotal!==null?alphaToTao(minerTotal,id):null,validatorTao=validatorTotal!==null?alphaToTao(validatorTotal,id):null;
  const fmtTao=v=>v===null?'—':(window.tzFormatTao?window.tzFormatTao(v,2):fmt(v,2)+' τ');
  const cards=[
   ['Mineurs recensés',fmt(miners.length,0),'Entrées classées mineurs dans le metagraph'],
@@ -1774,7 +1781,8 @@ function renderMinerValidatorInsights(id,miners,validators){
  const cardHtml=cards.map(([k,v,n])=>'<div class="tz-mv-kpi"><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong><small>'+esc(n)+'</small></div>').join('');
  const minerTop=miners.filter(n=>validNum(daily(n))).sort((a,b)=>daily(b)-daily(a)).slice(0,10);
  const validatorTop=validators.filter(n=>validNum(daily(n))||validNum(chainStakeAlpha(n))).sort((a,b)=>(daily(b)??-1)-(daily(a)??-1)||((chainStakeAlpha(b)??-1)-(chainStakeAlpha(a)??-1))).slice(0,10);
- const shareMiner=totalMeasured>0?minerTotal/totalMeasured*100:null,shareValidator=totalMeasured>0?validatorTotal/totalMeasured*100:null;
+ const shareMiner=totalMeasured>0&&minerTotal!==null?minerTotal/totalMeasured*100:null,shareValidator=totalMeasured>0&&validatorTotal!==null?validatorTotal/totalMeasured*100:null;
+ const sharedOtherRoles=['owner','staker','unknown'].map(role=>({role,label:({owner:'Owner',staker:'Stakers / délégateurs',unknown:'Rôle non classé'})[role],value:sharedDaily(role),tao:sharedDaily(role)!==null?alphaToTao(sharedDaily(role),id):null}));
  const bar=(label,value,total,tao)=>{const pct=total>0?value/total*100:0;return '<div class="tz-mv-role"><div><b>'+label+'</b><strong>'+(validNum(value)?fmt(value,2)+' α / j':'—')+'</strong></div><div class="tz-mv-track"><i style="width:'+Math.max(0,Math.min(100,pct)).toFixed(2)+'%"></i></div><small>'+(total>0?fmt(pct,1)+' % des émissions quotidiennes mesurées':'Part indisponible')+' · '+fmtTao(tao)+'</small></div>'};
  const pctText=v=>v===null?'—':fmt(v,1)+' %';
  const concentrationRows=(title,values,labels,accent)=>'<section class="tz-mv-analysis '+accent+'"><h4>'+title+'</h4>'+labels.map((label,i)=>'<div class="tz-mv-analysis-row"><span>'+label+'</span><strong>'+pctText(values[i])+'</strong></div>').join('')+'<div class="tz-mv-analysis-row total"><span>Reste des '+(title.includes('mineurs')?'mineurs':'validateurs')+'</span><strong>'+(values[2]===null?'—':pctText(Math.max(0,100-values[2])))+'</strong></div></section>';
@@ -1796,7 +1804,7 @@ function renderMinerValidatorInsights(id,miners,validators){
  '</style>'+
  '<div class="sectionhead"><h3>Mineurs & validateurs · Vue d’ensemble</h3><span class="tag">Metagraph · instantané on-chain</span></div>'+
  '<div class="tz-mv-kpis">'+cardHtml+'</div>'+
- '<div class="tz-mv-grid"><section class="tz-mv-panel"><h4>Répartition des émissions quotidiennes mesurées</h4>'+bar('Mineurs',minerTotal,totalMeasured,minerTao)+bar('Validateurs',validatorTotal,totalMeasured,validatorTao)+'<div class="small" style="margin-top:12px">Répartition calculée uniquement sur les émissions quotidiennes publiées pour ces deux rôles ; l’owner et les valeurs manquantes ne sont pas inclus.</div></section></div>'+
+ '<div class="tz-mv-grid"><section class="tz-mv-panel"><h4>Répartition des émissions quotidiennes · même relevé que l’onglet Émission</h4>'+(sharedDailyComplete?bar('Mineurs',minerTotal,totalMeasured,minerTao)+bar('Validateurs',validatorTotal,totalMeasured,validatorTao)+sharedOtherRoles.map(x=>bar(x.label,x.value,totalMeasured,x.tao)).join(''):'<div class="notice">Répartition non affichée : le relevé quotidien du metagraph n’est pas complet pour tous les UID. Les deux onglets restent alignés et aucun total partiel n’est substitué.</div>')+'<div class="small" style="margin-top:12px">Source unique : snapshot metagraph et même dénominateur global que l’onglet Émission. Les rôles owner, stakers et non classés sont inclus dans la répartition.</div></section></div>'+
  analysisHtml+
  '<div class="tz-mv-tablegrid"><div><div class="sectionhead"><h3>Top mineurs · émission quotidienne</h3><span class="tag">Top 10</span></div>'+(minerTop.length?chainTable(minerTop,'miners'):'<div class="chain-empty">Aucune émission quotidienne exploitable publiée pour les mineurs.</div>')+'</div><div><div class="sectionhead"><h3>Top validateurs · stake Alpha</h3><span class="tag">Top 10</span></div>'+(validatorTop.length?chainTable(validatorTop,'validators'):'<div class="chain-empty">Aucun stake ou émission exploitable publié pour les validateurs.</div>')+'</div></div>'+
  '<div class="small" style="margin-top:12px">Les données affichées proviennent du metagraph disponible pour ce subnet. Les équivalents TAO sont des conversions au prix spot, pas des revenus encaissés. Les parts Top 5 / 10 / 20 sont calculées sur les valeurs positives mesurées ; le reste correspond à la part non détenue par ce groupe. Les mineurs sans émission mesurée ne sont pas assimilés à des mineurs à zéro émission. Cet instantané ne permet pas de reconstituer une évolution 24 h / 7 j / 30 j, les nouveaux entrants, les sorties, l’uptime ou la latence : ces indicateurs restent masqués tant qu’une source historique fiable n’est pas disponible. Une donnée absente n’est jamais assimilée à zéro.</div>';
