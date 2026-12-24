@@ -102,10 +102,14 @@ async function loadRatingLeaderboard(force=false){
   }
   const grouped=new Map();for(const row of healthRows){const id=Number(row.netuid);if(!Number.isInteger(id)||id<1)continue;if(!grouped.has(id))grouped.set(id,[]);grouped.get(id).push(row)}
   const names=new Map((snapshot?.subnets||[]).map(x=>[Number(x.netuid),x.name]));
+  // Ne pas bloquer le Top 5 sur la collecte marché 30 j (jusqu'à 143 requêtes).
+  // Le classement initial utilise les données déjà disponibles ; une seconde passe
+  // est déclenchée en arrière-plan lorsque le cache marché est prêt.
+  const marketWarmup=typeof window.tzWarmMarketHealth==='function'?window.tzWarmMarketHealth():Promise.resolve(null);
+  marketWarmup.then(()=>{ratingCache.loaded=false;loadRatingLeaderboard(true)}).catch(error=>console.warn('Actualisation différée du score marché indisponible',error));
   const [rootScores,deliveryScores]=await Promise.all([
    getRootScores(),
-   getDeliveryScores().catch(()=>new Map()),
-   typeof window.tzWarmMarketHealth==='function'?window.tzWarmMarketHealth():Promise.resolve(null)
+   getDeliveryScores().catch(()=>new Map())
   ]);
   ratingCache.items=[...grouped.entries()].map(([id,rows])=>{const score=scoreSubnet(rows,rootScores,deliveryScores);return score?{netuid:id,name:names.get(id)||'Subnet '+id,...score}:null}).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,5);
   ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=false;renderRatingLeaderboard();
