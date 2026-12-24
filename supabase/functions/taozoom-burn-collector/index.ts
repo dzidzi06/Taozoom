@@ -70,43 +70,41 @@ Deno.serve(async (req: Request) => {
     const fromTime = new Date(now - WINDOW_MS).toISOString();
     const toTime = new Date(now).toISOString();
     const allRows: any[] = [];
-    const coverageByEvent: Record<string, boolean> = {};
-    const pagesByEvent: Record<string, number> = {};
-
-    for (const eventName of ["AlphaBurned", "AddStakeBurn"]) {
-      let nextCursor = "";
-      let exhausted = false;
-      let completeFromGenesis = false;
-      let pages = 0;
-      do {
-        const query = new URLSearchParams({
-          event: "SubtensorModule." + eventName,
-          netuid: String(subnet.netuid),
-          from_time: fromTime,
-          to_time: toTime,
-          order: "desc",
-          limit: "1000",
-        });
-        if (nextCursor) query.set("cursor", nextCursor);
-        const response = await fetch("https://api.bittensor.ai/api/v2/events?" + query.toString(), {
-          headers: { accept: "application/json", Authorization: "Bearer " + apiKey, "X-API-Key": apiKey },
-          signal: AbortSignal.timeout(15000),
-        });
-        if (!response.ok) {
-          const retry = response.headers.get("Retry-After");
-          throw new Error("Bittensor.ai HTTP " + response.status + (retry ? " (Retry-After " + retry + ")" : ""));
-        }
-        const payload = await response.json();
-        if (!Array.isArray(payload?.data) || !payload?.meta) throw new Error("Bittensor.ai event response schema invalid");
-        allRows.push(...payload.data);
-        completeFromGenesis = payload.meta?.coverage?.complete_from_genesis === true;
-        nextCursor = String(payload.meta?.page?.next_cursor || "");
-        pages++;
-        exhausted = !nextCursor;
-      } while (nextCursor && pages < MAX_PAGES_PER_EVENT);
-      coverageByEvent[eventName] = completeFromGenesis && exhausted;
-      pagesByEvent[eventName] = pages;
-    }
+    const query = new URLSearchParams({
+      netuid: String(subnet.netuid),
+      from_time: fromTime,
+      to_time: toTime,
+      phase: "extrinsic",
+      order: "desc",
+      limit: "1000",
+    });
+    // The API accepts repeated event parameters (OR), so both event kinds cost one request per page.
+    query.append("event", "SubtensorModule.AlphaBurned");
+    query.append("event", "SubtensorModule.AddStakeBurn");
+    let nextCursor = "";
+    let exhausted = false;
+    let completeFromGenesis = false;
+    let pages = 0;
+    do {
+      const pageQuery = new URLSearchParams(query);
+      if (nextCursor) pageQuery.set("cursor", nextCursor);
+      const response = await fetch("https://api.bittensor.ai/api/v2/events?" + pageQuery.toString(), {
+        headers: { accept: "application/json", Authorization: "Bearer " + apiKey },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) {
+        const retry = response.headers.get("Retry-After");
+        throw new Error("Bittensor.ai HTTP " + response.status + (retry ? " (Retry-After " + retry + ")" : ""));
+      }
+      const payload = await response.json();
+      if (!Array.isArray(payload?.data) || !payload?.meta) throw new Error("Bittensor.ai event response schema invalid");
+      allRows.push(...payload.data);
+      completeFromGenesis = payload.meta?.coverage?.complete_from_genesis === true;
+      nextCursor = String(payload.meta?.page?.next_cursor || "");
+      pages++;
+      exhausted = !nextCursor;
+    } while (nextCursor && pages < MAX_PAGES_PER_EVENT);
+    const complete = completeFromGenesis && exhausted;
 
     const validRows = allRows.filter((row: any) => {
       const pallet = String(row?.event?.pallet || "");
@@ -118,7 +116,6 @@ Deno.serve(async (req: Request) => {
         Number.isFinite(timestamp) && timestamp >= now - WINDOW_MS && timestamp <= now;
     });
     const operations = uniqueBurnOperations(validRows);
-    const complete = coverageByEvent.AlphaBurned === true && coverageByEvent.AddStakeBurn === true;
     const status = getBurnStatus(operations.length, complete);
     const observedAt = new Date().toISOString();
     const value = {
@@ -131,8 +128,8 @@ Deno.serve(async (req: Request) => {
       operation_keys: operations.map((row: any) => row.operation_key),
       window_days: 30,
       coverage: complete ? "complete" : "partial",
-      complete_from_genesis: coverageByEvent,
-      pages: pagesByEvent,
+      complete_from_genesis: completeFromGenesis,
+      pages,
       zero_is_measured: complete && operations.length === 0,
       cache_ttl_hours: CACHE_HOURS,
       cache_expires_at: new Date(now + CACHE_HOURS * 60 * 60 * 1000).toISOString(),
