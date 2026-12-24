@@ -1130,27 +1130,6 @@ Deno.serve(async (req: Request) => {
       return Response.json({ ok: true, mode: "lock_backfill", ...refreshed, complete: state.lock_bulk_backfill_v2_done, source: "Bittensor.ai coldkey locks + Alpha positions" });
     }
 
-    if (body?.mode === "burn_backfill") {
-      const stateRows = await db("taozoom_collector_state?key=eq.subnet_cursor&select=value&limit=1");
-      const state = stateRows?.[0]?.value && typeof stateRows[0].value === "object" ? stateRows[0].value : {};
-      const storedBittensorCooldown = Date.parse(String(state.bittensor_api_retry_after_at || ""));
-      bittensorApiCooldownUntilMs = Number.isFinite(storedBittensorCooldown) && storedBittensorCooldown > Date.now()
-        ? storedBittensorCooldown : 0;
-      const subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
-      if (!subnets.length) throw new Error("Liste des subnets absente pour le burn bulk");
-      const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, new Date().toISOString());
-      state.burn_bulk_refresh_at = new Date().toISOString();
-      state.burn_bulk_refresh_count = refreshed.count;
-      state.burn_bulk_refresh_block = refreshed.dataBlock;
-      state.burn_bulk_retry_after_at = null;
-      await db("taozoom_collector_state?on_conflict=key", {
-        method: "POST",
-        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify({ key: "subnet_cursor", value: state, updated_at: new Date().toISOString() })
-      });
-      return Response.json({ ok: true, mode: "burn_backfill", ...refreshed, cache_hours: 4 });
-    }
-
     const started = await db("taozoom_collector_runs", {
       method: "POST",
       headers: { Prefer: "return=representation" },
@@ -1191,28 +1170,7 @@ Deno.serve(async (req: Request) => {
     }
     if (!subnets.length) throw new Error("Subnet list unavailable");
 
-    // One network-wide Burn/Buyback snapshot replaces 132 per-subnet API calls.
-    // Refresh at most once every 4 hours and honor the provider's daily Retry-After.
-    const burnLastAt = state.burn_bulk_refresh_at ? Date.parse(state.burn_bulk_refresh_at) : 0;
-    const burnRetryAt = state.burn_bulk_retry_after_at ? Date.parse(state.burn_bulk_retry_after_at) : 0;
-    const burnCacheStale = !Number.isFinite(burnLastAt) || Date.now() - burnLastAt >= 4 * 60 * 60 * 1000;
-    if (burnCacheStale && (!Number.isFinite(burnRetryAt) || Date.now() >= burnRetryAt)) {
-      try {
-        const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, new Date().toISOString());
-        if (refreshed.identity_error) errors.push("Social account map (indépendant du Burn): " + refreshed.identity_error);
-        state.burn_bulk_refresh_at = new Date().toISOString();
-        state.burn_bulk_refresh_count = refreshed.count;
-        state.burn_bulk_refresh_block = refreshed.dataBlock;
-        state.burn_bulk_retry_after_at = null;
-      } catch (error) {
-        const message = String(error);
-        const retryMatch = message.match(/Retry-After\s+(\d+)/i);
-        const retrySeconds = retryMatch ? Math.max(900, Number(retryMatch[1])) : 4 * 60 * 60;
-        state.burn_bulk_retry_after_at = new Date(Date.now() + retrySeconds * 1000).toISOString();
-        state.burn_bulk_last_error = message.slice(0, 180);
-        errors.push("Burn/Buyback bulk: " + message.slice(0, 160));
-      }
-    }
+    // Burn/Buyback runs in taozoom-burn-collector with its own cursor and cache.
 
     // Refresh the complete official logo directory in one request; retain the last good snapshot on errors.
     const logosStale = !state.subnet_logos_refreshed_at || Date.now() - Date.parse(state.subnet_logos_refreshed_at) > 30 * 60 * 1000;
