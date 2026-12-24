@@ -9,9 +9,9 @@ export function uniqueBurnOperations(rows: any[]): Array<any> {
   const unique = new Map<string, any>();
   for (const row of rows) {
     const key = String(
-      row?.extrinsic_hash ||
-      (row?.block_number != null && row?.extrinsic_index != null
-        ? String(row.block_number) + ":" + String(row.extrinsic_index)
+      row?.extrinsic_id || row?.extrinsic_hash ||
+      (row?.height != null && row?.extrinsic_index != null
+        ? String(row.height) + ":" + String(row.extrinsic_index)
         : row?.id || "")
     ).trim();
     if (!key) continue;
