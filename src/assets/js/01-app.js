@@ -809,7 +809,7 @@ function healthDisplayStatus(key,item,raw,netuid){
   const commits=toNum(value.commits_30d),age=toNum(value.subnet_age_days);
   if(value.repository&&Number.isFinite(commits)){
    if(commits===0&&!(age>=30))return "unknown";
-   if(commits>=30)return "good";
+   if(commits>30)return "good";
    if(commits>=6)return "warn";
    return "bad";
   }
@@ -819,8 +819,8 @@ function healthDisplayStatus(key,item,raw,netuid){
   const pct=toNum(value.owner_pct);
   const lock=Number.isFinite(Number(netuid))?readSubnetHealth(Number(netuid)).lock?.value||{}:{};
   const lockedPct=toNum(lock.owner_locked_ratio_pct);
-  if(Number.isFinite(pct)&&pct>=0){
-   const unlockedOwnerPct=Number.isFinite(lockedPct)&&lockedPct>=0&&lockedPct<=100?pct*(1-lockedPct/100):pct;
+  if(Number.isFinite(pct)&&pct>=0&&Number.isFinite(lockedPct)&&lockedPct>=0&&lockedPct<=100&&lock.locks_known===true){
+   const unlockedOwnerPct=pct*(1-lockedPct/100);
    return unlockedOwnerPct<=10?"good":unlockedOwnerPct<=20?"warn":"bad";
   }
  }
