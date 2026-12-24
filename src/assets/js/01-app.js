@@ -1138,7 +1138,7 @@ async function loadEconomics(id){
   const burnBars=[
    {label:'Burn confirmé',value:burn,tone:'#c65a62',note:'Alpha détruits'},
    {label:'Recycle',value:recycle,tone:'#c49b42',note:'Alpha recyclés'},
-   {label:'Buyback',value:buyAlpha,tone:'#329f91',note:'Alpha achetés · pas nécessairement brûlés'},
+   {label:'Dont : burn Owner',value:buyAlpha,tone:'#329f91',note:'Sous-ensemble du burn total · add_stake_burn'},
    {label:'Achats pool',value:poolAlpha,tone:'#658ac8',note:'Achats bruts · non assimilés à un burn'}
   ].map(x=>({...x,value:x.value===null||x.value===undefined||x.value===''?null:Number(x.value)})).filter(x=>x.value!==null&&Number.isFinite(x.value)&&x.value>=0);
   const burnMax=Math.max(0,...burnBars.map(x=>x.value));
@@ -1181,7 +1181,7 @@ async function loadEconomics(id){
   '</div>'+burnChart+
   '<div class="tz-econ-subhead"><span>04</span><div><h4>Buyback owner · destruction dédiée</h4><p>add_stake_burn et achats bruts du pool restent séparés.</p></div></div>'+
   '<div class="tz-econ-kpis">'+
-  card('buyback','Owner · TAO brûlés',pairedMetric(chain.owner_buyback_burn_30d_tao??buyTao,' τ'),'TAO réellement engagés dans add_stake_burn')+
+  card('buyback','Owner · TAO engagés',pairedMetric(chain.owner_buyback_burn_30d_tao??buyTao,' τ'),'TAO dépensés dans add_stake_burn pour acheter puis brûler des Alpha')+
   card('buyback','Owner · Alpha brûlés',pairedMetric(chain.owner_buyback_burn_30d_alpha??buyAlpha,' α'),'Alpha achetés puis détruits par add_stake_burn')+
   card('buyback','Buyback owner · 30 jours',fmt(chain.owner_buyback_burn_lifetime_count??'—',0),'Nombre de calls depuis la création du subnet actuel')+
   card('pool','Achats bruts du pool · TAO',pairedMetric(poolTao,' τ'),'Achats owner dans le pool · pas une destruction')+
