@@ -504,7 +504,7 @@ async function fetchGlobalMarket(period){
    const net=values.buy!==null&&values.sell!==null?values.buy-values.sell:null;
    const directional=net!==null;
    const complete=directional&&values.total!==null&&values.buyers!==null&&values.sellers!==null;
-   const status=!directional?'unknown':net<=0?'bad':complete&&values.total>=10&&values.buyers>=5&&values.sellers>=5?'good':'warn';
+   const status=!complete?'unknown':net<=0?'bad':values.total>=10&&values.buyers>=5&&values.sellers>=5?'good':'warn';
    setSubnetHealth(subnet.netuid,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(values.total,2)+' τ · '+fmt(values.buyers,0)+' acheteurs / '+fmt(values.sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes',values);
   }
  }catch(error){
@@ -761,7 +761,7 @@ function healthTitle(key,item){
  const raw=String(item.status||'unknown');
  const freshness={fresh:'donnée fraîche',aging:'donnée à actualiser',stale:'donnée périmée',unverified:'fraîcheur non vérifiée'}[item.freshness||'unverified'];
  const age=Number.isFinite(Number(item.age_seconds))&&item.age_seconds!==null?' · âge '+(item.age_seconds<3600?Math.round(item.age_seconds/60)+' min':Math.round(item.age_seconds/3600)+' h'):'';
- const notes={github:" · vert = plus de 30 commits sur 30 jours ; jaune = 6 à 30 ; rouge = 0 à 5",market:" · vert = flux net positif, volume brut ≥ 10 τ, au moins 5 acheteurs et 5 vendeurs distincts sur 30 jours ; jaune = flux positif mais seuils incomplets ; rouge = flux nul ou négatif avec données complètes ; gris = données incomplètes ou indisponibles",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · part Owner non verrouillée = owner_pct × (1 − taux verrouillé) ; vert = 0 à 10 % ; jaune = plus de 10 à 20 % ; rouge = plus de 20 %",lock:" · vert = au moins 80 % de l’Alpha Owner verrouillée ; jaune = 40 à 79,9 % ; rouge = moins de 40 %",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · vert = au moins 10 τ équivalent burn/rachats sur 30 jours ; jaune = 1 à moins de 10 τ ; rouge = 0 τ avec mesure complète"};const note=notes[key]||"";
+ const notes={github:" · vert = plus de 30 commits sur 30 jours ; jaune = 6 à 30 ; rouge = 0 à 5",market:" · fenêtre 30 jours : vert = flux net positif, volume brut ≥ 10 τ, au moins 5 acheteurs et 5 vendeurs distincts ; jaune = flux positif avec mesures complètes mais seuils non atteints ; rouge = flux nul ou négatif avec les 5 mesures vérifiées ; gris = une ou plusieurs mesures manquantes",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · part Owner non verrouillée = owner_pct × (1 − taux verrouillé) ; vert = 0 à 10 % ; jaune = plus de 10 à 20 % ; rouge = plus de 20 %",lock:" · vert = au moins 80 % de l’Alpha Owner verrouillée ; jaune = 40 à 79,9 % ; rouge = moins de 40 %",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · fenêtre 30 jours : vert = plus de 2 opérations confirmées ; jaune = 1 à 2 ; rouge = 0 avec couverture complète ; gris = historique incomplet ou non vérifiable"};const note=notes[key]||"";
  const source=item.source?' · source : '+item.source:'';
  const refreshError=item.value&&item.value.last_refresh_error?' · dernier échec de mise à jour : '+item.value.last_refresh_error:'';
  const coverageMissing=key==='owner_economics'?item.value?.coverage_complete_30d!==true:key==='emission_split'?!(Array.isArray(item.value?.complete_windows)?[1,7,30].every(day=>item.value.complete_windows.includes(day)):Array.isArray(item.value?.windows)&&[1,7,30].every(day=>item.value.windows.some(w=>w&&w.window_days===day&&w.validated_complete===true))):false;
@@ -840,34 +840,22 @@ function healthDisplayStatus(key,item,raw,netuid){
   return "unknown";
  }
  if(key==="market"){
-  const buy=toNum(value.buy_volume_tao_30d??value.buy_volume_tao??value.buys_tao);
-  const sell=toNum(value.sell_volume_tao_30d??value.sell_volume_tao??value.sells_tao);
-  const buyers=toNum(value.unique_buyers??value.buyers_count??value.distinct_buyers);
-  const sellers=toNum(value.unique_sellers??value.sellers_count??value.distinct_sellers);
-  const total=toNum(value.volume_tao_30d??value.volume_tao??value.total_volume_tao);
-  if([buy,sell,buyers,sellers,total].every(Number.isFinite)){
-   const net=buy-sell,participant=Math.min(20,Math.max(0,buyers)/10*20)+Math.min(20,Math.max(0,sellers)/10*20);
-   return net<=0?'bad':scoreStatus(Math.min(total<10?79:100,(net>0?60:0)+participant));
-  }
-  return "unknown";
+  const buy=toNum(value.buy_volume_tao_30d??value.buy_volume_tao??value.buys_tao??value.buy);
+  const sell=toNum(value.sell_volume_tao_30d??value.sell_volume_tao??value.sells_tao??value.sell);
+  const buyers=toNum(value.unique_buyers??value.buyers_count??value.distinct_buyers??value.buyers);
+  const sellers=toNum(value.unique_sellers??value.sellers_count??value.distinct_sellers??value.sellers);
+  const total=toNum(value.volume_tao_30d??value.volume_tao??value.total_volume_tao??value.total);
+  const complete=[buy,sell,buyers,sellers,total].every(Number.isFinite);
+  if(!complete)return "unknown";
+  const net=buy-sell;
+  if(net<=0)return "bad";
+  return total>=10&&buyers>=5&&sellers>=5?"good":"warn";
  }
  if(key==="burn"){
   const complete=value.coverage==="complete"&&value.stale!==true;
-  if(complete){
-   const burnTao=toNum(value.burn_tao_equivalent_30d??value.alpha_burn_tao_30d??value.burn_value_tao_30d);
-   const buybackTao=toNum(value.buyback_tao_30d??value.buybacks_30d);
-   const poolBuyTao=toNum(value.owner_pool_buys_tao_30d);
-   const alphaPrice=toNum(value.alpha_price_tao??value.alpha_tao_price??value.price_tao);
-   const burnAlpha=toNum(value.alpha_burn_30d),buybackAlpha=toNum(value.buyback_alpha_30d);
-   const burnValue=Number.isFinite(burnTao)?burnTao:(Number.isFinite(burnAlpha)&&Number.isFinite(alphaPrice)?burnAlpha*alphaPrice:NaN);
-   const buybackValue=Number.isFinite(buybackTao)?buybackTao:(Number.isFinite(buybackAlpha)&&Number.isFinite(alphaPrice)?buybackAlpha*alphaPrice:NaN);
-   const poolValue=Number.isFinite(poolBuyTao)?poolBuyTao:0;
-   if(Number.isFinite(burnValue)&&Number.isFinite(buybackValue)){
-    const total=Math.max(0,burnValue)+Math.max(0,buybackValue)+Math.max(0,poolValue);
-    return total>=10?"good":total>=1?"warn":"bad";
-   }
-  }
-  return "unknown";
+  const operations=toNum(value.event_count_30d);
+  if(!complete||!Number.isInteger(operations)||operations<0)return "unknown";
+  return operations>2?"good":operations>=1?"warn":"bad";
  }
   if(key==="miners"){
   const count=toNum(value.coldkeys_with_positive_incentive??value.distinct_rewarded_coldkeys??value.rewarded_miners??value.miner_count);
@@ -970,6 +958,8 @@ function healthMetricValue(id,column,item){
   const d=String(v.detail||item?.detail||'');return d?d.slice(0,100)+'|TAO Daily · 90 jours':'—';
  }
  if(column.key==='economy'){
+  const operations=n('event_count_30d');
+  if(operations!==null&&Number.isInteger(operations))return f(operations)+' opération(s)|Burn confirmé · 30 jours';
   const burn=n('alpha_burn_30d'),buyback=n('buyback_alpha_30d'),buybackTao=n('buyback_tao_30d','buybacks_30d');
   if(burn===null&&buyback===null&&buybackTao===null)return '—';
   return f(burn??0)+' α brûlés|Rachat : '+f(buyback??buybackTao??0)+(buyback!==null?' α':' τ');
@@ -1219,7 +1209,7 @@ async function loadMarketHealth(id){
    const net=buy!==null&&sell!==null?buy-sell:null,directional=net!==null,complete=directional&&total!==null&&buyers!==null&&sellers!==null;
    const data={buy,sell,total,buyers,sellers};
    marketActivityCache.set(key,{at:Date.now(),data});
-   const status=!directional?'unknown':net<=0?'bad':complete&&total>=10&&buyers>=5&&sellers>=5?'good':'warn';
+   const status=!complete?'unknown':net<=0?'bad':total>=10&&buyers>=5&&sellers>=5?'good':'warn';
    setSubnetHealth(id,'market',status,complete?'Flux net '+fmt(net,2)+' τ · volume brut '+fmt(total,2)+' τ · '+fmt(buyers,0)+' acheteurs / '+fmt(sellers,0)+' vendeurs distincts sur 30 jours':'Données de flux ou de participants incomplètes',data);
    return data;
   }catch(error){setSubnetHealth(id,'market','unknown','Flux du marché non vérifié · '+String(error?.message||error).slice(0,100));return null}
