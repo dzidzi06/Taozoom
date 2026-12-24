@@ -86,7 +86,7 @@ async function loadRatingLeaderboard(force=false){
  if(!force&&ratingCache.items.length===5&&Date.now()-ratingCache.at<600000){renderRatingLeaderboard();return}
  host.innerHTML='<p>Calcul des notes à partir des indicateurs vérifiés…</p>';
  try{
-  const response=await fetch('/api/health?detail=1',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(30000)});
+  const response=await fetch('/api/health-fast',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(30000)});
   if(!response.ok)throw Error('Registre santé HTTP '+response.status);
   const payload=await response.json();if(payload?.ok!==true||!Array.isArray(payload.data))throw Error('Registre santé incomplet');
   const grouped=new Map();for(const row of payload.data){const id=Number(row.netuid);if(!Number.isInteger(id)||id<1)continue;if(!grouped.has(id))grouped.set(id,[]);grouped.get(id).push(row)}
