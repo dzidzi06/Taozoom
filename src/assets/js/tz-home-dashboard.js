@@ -71,7 +71,7 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  const deliveryRow=valid('delivery'),delivery=deliveryRow?.value||{};
  if(deliveryRow&&delivery.complete===true&&n(delivery.score)!==null)add('delivery',clamp(n(delivery.score)));
  const weight=items.reduce((s,x)=>s+x.weight,0),missing=Object.keys(ratingWeights).filter(key=>!items.some(item=>item.key===key));
- return {score:items.length===9&&weight===100?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,complete:items.length===9&&weight===100,missing};
+ return {score:items.length===9&&weight===100?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,complete:items.length===9&&weight===100,missing,criteria:Object.fromEntries(items.map(x=>[x.key,x.score]))};
 }
 let rootScoreCache={at:0,values:new Map()};
 let deliveryScoreCache={at:0,values:new Map()};
