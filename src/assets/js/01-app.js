@@ -961,7 +961,7 @@ function healthMetricCell(id,column){
  const item=column.key==='root'?null:readSubnetHealth(id)[column.source];
  let status,freshness='unverified',detail='';
  if(column.key==='root'){const root=rootBasketHealthStatus(id);status=root.status;detail=root.detail;freshness=status==='unknown'?'unverified':'fresh';}
- else{const raw=item?.status||'unknown';status=healthDisplayStatus(column.source,item,raw);freshness=item?.freshness||'unverified';detail=healthTitle(column.source,item);}
+ else{const raw=item?.status||'unknown';status=healthDisplayStatus(column.source,item,raw);freshness=item?.freshness||'unverified';detail=healthTitle(column.key==='delivery'?'works':column.key==='economy'?'economy':column.source,item);}
  const parts=healthMetricValue(id,column,item).split('|');
  return '<td class="tz-health-cell"><div class="tz-health-value '+status+'" data-health="'+id+'-'+column.key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc((detail||column.label)+' · '+(parts[0]||'—')+(parts[1]?' · '+parts[1]:''))+'"><span class="tz-health-icon">'+healthLogo(column.icon)+'</span><span class="tz-health-copy"><strong>'+esc(parts[0]||'—')+'</strong><small>'+esc(parts[1]||column.label)+'</small></span></div></td>';
 }
