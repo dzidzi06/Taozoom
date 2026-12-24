@@ -36,8 +36,10 @@ async function load(){
  // Le classement est prioritaire ; les transactions et volumes ne doivent pas retarder son affichage.
  const tradesTask=get('bittensor/subnets/0/trades?limit=100',10000)
   .then(value=>({status:'fulfilled',value}),reason=>({status:'rejected',reason}));
- const volumeTask=get('bittensor/subnets/0/trading-volume?start='+encodeURIComponent(start)+'&end='+encodeURIComponent(end)+'&resolution=1h',10000)
-  .then(value=>({status:'fulfilled',value}),reason=>({status:'rejected',reason}));
+ const volumePath='bittensor/subnets/0/trading-volume?start='+encodeURIComponent(start)+'&end='+encodeURIComponent(end)+'&resolution=1h';
+ const volumeTask=fetch(api+encodeURIComponent(volumePath),{cache:'no-store',signal:AbortSignal.timeout(12000)})
+  .then(async response=>{if(!response.ok)throw Error('API volume Root HTTP '+response.status);return {status:'fulfilled',value:await response.json()};})
+  .catch(reason=>({status:'rejected',reason}));
  const [vr]=await Promise.allSettled([get('subnets/0/validators/latest')]);
  let v=vr.status==='fulfilled'?vr.value:null,rootSnapshotFallback=false;
  if(!v){
