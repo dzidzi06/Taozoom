@@ -87,7 +87,7 @@ async function getRootScores(){
   for(const agg of p.subnet_aggregates){const id=Number(agg.netuid),count=n(agg.validators_count);if(!Number.isInteger(id)||count===null)continue;if(count===0){values.set(id,0);continue;}
    const holdings=p.validators.map(v=>(v.holdings||[]).find(h=>Number(h.netuid)===id)).filter(Boolean);
    const amounts=holdings.map(h=>n(h.realizable_tao??h.spot_tao)).filter(v=>v!==null&&v>0);if(!amounts.length)continue;
-   const total=amounts.reduce((x,y)=>x+y,0);
+   const observedCapital=n(agg.realizable_tao??agg.spot_tao),total=observedCapital!==null?observedCapital:amounts.reduce((x,y)=>x+y,0);
    values.set(id,total>800?100:total>=300?50:0);
   }
   rootScoreCache={at:Date.now(),values};return values;
