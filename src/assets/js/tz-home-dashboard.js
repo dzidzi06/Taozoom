@@ -57,8 +57,9 @@ function scoreSubnet(rows,rootScores){
  const rootScore=rootScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(rootScore))add('root',rootScore);
  const deliveryRow=valid('delivery'),delivery=deliveryRow?.value||{};
  if(deliveryRow&&delivery.complete===true&&n(delivery.score)!==null)add('delivery',clamp(n(delivery.score)));
- const weight=items.reduce((s,x)=>s+x.weight,0);if(items.length!==9||weight!==100)return null;
- return {score:items.reduce((s,x)=>s+x.score*x.weight,0)/weight,coverage:weight,count:items.length};
+ const weight=items.reduce((s,x)=>s+x.weight,0);const missing=Object.keys(ratingWeights).filter(key=>!items.some(item=>item.key===key));
+ if(items.length!==9||weight!==100)return {score:null,coverage:weight,count:items.length,missing};
+ return {score:items.reduce((s,x)=>s+x.score*x.weight,0)/weight,coverage:weight,count:items.length,missing:[]};
 }
 let rootScoreCache={at:0,values:new Map()};
 async function getRootScores(){
@@ -126,7 +127,7 @@ async function loadRatingLeaderboard(force=false){
    marketWarmup.then(()=>{ratingCache.loaded=false;if(ratingCache.loading){ratingRetryPending=true;return}loadRatingLeaderboard(true)}).catch(error=>console.warn('Actualisation différée du score marché indisponible',error));
   }
   const rootScores=await getRootScores();
-  ratingCache.allItems=[...grouped.entries()].map(([id,rows])=>{const score=scoreSubnet(rows,rootScores);return score?{netuid:id,name:names.get(id)||'Subnet '+id,...score}:null}).filter(Boolean);ratingCache.items=ratingCache.allItems.slice().sort((a,b)=>b.score-a.score).slice(0,5);window.__tzNotationScores=new Map(ratingCache.allItems.map(item=>[Number(item.netuid),item]));window.dispatchEvent(new Event('tz-rating-scores-updated'));
+  const evaluations=[...grouped.entries()].map(([id,rows])=>{const result=scoreSubnet(rows,rootScores);return result?{netuid:id,name:names.get(id)||'Subnet '+id,...result}:null}).filter(Boolean);ratingCache.allItems=evaluations.filter(item=>item.count===9&&item.coverage===100&&Number.isFinite(item.score));ratingCache.items=ratingCache.allItems.slice().sort((a,b)=>b.score-a.score).slice(0,5);const missingCounts={};for(const item of evaluations){for(const key of item.missing||[])missingCounts[key]=(missingCounts[key]||0)+1;}ratingCache.diagnostics={total:evaluations.length,complete:ratingCache.allItems.length,missingCounts,deliveryRows:grouped.size?healthRows.filter(row=>row.indicator==='delivery'&&row.value?.complete===true).length:0};window.__tzNotationScores=new Map(ratingCache.allItems.map(item=>[Number(item.netuid),item]));window.dispatchEvent(new Event('tz-rating-scores-updated'));
   ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=false;renderRatingLeaderboard();
  }catch(error){ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=true;host.innerHTML='<p>Classement temporairement indisponible : '+esc(error.message||error)+'.</p>';if(tag)tag.textContent='Source de notation indisponible'}finally{ratingCache.loading=false;if(ratingRetryPending){ratingRetryPending=false;ratingCache.loaded=false;setTimeout(()=>loadRatingLeaderboard(true),0)}}
 }
@@ -141,7 +142,7 @@ function scheduleRatingLeaderboard(){
 window.tzGetNotationScores=()=>window.__tzNotationScores||new Map();
 function renderRatingLeaderboard(){
  const host=$('tz-home-rating-list'),tag=$('tz-home-rating-note');if(!host)return;
- if(!ratingCache.items.length){host.innerHTML='<p>Aucun subnet ne dispose actuellement d’une couverture suffisante pour une note fiable.</p>';if(tag)tag.textContent='Classement strict : seuls les subnets disposant de 9 critères vérifiés sur 9 (100 % du poids) sont classés. Les réalisations proviennent du relevé TAO Daily par subnet.';return}
+ if(!ratingCache.items.length){const d=ratingCache.diagnostics,labels={commits:'GitHub',owner:'Owner',conviction:'Conviction',root:'Root Basket',health:'Site/API',market:'Flux marché',delivery:'Réalisation TAO Daily',economy:'Burn & buyback',miners:'Mineurs'};const blockers=Object.entries(d?.missingCounts||{}).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([key,count])=>labels[key]+' : '+count+'/'+(d?.total||0)+' incomplets');host.innerHTML='<p>Aucun subnet ne remplit actuellement les 9 critères vérifiés sur 9.</p>'+(blockers.length?'<p class="tz-home-rating-diagnostics">Critères qui bloquent le plus : '+blockers.map(esc).join(' · ')+'</p>':'');if(tag)tag.textContent='Évaluation : '+(d?.complete||0)+' subnet(s) complet(s) sur '+(d?.total||0)+' · Réalisations TAO Daily complètes : '+(d?.deliveryRows||0)+'. Le classement reste strict : aucune note partielle n’est publiée.';return}
  host.innerHTML=ratingCache.items.map((x,i)=>'<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">#'+(i+1)+' · SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'<small class="tz-home-rating-coverage">'+x.count+'/9 critères évaluables · '+x.coverage+' % du poids</small></span><strong class="positive">'+x.score.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/100</strong></button>').join('');
  if(tag)tag.textContent='Score pondéré des 9 critères suivis · Réalisations TAO Daily est évalué sur les publications rattachées au subnet sur 90 jours ; les subnets sans publication identifiée restent non notés pour ce critère. Seuil du Top 5 : 9 critères vérifiés sur 9 et 100 % du poids.';
 }
