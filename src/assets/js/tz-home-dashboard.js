@@ -84,7 +84,7 @@ async function getRootScores(){
 async function loadRatingLeaderboard(force=false){
  const host=$('tz-home-rating-list'),tag=$('tz-home-rating-note');if(!host)return;
  if(!Array.isArray(snapshot?.subnets)||!snapshot.subnets.length){host.innerHTML='<p>Chargement des données du réseau…</p>';return}
- if(!force&&ratingCache.loaded&&Date.now()-ratingCache.at<(ratingCache.failed?60000:600000)){renderRatingLeaderboard();return}
+ if(!force&&ratingCache.loaded&&Date.now()-ratingCache.at<(ratingCache.failed?60000:(ratingCache.items.length===5?600000:60000))){renderRatingLeaderboard();return}
  if(ratingCache.loading)return;
  ratingCache.loading=true;
  host.innerHTML='<p>Calcul des notes à partir des indicateurs vérifiés…</p>';
