@@ -111,7 +111,6 @@ Deno.serve(async (req: Request) => {
     query.append("event", "SubtensorModule.AddStakeBurn");
     let nextCursor = "";
     let exhausted = false;
-    let completeFromGenesis = false;
     let payloadCoverageFloor: number | null = null;
     let pages = 0;
     do {
@@ -128,7 +127,6 @@ Deno.serve(async (req: Request) => {
       const payload = await response.json();
       if (!Array.isArray(payload?.data) || !payload?.meta) throw new Error("Bittensor.ai event response schema invalid");
       allRows.push(...payload.data);
-      completeFromGenesis = payload.meta?.coverage?.complete_from_genesis === true;
       const floor = Number(payload.meta?.coverage?.from_height);
       if (Number.isInteger(floor)) payloadCoverageFloor = payloadCoverageFloor === null ? floor : Math.min(payloadCoverageFloor, floor);
       nextCursor = String(payload.meta?.page?.next_cursor || "");
@@ -160,7 +158,9 @@ Deno.serve(async (req: Request) => {
       operation_keys: operations.map((row: any) => row.operation_key),
       window_days: 30,
       coverage: complete ? "complete" : "partial",
-      complete_from_genesis: completeFromGenesis,
+      complete_from_genesis: false,
+      coverage_from_height: coverageFloor,
+      window_start_height: firstWindowBlock,
       pages,
       zero_is_measured: complete && operations.length === 0,
       cache_ttl_hours: CACHE_HOURS,
