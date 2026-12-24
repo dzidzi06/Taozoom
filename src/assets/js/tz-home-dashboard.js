@@ -90,8 +90,10 @@ async function loadRatingLeaderboard(force=false){
  host.innerHTML='<p>Calcul des notes à partir des indicateurs vérifiés…</p>';
  try{
   let healthRows=[];
-  if(typeof window.tzGetSharedHealthSnapshot==='function')healthRows=await window.tzGetSharedHealthSnapshot();
-  if(!Array.isArray(healthRows)||!healthRows.length){
+  if(typeof window.tzGetSharedHealthSnapshot==='function'){
+   healthRows=await window.tzGetSharedHealthSnapshot();
+   if(!Array.isArray(healthRows)||!healthRows.length)throw Error('Snapshot santé partagé indisponible');
+  }else{
    const response=await fetch('/api/health-fast',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(22000)});
    if(!response.ok)throw Error('Registre santé HTTP '+response.status);
    const payload=await response.json();
