@@ -853,9 +853,15 @@ function healthDisplayStatus(key,item,raw,netuid){
  }
  if(key==="burn"){
   const complete=value.coverage==="complete"&&value.stale!==true;
-  const operations=toNum(value.event_count_30d);
-  if(!complete||!Number.isInteger(operations)||operations<0)return "unknown";
-  return operations>2?"good":operations>=1?"warn":"bad";
+  const burn=toNum(value.alpha_burn_30d);
+  const buybackAlpha=toNum(value.buyback_alpha_30d??value.buybacks_30d);
+  const buybackTao=toNum(value.buyback_tao_30d);
+  const ownerBuysTao=toNum(value.owner_pool_buys_tao_30d);
+  const buyback=buybackAlpha!==null?buybackAlpha:buybackTao;
+  if(!complete||burn===null||buyback===null)return "unknown";
+  const hasBurn=burn>0;
+  const hasBuyback=buyback>0||(ownerBuysTao!==null&&ownerBuysTao>0);
+  return hasBurn&&hasBuyback?"good":hasBurn||hasBuyback?"warn":"bad";
  }
   if(key==="miners"){
   const count=toNum(value.coldkeys_with_positive_incentive??value.distinct_rewarded_coldkeys??value.rewarded_miners??value.miner_count);
@@ -958,11 +964,10 @@ function healthMetricValue(id,column,item){
   const d=String(v.detail||item?.detail||'');return d?d.slice(0,100)+'|TAO Daily · 90 jours':'—';
  }
  if(column.key==='economy'){
-  const operations=n('event_count_30d');
-  if(operations!==null&&Number.isInteger(operations))return f(operations)+' opération(s)|Burn confirmé · 30 jours';
-  const burn=n('alpha_burn_30d'),buyback=n('buyback_alpha_30d'),buybackTao=n('buyback_tao_30d','buybacks_30d');
-  if(burn===null&&buyback===null&&buybackTao===null)return '—';
-  return f(burn??0)+' α brûlés|Rachat : '+f(buyback??buybackTao??0)+(buyback!==null?' α':' τ');
+  const burn=n('alpha_burn_30d'),buyback=n('buyback_alpha_30d','buybacks_30d'),buybackTao=n('buyback_tao_30d'),ownerBuys=n('owner_pool_buys_tao_30d');
+  if(burn===null&&buyback===null&&buybackTao===null&&ownerBuys===null)return '—';
+  const buybackLabel=buyback!==null?f(buyback)+' α':buybackTao!==null?f(buybackTao)+' τ':ownerBuys!==null?f(ownerBuys)+' τ':'—';
+  return f(burn??0)+' α brûlés|Rachat : '+buybackLabel;
  }
  if(column.key==='miners'){const x=n('coldkeys_with_positive_incentive','distinct_rewarded_coldkeys','rewarded_miners','miner_count');return x===null?'—':f(x)+' mineurs|incentive positive';}
  return '—';
