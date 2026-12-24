@@ -1115,13 +1115,13 @@ async function loadEconomics(id){
   const minerWithheldRatio=net1d?.miner_withheld_ratio??null;
   const eventWallet=event=>{const address=String(event?.coldkey?.ss58||'');return address?address.slice(0,8)+'…'+address.slice(-5):'Wallet non publié';};
   const manualRows=manualEvents.slice().sort((a,b)=>(fromRao(b.burned_alpha_rao)||0)-(fromRao(a.burned_alpha_rao)||0)).slice(0,5).map(event=>{
-   const alpha=fromRao(event.burned_alpha_rao),tao=fromRao(event.paid_tao_rao),date=event.block_time?new Date(event.block_time).toLocaleString('fr-FR'):'Date non publiée';
+   const alpha=fromRao(event.burned_alpha_rao),gamma=fromRao(event.gamma_rao),tao=fromRao(event.paid_tao_rao),date=event.block_time?new Date(event.block_time).toLocaleString('fr-FR'):'Date non publiée';
    const source=event.mint_source==='stake'?'Burn depuis le stake':'Mint Gamma avec TAO';
-   return '<div class="tz-econ-detail"><span>'+esc(date)+' · '+esc(source)+'</span><strong>'+(alpha===null?'—':fmt(alpha,2)+' α')+' · '+(tao===null?'TAO non publié':window.tzFormatTao(tao,3))+'</strong><small>'+esc(eventWallet(event))+' · bloc '+esc(event.height??'—')+' · extrinsic '+esc(event.extrinsic_index??'—')+'</small></div>';
+   return '<div class="tz-econ-detail"><span>'+esc(date)+' · '+esc(source)+'</span><strong>'+(alpha===null?'—':fmt(alpha,2)+' α brûlés')+' → '+(gamma===null?'Gamma non publié':fmt(gamma,2)+' γ')+' · '+(tao===null?'TAO non publié':window.tzFormatTao(tao,3))+'</strong><small>'+esc(eventWallet(event))+' · bloc '+esc(event.height??'—')+' · extrinsic '+esc(event.extrinsic_index??'—')+'</small></div>';
   }).join('');
   const emissionRows=emissionEvents.slice(0,5).map(event=>{
-   const alpha=fromRao(event.burned_alpha_rao),date=event.block_time?new Date(event.block_time).toLocaleString('fr-FR'):'Date non publiée';
-   return '<div class="tz-econ-detail"><span>'+esc(date)+' · Gamma d’émission automatique</span><strong>'+(alpha===null?'—':fmt(alpha,2)+' α')+'</strong><small>Subnet payeur : SN'+esc(event.paying_netuid??'—')+' · bloc '+esc(event.height??'—')+'</small></div>';
+   const alpha=fromRao(event.burned_alpha_rao),gamma=fromRao(event.gamma_rao),date=event.block_time?new Date(event.block_time).toLocaleString('fr-FR'):'Date non publiée';
+   return '<div class="tz-econ-detail"><span>'+esc(date)+' · Gamma d’émission automatique</span><strong>'+(alpha===null?'—':fmt(alpha,2)+' α brûlés')+' → '+(gamma===null?'Gamma non publié':fmt(gamma,2)+' γ')+'</strong><small>Subnet payeur : SN'+esc(event.paying_netuid??'—')+' · bloc '+esc(event.height??'—')+'</small></div>';
   }).join('');
   const manualCoverage=!manualActivityOk?'Source Gamma wallet indisponible':burnActivity?.manual?.complete===true?'Historique 7 jours complet':burnActivity?.manual?.truncated?'Historique partiel · pagination limitée':'Historique non confirmé';
   const card=(tone,label,value,note)=>'<article class="tz-econ-card tz-econ-'+tone+'"><div class="tz-econ-label">'+label+'</div><strong>'+value+'</strong><p>'+note+'</p></article>';
