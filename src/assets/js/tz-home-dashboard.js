@@ -5,7 +5,7 @@ const ratingCache={at:0,items:[],allItems:[],loaded:false,failed:false,loading:f
 let ratingMarketWarmupStarted=false;
 const n=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);
 const clamp=v=>Math.max(0,Math.min(100,v));
-const commitScore=v=>v===0?0:v<=4?20:v<=9?40:v<=14?60:v<=19?80:100;
+const commitScore=v=>v>=30?100:v>=6?60:0;
 const minerScore=v=>v===0?0:v<=4?20:v<=19?40:v<=49?60:v<=99?80:100;
 const marketParticipantScore=v=>v===null?null:Math.min(20,Math.max(0,v)/10*20);
 function scoreSubnet(rows,rootScores,deliveryScores){
@@ -27,14 +27,10 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  if(gh&&commits!==null&&(commits>0||n(g.subnet_age_days)>=30))add('commits',commitScore(commits));
  else if(gh&&!repo&&n(g.subnet_age_days)>=30&&g.bittensor_identity_checked===true&&g.bittensor_has_github_link===false&&(g.absence_confirmed===true||/dépôt github introuvable/i.test(String(g.detail||''))))add('commits',0);
  const ownerRow=valid('owner'),owner=ownerRow?.value||{},ownerPct=n(owner.owner_pct);
- if(ownerRow&&ownerPct!==null)add('owner',clamp(100-2*ownerPct));
+ if(ownerRow&&ownerPct!==null&&lockRow&&lock.locks_known===true&&ratio!==null&&ratio>=0&&ratio<=100){const unlockedOwnerPct=ownerPct*(1-ratio/100);add('owner',unlockedOwnerPct<=10?100:unlockedOwnerPct<=20?60:0);}
  const lockRow=valid('lock'),lock=lockRow?.value||{},ratio=n(lock.owner_locked_ratio_pct),lockedAlpha=n(lock.owner_locked_alpha),ownerTotalAlpha=n(lock.owner_total_alpha);
- const auto=lock.owner_cut_auto_lock_enabled===true||lock.owner_auto_lock_enabled===true;
- const noOwnerAlphaConfirmed=lock.locks_known===true&&ratio===null&&lockedAlpha===0&&ownerTotalAlpha===0&&lock.owner_lock_decaying==null&&auto===false;
- if(lockRow&&lock.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed)){
-  const decaying=lock.owner_lock_decaying===true||n(lock.owner_decaying_locked_alpha_rao)>0;
-  add('conviction',decaying||noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0)));
- }
+ const noOwnerAlphaConfirmed=lock.locks_known===true&&ratio===null&&lockedAlpha===0&&ownerTotalAlpha===0&&lock.owner_lock_decaying==null;
+ if(lockRow&&lock.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed))add('conviction',noOwnerAlphaConfirmed?0:(ratio>=80?100:ratio>=40?60:0));
  const apiRow=valid('api'),api=apiRow?.value||{},total=n(api.surfaces_total),ok=n(api.surfaces_ok),verified=n(api.surfaces_verified);
  const apiAbsence=api.absence_confirmed===true&&n(api.subnet_age_days)>=30&&n(api.identity_registry_checks)>=3&&api.bittensor_identity_checked===true;
  if(apiRow&&total===0&&apiAbsence)add('health',0);
@@ -48,10 +44,12 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  const burnRow=valid('burn'),burn=burnRow?.value||{},coverage=burn.field_coverage||{},required=['alpha_burn_30d','buyback_tao_30d','buyback_alpha_30d','owner_pool_buys_tao_30d','owner_pool_buys_alpha_30d'];
  const dataAt=Date.parse(burn.data_time||''),complete=!!burnRow&&burn.coverage==='complete'&&burn.stale!==true&&required.every(k=>coverage[k]===true)&&Number.isFinite(dataAt)&&Date.now()-dataAt<=45*86400000;
  const alphaBurn=n(burn.alpha_burn_30d),buyback=n(burn.buyback_alpha_30d),buybackTao=n(burn.buyback_tao_30d??burn.buybacks_30d),buybackTaoRao=n(burn.buyback_tao_30d_rao),poolBuysTao=n(burn.owner_pool_buys_tao_30d);
- const measuredBuybackTao=buybackTao!==null?buybackTao:(coverage.buyback_tao_30d===true&&buybackTaoRao!==null?buybackTaoRao/1e9:null);
- if(complete&&alphaBurn!==null&&buyback!==null&&measuredBuybackTao!==null&&poolBuysTao!==null){
-  const active=(alphaBurn>=1?1:0)+((buyback>=1||measuredBuybackTao>=1||poolBuysTao>=1)?1:0);
-  add('economy',active===2?100:active===1?75:0);
+ const alphaPrice=n(burn.alpha_price_tao??burn.alpha_tao_price??burn.price_tao);
+ const burnTao=n(burn.burn_tao_equivalent_30d??burn.alpha_burn_tao_30d??burn.burn_value_tao_30d)??(alphaBurn!==null&&alphaPrice!==null?alphaBurn*alphaPrice:null);
+ const measuredBuybackTao=buybackTao??(coverage.buyback_tao_30d===true&&buybackTaoRao!==null?buybackTaoRao/1e9:(buyback!==null&&alphaPrice!==null?buyback*alphaPrice:null));
+ if(complete&&burnTao!==null&&measuredBuybackTao!==null&&poolBuysTao!==null){
+  const total=Math.max(0,burnTao)+Math.max(0,measuredBuybackTao)+Math.max(0,poolBuysTao);
+  add('economy',total>=10?100:total>=1?60:0);
  }
  const minerRow=valid('miners'),miners=minerRow?.value||{},count=n(miners.coldkeys_with_positive_incentive??miners.distinct_rewarded_coldkeys??miners.miners??miners.rewarded_miners??miners.miner_count);
  if(minerRow&&miners.complete===true&&count!==null)add('miners',minerScore(count));
@@ -73,11 +71,7 @@ async function getRootScores(){
   if(!p||!Array.isArray(p.validators)||!Array.isArray(p.subnet_aggregates)||!Number.isFinite(captured)||Date.now()-captured>2*3600000||providers===null||providers<2)return new Map();
   const expected=n(p.validator_count),complete=expected!==null&&p.validators.length===expected&&p.validators.every(v=>Array.isArray(v?.holdings));if(!complete)return new Map();
   const values=new Map();
-  for(const agg of p.subnet_aggregates){const id=Number(agg.netuid),count=n(agg.validators_count);if(!Number.isInteger(id)||count===null)continue;if(count===0){values.set(id,0);continue;}
-   const holdings=p.validators.map(v=>(v.holdings||[]).find(h=>Number(h.netuid)===id)).filter(Boolean);
-   const amounts=holdings.map(h=>n(h.realizable_tao??h.spot_tao)).filter(v=>v!==null&&v>0);if(!amounts.length)continue;
-   const total=amounts.reduce((x,y)=>x+y,0),hhi=amounts.reduce((sum,x)=>sum+(x/total)**2,0),breadth=clamp(count),dispersion=clamp((1-hhi)*100);
-   values.set(id,clamp(breadth*.65+dispersion*.35));
+  for(const agg of p.subnet_aggregates){const id=Number(agg.netuid),count=n(agg.validators_count),capital=n(agg.realizable_tao??agg.spot_tao);if(!Number.isInteger(id)||count===null||capital===null||capital<0)continue;values.set(id,capital>800?100:capital>=300?60:0);
   }
   rootScoreCache={at:Date.now(),values};return values;
  }catch(_){return new Map();}
