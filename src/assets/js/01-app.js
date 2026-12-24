@@ -505,6 +505,7 @@ async function fetchGlobalMarket(period){
  const task=Promise.all(Array.from({length:Math.min(18,subnets.length)},worker)).then(()=>{
   const data=globalMarketTotals(results.filter(Boolean),subnets.length);
   tzGlobalMarketCache.set(cacheKey,{at:Date.now(),data});
+  if(period==='30d')window.dispatchEvent(new Event('tz-home-data-updated'));
   return data;
  }).finally(()=>tzGlobalMarketInflight.delete(cacheKey));
  tzGlobalMarketInflight.set(cacheKey,task);
