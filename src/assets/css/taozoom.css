@@ -1840,3 +1840,23 @@ a:hover{color:#e0ceff}
 .tz-health-price-card strong,.tz-health-rating-card strong{font-size:10px!important;line-height:1.1!important;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .tz-health-price-card small,.tz-health-rating-card small{font-size:9px!important;line-height:1.1!important;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:700px){.tz-health-explorer{min-width:1702px!important;width:1702px!important}.tz-health-price-card,.tz-health-rating-card,.tz-health-value{height:48px!important;min-height:48px!important;max-height:48px!important}}
+
+
+/* TaoZoom Explorer: identical metric cards and score-based Notation colors */
+.tz-health-explorer tbody td.tz-health-cell,
+.tz-health-explorer tbody td.tz-health-price,
+.tz-health-explorer tbody td.tz-health-rating{width:126px!important;min-width:126px!important;max-width:126px!important;padding:6px!important}
+.tz-health-explorer tbody .tz-health-value,
+.tz-health-explorer tbody .tz-health-price-card,
+.tz-health-explorer tbody .tz-health-rating-card{box-sizing:border-box!important;display:flex!important;flex-direction:row;align-items:center;justify-content:center;gap:6px;width:112px!important;min-width:112px!important;max-width:112px!important;height:50px!important;min-height:50px!important;max-height:50px!important;margin:0 auto!important;padding:5px 6px!important;border-radius:8px!important;overflow:hidden!important}
+.tz-health-explorer tbody .tz-health-price-card,
+.tz-health-explorer tbody .tz-health-rating-card{flex-direction:column!important;gap:3px!important}
+.tz-health-explorer tbody .tz-health-value .tz-health-icon{flex:0 0 20px!important;width:20px!important}
+.tz-health-explorer tbody .tz-health-value .tz-health-copy{flex:1 1 auto!important;min-width:0!important;overflow:hidden!important}
+.tz-health-explorer tbody .tz-health-value strong,
+.tz-health-explorer tbody .tz-health-value small{max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important}
+.tz-health-rating-card.good{border-color:#1bb879!important;background:#0d3027!important;color:#72e3b2!important}
+.tz-health-rating-card.warn{border-color:#d6a916!important;background:#3a3015!important;color:#ffdc68!important}
+.tz-health-rating-card.bad{border-color:#e34c68!important;background:#3b1b25!important;color:#ff8799!important}
+.tz-health-rating-card.unknown{border-color:#536174!important;background:#202a38!important;color:#b5c0ce!important}
+@media(max-width:700px){.tz-health-explorer tbody .tz-health-value,.tz-health-explorer tbody .tz-health-price-card,.tz-health-explorer tbody .tz-health-rating-card{width:108px!important;min-width:108px!important;max-width:108px!important;height:48px!important;min-height:48px!important;max-height:48px!important}}
