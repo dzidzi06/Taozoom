@@ -783,6 +783,54 @@ async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => P
   };
 }
 
+async function fetchBurnEventCounts30d(apiKeys: string[], nowIso: string): Promise<{ counts: Map<number, number>; complete: boolean; events: number; pages: number; at: string | null }> {
+  const cutoff = new Date(Date.parse(nowIso) - 30 * 86400000).toISOString();
+  const counts = new Map<number, number>();
+  const seenOperations = new Set<string>();
+  let cursor: string | null = null;
+  let pages = 0, events = 0, at: string | null = null;
+  const maxPages = 20;
+  do {
+    const query = new URLSearchParams({
+      from_time: cutoff,
+      order: "asc",
+      limit: "1000",
+      with_total: cursor ? "false" : "true"
+    });
+    query.append("event", "SubtensorModule.AlphaBurned");
+    query.append("event", "SubtensorModule.AddStakeBurn");
+    if (cursor) query.set("cursor", cursor);
+    const { data } = await fetchBittensorWithKeyRotation(
+      "https://api.bittensor.ai/api/v2/events?" + query.toString(),
+      apiKeys,
+      25000
+    );
+    const rows = Array.isArray(data?.data) ? data.data : null;
+    if (!rows) throw new Error("Bittensor.ai events: réponse invalide");
+    pages++;
+    at = data?.meta?.at?.time || at;
+    for (const event of rows) {
+      const args = event?.args && typeof event.args === "object" ? event.args : {};
+      const rawNetuid = args.netuid ?? args.netuid_index ?? args.netuidIndex;
+      const parsed = Number(rawNetuid);
+      if (!Number.isInteger(parsed) || parsed < 0) throw new Error("Bittensor.ai events: netuid absent sur un événement de burn");
+      const netuid = args.netuid === undefined && args.netuid_index !== undefined ? parsed % 4096 : parsed;
+      if (netuid <= 0) continue;
+      const operation = String(event.extrinsic_id || event.id || (String(event.height) + "-" + String(event.index)));
+      const key = netuid + ":" + operation;
+      if (!seenOperations.has(key)) {
+        seenOperations.add(key);
+        counts.set(netuid, (counts.get(netuid) || 0) + 1);
+      }
+      events++;
+    }
+    cursor = typeof data?.meta?.page?.next_cursor === "string" && data.meta.page.next_cursor
+      ? data.meta.page.next_cursor : null;
+    if (cursor && pages >= maxPages) throw new Error("Bittensor.ai events: pagination 30 jours incomplète après " + maxPages + " pages");
+  } while (cursor);
+  return { counts, complete: true, events, pages, at };
+}
+
 async function refreshAllBurnMetrics(
   db: (path: string, init?: RequestInit) => Promise<any>,
   apiKeys: string[],
@@ -795,6 +843,7 @@ async function refreshAllBurnMetrics(
     25000
   );
   const dataRows = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : [];
+  const burnEvents = await fetchBurnEventCounts30d(apiKeys, nowIso);
   const allowed = new Set(subnets.map((row: any) => Number(row.netuid)).filter((n: number) => Number.isInteger(n) && n > 0));
   const liveRows = dataRows.filter((row: any) => Number.isInteger(Number(row?.netuid)) && allowed.has(Number(row.netuid)));
   if (liveRows.length < Math.min(allowed.size, 100)) {
@@ -852,29 +901,32 @@ async function refreshAllBurnMetrics(
     const buybackAlpha = toUnits(row.owner_buyback_burn_30d_alpha_rao);
     const ownerPoolBuysTao = toUnits(row.owner_pool_buys_30d_tao_rao);
     const ownerPoolBuysAlpha = toUnits(row.owner_pool_buys_30d_alpha_rao);
+    const burnEvents30d = burnEvents.complete ? (burnEvents.counts.get(Number(row.netuid)) || 0) : null;
     const fieldCoverage = {
       alpha_burn_30d: burnAlpha !== null,
       buyback_tao_30d: buybackTao !== null,
       buyback_alpha_30d: buybackAlpha !== null,
       owner_pool_buys_tao_30d: ownerPoolBuysTao !== null,
-      owner_pool_buys_alpha_30d: ownerPoolBuysAlpha !== null
+      owner_pool_buys_alpha_30d: ownerPoolBuysAlpha !== null,
+      burn_events_30d: burnEvents30d !== null
     };
     const missingFields = Object.entries(fieldCoverage).filter(([, available]) => !available).map(([field]) => field);
     const complete = missingFields.length === 0;
-    const ownerBuybackPositive = (buybackTao !== null && buybackTao > 0) || (buybackAlpha !== null && buybackAlpha > 0);
-    const networkBurnPositive = burnAlpha !== null && burnAlpha > 0;
-    const positive = networkBurnPositive || ownerBuybackPositive;
-    const status = complete
-      ? ((networkBurnPositive && ownerBuybackPositive) ? "green" : positive ? "yellow" : "red")
-      : positive ? "yellow" : "unknown";
+    const status = burnEvents30d === null ? "unknown" :
+      burnEvents30d > 2 ? "green" : burnEvents30d > 0 ? "yellow" : "red";
     return {
       netuid: Number(row.netuid),
       indicator: "burn",
       status,
       value: {
-        detail: "Bittensor.ai · burn alpha 30j : " + (burnAlpha === null ? "non publié" : burnAlpha + " α") +
-          " · buyback brûlé owner 30j : " + (buybackTao === null ? "non publié" : buybackTao + " τ") +
-          " · achats pool owner distincts : " + (ownerPoolBuysTao === null ? "non publié" : ownerPoolBuysTao + " τ"),
+        detail: "Bittensor.ai · " + (burnEvents30d === null ? "nombre d'opérations non vérifié" : burnEvents30d + " opération(s) de burn confirmée(s) sur 30 jours") +
+          " · burn Alpha : " + (burnAlpha === null ? "non publié" : burnAlpha + " α") +
+          " · buyback owner : " + (buybackTao === null ? "non publié" : buybackTao + " τ"),
+        burn_events_30d: burnEvents30d,
+        burn_events_source: "Bittensor.ai · SubtensorModule.AlphaBurned + AddStakeBurn",
+        burn_events_window_start: new Date(Date.parse(nowIso) - 30 * 86400000).toISOString(),
+        burn_events_complete: burnEvents.complete,
+        burn_events_pages: burnEvents.pages,
         alpha_burn_30d: burnAlpha,
         buybacks_30d: buybackTao,
         buyback_alpha_30d: buybackAlpha,
@@ -936,6 +988,7 @@ async function refreshAllBurnMetrics(
     count: currentRows.length,
     complete: currentRows.filter((row: any) => row.value.coverage === "complete").length,
     partial: currentRows.filter((row: any) => row.value.coverage !== "complete").length,
+    burn_events: { complete: burnEvents.complete, events: burnEvents.events, pages: burnEvents.pages, by_subnet: burnEvents.counts.size },
     identity_enriched: identityEnriched,
     identity_error: null,
     dataBlock,
