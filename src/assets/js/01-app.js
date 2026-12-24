@@ -989,7 +989,7 @@ function render(){
   const rows=$('rows'),count=$('count');
   if(count)count.textContent='Erreur de rendu · diagnostic disponible';
   if(rows){
-   rows.innerHTML='<tr><td colspan="15" class="muted" style="white-space:normal;text-align:left;padding:16px">Le chargement des données a répondu, mais le rendu du tableau a échoué. Erreur : <code>'+esc(error?.message||String(error))+'</code>. Rechargez la page après correction.</td></tr>';
+   rows.innerHTML='<tr><td colspan="11" class="muted" style="white-space:normal;text-align:left;padding:16px">Le chargement des données a répondu, mais le rendu du tableau a échoué. Erreur : <code>'+esc(error?.message||String(error))+'</code>. Rechargez la page après correction.</td></tr>';
    rows.dataset.renderError=String(error?.stack||error);
   }
   window.dispatchEvent(new CustomEvent('tz-explorer-render-error',{detail:{message:String(error?.message||error),stack:String(error?.stack||'')}}));
