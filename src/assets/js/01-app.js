@@ -823,6 +823,7 @@ function healthDisplayStatus(key,item,raw,netuid){
    const unlockedOwnerPct=Number.isFinite(lockedPct)&&lockedPct>=0&&lockedPct<=100?pct*(1-lockedPct/100):pct;
    return unlockedOwnerPct<=10?"good":unlockedOwnerPct<=20?"warn":"bad";
   }
+  return "unknown";
  }
  if(key==="lock"){
   const ratio=toNum(value.owner_locked_ratio_pct);
