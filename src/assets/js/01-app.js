@@ -949,7 +949,7 @@ function healthMetricValue(id,column,item){
  }
  if(column.key==='health'){const total=n('surfaces_total'),ok=n('surfaces_ok');return total!==null&&ok!==null?f(ok)+' / '+f(total)+' interfaces|vérifiées':v.website_reachable===true?'Site accessible|API vérifiée':'—';}
  if(column.key==='market'){
-  const buy=n('buy_volume_tao_30d','buy_volume_tao','buys_tao'),sell=n('sell_volume_tao_30d','sell_volume_tao','sells_tao'),net=buy!==null&&sell!==null?buy-sell:null;
+  const buy=n('buy_volume_tao_30d','buy_volume_tao','buys_tao','buy'),sell=n('sell_volume_tao_30d','sell_volume_tao','sells_tao','sell'),net=buy!==null&&sell!==null?buy-sell:null;
   return net===null?'—':(net>0?'+':'')+f(net)+' τ|net · 30 jours';
  }
  if(column.key==='delivery'){
