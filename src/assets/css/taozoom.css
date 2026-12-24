@@ -1783,3 +1783,8 @@ a:hover{color:#e0ceff}
 .tz-health-coverage strong{display:block;font-size:17px}
 .tz-health-coverage small{display:block;color:var(--muted);font-size:10px}
 @media(max-width:700px){.tz-health-explorer{min-width:1450px!important;width:max-content!important}.tz-health-explorer thead th{font-size:10px;padding:9px 6px}.tz-health-cell{min-width:120px;width:120px}.tz-health-value{min-height:39px;padding:5px 6px;gap:5px}.tz-health-copy strong{font-size:10px}.tz-health-copy small{font-size:9px}}
+
+.tz-health-legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 10px;padding:9px 12px;border:1px solid var(--line,#26384e);border-radius:9px;background:rgba(15,27,42,.72);color:var(--muted);font-size:11px}
+.tz-health-legend span{display:inline-flex;align-items:center;gap:6px}
+.tz-health-legend i{display:inline-block;width:9px;height:9px;border-radius:50%}
+.tz-health-legend i.good{background:#25c987}.tz-health-legend i.warn{background:#e8bc36}.tz-health-legend i.bad{background:#f05b72}.tz-health-legend i.unknown{background:#8793a2}
