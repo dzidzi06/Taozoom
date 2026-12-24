@@ -1379,7 +1379,7 @@ Deno.serve(async (req: Request) => {
     const deliveryByNetuid = state.delivery_by_netuid && typeof state.delivery_by_netuid === "object"
       ? state.delivery_by_netuid : {};
     try {
-      const delivery = await collectTaoDailyEvidence(netuid, String(subnet.name || ""));
+      const delivery = await collectTaoDailyEvidence(subnet.netuid, String(subnet.name || ""));
       const previous = deliveryByNetuid[String(netuid)] || {};
       if (delivery.complete === true) {
         deliveryByNetuid[String(netuid)] = {
