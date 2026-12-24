@@ -195,7 +195,7 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
       buyback_alpha_30d: units(row.owner_buyback_burn_30d_alpha_rao),
       owner_pool_buys_tao_30d: units(row.owner_pool_buys_30d_tao_rao),
       owner_pool_buys_alpha_30d: units(row.owner_pool_buys_30d_alpha_rao),
-      coverage: "live",
+      alpha_burn_30d_rao: row.alpha_burned_30d_rao ?? null,
       data_block: payload?.meta?.at?.height ?? null,
       data_time: payload?.meta?.at?.time ?? null,
       data_version: payload?.meta?.data_version ?? null,
