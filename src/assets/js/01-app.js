@@ -840,11 +840,11 @@ function healthDisplayStatus(key,item,raw,netuid){
   return "unknown";
  }
  if(key==="market"){
-  const buy=toNum(value.buy_volume_tao_30d??value.buy_volume_tao??value.buys_tao);
-  const sell=toNum(value.sell_volume_tao_30d??value.sell_volume_tao??value.sells_tao);
-  const buyers=toNum(value.unique_buyers??value.buyers_count??value.distinct_buyers);
-  const sellers=toNum(value.unique_sellers??value.sellers_count??value.distinct_sellers);
-  const total=toNum(value.volume_tao_30d??value.volume_tao??value.total_volume_tao);
+  const buy=toNum(value.buy_volume_tao_30d??value.buy_volume_tao??value.buys_tao??value.buy);
+  const sell=toNum(value.sell_volume_tao_30d??value.sell_volume_tao??value.sells_tao??value.sell);
+  const buyers=toNum(value.unique_buyers??value.buyers_count??value.distinct_buyers??value.buyers);
+  const sellers=toNum(value.unique_sellers??value.sellers_count??value.distinct_sellers??value.sellers);
+  const total=toNum(value.volume_tao_30d??value.volume_tao??value.total_volume_tao??value.total);
   if([buy,sell,buyers,sellers,total].every(Number.isFinite)){
    const net=buy-sell,participant=Math.min(20,Math.max(0,buyers)/10*20)+Math.min(20,Math.max(0,sellers)/10*20);
    return net<=0?'bad':scoreStatus(Math.min(total<10?79:100,(net>0?60:0)+participant));
@@ -857,7 +857,7 @@ function healthDisplayStatus(key,item,raw,netuid){
    const burnTao=toNum(value.burn_tao_equivalent_30d??value.alpha_burn_tao_30d??value.burn_value_tao_30d);
    const buybackTao=toNum(value.buyback_tao_30d??value.buybacks_30d);
    const poolBuyTao=toNum(value.owner_pool_buys_tao_30d);
-   const alphaPrice=toNum(value.alpha_price_tao??value.alpha_tao_price??value.price_tao);
+   const subnetPrice=Number(all.find(x=>Number(x.netuid)===Number(netuid))?.price);\n   const alphaPrice=toNum(value.alpha_price_tao??value.alpha_tao_price??value.price_tao??(Number.isFinite(subnetPrice)&&subnetPrice>0?subnetPrice:null));
    const burnAlpha=toNum(value.alpha_burn_30d),buybackAlpha=toNum(value.buyback_alpha_30d);
    const burnValue=Number.isFinite(burnTao)?burnTao:(Number.isFinite(burnAlpha)&&Number.isFinite(alphaPrice)?burnAlpha*alphaPrice:NaN);
    const buybackValue=Number.isFinite(buybackTao)?buybackTao:(Number.isFinite(buybackAlpha)&&Number.isFinite(alphaPrice)?buybackAlpha*alphaPrice:NaN);
@@ -961,7 +961,7 @@ function healthMetricValue(id,column,item){
  }
  if(column.key==='health'){const total=n('surfaces_total'),ok=n('surfaces_ok');return total!==null&&ok!==null?f(ok)+' / '+f(total)+' interfaces|vérifiées':v.website_reachable===true?'Site accessible|API vérifiée':'—';}
  if(column.key==='market'){
-  const buy=n('buy_volume_tao_30d','buy_volume_tao','buys_tao'),sell=n('sell_volume_tao_30d','sell_volume_tao','sells_tao'),net=buy!==null&&sell!==null?buy-sell:null;
+  const buy=n('buy_volume_tao_30d','buy_volume_tao','buys_tao','buy'),sell=n('sell_volume_tao_30d','sell_volume_tao','sells_tao','sell'),net=buy!==null&&sell!==null?buy-sell:null;
   return net===null?'—':(net>0?'+':'')+f(net)+' τ|net · 30 jours';
  }
  if(column.key==='delivery'){
@@ -1024,7 +1024,7 @@ function subnetMark(x){const label=String(x.symbol||x.name||'α').replace(/[^A-Z
 let tzMarketHealthWarmupStarted=false;
 function renderCore(){if(!tzMarketHealthWarmupStarted&&all.length){tzMarketHealthWarmupStarted=true;const startMarketWarmup=()=>{if(document.visibilityState==='visible')fetchGlobalMarket('30d').catch(error=>console.warn('Santé Flux globale indisponible',error))};if(typeof requestIdleCallback==='function')requestIdleCallback(()=>setTimeout(startMarketWarmup,5000),{timeout:10000});else setTimeout(startMarketWarmup,8000)}all.forEach(x=>{const repo=readSubnetHealth(x.netuid).github?.value?.repository;if(repo)x.repo=repo});updateBreadth();window.dispatchEvent(new Event('tz-home-data-updated'));const q=String($('search')?.value||'').toLowerCase(),f=$('filter').value;let list=all.filter(x=>{const v=volumeData(x.netuid);return (String(x.netuid).includes(q)||x.name.toLowerCase().includes(q)||x.symbol.toLowerCase().includes(q))&&(f==='all'||(f==='validated'?healthStatusCounts(x.netuid).good===9:f==='partial'?healthStatusCounts(x.netuid).warn>0:f==='adverse'?healthStatusCounts(x.netuid).bad>0:f==='unknown'?healthStatusCounts(x.netuid).known===0:false))});const order=$('sort')?.value||'netuid';list.sort((a,b)=>{
  const metric=(x,key)=>{
-  if(key==='rating'){
+  if(key==='rating'||key==='rating-asc'){
    const scores=window.tzGetNotationScores?.()||new Map();
    const z=scores instanceof Map?scores.get(Number(x.netuid)):scores[Number(x.netuid)];
    return z&&Number(z.count)===9&&Number(z.coverage)===100&&Number.isFinite(Number(z.score))?Number(z.score):null;
