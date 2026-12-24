@@ -1763,135 +1763,75 @@ a:hover{color:#e0ceff}
 #tz-home-dominance.tz-dominance-neutral{color:#aab5c5!important}
 #tz-home-dominance.tz-dominance-equilibrium{color:#fff!important}
 
-/* TaoZoom Explorer — nine evidence-rich health columns */
-.tz-health-explorer{width:100%;min-width:1450px;border-collapse:separate;border-spacing:0}
-.tz-health-explorer thead th{white-space:nowrap;text-align:center;padding:12px 9px;background:#142235;color:#dce8f7;border-bottom:1px solid #2a405b;font-size:11px;letter-spacing:.02em}
-.tz-health-explorer thead th:first-child{text-align:left;min-width:190px}
-.tz-health-explorer tbody td{padding:7px 6px;border-bottom:1px solid var(--line,#26384e);vertical-align:middle}
-.tz-health-cell{min-width:126px;width:126px}
-.tz-health-value{display:flex;align-items:center;gap:7px;min-height:42px;padding:6px 8px;border:1px solid #536174;border-radius:8px;background:#202a38;color:#c0c8d2;cursor:help;overflow:hidden}
-.tz-health-value.good{background:#0d3027;border-color:#1bb879;color:#72e3b2}
-.tz-health-value.warn{background:#3a3015;border-color:#d6a916;color:#ffdc68}
-.tz-health-value.bad{background:#3b1b25;border-color:#e34c68;color:#ff8799}
-.tz-health-value.unknown{background:#202a38;border-color:#536174;color:#b5c0ce}
-.tz-health-icon{display:inline-flex;flex:0 0 19px;width:19px;height:19px;align-items:center;justify-content:center}
-.tz-health-icon svg{width:100%;height:100%;fill:currentColor}
-.tz-health-copy{display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.2}
-.tz-health-copy strong{font-size:11px;font-weight:800;white-space:normal;overflow-wrap:anywhere}
-.tz-health-copy small{font-size:9px;color:inherit;opacity:.82;white-space:normal;line-height:1.2}
-.tz-health-coverage{min-width:92px;text-align:center;color:var(--txt)}
-.tz-health-coverage strong{display:block;font-size:17px}
-.tz-health-coverage small{display:block;color:var(--muted);font-size:10px}
-@media(max-width:700px){.tz-health-explorer{min-width:1450px!important;width:max-content!important}.tz-health-explorer thead th{font-size:10px;padding:9px 6px}.tz-health-cell{min-width:120px;width:120px}.tz-health-value{min-height:39px;padding:5px 6px;gap:5px}.tz-health-copy strong{font-size:10px}.tz-health-copy small{font-size:9px}}
-
+/* TaoZoom Explorer — tableau compact, lisible et homogène */
+.tz-health-explorer{
+ width:max-content;
+ min-width:100%;
+ border-collapse:separate;
+ border-spacing:0;
+ table-layout:fixed;
+}
+.tz-health-explorer thead th{
+ position:sticky;top:0;z-index:3;
+ box-sizing:border-box;height:48px;padding:9px 7px;
+ white-space:normal;line-height:1.2;text-align:center;
+ background:#142235;color:#dce8f7;border-bottom:1px solid #2a405b;
+ font-size:11px;letter-spacing:.01em;
+}
+.tz-health-explorer thead th:first-child,
+.tz-health-explorer tbody td:first-child{
+ position:sticky;left:0;z-index:2;
+ width:190px;min-width:190px;max-width:190px;
+ text-align:left;background:#101b2b;
+}
+.tz-health-explorer thead th:first-child{z-index:4;background:#142235}
+.tz-health-explorer thead th:nth-child(n+2),
+.tz-health-explorer tbody td:nth-child(n+2){
+ width:112px;min-width:112px;max-width:112px;
+ box-sizing:border-box;
+}
+.tz-health-explorer tbody td{
+ height:64px;padding:6px 5px;vertical-align:middle;
+ border-bottom:1px solid var(--line,#26384e);
+}
+.tz-health-explorer tbody tr:hover td{background-color:rgba(139,91,212,.08)}
+.tz-health-explorer tbody tr:hover td:first-child{background:#1b2034}
+.tz-health-cell{width:112px;min-width:112px}
+.tz-health-value,.tz-health-price-card,.tz-health-rating-card{
+ box-sizing:border-box!important;display:flex!important;
+ width:100%!important;height:46px!important;min-height:46px!important;max-height:46px!important;
+ margin:0!important;padding:5px 6px!important;border-radius:8px!important;overflow:hidden!important;
+}
+.tz-health-value{align-items:center;justify-content:center;gap:5px}
+.tz-health-value .tz-health-icon{flex:0 0 18px;width:18px;height:18px}
+.tz-health-value .tz-health-copy{flex:1;min-width:0;overflow:hidden}
+.tz-health-value strong,.tz-health-value small,
+.tz-health-price-card strong,.tz-health-price-card small,
+.tz-health-rating-card strong,.tz-health-rating-card small{
+ display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.tz-health-value strong{font-size:10px;line-height:1.15}
+.tz-health-value small{font-size:9px;line-height:1.1}
+.tz-health-price-card,.tz-health-rating-card{flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.tz-health-price-card strong,.tz-health-rating-card strong{font-size:10px;line-height:1.1}
+.tz-health-price-card small,.tz-health-rating-card small{font-size:9px;line-height:1.1}
+.tz-health-price-card.good,.tz-health-rating-card.good,.tz-health-rating-card.scored{border-color:#1bb879;background:#0d3027;color:#72e3b2}
+.tz-health-price-card.warn,.tz-health-rating-card.warn{border-color:#d6a916;background:#3a3015;color:#ffdc68}
+.tz-health-price-card.bad,.tz-health-rating-card.bad{border-color:#e34c68;background:#3b1b25;color:#ff8799}
+.tz-health-price-card.unknown,.tz-health-rating-card.unknown{border-color:#536174;background:#202a38;color:#b5c0ce}
+.tz-health-coverage{width:112px;min-width:112px;text-align:center}
+.tz-health-coverage strong{display:block;font-size:15px}
+.tz-health-coverage small{display:block;color:var(--muted);font-size:9px}
 .tz-health-legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 10px;padding:9px 12px;border:1px solid var(--line,#26384e);border-radius:9px;background:rgba(15,27,42,.72);color:var(--muted);font-size:11px}
 .tz-health-legend span{display:inline-flex;align-items:center;gap:6px}
 .tz-health-legend i{display:inline-block;width:9px;height:9px;border-radius:50%}
 .tz-health-legend i.good{background:#25c987}.tz-health-legend i.warn{background:#e8bc36}.tz-health-legend i.bad{background:#f05b72}.tz-health-legend i.unknown{background:#8793a2}
-
-
-/* Explorer: colonnes fixes et cartes homogènes */
-.tz-health-explorer{width:100%;min-width:1680px;table-layout:fixed;border-collapse:separate;border-spacing:0}
-.tz-health-explorer thead th{box-sizing:border-box;height:48px;padding:9px 6px;white-space:normal;line-height:1.2;text-align:center}
-.tz-health-explorer thead th:first-child{width:190px;min-width:190px;text-align:left}
-.tz-health-explorer thead th:nth-child(2){width:142px}
-.tz-health-explorer thead th:nth-child(3){width:100px}
-.tz-health-explorer thead th:nth-child(n+4):nth-child(-n+12){width:126px}
-.tz-health-explorer thead th:last-child{width:100px}
-.tz-health-explorer tbody td{box-sizing:border-box;height:68px;padding:6px;vertical-align:middle}
-.tz-health-cell{width:126px;min-width:0}
-.tz-health-value{box-sizing:border-box;width:100%;height:52px;min-height:52px;max-height:52px;gap:6px;padding:5px 7px}
-.tz-health-copy{flex:1;overflow:hidden}
-.tz-health-copy strong,.tz-health-copy small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
-.tz-health-price,.tz-health-rating{width:100px;text-align:center}
-.tz-health-price-card,.tz-health-rating-card{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;height:52px;min-height:52px;border:1px solid #536174;border-radius:8px;background:#202a38;color:#c0c8d2;padding:4px;overflow:hidden}
-.tz-health-price-card.good{border-color:#1bb879;background:#0d3027;color:#72e3b2}
-.tz-health-price-card.warn{border-color:#d6a916;background:#3a3015;color:#ffdc68}
-.tz-health-price-card.bad{border-color:#e34c68;background:#3b1b25;color:#ff8799}
-.tz-health-price-card.unknown,.tz-health-rating-card.unknown{border-color:#536174;background:#202a38;color:#b5c0ce}
-.tz-health-price-card strong,.tz-health-rating-card strong{font-size:11px;font-weight:800;white-space:nowrap}
-.tz-health-price-card small,.tz-health-rating-card small{font-size:9px;line-height:1.15;white-space:nowrap;opacity:.85}
-.tz-health-price-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%}
-.tz-health-rating-card.scored{border-color:#1bb879;background:#0d3027;color:#72e3b2}
-@media(max-width:700px){.tz-health-explorer{min-width:1680px!important;width:1680px!important}.tz-health-explorer thead th{font-size:10px;padding:8px 4px}.tz-health-explorer tbody td{height:64px;padding:5px}.tz-health-value,.tz-health-price-card,.tz-health-rating-card{height:48px;min-height:48px}.tz-health-cell{width:126px;min-width:0}}
-
-/* Explorer: taille strictement uniforme pour chaque indicateur */
-.tz-health-explorer{min-width:1702px!important;table-layout:fixed}
-.tz-health-explorer thead th:nth-child(2),.tz-health-explorer thead th:nth-child(3),.tz-health-explorer thead th:nth-child(n+4):nth-child(-n+13){width:126px!important;min-width:126px}
-.tz-health-explorer tbody td.tz-health-price,.tz-health-explorer tbody td.tz-health-rating,.tz-health-explorer tbody td.tz-health-cell,.tz-health-explorer tbody td.tz-health-coverage{width:126px!important;min-width:126px;max-width:126px;padding:6px}
-.tz-health-price-card,.tz-health-rating-card,.tz-health-value{box-sizing:border-box!important;width:100%!important;height:52px!important;min-height:52px!important;max-height:52px!important;border-radius:8px!important;padding:5px 7px!important}
-.tz-health-price-card strong,.tz-health-rating-card strong{font-size:10px!important;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.tz-health-price-card small,.tz-health-rating-card small{font-size:9px!important;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:700px){.tz-health-explorer{min-width:1702px!important;width:1702px!important}.tz-health-price-card,.tz-health-rating-card,.tz-health-value{height:48px!important;min-height:48px!important;max-height:48px!important}}
-
-/* Final Explorer sizing: identical dimensions for price, score and indicators */
-.tz-health-explorer{table-layout:fixed!important}
-.tz-health-explorer thead th:nth-child(2),
-.tz-health-explorer thead th:nth-child(3),
-.tz-health-explorer thead th:nth-child(n+4):nth-child(-n+13){width:126px!important;min-width:126px!important;max-width:126px!important}
-.tz-health-explorer tbody td.tz-health-price,
-.tz-health-explorer tbody td.tz-health-rating,
-.tz-health-explorer tbody td.tz-health-cell,
-.tz-health-explorer tbody td.tz-health-coverage{box-sizing:border-box!important;width:126px!important;min-width:126px!important;max-width:126px!important;padding:6px!important}
-.tz-health-price-card,
-.tz-health-rating-card,
-.tz-health-value{box-sizing:border-box!important;display:flex!important;width:100%!important;height:50px!important;min-height:50px!important;max-height:50px!important;margin:0!important;padding:5px 6px!important;border-radius:8px!important;overflow:hidden!important}
-.tz-health-price-card{flex-direction:column!important;justify-content:center!important;gap:3px!important}
-.tz-health-price-card strong,.tz-health-rating-card strong{font-size:10px!important;line-height:1.1!important;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.tz-health-price-card small,.tz-health-rating-card small{font-size:9px!important;line-height:1.1!important;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:700px){.tz-health-explorer{min-width:1702px!important;width:1702px!important}.tz-health-price-card,.tz-health-rating-card,.tz-health-value{height:48px!important;min-height:48px!important;max-height:48px!important}}
-
-
-/* TaoZoom Explorer: one deterministic table and card sizing system */
-.tz-health-explorer{
- table-layout:fixed!important;
- width:1712px!important;
- min-width:1712px!important;
-}
-.tz-health-explorer thead th:first-child,
-.tz-health-explorer tbody td:first-child{
- width:200px!important;min-width:200px!important;max-width:200px!important;
-}
-.tz-health-explorer thead th:nth-child(n+2),
-.tz-health-explorer tbody td:nth-child(n+2){
- width:126px!important;min-width:126px!important;max-width:126px!important;
- box-sizing:border-box!important;
-}
-.tz-health-explorer tbody td:nth-child(n+2){padding:6px!important}
-.tz-health-explorer tbody .tz-health-value,
-.tz-health-explorer tbody .tz-health-price-card,
-.tz-health-explorer tbody .tz-health-rating-card{
- box-sizing:border-box!important;
- display:flex!important;
- width:112px!important;min-width:112px!important;max-width:112px!important;
- height:50px!important;min-height:50px!important;max-height:50px!important;
- margin:0 auto!important;padding:5px 6px!important;
- border-radius:8px!important;overflow:hidden!important;
-}
-.tz-health-explorer tbody .tz-health-value{
- flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:6px!important;
-}
-.tz-health-explorer tbody .tz-health-price-card,
-.tz-health-explorer tbody .tz-health-rating-card{
- flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;
-}
-.tz-health-explorer tbody .tz-health-value .tz-health-icon{flex:0 0 20px!important;width:20px!important}
-.tz-health-explorer tbody .tz-health-value .tz-health-copy{flex:1 1 auto!important;min-width:0!important;overflow:hidden!important}
-.tz-health-explorer tbody .tz-health-value strong,
-.tz-health-explorer tbody .tz-health-value small,
-.tz-health-explorer tbody .tz-health-price-card strong,
-.tz-health-explorer tbody .tz-health-price-card small,
-.tz-health-explorer tbody .tz-health-rating-card strong,
-.tz-health-explorer tbody .tz-health-rating-card small{
- display:block!important;max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;
-}
-.tz-health-rating-card.good{border:1px solid #1bb879!important;background:#0d3027!important;color:#72e3b2!important}
-.tz-health-rating-card.warn{border:1px solid #d6a916!important;background:#3a3015!important;color:#ffdc68!important}
-.tz-health-rating-card.bad{border:1px solid #e34c68!important;background:#3b1b25!important;color:#ff8799!important}
-.tz-health-rating-card.unknown{border:1px solid #536174!important;background:#202a38!important;color:#b5c0ce!important}
+.tablebox .scroll{max-width:100%;overflow:auto;overscroll-behavior-x:contain}
 @media(max-width:700px){
- .tz-health-explorer{width:1712px!important;min-width:1712px!important}
- .tz-health-explorer tbody .tz-health-value,
- .tz-health-explorer tbody .tz-health-price-card,
- .tz-health-explorer tbody .tz-health-rating-card{width:112px!important;min-width:112px!important;max-width:112px!important;height:48px!important;min-height:48px!important;max-height:48px!important}
+ .tz-health-explorer{min-width:1534px;width:1534px}
+ .tz-health-explorer thead th{font-size:10px;padding:8px 5px}
+ .tz-health-explorer tbody td{height:60px;padding:5px 4px}
+ .tz-health-value,.tz-health-price-card,.tz-health-rating-card{height:44px!important;min-height:44px!important;max-height:44px!important}
+ .tz-health-explorer thead th:first-child,.tz-health-explorer tbody td:first-child{width:190px;min-width:190px;max-width:190px}
+ .tz-health-explorer thead th:nth-child(n+2),.tz-health-explorer tbody td:nth-child(n+2){width:112px;min-width:112px;max-width:112px}
 }
