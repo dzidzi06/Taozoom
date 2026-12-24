@@ -1117,7 +1117,7 @@ async function loadEconomics(id){
   const manualRows=manualEvents.slice().sort((a,b)=>(fromRao(b.burned_alpha_rao)||0)-(fromRao(a.burned_alpha_rao)||0)).slice(0,5).map(event=>{
    const alpha=fromRao(event.burned_alpha_rao),tao=fromRao(event.paid_tao_rao),date=event.block_time?new Date(event.block_time).toLocaleString('fr-FR'):'Date non publiée';
    const source=event.mint_source==='stake'?'Burn depuis le stake':'Mint Gamma avec TAO';
-   return '<div class="tz-econ-detail"><span>'+esc(date)+' · '+esc(source)+'</span><strong>'+(alpha===null?'—':fmt(alpha,2)+' α')+' · '+(tao===null?'TAO non publié':window.tzFormatTao(tao,3))+'</strong><small>'+esc(eventWallet(event))+' · bloc '+esc(event.height??'—')+'</small></div>';
+   return '<div class="tz-econ-detail"><span>'+esc(date)+' · '+esc(source)+'</span><strong>'+(alpha===null?'—':fmt(alpha,2)+' α')+' · '+(tao===null?'TAO non publié':window.tzFormatTao(tao,3))+'</strong><small>'+esc(eventWallet(event))+' · bloc '+esc(event.height??'—')+' · extrinsic '+esc(event.extrinsic_index??'—')+'</small></div>';
   }).join('');
   const emissionRows=emissionEvents.slice(0,5).map(event=>{
    const alpha=fromRao(event.burned_alpha_rao),date=event.block_time?new Date(event.block_time).toLocaleString('fr-FR'):'Date non publiée';
