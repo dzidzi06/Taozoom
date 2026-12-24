@@ -14,3 +14,6 @@ verify_jwt = false
 
 [functions.taozoom-taoswap-proxy]
 verify_jwt = false
+
+[functions.taozoom-burn-collector]
+verify_jwt = false
