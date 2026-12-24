@@ -150,7 +150,7 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
   }
 
   async function readSubnetMetrics() {
-    const payload = await getBittensorJson("https://api.bittensor.ai/api/v2/subnets/" + netuid + "?include=buyback");
+    const payload = await getBittensorJson("https://api.bittensor.ai/api/v2/subnets/" + netuid + "?include=buyback,net_emission");
     const row = payload?.data && typeof payload.data === "object" ? payload.data : null;
     if (!row) throw new Error("Subnet burn metrics missing");
     const units = (raw: any): number | null => raw === null || raw === undefined || raw === "" ? null : Number.isFinite(Number(raw)) ? Number(raw) / 1e9 : null;
@@ -168,6 +168,29 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
         share_ratio: ratio(share?.share_ratio),
       })) : [],
     } : null;
+    const netEmissionWindows = Array.isArray(row.net_emission) ? row.net_emission.map((window: any) => {
+      const complete = window?.complete === true;
+      const emitted = units(window?.emitted_alpha_rao);
+      const participants = units(window?.emitted_participants_alpha_rao);
+      const components = window?.emitted_by_component_alpha_rao && typeof window.emitted_by_component_alpha_rao === "object"
+        ? window.emitted_by_component_alpha_rao : {};
+      const credited = Object.values(components).reduce((sum: number, raw: any) => sum + (units(raw) || 0), 0);
+      const withheld = complete && participants !== null ? Math.max(0, participants - credited) : null;
+      return {
+        window_days: Number(window?.window_days),
+        complete,
+        emitted_alpha: complete ? emitted : null,
+        emitted_participants_alpha: complete ? participants : null,
+        injected_alpha: complete ? units(window?.injected_alpha_rao) : null,
+        burned_alpha: complete ? units(window?.burned_alpha_rao) : null,
+        recycled_alpha: complete ? units(window?.recycled_alpha_rao) : null,
+        miner_withheld_alpha: withheld,
+        miner_withheld_ratio: withheld !== null && participants !== null && participants > 0 ? withheld / participants : null,
+        auto_burn_estimate_alpha: complete && emitted !== null && split?.burn_ratio !== null ? emitted * split.burn_ratio : null,
+        auto_recycle_estimate_alpha: complete && emitted !== null && split?.recycle_ratio !== null ? emitted * split.recycle_ratio : null,
+        floored_at_life: window?.floored_at_life === true,
+      };
+    }).filter((window: any) => Number.isInteger(window.window_days)) : [];
     return {
       alpha_burn_24h: units(row.alpha_burned_24h_rao),
       alpha_burn_7d: units(row.alpha_burned_7d_rao),
@@ -180,6 +203,7 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
       alpha_recycled_30d: units(row.alpha_recycled_30d_rao),
       emission_split: split,
       emission_split_verified: !!split && split.burn_ratio !== null,
+      net_emission_windows: netEmissionWindows,
       owner_buyback_burn_30d_tao: units(row.owner_buyback_burn_30d_tao_rao),
       owner_buyback_burn_30d_alpha: units(row.owner_buyback_burn_30d_alpha_rao),
       owner_buyback_burn_lifetime_tao: units(row.owner_buyback_burn_lifetime_tao_rao),
