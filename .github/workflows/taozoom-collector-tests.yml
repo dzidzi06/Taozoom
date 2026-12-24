@@ -2,10 +2,11 @@ name: TaoZoom collector tests
 
 on:
   push:
-    branches: [main, health-candidate, smart-money-probe]
+    branches: [main, health-candidate, smart-money-probe, feat/burn-isolated-cache-preview-current]
     paths:
       - ".github/workflows/taozoom-collector-tests.yml"
       - "supabase/functions/taozoom-collector/**"
+      - "supabase/functions/taozoom-burn-collector/**"
   pull_request:
     branches: [main, health-candidate]
     paths:
@@ -24,5 +25,7 @@ jobs:
           deno-version: v2.x
       - name: Type-check collector
         run: deno check --node-modules-dir=auto supabase/functions/taozoom-collector/index.ts
+      - name: Type-check isolated Burn collector
+        run: deno check --node-modules-dir=auto supabase/functions/taozoom-burn-collector/index.ts
       - name: Test collector helpers
-        run: deno test --node-modules-dir=auto supabase/functions/taozoom-collector/*.test.ts
+        run: deno test --node-modules-dir=auto supabase/functions/taozoom-collector/*.test.ts supabase/functions/taozoom-burn-collector/*.test.ts
