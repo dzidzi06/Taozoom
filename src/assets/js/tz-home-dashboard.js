@@ -56,7 +56,8 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  const alphaBurn=n(burn.alpha_burn_30d),buyback=n(burn.buyback_alpha_30d),buybackTao=n(burn.buyback_tao_30d??burn.buybacks_30d),buybackTaoRao=n(burn.buyback_tao_30d_rao),poolBuysTao=n(burn.owner_pool_buys_tao_30d);
  const measuredBuybackTao=buybackTao!==null?buybackTao:(coverage.buyback_tao_30d===true&&buybackTaoRao!==null?buybackTaoRao/1e9:null);
  if(complete&&alphaBurn!==null&&buyback!==null&&measuredBuybackTao!==null&&poolBuysTao!==null){
-  const alphaPrice=n(burn.alpha_price_tao??burn.alpha_tao_price??burn.price_tao);
+  const homeSubnet=typeof window.tzGetHomeData==='function'?(window.tzGetHomeData().subnets||[]).find(x=>Number(x.netuid)===Number(rows[0]?.netuid)):null;
+  const alphaPrice=n(burn.alpha_price_tao??burn.alpha_tao_price??burn.price_tao??homeSubnet?.price);
   const burnValue=n(burn.burn_tao_equivalent_30d??burn.alpha_burn_tao_30d??burn.burn_value_tao_30d)??(alphaPrice!==null?alphaBurn*alphaPrice:null);
   const buybackValue=measuredBuybackTao??(alphaPrice!==null?buyback*alphaPrice:null);
   if(burnValue!==null&&buybackValue!==null){
