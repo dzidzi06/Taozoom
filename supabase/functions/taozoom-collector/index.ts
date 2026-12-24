@@ -1081,9 +1081,11 @@ async function fetchBittensorWithKeyRotation(
   let retryAfterMs = 0;
   for (const key of validKeys) {
     try {
+      // Bittensor.ai documents one credential header per request. Keep only
+      // Authorization; sending the same key twice is unnecessary and can be
+      // rejected by stricter gateways.
       return await fetchJson(target, timeout, {
-        Authorization: "Bearer " + key,
-        "X-API-Key": key
+        Authorization: "Bearer " + key
       });
     } catch (error) {
       lastError = error;
@@ -1091,14 +1093,18 @@ async function fetchBittensorWithKeyRotation(
       if (!message.includes("HTTP 429")) throw error;
       const cooldown = getBittensorApiCooldown(message);
       if (cooldown) retryAfterMs = Math.max(retryAfterMs, Date.parse(cooldown.retryAfter));
+      // Keys on one Bittensor.ai account share its plan quota. Rotate only
+      // for per-key concurrency limits; an account/IP rate limit is shared
+      // and retrying the other keys only multiplies requests without helping.
+      if (!/CONCURRENCY_LIMIT/i.test(message)) break;
     }
   }
   if (lastError && String(lastError).includes("HTTP 429")) {
     bittensorApiCooldownUntilMs = Math.max(
       bittensorApiCooldownUntilMs,
-      retryAfterMs || Date.now() + 30 * 60 * 1000
+      retryAfterMs || Date.now() + 60 * 1000
     );
-    throw new Error(String(lastError) + " · global cooldown until " + new Date(bittensorApiCooldownUntilMs).toISOString());
+    throw new Error(String(lastError) + " · shared Bittensor.ai quota cooldown until " + new Date(bittensorApiCooldownUntilMs).toISOString());
   }
   throw lastError || new Error("Toutes les clés Bittensor.ai sont limitées");
 }
