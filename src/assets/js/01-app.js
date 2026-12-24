@@ -826,7 +826,6 @@ function healthDisplayStatus(key,item,raw,netuid){
  }
  if(key==="lock"){
   const ratio=toNum(value.owner_locked_ratio_pct);
-  if(value.owner_lock_decaying===true||Number(value.owner_decaying_locked_alpha_rao)>0)return "bad";
   if(Number.isFinite(ratio))return ratio>=80?"good":ratio>=40?"warn":"bad";
  }
   if(key==="api"){
@@ -983,7 +982,8 @@ function healthPriceCell(x){
 function healthRatingCell(id){
  const scores=window.tzGetNotationScores?.(),entry=scores instanceof Map?scores.get(Number(id)):scores?.[Number(id)];
  const score=Number(entry?.score),complete=entry?.count===9&&entry?.coverage===100&&Number.isFinite(score);
- return '<td class="tz-health-rating"><div class="tz-health-rating-card '+(complete?'scored':'unknown')+'" title="'+(complete?'Note officielle calculée sur les 9 critères vérifiés':'Note non disponible : les 9 critères ne sont pas tous vérifiés')+'"><strong>'+(complete?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(score)+'/100':'—')+'</strong><small>'+(complete?'9/9 critères':'Non noté')+'</small></div></td>';
+ const tone=complete?(score>=80?'good':score>=50?'warn':'bad'):'unknown';
+ return '<td class="tz-health-rating"><div class="tz-health-rating-card '+tone+'" title="'+(complete?'Note officielle calculée sur les 9 critères vérifiés':'Note non disponible : les 9 critères ne sont pas tous vérifiés')+'"><strong>'+(complete?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(score)+'/100':'—')+'</strong><small>'+(complete?'9/9 critères':'Non noté')+'</small></div></td>';
 }
 function healthMetricCell(id,column){
  const item=column.key==='root'?null:readSubnetHealth(id)[column.source];
