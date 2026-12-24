@@ -13,10 +13,12 @@ async function latest(dataset) {
     select: "payload,captured_at,block_number,provider_count",
     dataset: "eq." + dataset,
     netuid: "eq.-1",
-    order: "captured_at.desc,id.desc",
+    order: "captured_at.desc",
     limit: "1"
   });
-  const r = await fetch(SUPABASE_URL + "/rest/v1/taozoom_chain_snapshots?" + q.toString(), {
+  // Read the collector-maintained latest snapshot table: it avoids scanning
+  // the full historical chain_snapshots table on every cold Vercel instance.
+  const r = await fetch(SUPABASE_URL + "/rest/v1/taozoom_backup_chain_latest?" + q.toString(), {
     headers: {
       apikey: SUPABASE_PUBLIC_KEY,
       Authorization: "Bearer " + SUPABASE_PUBLIC_KEY,
