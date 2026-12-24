@@ -100,6 +100,67 @@ const DETAILED_HEALTH_VALUE_FIELDS: Record<string, string[]> = {
   emission_split: ["detail", "complete_windows", "windows", "health_has_positive_emission_amount", "points", "point_count", "window", "miner_earnings", "interpretation", "field_sources", "updated_at", "last_refresh_error"],
 };
 
+async function fetchBurnGammaActivity(supabase: any, netuid: number, days: number) {
+  const { data: keyRows, error: keyError } = await supabase.rpc("taozoom_get_bittensor_api_keys");
+  if (keyError) throw new Error("Bittensor API keys unavailable");
+  const apiKeys = Array.isArray(keyRows) ? keyRows.filter((key: any) => typeof key === "string" && key.length >= 20) : [];
+  if (!apiKeys.length) throw new Error("No Bittensor API key available");
+  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+
+  async function readKind(kind: "minted" | "emission_minted") {
+    const rows: any[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    let reachedWindowStart = false;
+    let hasMore = false;
+    for (let page = 0; page < 6; page++) {
+      const query = new URLSearchParams({ kind, limit: "100" });
+      if (cursor) query.set("cursor", cursor);
+      const endpoint = "https://api.bittensor.ai/api/v2/subnets/" + netuid + "/gamma/activity?" + query.toString();
+      let payload: any = null;
+      let lastError: any = null;
+      for (const apiKey of apiKeys) {
+        try {
+          const response = await fetch(endpoint, {
+            headers: { accept: "application/json", Authorization: "Bearer " + apiKey, "X-API-Key": apiKey },
+            signal: AbortSignal.timeout(12000),
+          });
+          if (response.status === 429) { lastError = new Error("Bittensor API rate limit"); continue; }
+          if (!response.ok) throw new Error("Bittensor gamma activity HTTP " + response.status);
+          payload = await response.json();
+          break;
+        } catch (error) {
+          lastError = error;
+          if (!String(error).includes("429")) throw error;
+        }
+      }
+      if (!payload) throw lastError || new Error("Bittensor gamma activity unavailable");
+      const batch = Array.isArray(payload?.data) ? payload.data : [];
+      for (const event of batch) {
+        const timestamp = Date.parse(String(event?.block_time || ""));
+        if (Number.isFinite(timestamp) && timestamp >= cutoff) rows.push(event);
+        else if (Number.isFinite(timestamp) && timestamp < cutoff) reachedWindowStart = true;
+      }
+      pages++;
+      cursor = typeof payload?.meta?.page?.next_cursor === "string" ? payload.meta.page.next_cursor : null;
+      hasMore = !!cursor;
+      if (reachedWindowStart || !cursor) { hasMore = false; break; }
+    }
+    rows.sort((a, b) => Date.parse(String(b.block_time || "")) - Date.parse(String(a.block_time || "")));
+    return { events: rows, count: rows.length, pages, complete: reachedWindowStart || !hasMore, truncated: hasMore };
+  }
+
+  const [manual, emission] = await Promise.all([readKind("minted"), readKind("emission_minted")]);
+  return {
+    ok: true,
+    window_days: days,
+    generated_at: new Date().toISOString(),
+    manual,
+    emission,
+    source: "Bittensor.ai API v2 · gamma/activity",
+  };
+}
+
 function compactHealthRow(row: any, detailed = false) {
   if (!row?.value || typeof row.value !== "object" || Array.isArray(row.value)) return row;
   const value = { ...row.value };
@@ -169,7 +230,10 @@ Deno.serve(async (req: Request) => {
     }
     const fastMode = url.searchParams.get("fast") === "1";
     const detailedMode = netuidParam !== null && url.searchParams.get("detail") === "1";
-    const cacheKey = (netuidParam === null ? "all" : netuidParam) + (fastMode ? ":fast" : detailedMode ? ":detail" : "");
+    const burnActivityMode = detailedMode && url.searchParams.get("burn_activity") === "1";
+    const requestedBurnDays = Number(url.searchParams.get("burn_days") || "7");
+    const burnDays = Number.isInteger(requestedBurnDays) ? Math.min(30, Math.max(1, requestedBurnDays)) : 7;
+    const cacheKey = (netuidParam === null ? "all" : netuidParam) + (fastMode ? ":fast" : detailedMode ? ":detail" : "") + (burnActivityMode ? ":burn_activity:" + burnDays : "");
     const cached = healthResponseCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
       return jsonResponse(cached.body, req, { ...corsHeaders, "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400" });
@@ -258,14 +322,31 @@ Deno.serve(async (req: Request) => {
       data.push(...deliveryRowsFromState(deliveryStateRow?.value, Number(netuidParam)));
       const now = new Date();
       const detailedData = data.map(row => addFreshness(row, now.getTime())).map(row => compactHealthRow(row, true));
-      const responseBody = { ok: true, count: detailedData.length, generated_at: now.toISOString(), data: detailedData };
-      healthResponseCache.set(cacheKey, { expiresAt: Date.now() + 60_000, body: responseBody });
+      let burnActivity: any = null;
+      if (burnActivityMode) {
+        try {
+          burnActivity = await fetchBurnGammaActivity(supabase, Number(netuidParam), burnDays);
+        } catch (burnError) {
+          burnActivity = { ok: false, window_days: burnDays, error: String(burnError).slice(0, 180), manual: null, emission: null };
+        }
+      }
+      const responseBody = {
+        ok: true,
+        count: detailedData.length,
+        generated_at: now.toISOString(),
+        data: detailedData,
+        ...(burnActivityMode ? { burn_activity: burnActivity } : {}),
+      };
+      const cacheTtl = burnActivityMode ? 10 * 60_000 : 60_000;
+      healthResponseCache.set(cacheKey, { expiresAt: Date.now() + cacheTtl, body: responseBody });
       if (healthResponseCache.size > 20) {
         for (const [key, value] of healthResponseCache) if (value.expiresAt <= Date.now()) healthResponseCache.delete(key);
       }
       return jsonResponse(responseBody, req, {
         ...corsHeaders,
-        "Cache-Control": "public, max-age=30, s-maxage=300, stale-while-revalidate=900, stale-if-error=86400",
+        "Cache-Control": burnActivityMode
+          ? "public, max-age=60, s-maxage=600, stale-while-revalidate=1800, stale-if-error=86400"
+          : "public, max-age=30, s-maxage=300, stale-while-revalidate=900, stale-if-error=86400",
       });
     }
     // Read both collector states in one PostgREST request instead of two.
