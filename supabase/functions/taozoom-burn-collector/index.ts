@@ -43,14 +43,13 @@ Deno.serve(async (req: Request) => {
     if (token.length !== 64) return Response.json({ error: "Collector authentication unavailable" }, { status: 503 });
     if (!(await isValidCollectorToken(token))) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-    // Mark expired Burn rows grey without making any upstream API request.
-    await db("rpc/taozoom_burn_mark_expired_cache", { method: "POST", body: "{}" });
+    // Expiration affects only the dedicated Burn cache.
 
     const lock = await db("rpc/taozoom_burn_try_lock", { method: "POST", body: "{}" });
     if (lock !== true) return Response.json({ ok: true, skipped: "lock_held" }, { status: 202 });
     lockHeld = true;
 
-    const stateRows = await db("taozoom_collector_state?key=eq.burn_collector&select=value&limit=1");
+    const stateRows = await db("taozoom_burn_collector_state?key=eq.burn_collector&select=value&limit=1");
     const state = stateRows?.[0]?.value && typeof stateRows[0].value === "object" ? stateRows[0].value : {};
     const now = Date.now();
     const retryAt = Date.parse(String(state.retry_after_at || ""));
@@ -200,28 +199,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Keep the existing UI contract: only the Burn row is projected into the shared health table.
-    // No other indicator or collector state is modified here.
-    await db("taozoom_health_current?on_conflict=netuid,indicator", {
-      method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify([{
-        netuid: subnet.netuid, indicator: "burn", status: publishedStatus, value: publishedValue, source: cacheRow.source,
-        observed_at: observedAt, verified_at: verifiedAt, updated_at: observedAt,
-      }]),
-    });
-    const previousRows = await db("taozoom_health_history?netuid=eq." + subnet.netuid +
-      "&indicator=eq.burn&select=status,value&order=observed_at.desc&limit=1");
-    const previous = previousRows?.[0];
-    if (!previous || previous.status !== publishedStatus || JSON.stringify(previous.value) !== JSON.stringify(publishedValue)) {
-      await db("taozoom_health_history", {
-        method: "POST", headers: { Prefer: "return=minimal" },
-        body: JSON.stringify([{
-          netuid: subnet.netuid, indicator: "burn", status: publishedStatus, value: publishedValue,
-          source: cacheRow.source, observed_at: observedAt,
-        }]),
-      });
-    }
-
+    // Only taozoom_burn_cache and taozoom_burn_collector_state are written. Shared health tables remain untouched.
     state.cursor = (index + 1) % subnets.length;
     state.last_netuid = subnet.netuid;
     state.last_run_at = observedAt;
@@ -231,7 +209,7 @@ Deno.serve(async (req: Request) => {
     state.retry_after_at = null;
     state.circuit_open_until = null;
     state.processed_count = Number(state.processed_count || 0) + 1;
-    await db("taozoom_collector_state?on_conflict=key", {
+    await db("taozoom_burn_collector_state?on_conflict=key", {
       method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify({ key: "burn_collector", value: state, updated_at: observedAt }),
     });
@@ -239,7 +217,7 @@ Deno.serve(async (req: Request) => {
   } catch (error) {
     const message = String(error).slice(0, 220);
     try {
-      const rows = await db("taozoom_collector_state?key=eq.burn_collector&select=value&limit=1");
+      const rows = await db("taozoom_burn_collector_state?key=eq.burn_collector&select=value&limit=1");
       const state = rows?.[0]?.value && typeof rows[0].value === "object" ? rows[0].value : {};
       const retryMatch = message.match(/Retry-After\s+(\d+)/i);
       if (/HTTP 429\b/i.test(message)) {
@@ -251,7 +229,7 @@ Deno.serve(async (req: Request) => {
       }
       state.last_error = message;
       state.last_run_at = new Date().toISOString();
-      await db("taozoom_collector_state?on_conflict=key", {
+      await db("taozoom_burn_collector_state?on_conflict=key", {
         method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify({ key: "burn_collector", value: state, updated_at: new Date().toISOString() }),
       });
