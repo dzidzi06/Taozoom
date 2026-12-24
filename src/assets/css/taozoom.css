@@ -1763,6 +1763,14 @@ a:hover{color:#e0ceff}
 #tz-home-dominance.tz-dominance-neutral{color:#aab5c5!important}
 #tz-home-dominance.tz-dominance-equilibrium{color:#fff!important}
 
+
+/* Couleurs explicites des cellules indicateurs du tableau Explorer */
+.tz-health-value.good{background:linear-gradient(145deg,#176347,#123a30)!important;border:1px solid #45c895!important;color:#9affd6!important;box-shadow:0 0 0 1px #2b8a6960,0 2px 8px #0006}
+.tz-health-value.warn{background:linear-gradient(145deg,#6a5117,#423719)!important;border:1px solid #e6b94e!important;color:#ffe08b!important;box-shadow:0 0 0 1px #c49a3a60,0 2px 8px #0006}
+.tz-health-value.bad{background:linear-gradient(145deg,#702b3c,#421f2a)!important;border:1px solid #f06d86!important;color:#ffc0ca!important;box-shadow:0 0 0 1px #c75a7060,0 2px 8px #0006}
+.tz-health-value.unknown{background:#202a38!important;border:1px solid #536174!important;color:#b5c0ce!important;box-shadow:none}
+.tz-health-value.good .tz-health-icon,.tz-health-value.warn .tz-health-icon,.tz-health-value.bad .tz-health-icon{color:inherit!important}
+
 /* TaoZoom Explorer — tableau compact, lisible et homogène */
 .tz-health-explorer{
  width:max-content;
