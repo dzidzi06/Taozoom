@@ -76,7 +76,7 @@ Deno.serve(async (req: Request) => {
     const apiKeys = await db("rpc/taozoom_get_bittensor_api_keys", { method: "POST", body: "{}" });
     const validApiKeys = Array.isArray(apiKeys) ? apiKeys.filter((key: any) => typeof key === "string" && key.length >= 20) : [];
     if (!validApiKeys.length) throw new Error("Bittensor.ai API keys unavailable in Vault");
-    const apiKey = validApiKeys[0];
+    const apiKey = validApiKeys[index % validApiKeys.length];
 
     const fromTime = new Date(now - WINDOW_MS).toISOString();
     const toTime = new Date(now).toISOString();
@@ -91,7 +91,10 @@ Deno.serve(async (req: Request) => {
       headers: { accept: "application/json", Authorization: "Bearer " + apiKey },
       signal: AbortSignal.timeout(15000),
     });
-    if (!blockResponse.ok) throw new Error("Bittensor.ai blocks HTTP " + blockResponse.status);
+    if (!blockResponse.ok) {
+      const retry = blockResponse.headers.get("Retry-After");
+      throw new Error("Bittensor.ai blocks HTTP " + blockResponse.status + (retry ? " (Retry-After " + retry + ")" : ""));
+    }
     const blockPayload = await blockResponse.json();
     const firstWindowBlock = Number(blockPayload?.data?.[0]?.height);
     if (!Number.isInteger(firstWindowBlock)) throw new Error("Could not verify the first block of the 30-day window");
