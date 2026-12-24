@@ -71,7 +71,7 @@ select cron.schedule(
       body := jsonb_build_object(
         'token', (select decrypted_secret from vault.decrypted_secrets where name = 'taozoom_collector_token')
       ),
-      timeout_milliseconds := 20000
+      timeout_milliseconds := 60000
     );
   $cmd$
 );
