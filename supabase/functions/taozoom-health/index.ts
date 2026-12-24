@@ -113,7 +113,7 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
       try {
         const response = await fetch(endpoint, {
           headers: { accept: "application/json", Authorization: "Bearer " + apiKey, "X-API-Key": apiKey },
-          signal: AbortSignal.timeout(12000),
+          signal: AbortSignal.timeout(7000),
         });
         if (response.status === 429) { lastError = new Error("Bittensor API rate limit"); continue; }
         if (!response.ok) throw new Error("Bittensor API HTTP " + response.status);
@@ -127,35 +127,29 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
   }
 
   async function readKind(kind: "minted" | "emission_minted") {
+    const query = new URLSearchParams({ kind, limit: "100" });
+    const payload = await getBittensorJson("https://api.bittensor.ai/api/v2/subnets/" + netuid + "/gamma/activity?" + query.toString());
+    const batch = Array.isArray(payload?.data) ? payload.data : [];
     const rows: any[] = [];
-    let cursor: string | null = null;
-    let pages = 0;
     let reachedWindowStart = false;
-    let hasMore = false;
     let unknownTimestamp = false;
-    for (let page = 0; page < 6; page++) {
-      const query = new URLSearchParams({ kind, limit: "100" });
-      if (cursor) query.set("cursor", cursor);
-      const payload = await getBittensorJson("https://api.bittensor.ai/api/v2/subnets/" + netuid + "/gamma/activity?" + query.toString());
-      const batch = Array.isArray(payload?.data) ? payload.data : [];
-      for (const event of batch) {
-        const timestamp = Date.parse(String(event?.block_time || ""));
-        if (!Number.isFinite(timestamp)) unknownTimestamp = true;
-        else if (timestamp >= cutoff) rows.push(event);
-        else reachedWindowStart = true;
-      }
-      pages++;
-      cursor = typeof payload?.meta?.page?.next_cursor === "string" ? payload.meta.page.next_cursor : null;
-      hasMore = !!cursor;
-      if (reachedWindowStart || !cursor) { hasMore = false; break; }
+    for (const event of batch) {
+      const timestamp = Date.parse(String(event?.block_time || ""));
+      if (!Number.isFinite(timestamp)) unknownTimestamp = true;
+      else if (timestamp >= cutoff) rows.push(event);
+      else reachedWindowStart = true;
     }
     rows.sort((a, b) => Date.parse(String(b.block_time || "")) - Date.parse(String(a.block_time || "")));
-    return { ok: true, events: rows, count: rows.length, pages, complete: (reachedWindowStart || !hasMore) && !unknownTimestamp, truncated: hasMore, unknown_timestamps: unknownTimestamp };
+    const hasMore = !!payload?.meta?.page?.next_cursor;
+    return {
+      ok: true, events: rows, count: rows.length, pages: 1,
+      complete: (reachedWindowStart || !hasMore) && !unknownTimestamp,
+      truncated: hasMore && !reachedWindowStart,
+      unknown_timestamps: unknownTimestamp,
+    };
   }
 
-  let subnetMetrics: any = null;
-  let subnetError: string | null = null;
-  try {
+  async function readSubnetMetrics() {
     const payload = await getBittensorJson("https://api.bittensor.ai/api/v2/subnets/" + netuid + "?include=buyback");
     const row = payload?.data && typeof payload.data === "object" ? payload.data : null;
     if (!row) throw new Error("Subnet burn metrics missing");
@@ -174,7 +168,7 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
         share_ratio: ratio(share?.share_ratio),
       })) : [],
     } : null;
-    subnetMetrics = {
+    return {
       alpha_burn_24h: units(row.alpha_burned_24h_rao),
       alpha_burn_7d: units(row.alpha_burned_7d_rao),
       alpha_burn_30d: units(row.alpha_burned_30d_rao),
@@ -201,14 +195,14 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
       data_version: payload?.meta?.data_version ?? null,
       source: "Bittensor.ai API v2 · /subnets/{netuid}?include=buyback",
     };
-  } catch (error) {
-    subnetError = String(error).slice(0, 180);
   }
 
-  const [manualResult, emissionResult] = await Promise.allSettled([
+  const [metricsResult, manualResult, emissionResult] = await Promise.allSettled([
+    readSubnetMetrics(),
     readKind("minted"),
     readKind("emission_minted"),
   ]);
+  const subnetMetrics = metricsResult.status === "fulfilled" ? metricsResult.value : null;
   const manual = manualResult.status === "fulfilled"
     ? manualResult.value
     : { ok: false, events: [], count: 0, pages: 0, complete: false, truncated: false, error: String(manualResult.reason).slice(0, 160) };
@@ -221,7 +215,7 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
     window_days: days,
     generated_at: new Date().toISOString(),
     subnet_metrics: subnetMetrics,
-    subnet_error: subnetError,
+    subnet_error: metricsResult.status === "rejected" ? String(metricsResult.reason).slice(0, 180) : null,
     manual,
     emission,
     source: "Bittensor.ai API v2 · subnet metrics + gamma/activity",
