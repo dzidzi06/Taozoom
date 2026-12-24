@@ -56,6 +56,33 @@ revoke all on function public.taozoom_burn_release_lock() from public, anon, aut
 grant execute on function public.taozoom_burn_try_lock() to service_role;
 grant execute on function public.taozoom_burn_release_lock() to service_role;
 
+create or replace function public.taozoom_burn_mark_expired_cache()
+returns integer language plpgsql security definer set search_path = public as $
+declare changed integer := 0;
+begin
+  update public.taozoom_health_current h
+     set status = 'unknown',
+         value = coalesce(h.value, '{}'::jsonb) || jsonb_build_object(
+           'coverage', 'stale',
+           'stale', true,
+           'cache_expired_at', c.cache_expires_at,
+           'last_verified_at', c.verified_at
+         ),
+         updated_at = now()
+    from public.taozoom_burn_cache c
+   where h.netuid = c.netuid
+     and h.indicator = 'burn'
+     and c.cache_expires_at <= now()
+     and c.verified_at is not null
+     and h.verified_at = c.verified_at
+     and h.status <> 'unknown';
+  get diagnostics changed = row_count;
+  return changed;
+end;
+$;
+revoke all on function public.taozoom_burn_mark_expired_cache() from public, anon, authenticated;
+grant execute on function public.taozoom_burn_mark_expired_cache() to service_role;
+
 -- Scheduled separately from the main health collector. 2-59/3 = every 3 minutes,
 -- offset by 2 minutes. The shared collector token already lives in Supabase Vault.
 select cron.schedule(
