@@ -52,18 +52,15 @@ function scoreSubnet(rows,rootScores,deliveryScores){
   add('market',clamp(Math.min(volume<10?79:100,(net>0?60:0)+participants)));
  }
  const burnRow=valid('burn'),burn=burnRow?.value||{},coverage=burn.field_coverage||{},required=['alpha_burn_30d','buyback_tao_30d','buyback_alpha_30d','owner_pool_buys_tao_30d','owner_pool_buys_alpha_30d'];
- const dataAt=Date.parse(burn.data_time||''),complete=!!burnRow&&burn.coverage==='complete'&&burn.stale!==true&&required.every(k=>coverage[k]===true)&&Number.isFinite(dataAt)&&Date.now()-dataAt<=45*86400000;
+ const dataAt=Date.parse(burn.data_time||''),complete=!!burnRow&&burn.coverage==='complete'&&burn.stale!==true&&required.every(k=>coverage[k]===true)&&Number.isFinite(dataAt)&&Date.now()-dataAt<=30*86400000;
  const alphaBurn=n(burn.alpha_burn_30d),buyback=n(burn.buyback_alpha_30d),buybackTao=n(burn.buyback_tao_30d??burn.buybacks_30d),buybackTaoRao=n(burn.buyback_tao_30d_rao),poolBuysTao=n(burn.owner_pool_buys_tao_30d);
  const measuredBuybackTao=buybackTao!==null?buybackTao:(coverage.buyback_tao_30d===true&&buybackTaoRao!==null?buybackTaoRao/1e9:null);
  if(complete&&alphaBurn!==null&&buyback!==null&&measuredBuybackTao!==null&&poolBuysTao!==null){
-  const marketPrice=typeof window.tzGetMarketActivitySnapshot==='function'?window.tzGetMarketActivitySnapshot(Number(rows[0]?.netuid),'30d'):null;
-  const alphaPrice=n(burn.alpha_price_tao_30d??burn.alpha_price_tao??marketPrice?.price_tao??marketPrice?.alpha_price_tao??marketPrice?.price);
-  if(alphaPrice!==null&&alphaPrice>=0){
-   const burnTao=alphaBurn*alphaPrice,buybackAlphaTao=buyback*alphaPrice;
-   const equivalentTao=burnTao+Math.max(measuredBuybackTao,buybackAlphaTao)+poolBuysTao;
-   add('economy',equivalentTao>=10?100:equivalentTao>=1?50:0);
-  }else if(alphaBurn===0&&buyback===0){
-   const equivalentTao=measuredBuybackTao+poolBuysTao;
+  const alphaPrice=n(burn.alpha_price_tao??burn.alpha_tao_price??burn.price_tao);
+  const burnValue=n(burn.burn_tao_equivalent_30d??burn.alpha_burn_tao_30d??burn.burn_value_tao_30d)??(alphaPrice!==null?alphaBurn*alphaPrice:null);
+  const buybackValue=measuredBuybackTao??(alphaPrice!==null?buyback*alphaPrice:null);
+  if(burnValue!==null&&buybackValue!==null){
+   const equivalentTao=Math.max(0,burnValue)+Math.max(0,buybackValue)+Math.max(0,poolBuysTao);
    add('economy',equivalentTao>=10?100:equivalentTao>=1?50:0);
   }
  }
