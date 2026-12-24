@@ -127,7 +127,8 @@ function scheduleRatingLeaderboard(){
  if(typeof window.requestIdleCallback==="function")window.requestIdleCallback(run,{timeout:5000});
  else setTimeout(run,3500);
 }
-window.tzGetNotationScores=()=>window.__tzNotationScores||new Map();\nfunction renderRatingLeaderboard(){
+window.tzGetNotationScores=()=>window.__tzNotationScores||new Map();
+function renderRatingLeaderboard(){
  const host=$('tz-home-rating-list'),tag=$('tz-home-rating-note');if(!host)return;
  if(!ratingCache.items.length){host.innerHTML='<p>Aucun subnet ne dispose actuellement d’une couverture suffisante pour une note fiable.</p>';if(tag)tag.textContent='Classement strict : seuls les subnets disposant de 9 critères vérifiés sur 9 (100 % du poids) sont classés. Les réalisations proviennent du relevé TAO Daily par subnet.';return}
  host.innerHTML=ratingCache.items.map((x,i)=>'<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">#'+(i+1)+' · SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'<small class="tz-home-rating-coverage">'+x.count+'/9 critères évaluables · '+x.coverage+' % du poids</small></span><strong class="positive">'+x.score.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/100</strong></button>').join('');
