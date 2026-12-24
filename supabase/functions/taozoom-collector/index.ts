@@ -868,7 +868,7 @@ async function refreshAllBurnMetrics(
       validator_ratio: toRatio(emissionSplitRaw.validator_ratio),
       miner_ratio: toRatio(emissionSplitRaw.miner_ratio),
       is_default: emissionSplitRaw.is_default === true,
-      set_height: Number.isFinite(Number(emissionSplitRaw.set_height)) ? Number(emissionSplitRaw.set_height) : null,
+      set_height: emissionSplitRaw.set_height !== null && emissionSplitRaw.set_height !== undefined && Number.isFinite(Number(emissionSplitRaw.set_height)) ? Number(emissionSplitRaw.set_height) : null,
       gamma_shares: Array.isArray(emissionSplitRaw.gamma_shares) ? emissionSplitRaw.gamma_shares.map((share: any) => ({
         target_netuid: Number.isFinite(Number(share?.target_netuid)) ? Number(share.target_netuid) : null,
         share_ratio: toRatio(share?.share_ratio),
@@ -878,7 +878,7 @@ async function refreshAllBurnMetrics(
     const ownerBurnAlpha = toUnits(row.owner_buyback_burn_30d_alpha_rao);
     const ownerBurnLifetimeTao = toUnits(row.owner_buyback_burn_lifetime_tao_rao);
     const ownerBurnLifetimeAlpha = toUnits(row.owner_buyback_burn_lifetime_alpha_rao);
-    const ownerBurnLifetimeCount = Number.isFinite(Number(row.owner_buyback_burn_lifetime_count)) ? Number(row.owner_buyback_burn_lifetime_count) : null;
+    const ownerBurnLifetimeCount = row.owner_buyback_burn_lifetime_count !== null && row.owner_buyback_burn_lifetime_count !== undefined && Number.isFinite(Number(row.owner_buyback_burn_lifetime_count)) ? Number(row.owner_buyback_burn_lifetime_count) : null;
     const buybackTao = toUnits(row.owner_buyback_burn_30d_tao_rao);
     const buybackAlpha = toUnits(row.owner_buyback_burn_30d_alpha_rao);
     const ownerPoolBuysTao = toUnits(row.owner_pool_buys_30d_tao_rao);
