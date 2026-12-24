@@ -1,7 +1,4 @@
 import { classifyOwnerLockHealth } from "./owner-lock-health.ts";
-import { trustedOnChainXHandle } from "./x-account-identity.ts";
-import { getXApiCooldown } from "./getxapi-cooldown.ts";
-import { persistSocialMapIndependently } from "./social-map-persistence.ts";
 import { getBittensorApiCooldown } from "./bittensor-api-cooldown.ts";
 import { blake2b } from "npm:@noble/hashes@2.4.0/blake2.js";
 const jsonHeaders = { "Content-Type": "application/json" };
@@ -51,7 +48,7 @@ function normalizeProjectWebsite(value: any): string {
     const parsed = new URL(raw);
     if (!["http:", "https:"].includes(parsed.protocol)) return "";
     const host = parsed.hostname.toLowerCase();
-    if (["x.com", "www.x.com", "twitter.com", "www.twitter.com", "discord.com", "discord.gg", "t.me", "telegram.me"].includes(host)) return "";
+    if (["discord.com", "discord.gg", "t.me", "telegram.me"].includes(host)) return "";
     return parsed.toString().replace(/\/$/, "");
   } catch (_) { return ""; }
 }
@@ -64,6 +61,70 @@ function extractOfficialWebsite(readme: string): string {
   const html = readme.match(/<a\b[^>]*href=["'](https?:\/\/[^"']+)["'][^>]*>\s*(?:<[^>]+>\s*)*(?:official\s+)?(?:project\s+)?website(?:\s*<[^>]+>)*\s*<\/a>/i)?.[1];
   return markdown || plain || html || "";
 }
+
+async function collectTaoDailyEvidence(netuid: number, subnetName: string): Promise<any> {
+  const name = String(subnetName || "").trim().slice(0, 80);
+  const terms = [...new Set(["SN" + netuid, "subnet " + netuid, ...(name.length >= 3 ? [name] : [])])];
+  const settled = await Promise.allSettled(terms.map(async (term) => {
+    const endpoint = "https://taodaily.io/wp-json/wp/v2/posts?search=" + encodeURIComponent(term) +
+      "&per_page=50&orderby=date&order=desc&_fields=id,date,link,title,excerpt,content";
+    const response = await fetch(endpoint, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error("TAO Daily HTTP " + response.status + " · " + term);
+    const payload = await response.json();
+    if (!Array.isArray(payload)) throw new Error("TAO Daily réponse invalide · " + term);
+    return { term, posts: payload };
+  }));
+  const successes = settled.filter((item) => item.status === "fulfilled").length;
+  if (successes !== terms.length) {
+    const errors = settled.filter((item: any) => item.status === "rejected")
+      .map((item: any) => String(item.reason || "recherche indisponible").slice(0, 120));
+    return { complete: false, search_successes: successes, search_total: terms.length, error: errors.join(" · ") };
+  }
+  const now = Date.now(), cutoff = now - 90 * 86400000;
+  const byUrl = new Map<string, any>();
+  const normalizedName = name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const numericPattern = new RegExp("\\b(?:SN|subnet|netuid)\\s*#?\\s*" + netuid + "\\b|\\bSN[-_ ]" + netuid + "\\b", "i");
+  for (const result of settled as PromiseFulfilledResult<any>[]) {
+    for (const post of result.value.posts) {
+      const title = String(post?.title?.rendered || post?.title || "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+      const excerpt = String(post?.excerpt?.rendered || post?.excerpt || "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+      const content = String(post?.content?.rendered || post?.content || "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+      const focused = (title + " " + excerpt).toLowerCase();
+      const fullText = (title + " " + excerpt + " " + content).toLowerCase();
+      const term = result.value.term;
+      const isNumericTerm = /^SN\d+$/i.test(term) || /^subnet\s+\d+$/i.test(term);
+      const matched = isNumericTerm ? numericPattern.test(focused) :
+        normalizedName.length >= 3 && fullText.replace(/[^a-z0-9]+/g, " ").includes(normalizedName);
+      if (!matched) continue;
+      const date = Date.parse(String(post?.date || ""));
+      if (!Number.isFinite(date) || date > now || date < cutoff) continue;
+      const link = String(post?.link || "");
+      let parsed: URL;
+      try { parsed = new URL(link); } catch (_) { continue; }
+      if (parsed.protocol !== "https:" || !(parsed.hostname === "taodaily.io" || parsed.hostname.endsWith(".taodaily.io"))) continue;
+      const key = link.replace(/\/$/, "").toLowerCase();
+      if (!byUrl.has(key)) byUrl.set(key, { title, excerpt, link, date });
+    }
+  }
+  let launches = 0, partnerships = 0;
+  for (const item of byUrl.values()) {
+    const text = (item.title + " " + item.excerpt).toLowerCase();
+    const partnership = /parten|partner|alliance|joint venture|collaboration/.test(text);
+    const launch = /launch|lancement|launched|mainnet|mise à jour|update|version|release|déploie|déploiement/.test(text);
+    if (partnership) partnerships++;
+    else if (launch) launches++;
+  }
+  const points = launches + partnerships * 2;
+  const score = Math.max(0, Math.min(100, Math.min(6, points) / 6 * 100));
+  const status = score >= 60 ? "green" : score > 0 ? "yellow" : "red";
+  return {
+    complete: true, search_successes: successes, search_total: terms.length,
+    publications: byUrl.size, launches, partnerships, points, score, status,
+    window_days: 90, verified_at: new Date(now).toISOString(),
+    detail: launches + " développement(s)/lancement(s) et " + partnerships + " partenariat(s) TAO Daily vérifiés sur 90 jours"
+  };
+}
+
 
 function deepNumber(obj: any, keys: string[]): number | null {
   const value = deepValue(obj, keys);
@@ -785,37 +846,6 @@ async function refreshAllBurnMetrics(
   const dataBlock = meta?.at?.height == null ? null : String(meta.at.height);
   const dataTime = typeof meta?.at?.time === "string" ? meta.at.time : null;
   const dataVersion = typeof meta?.data_version === "string" ? meta.data_version : null;
-  // Bittensor.ai publishes the source of each subnet's X handle. Persist only
-  // links whose provenance is explicit (admin, chain or GitHub), never guesses.
-  const socialRows = liveRows.flatMap((row: any) => {
-    const links = row?.meta?.links && typeof row.meta.links === "object" ? row.meta.links : row?.links && typeof row.links === "object" ? row.links : {};
-    const raw = links.twitter ?? row?.twitter ?? row?.identity?.twitter;
-    const source = String(links.twitter_source ?? row?.twitter_source ?? "").toLowerCase();
-    if (!raw || !["admin", "chain", "github"].includes(source)) return [];
-    const rawValue = typeof raw === "string" ? raw : String(raw.url || raw.href || raw.handle || raw.username || "");
-    const match = rawValue.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i);
-    const handle = (match?.[1] || rawValue.replace(/^@/, "").trim()).toLowerCase();
-    if (!/^[A-Za-z0-9_]{1,15}$/.test(handle)) return [];
-    return [{
-      netuid: Number(row.netuid),
-      x_url: "https://x.com/" + handle,
-      x_handle: handle,
-      x_source_url: "https://api.bittensor.ai/api/v2/subnets/" + Number(row.netuid),
-      x_verified: true,
-      updated_at: nowIso
-    }];
-  });
-  // Social identity enrichment and Burn/Buyback are independent datasets.
-  // A social-map constraint or write failure must never abort the network-wide
-  // Burn snapshot before its subnet measurements are persisted.
-  const identityError = await persistSocialMapIndependently(socialRows, rows =>
-    db("taozoom_social_account_map?on_conflict=netuid", {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify(rows)
-    })
-  );
-
   const currentRows = liveRows.map((row: any) => {
     const burnAlpha = toUnits(row.alpha_burned_30d_rao);
     const buybackTao = toUnits(row.owner_buyback_burn_30d_tao_rao);
@@ -907,7 +937,7 @@ async function refreshAllBurnMetrics(
     complete: currentRows.filter((row: any) => row.value.coverage === "complete").length,
     partial: currentRows.filter((row: any) => row.value.coverage !== "complete").length,
     identity_enriched: identityEnriched,
-    identity_error: identityError,
+    identity_error: null,
     dataBlock,
     dataTime
   };
@@ -1245,6 +1275,9 @@ Deno.serve(async (req: Request) => {
     // Count successful independent public identity lookups. A missing social link is
     // only a confirmed absence when the registries themselves were reachable.
     let identityRegistryChecks = 0;
+    let bittensorIdentityLinksChecked = false;
+    let bittensorHasGithubLink = false;
+    let bittensorHasWebsiteLink = false;
     const bittensorIdentityCheckedAt = Date.parse(String(subnet.bittensor_identity_checked_at || ""));
     if (Number.isFinite(bittensorIdentityCheckedAt) &&
         bittensorIdentityCheckedAt <= now.getTime() + 5 * 60 * 1000 &&
@@ -1310,8 +1343,7 @@ Deno.serve(async (req: Request) => {
     // The existing API key rotation and provider cache/rate limits are respected.
     let bittensorVerifiedWebsite = "";
     let bittensorVerifiedRepo = "";
-    if (!subnet.repo || !subnet.website) {
-      try {
+    try {
         const { data: identityLinks } = await fetchBittensorWithKeyRotation(
           "https://api.bittensor.ai/api/v2/subnets/" + netuid + "/links",
           validBittensorApiKeys,
@@ -1320,11 +1352,15 @@ Deno.serve(async (req: Request) => {
         // A successful Bittensor.ai links response is an independent identity-registry check,
         // even when it contains no verified links for this subnet.
         identityRegistryChecks++;
+        bittensorIdentityLinksChecked = true;
         const linkRows = Array.isArray(identityLinks?.data) ? identityLinks.data :
           Array.isArray(identityLinks) ? identityLinks : [];
         for (const linkRow of linkRows) {
           if (linkRow?.link_status !== "verified" || typeof linkRow.url !== "string") continue;
           const safeUrl = linkRow.url.trim();
+          const field = String(linkRow.field || "").toLowerCase();
+          if (field === "github_repo" && /^https:\/\/github\.com\/[^/]+\/[^/#?]+/i.test(safeUrl)) bittensorHasGithubLink = true;
+          if (["subnet_url", "website", "website_url", "site_url"].includes(field) && normalizeProjectWebsite(safeUrl)) bittensorHasWebsiteLink = true;
           if (!/^https:\/\/[^/]+/i.test(safeUrl)) continue;
           if (linkRow.field === "github_repo" && !subnet.repo &&
               /^https:\/\/github\.com\/[^/]+\/[^/#?]+/i.test(safeUrl)) {
@@ -1345,7 +1381,6 @@ Deno.serve(async (req: Request) => {
         }
       } catch (e) {
         errors.push("SN " + netuid + " Bittensor.ai verified identity: " + String(e).slice(0, 100));
-      }
     }
 
     // Verified repositories: only projects whose own README explicitly identifies the subnet.
@@ -1378,12 +1413,44 @@ Deno.serve(async (req: Request) => {
     const subnetAgeDays = Number.isFinite(registrationMs) && registrationMs > 0
       ? Math.floor((now.getTime() - registrationMs) / 86400000)
       : null;
-    const subnetOver30Days = subnetAgeDays !== null && subnetAgeDays >= 31;
+    const subnetOver30Days = subnetAgeDays !== null && subnetAgeDays >= 30;
+    // TAO Daily evidence is collected once per normal subnet cursor tick.
+    // The verified snapshot is kept in collector state, avoiding a schema change
+    // and avoiding 142 parallel requests from the browser.
+    const deliveryByNetuid = state.delivery_by_netuid && typeof state.delivery_by_netuid === "object"
+      ? state.delivery_by_netuid : {};
+    try {
+      const delivery = await collectTaoDailyEvidence(netuid, String(subnet.name || ""));
+      const previous = deliveryByNetuid[String(netuid)] || {};
+      if (delivery.complete === true) {
+        deliveryByNetuid[String(netuid)] = {
+          ...delivery, complete: true, verified_at: nowIso, last_attempt_at: nowIso,
+          last_error: null, source: "TAO Daily · recherches subnet vérifiées"
+        };
+      } else {
+        deliveryByNetuid[String(netuid)] = {
+          ...previous, complete: previous.complete === true,
+          last_attempt_at: nowIso, last_error: delivery.error || "Recherche TAO Daily incomplète",
+          last_search_successes: delivery.search_successes, last_search_total: delivery.search_total
+        };
+        errors.push("SN " + netuid + " TAO Daily: recherche incomplète · " + String(delivery.error || "source indisponible").slice(0, 140));
+      }
+      state.delivery_by_netuid = deliveryByNetuid;
+    } catch (deliveryError) {
+      const previous = deliveryByNetuid[String(netuid)] || {};
+      deliveryByNetuid[String(netuid)] = {
+        ...previous, complete: previous.complete === true,
+        last_attempt_at: nowIso, last_error: String(deliveryError).slice(0, 180)
+      };
+      state.delivery_by_netuid = deliveryByNetuid;
+      errors.push("SN " + netuid + " TAO Daily: " + String(deliveryError).slice(0, 140));
+    }
 
-    // Reuse the official repository README already fetched for X identity.
+    const bittensorIdentityAbsenceEligible = subnetOver30Days && bittensorIdentityLinksChecked;
+
+    // Reuse the official repository README already fetched for project metadata.
     // An explicitly labelled Website link is an additional verified website source.
     let officialReadme = "";
-    let readmeXUrl = "";
     const repoMatch = String(subnet.repo || "").match(/^https?:\/\/github\.com\/([^/]+)\/([^/#?]+)/i);
     if (repoMatch) {
       try {
@@ -1391,12 +1458,6 @@ Deno.serve(async (req: Request) => {
         const readmeResponse = await fetch(rawUrl, { headers: { "User-Agent": "TaoZoom-health-collector/1.0" }, signal: AbortSignal.timeout(9000) });
         if (readmeResponse.ok) officialReadme = await readmeResponse.text();
       } catch (_) {}
-      const xRegex = /https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})(?:[/?#][^\s)"'<>]*)?/ig;
-      for (const match of officialReadme.matchAll(xRegex)) {
-        const pos = match.index ?? 0;
-        const context = officialReadme.slice(Math.max(0, pos - 140), Math.min(officialReadme.length, pos + match[0].length + 100)).toLowerCase();
-        if (/(twitter|follow|social|official|our x|x account)/.test(context)) { readmeXUrl = match[0]; break; }
-      }
     }
     const registeredWebsite = [
       deepValue(metagraphProfile, ["website_url", "website", "homepage_url", "homepage", "project_website", "project_url", "site_url", "web_url", "frontend_url"]),
@@ -1444,10 +1505,11 @@ Deno.serve(async (req: Request) => {
         !projectWebsite ? "site officiel" : "",
         noPublicSurface ? "API/interface publique" : ""
       ].filter(Boolean);
-      const apiAbsenceConfirmed = missingPublicItems.length > 0 && subnetOver30Days && identityRegistryChecks >= 3;
+      const apiAbsenceConfirmed = !projectWebsite && !bittensorHasWebsiteLink && noPublicSurface &&
+        bittensorIdentityAbsenceEligible;
       const status = apiAbsenceConfirmed ? "red" : missingPublicItems.length ? "unknown" : !known.length ? "unknown" : failedCount === known.length ? "red" : (degradedCount || failedCount) ? "yellow" : "green";
       const surfaceDetail = apiAbsenceConfirmed
-        ? "Absence confirmée après 31 jours : " + missingPublicItems.join(" et ") + " non communiqué"
+        ? "Absence confirmée après 30 jours : " + missingPublicItems.join(" et ") + " non communiqué"
         : missingPublicItems.length
           ? "Élément(s) non communiqué(s) : " + missingPublicItems.join(" et ") + " · absence non confirmée"
           : !known.length ? "Interfaces déclarées mais état non vérifiable"
@@ -1463,6 +1525,9 @@ Deno.serve(async (req: Request) => {
           website_source: projectWebsiteSource,
           subnet_age_days: subnetAgeDays,
           identity_registry_checks: identityRegistryChecks,
+          bittensor_identity_checked: bittensorIdentityLinksChecked,
+          bittensor_has_github_link: bittensorHasGithubLink,
+          bittensor_has_website_link: bittensorHasWebsiteLink,
           surfaces_total: surfaces.length,
           surfaces_verified: known.length,
           surfaces_ok: okCount,
@@ -1487,11 +1552,12 @@ Deno.serve(async (req: Request) => {
         // A missing repository link is confirmed only after all three independent
         // public identity registries responded successfully. Young/undated subnets
         // remain unknown when registry coverage is incomplete.
-        const githubAbsenceConfirmed = subnetOver30Days && identityRegistryChecks >= 3;
+        const githubAbsenceConfirmed = bittensorIdentityAbsenceEligible && !bittensorHasGithubLink;
         metrics.push({ indicator: "github", status: githubAbsenceConfirmed ? "red" : "unknown", value: { detail: githubAbsenceConfirmed
-          ? "Aucun dépôt GitHub officiel communiqué après 31 jours · " + identityRegistryChecks + " répertoires publics vérifiés"
+          ? "Aucun dépôt GitHub officiel communiqué après 30 jours · " + identityRegistryChecks + " répertoires publics vérifiés"
           : "Dépôt GitHub officiel non communiqué ou pas encore identifié · vérification des répertoires incomplète",
           absence_confirmed: githubAbsenceConfirmed, identity_registry_checks: identityRegistryChecks,
+          bittensor_identity_checked: bittensorIdentityLinksChecked, bittensor_has_github_link: bittensorHasGithubLink,
           subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null },
           source: githubAbsenceConfirmed ? "Bittensor.ai · TaoMarketCap · Metagraphed · absence confirmée" : "Répertoires publics · identité subnet",
           verified_at: githubAbsenceConfirmed ? nowIso : null });
@@ -1516,13 +1582,13 @@ Deno.serve(async (req: Request) => {
           return rows.length;
         };
         const [d7, d30] = await Promise.all([countCommits(7), countCommits(30)]);
-        const inactivityEligible = subnetAgeDays !== null && subnetAgeDays >= 31;
+        const inactivityEligible = subnetAgeDays !== null && subnetAgeDays >= 30;
         const status = d30 === 0 ? (inactivityEligible ? "red" : "unknown") : d30 <= 10 ? "yellow" : "green";
         metrics.push({
           indicator: "github",
           status,
           value: {
-            detail: d7 + " commit(s) sur 7 jours · " + d30 + " sur 30 jours · " + (d30 === 0 && !inactivityEligible ? "seuil d’inactivité de 31 jours non atteint ou âge inconnu" : "seuils: rouge 0 / jaune 1–10 / vert >10"),
+            detail: d7 + " commit(s) sur 7 jours · " + d30 + " sur 30 jours · " + (d30 === 0 && !inactivityEligible ? "seuil d’inactivité de 30 jours non atteint ou âge inconnu" : "seuils: rouge 0 / jaune 1–10 / vert >10"),
             commits_7d: d7, commits_30d: d30, exact: true, repository: subnet.repo,
             subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null,
             thresholds: { red: 0, yellow_min: 1, yellow_max: 10, green_min_exclusive: 10 }
@@ -1534,7 +1600,7 @@ Deno.serve(async (req: Request) => {
     } catch (e) {
       const githubError = String(e);
       const repositoryMissing = githubError.includes("GitHub HTTP 404");
-      const githubAbsenceConfirmed = repositoryMissing && subnetOver30Days && identityRegistryChecks >= 3;
+      const githubAbsenceConfirmed = repositoryMissing && bittensorIdentityAbsenceEligible && !bittensorHasGithubLink;
       if (!repositoryMissing) errors.push("SN " + netuid + " GitHub: " + githubError.slice(0, 120));
       metrics.push({
         indicator: "github",
@@ -1543,10 +1609,12 @@ Deno.serve(async (req: Request) => {
           detail: repositoryMissing
             ? (githubAbsenceConfirmed
               ? "Dépôt GitHub introuvable après " + subnetAgeDays + " jours · trois registres officiels vérifiés"
-              : "Dépôt GitHub référencé introuvable ou déplacé · absence non confirmée (31 jours et trois registres requis)")
+              : "Dépôt GitHub référencé introuvable ou déplacé · absence non confirmée (30 jours et trois registres requis)")
             : "Comptage GitHub temporairement indisponible",
           absence_confirmed: githubAbsenceConfirmed,
           identity_registry_checks: identityRegistryChecks,
+          bittensor_identity_checked: bittensorIdentityLinksChecked,
+          bittensor_has_github_link: bittensorHasGithubLink,
           subnet_age_days: subnetAgeDays,
           registration_date: registrationRaw || null
         },
@@ -1960,186 +2028,9 @@ Deno.serve(async (req: Request) => {
     // Burn/Buyback is maintained by the network-wide 4-hour snapshot above.
     // No per-subnet Bittensor.ai request is made in this collector cycle.
 
-    // X activity uses GetXAPI's documented public-user timeline endpoint.
-    // The endpoint returns ~20 authored posts per $0.001 call; one page is
-    // sufficient to decide the 0/1-3/4+ thresholds over a 30-day window.
-    const socialMapRows=await db("taozoom_social_account_map?select=x_url,x_handle,x_source_url,x_verified&netuid=eq."+netuid+"&limit=1");
-    const socialMap=socialMapRows?.[0]??null;
-    // The direct Taoswap subnet snapshot carries the owner-signed on-chain identity.
-    // Accept its x_id only while the snapshot is fresh and the source is the direct chain feed.
-    let chainXHandle: string | null = null;
-    try {
-      const identityRows = await db("taozoom_subnet_details?select=payload,source,captured_at&netuid=eq."+netuid+"&limit=1");
-      const identityRow = identityRows?.[0] ?? null;
-      chainXHandle = trustedOnChainXHandle({
-        source: identityRow?.source,
-        capturedAt: identityRow?.captured_at,
-        xId: identityRow?.payload?.identity?.x_id
-      });
-    } catch (_) {
-      // On-chain identity is optional; retain the existing verified-map and official-link fallbacks.
-    }
-    const rawBittensorSource=String(deepValue(taoMarketDetail,["twitter_source"])??"").toLowerCase();
-    const rawReadme=String(readmeXUrl||"");
-    const rawX=chainXHandle||(socialMap?.x_verified?(socialMap.x_handle||socialMap.x_url):rawReadme||deepValue(metagraphProfile,["x_url","twitter_url","x_profile","twitter"])||deepValue(taoMarketDetail,["x_url","twitter_url","x_profile","twitter","x"])||deepValue(subnetDetail,["x_url","twitter_url","x_profile","twitter","x"]));
-    const rawXString=typeof rawX==="string"?rawX:rawX&&typeof rawX==="object"?String(rawX.url||rawX.href||rawX.handle||rawX.username||""):"";
-    const handleMatch=rawXString.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i);
-    const handleCandidate=(handleMatch?.[1]||rawXString.replace(/^@/,"").trim()).toLowerCase();
-    const xHandle=/^[A-Za-z0-9_]{1,15}$/.test(handleCandidate)?handleCandidate:"";
-    const readmeMatch=rawReadme.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})/i)?.[1]?.toLowerCase()||"";
-    const xIdentityVerified=Boolean(chainXHandle)||Boolean(socialMap?.x_verified)||(["admin","chain","github"].includes(rawBittensorSource))||(Boolean(readmeMatch)&&readmeMatch===xHandle);
-    const xUrl=xHandle?"https://x.com/"+xHandle:"";
-    const cutoff=now.getTime()-30*86400000;
-    const parseXDate=(tweet:any):Date|null=>{
-      const raw=tweet?.createdAt??tweet?.created_at??tweet?.timestamp??tweet?.date;
-      if(raw===null||raw===undefined||raw==="")return null;
-      if(typeof raw==="number"||(typeof raw==="string"&&/^\d{10,13}$/.test(raw))){
-        const n=Number(raw);const d=new Date(n<1e12?n*1000:n);return Number.isFinite(d.getTime())?d:null;
-      }
-      const d=new Date(String(raw));return Number.isFinite(d.getTime())?d:null;
-    };
-    const xCacheRows=await db("taozoom_health_current?netuid=eq."+netuid+"&indicator=eq.x&select=status,value,source,verified_at&limit=1");
-    const xCache=xCacheRows?.[0]??null;
-    const xCacheAt=xCache?.verified_at?Date.parse(xCache.verified_at):0;
-    const xCacheFresh=xCache?.source==="GetXAPI · X timeline"&&Number.isFinite(xCacheAt)&&Date.now()-xCacheAt<24*60*60*1000;
-    if(xCacheFresh){
-      metrics.push({indicator:"x",status:xCache.status,value:xCache.value,source:xCache.source,verified_at:xCache.verified_at});
-    }else if(!xIdentityVerified||!xHandle){
-      const xAbsenceConfirmed = !xHandle && subnetOver30Days && identityRegistryChecks >= 3;
-      metrics.push({indicator:"x",status:xAbsenceConfirmed?"red":"unknown",value:{
-        detail:xAbsenceConfirmed
-          ?"Aucun compte X officiel communiqué après 31 jours · "+identityRegistryChecks+" répertoires publics vérifiés"
-          :"Aucun compte X officiel vérifié pour ce subnet · absence non confirmée",
-        account_verified:false,account_url:null,absence_confirmed:xAbsenceConfirmed,
-        identity_registry_checks:identityRegistryChecks,subnet_age_days:subnetAgeDays,
-        window_days:30,coverage:xAbsenceConfirmed?"absence_confirmed":"unknown"
-      },source:xAbsenceConfirmed?"Bittensor.ai · TaoMarketCap · Metagraphed · absence confirmée":"Identité subnet · liens officiels",verified_at:xAbsenceConfirmed?nowIso:null});
-    }else{
-      const getXApiKey=(Deno.env.get("GETXAPI_API_KEY")||"").trim();
-      if(!getXApiKey){
-        metrics.push({indicator:"x",status:"unknown",value:{
-          detail:"Source X prête · clé GETXAPI_API_KEY à ajouter dans les secrets Supabase",
-          x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"not_configured",
-          subnet_age_days:subnetAgeDays,registration_date:registrationRaw||null,identity_registry_checks:identityRegistryChecks
-        },source:"GetXAPI · configuration requise",verified_at:null});
-      }else if(Number.isFinite(Date.parse(String(state.getxapi_retry_after_at||"")))&&Date.parse(String(state.getxapi_retry_after_at))>now.getTime()){
-        const cooldownCode=Number(state.getxapi_last_error_code)||402;
-        metrics.push({indicator:"x",status:"unknown",value:{
-          detail:"GetXAPI temporairement suspendu après HTTP "+cooldownCode+" · prochaine tentative après "+String(state.getxapi_retry_after_at),
-          x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"provider_cooldown",
-          retry_after:state.getxapi_retry_after_at,last_error_code:cooldownCode,subnet_age_days:subnetAgeDays,
-          registration_date:registrationRaw||null,identity_registry_checks:identityRegistryChecks
-        },source:"GetXAPI · pause anti-répétition HTTP "+cooldownCode,verified_at:null});
-      }else{
-        const endpoint="https://api.getxapi.com/twitter/user/tweets?userName="+encodeURIComponent(xHandle);
-        try{
-          const {data:payload}=await fetchJson(endpoint,18000,{Authorization:"Bearer "+getXApiKey});
-          delete state.getxapi_retry_after_at;
-          delete state.getxapi_last_error_code;
-          delete state.getxapi_last_error_at;
-          const rawTweets=Array.isArray(payload?.tweets)?payload.tweets:rowsFrom(payload);
-          if(!Array.isArray(payload?.tweets)&&!rawTweets.length)throw new Error("Réponse GetXAPI sans tableau tweets");
-          const responseHandle=String(payload?.userName||rawTweets[0]?.author?.userName||"").toLowerCase();
-          if(responseHandle&&responseHandle!==xHandle)throw new Error("Handle X retourné différent du compte officiel attendu");
-          const unique=new Map<string,any>();
-          for(const tweet of rawTweets){
-            if(tweet?.isReply===true)continue;
-            const key=String(tweet?.id||tweet?.url||tweet?.twitterUrl||"");
-            if(key)unique.set(key,tweet);
-          }
-          const tweets=[...unique.values()];
-          const dates=tweets.map(parseXDate);
-          const datesValid=dates.every((d:any)=>d instanceof Date);
-          const validDates=dates.filter((d:any)=>d instanceof Date) as Date[];
-          const oldest=validDates.length?Math.min(...validDates.map(d=>d.getTime())):null;
-          const recent=tweets.map((tweet:any)=>({tweet,date:parseXDate(tweet)}))
-            .filter((row:any)=>row.date&&row.date.getTime()>=cutoff&&row.date.getTime()<=now.getTime());
-          const hasMore=payload?.has_more===true;
-          const coverageComplete=datesValid&&(payload?.has_more===false||(oldest!==null&&oldest<=cutoff));
-          const lowerBoundGreen=!coverageComplete&&recent.length>=4;
-          const complete=coverageComplete||lowerBoundGreen;
-          const count=recent.length;
-          const last=recent.map((row:any)=>row.date.toISOString()).sort().slice(-1)[0]||null;
-          const inactivityEligible=subnetAgeDays!==null&&subnetAgeDays>=31;
-          const status=!complete?"unknown":count===0?(inactivityEligible?"red":"unknown"):count<=3?"yellow":"green";
-          const detail=!complete
-            ?"Historique X incomplet · "+count+" publication(s) confirmée(s) au minimum"
-            :count===0&&!inactivityEligible
-              ?"Aucune publication sur 30 jours · seuil d’inactivité de 31 jours non atteint ou âge inconnu"
-              :(lowerBoundGreen?"Au moins ":"")+count+" publication(s) sur 30 jours · @"+xHandle;
-          metrics.push({indicator:"x",status,value:{
-            detail,posts_30d:count,posts_30d_lower_bound:lowerBoundGreen,last_post_at:last,
-            x_handle:xHandle,x_handles:[xHandle],account_verified:true,account_url:xUrl,
-            account_source_url:endpoint,feed_items:tweets.length,
-            oldest_feed_item_at:oldest!==null?new Date(oldest).toISOString():null,
-            coverage:complete?(lowerBoundGreen?"minimum":"complete"):"partial",
-            window_days:30,subnet_age_days:subnetAgeDays,registration_date:registrationRaw||null,
-            thresholds:{red:0,yellow_min:1,yellow_max:3,green_min:4},
-            provider:"GetXAPI · user/tweets",has_more:hasMore
-          },source:"GetXAPI · X timeline",verified_at:complete&&(count>0||inactivityEligible)?nowIso:null});
-          if(!complete)errors.push("SN "+netuid+" X: historique GetXAPI incomplet");
-        }catch(e){
-          const message=String(e).slice(0,180);
-          const cooldown=getXApiCooldown(message,now.getTime());
-          if(cooldown){
-            state.getxapi_retry_after_at=cooldown.retryAfter;
-            state.getxapi_last_error_code=cooldown.statusCode;
-            state.getxapi_last_error_at=nowIso;
-          }
-          metrics.push({indicator:"x",status:"unknown",value:{
-            detail:"Compte X identifié · collecte GetXAPI indisponible · "+message,
-            x_handle:xHandle,account_verified:true,account_url:xUrl,window_days:30,coverage:"unavailable",error:message,
-            subnet_age_days:subnetAgeDays,registration_date:registrationRaw||null,identity_registry_checks:identityRegistryChecks
-          },source:"GetXAPI · erreur de collecte",verified_at:null});
-          errors.push("SN "+netuid+" X GetXAPI: "+message);
-        }
-      }
-    }
     const oldRows = await db("taozoom_health_current?netuid=eq." + netuid + "&select=indicator,status,value,source,observed_at,verified_at");
     const oldByIndicator = new Map((oldRows || []).map((r: any) => [r.indicator, r]));
 
-    // A provider outage/cooldown is not evidence that the subnet's X activity disappeared.
-    // Recover the latest genuinely measured timeline snapshot and show it as yellow (stale),
-    // rather than overwriting it with an unknown/grey status.
-    const xMetric = metrics.find((m: any) => m.indicator === "x");
-    const xNeedsFallback = xMetric && xMetric.status === "unknown" &&
-      ["provider_cooldown", "unavailable"].includes(String(xMetric.value?.coverage || ""));
-    if (xNeedsFallback) {
-      const hasMeasuredX = (row: any) => {
-        const value = row?.value || {};
-        const posts = value.posts_30d;
-        return row?.source === "GetXAPI · X timeline" &&
-          ["green", "yellow", "red"].includes(String(row.status)) &&
-          posts !== null && posts !== undefined && posts !== "" && Number.isFinite(Number(posts)) &&
-          ["complete", "minimum"].includes(String(value.coverage || ""));
-      };
-      let previousX: any = oldByIndicator.get("x");
-      if (!hasMeasuredX(previousX)) {
-        const xHistory = await db("taozoom_health_history?netuid=eq." + netuid +
-          "&indicator=eq.x&select=status,value,source,observed_at&order=observed_at.desc&limit=100");
-        previousX = (xHistory || []).find((row: any) => hasMeasuredX(row)) || null;
-      }
-      const previousAt = Date.parse(String(previousX?.observed_at || previousX?.verified_at || ""));
-      const previousAge = Number.isFinite(previousAt) ? Date.now() - previousAt : Infinity;
-      if (hasMeasuredX(previousX) && previousAge >= 0 && previousAge <= 48 * 60 * 60 * 1000) {
-        const lastMeasuredAt = new Date(previousAt).toISOString();
-        xMetric.status = "yellow";
-        xMetric.value = {
-          ...previousX.value,
-          detail: "Dernière mesure X vérifiée conservée · " +
-            Number(previousX.value.posts_30d) + " publication(s) sur 30 jours · collecte temporairement suspendue (" +
-            String(xMetric.value?.last_error_code || xMetric.value?.error || "fournisseur indisponible") +
-            ") · mesure du " + lastMeasuredAt,
-          coverage: "stale",
-          stale: true,
-          last_verified_at: lastMeasuredAt,
-          last_check_at: nowIso,
-          provider_outage: true
-        };
-        xMetric.source = "GetXAPI · dernière mesure vérifiée conservée";
-        xMetric.verified_at = lastMeasuredAt;
-      }
-    }
     // Keep the last measured Burn/Buyback figures when the live economics endpoint temporarily returns no values.
     // The health status remains unknown (neutral grey), while the preserved figures are explicitly marked stale.
     const burnMetric = metrics.find((m: any) => m.indicator === "burn");
@@ -2183,6 +2074,13 @@ Deno.serve(async (req: Request) => {
         burnMetric.source = (previousBurn.source || "TaoZoom / tao.eco") + " · dernière mesure conservée";
         burnMetric.verified_at = lastVerifiedAt;
       }
+    }
+
+    // Publish subnet age consistently on every indicator so the UI can apply the same 30-day rule.
+    for (const metric of metrics) {
+      if (!metric.value || typeof metric.value !== "object") metric.value = {};
+      if (metric.value.subnet_age_days === undefined) metric.value.subnet_age_days = subnetAgeDays;
+      if (metric.value.registration_date === undefined) metric.value.registration_date = registrationRaw || null;
     }
 
     const currentRows = metrics.map((m: any) => ({

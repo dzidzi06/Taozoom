@@ -14,7 +14,7 @@ export function classifySurfaceHealth(input: SurfaceHealthInput): { status: "gre
     ? " · absence du site officiel confirmée"
     : " · site officiel non confirmé";
   if (surfacesTotal <= 0) return absenceConfirmed
-    ? { status: "red", detail: "Aucune interface publique identifiée · absence officielle confirmée après 31 jours et trois registres vérifiés" }
+    ? { status: "red", detail: "Aucune interface publique identifiée · absence officielle confirmée après 30 jours et trois registres vérifiés" }
     : {
       status: "unknown",
       detail: websiteDeclared ? "Site officiel déclaré · aucune interface publique suivie par le registre" : "Site officiel et interface publique non confirmés · absence non confirmée"
