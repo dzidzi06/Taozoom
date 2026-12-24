@@ -12,6 +12,7 @@ on:
     paths:
       - ".github/workflows/taozoom-collector-tests.yml"
       - "supabase/functions/taozoom-collector/**"
+      - "supabase/functions/taozoom-burn-collector/**"
 
 jobs:
   collector-tests:
