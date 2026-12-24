@@ -158,7 +158,6 @@ Deno.serve(async (req: Request) => {
       operation_keys: operations.map((row: any) => row.operation_key),
       window_days: 30,
       coverage: complete ? "complete" : "partial",
-      complete_from_genesis: false,
       coverage_from_height: coverageFloor,
       window_start_height: firstWindowBlock,
       pages,
