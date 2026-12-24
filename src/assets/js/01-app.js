@@ -1062,6 +1062,9 @@ function render(){
  }
 }
 if($('search'))$('search').addEventListener('input',render);$('filter').addEventListener('change',render);$('sort').addEventListener('change',render);$('refresh').onclick=load;
+// Le score Notation est calculé de façon asynchrone après le premier rendu Explorer.
+// Repeindre le tableau dès que la carte des notes 9/9 est publiée, sans recharger les API.
+window.addEventListener('tz-rating-scores-updated',()=>{if(all.length)render()});
 async function loadEconomics(id){
  const box=$('econarea');if(!box)return;box.innerHTML='<div class="small">Chargement des données économiques on-chain…</div>';
  try{
