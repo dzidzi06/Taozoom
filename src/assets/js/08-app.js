@@ -32,14 +32,9 @@ function render(){let q=$('tz-search').value.toLowerCase(),a=rows.filter(v=>(v.n
 async function load(){
  rootStaleAge=0;
  $('tz-status').textContent='Récupération du classement et des mouvements Root…';
- const now=Date.now(),start=new Date(now-86400000).toISOString(),end=new Date(now).toISOString();
  // Le classement est prioritaire ; les transactions et volumes ne doivent pas retarder son affichage.
  const tradesTask=get('bittensor/subnets/0/trades?limit=100',10000)
   .then(value=>({status:'fulfilled',value}),reason=>({status:'rejected',reason}));
- const volumePath='bittensor/subnets/0/trading-volume?start='+encodeURIComponent(start)+'&end='+encodeURIComponent(end)+'&resolution=1h';
- const volumeTask=fetch(api+encodeURIComponent(volumePath),{cache:'no-store',signal:AbortSignal.timeout(12000)})
-  .then(async response=>{if(!response.ok)throw Error('API volume Root HTTP '+response.status);return {status:'fulfilled',value:await response.json()};})
-  .catch(reason=>({status:'rejected',reason}));
  const [vr]=await Promise.allSettled([get('subnets/0/validators/latest')]);
  let v=vr.status==='fulfilled'?vr.value:null,rootSnapshotFallback=false;
  if(!v){
@@ -74,7 +69,6 @@ async function load(){
  $('tz-updated').textContent='Bloc '+(v.block_number||v.as_of_block||'—');
  render();
  const staleNote=rootStaleAge?' · cache local de secours, '+Math.floor(rootStaleAge/3600000)+' h '+Math.floor(rootStaleAge%3600000/60000)+' min de retard':'';
- $('tz-buy').textContent='…';$('tz-sell').textContent='…';
  $('tz-trades').innerHTML='<tr><td colspan="6">Chargement des mouvements en arrière-plan…</td></tr>';
  $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · transactions et volumes en cours de chargement'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
  tradesTask.then(tr=>{
@@ -85,23 +79,6 @@ async function load(){
   const t=tr.value,trades=t._embedded?.trades||t.data||[];
   $('tz-trades').innerHTML=trades.slice(0,50).map(x=>'<tr><td>'+esc(x.timestamp||x.time?new Date(x.timestamp||x.time).toLocaleString('fr-FR'):'—')+'</td><td>'+esc(x.action||x.side||'—')+'</td><td>'+fmt(x.value_tao??(x.tao_rao?Number(x.tao_rao)/1e9:NaN),4)+' τ</td><td>'+esc(short(x.wallet||x.coldkey||x.signer))+'</td><td>'+esc(short(x.validator||x.hotkey))+'</td><td>'+fmt(x.block_number||x.height,0)+'</td></tr>').join('')||'<tr><td colspan="6">Aucun mouvement</td></tr>';
   $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · '+trades.length+' dernières transactions'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
- });
- volumeTask.then(volr=>{
-  const payload=volr.status==='fulfilled'?volr.value:null;
-  const current=payload?.current;
-  const complete=payload?.coverage?.current_complete===true||payload?.coverage?.current_complete===1||payload?.coverage?.current_complete==='true';
-  const read=(raw)=>{if(raw===null||raw===undefined||raw==='')return null;const value=Number(raw);return Number.isFinite(value)&&value>=0?value:null};
-  const buy=read(current?.buy_volume_tao),sell=read(current?.sell_volume_tao);
-  if(buy!==null&&sell!==null){
-   // Les KPI Root sont toujours exprimés en TAO : ne pas dépendre du taux USD global.
-   $('tz-buy').textContent=fmt(buy,1)+' τ';
-   $('tz-sell').textContent=fmt(sell,1)+' τ';
-   if(!complete)$('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · volumes 24 h disponibles, couverture partielle'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
-  }else{
-   $('tz-buy').textContent='—';$('tz-sell').textContent='—';
-   const reason=volr.status==='rejected'?(volr.reason?.message||'API indisponible'):'champs buy_volume_tao / sell_volume_tao absents';
-   $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · volumes 24 h indisponibles ('+reason+')'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
-  }
  });
 }
 let selectionRequest=0;
