@@ -911,8 +911,8 @@ async function refreshAllBurnMetrics(
       burn_events_30d: burnEvents30d !== null
     };
     const missingFields = Object.entries(fieldCoverage).filter(([, available]) => !available).map(([field]) => field);
-    const complete = missingFields.length === 0;
-    const status = burnEvents30d === null ? "unknown" :
+    const complete = burnEvents30d !== null;
+    const status = !complete ? "unknown" :
       burnEvents30d > 2 ? "green" : burnEvents30d > 0 ? "yellow" : "red";
     return {
       netuid: Number(row.netuid),
@@ -938,9 +938,10 @@ async function refreshAllBurnMetrics(
         owner_pool_buys_tao_30d_rao: row.owner_pool_buys_30d_tao_rao ?? null,
         owner_pool_buys_alpha_30d_rao: row.owner_pool_buys_30d_alpha_rao ?? null,
         coverage: complete ? "complete" : "partial",
+        economic_coverage: missingFields.length === 0 ? "complete" : "partial",
         field_coverage: fieldCoverage,
         missing_fields: missingFields,
-        zero_is_measured: true,
+        zero_is_measured: complete,
         stale: false,
         generation: row.generation ?? null,
         is_current_life: row.is_current_life ?? null,
