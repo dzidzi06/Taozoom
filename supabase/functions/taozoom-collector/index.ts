@@ -937,7 +937,7 @@ async function refreshAllBurnMetrics(
     complete: currentRows.filter((row: any) => row.value.coverage === "complete").length,
     partial: currentRows.filter((row: any) => row.value.coverage !== "complete").length,
     identity_enriched: identityEnriched,
-    identity_error: identityError,
+    identity_error: null,
     dataBlock,
     dataTime
   };
