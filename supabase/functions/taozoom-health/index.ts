@@ -103,7 +103,7 @@ const DETAILED_HEALTH_VALUE_FIELDS: Record<string, string[]> = {
 async function fetchBurnGammaActivity(supabase: any, netuid: number, days: number) {
   const { data: keyRows, error: keyError } = await supabase.rpc("taozoom_get_bittensor_api_keys");
   if (keyError) throw new Error("Bittensor API keys unavailable");
-  const apiKeys = Array.isArray(keyRows) ? keyRows.filter((key: any) => typeof key === "string" && key.length >= 20) : [];
+  const apiKeys = Array.isArray(keyRows) ? keyRows.filter((key: any) => typeof key === "string" && key.length >= 20).slice(0, 2) : [];
   if (!apiKeys.length) throw new Error("No Bittensor API key available");
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
 
@@ -113,7 +113,7 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
       try {
         const response = await fetch(endpoint, {
           headers: { accept: "application/json", Authorization: "Bearer " + apiKey, "X-API-Key": apiKey },
-          signal: AbortSignal.timeout(7000),
+          signal: AbortSignal.timeout(4000),
         });
         if (response.status === 429) { lastError = new Error("Bittensor API rate limit"); continue; }
         if (!response.ok) throw new Error("Bittensor API HTTP " + response.status);
@@ -133,7 +133,10 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
     const rows: any[] = [];
     let reachedWindowStart = false;
     let unknownTimestamp = false;
+    let unknownLife = false;
     for (const event of batch) {
+      if (event?.is_current_life === false) continue;
+      if (event?.is_current_life !== true) unknownLife = true;
       const timestamp = Date.parse(String(event?.block_time || ""));
       if (!Number.isFinite(timestamp)) unknownTimestamp = true;
       else if (timestamp >= cutoff) rows.push(event);
@@ -143,9 +146,10 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
     const hasMore = !!payload?.meta?.page?.next_cursor;
     return {
       ok: true, events: rows, count: rows.length, pages: 1,
-      complete: (reachedWindowStart || !hasMore) && !unknownTimestamp,
+      complete: (reachedWindowStart || !hasMore) && !unknownTimestamp && !unknownLife,
       truncated: hasMore && !reachedWindowStart,
       unknown_timestamps: unknownTimestamp,
+      unknown_life: unknownLife,
     };
   }
 
