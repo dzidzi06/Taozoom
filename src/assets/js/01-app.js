@@ -761,7 +761,7 @@ function healthTitle(key,item){
  const raw=String(item.status||'unknown');
  const freshness={fresh:'donnée fraîche',aging:'donnée à actualiser',stale:'donnée périmée',unverified:'fraîcheur non vérifiée'}[item.freshness||'unverified'];
  const age=Number.isFinite(Number(item.age_seconds))&&item.age_seconds!==null?' · âge '+(item.age_seconds<3600?Math.round(item.age_seconds/60)+' min':Math.round(item.age_seconds/3600)+' h'):'';
- const notes={github:" · vert = dépôt officiel avec au moins 15 commits sur 30 jours ; jaune = 5 à 14 ; rouge = 0 à 4",market:" · vert = flux net positif, volume brut ≥ 10 τ, au moins 5 acheteurs et 5 vendeurs distincts sur 30 jours ; jaune = flux positif mais seuils incomplets ; rouge = flux nul ou négatif avec données complètes ; gris = données incomplètes ou indisponibles",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · vert = identité owner et part de supply mesurées ; la concentration reste à interpréter",lock:" · vert = auto-lock actif ou au moins 50 % de l’Alpha du hotkey owner verrouillée",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · vert = couverture complète et burn ou achat owner mesuré"};const note=notes[key]||"";
+ const notes={github:" · vert = plus de 30 commits sur 30 jours ; jaune = 6 à 30 ; rouge = 0 à 5",market:" · vert = flux net positif, volume brut ≥ 10 τ, au moins 5 acheteurs et 5 vendeurs distincts sur 30 jours ; jaune = flux positif mais seuils incomplets ; rouge = flux nul ou négatif avec données complètes ; gris = données incomplètes ou indisponibles",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · part Owner non verrouillée = owner_pct × (1 − taux verrouillé) ; vert = 0 à 10 % ; jaune = plus de 10 à 20 % ; rouge = plus de 20 %",lock:" · vert = au moins 80 % de l’Alpha Owner verrouillée ; jaune = 40 à 79,9 % ; rouge = moins de 40 %",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · vert = au moins 10 τ équivalent burn/rachats sur 30 jours ; jaune = 1 à moins de 10 τ ; rouge = 0 τ avec mesure complète"};const note=notes[key]||"";
  const source=item.source?' · source : '+item.source:'';
  const refreshError=item.value&&item.value.last_refresh_error?' · dernier échec de mise à jour : '+item.value.last_refresh_error:'';
  const coverageMissing=key==='owner_economics'?item.value?.coverage_complete_30d!==true:key==='emission_split'?!(Array.isArray(item.value?.complete_windows)?[1,7,30].every(day=>item.value.complete_windows.includes(day)):Array.isArray(item.value?.windows)&&[1,7,30].every(day=>item.value.windows.some(w=>w&&w.window_days===day&&w.validated_complete===true))):false;
@@ -814,6 +814,7 @@ function healthDisplayStatus(key,item,raw,netuid){
    return "bad";
   }
   if(value.absence_confirmed===true&&age>=30&&Number(value.identity_registry_checks)>=3)return "bad";
+  return "unknown";
  }
  if(key==="owner"){
   const pct=toNum(value.owner_pct);
@@ -823,17 +824,20 @@ function healthDisplayStatus(key,item,raw,netuid){
    const unlockedOwnerPct=pct*(1-lockedPct/100);
    return unlockedOwnerPct<=10?"good":unlockedOwnerPct<=20?"warn":"bad";
   }
+  return "unknown";
  }
  if(key==="lock"){
   const ratio=toNum(value.owner_locked_ratio_pct);
   if(value.owner_lock_decaying===true||Number(value.owner_decaying_locked_alpha_rao)>0)return "bad";
   if(Number.isFinite(ratio))return ratio>=80?"good":ratio>=40?"warn":"bad";
+  return "unknown";
  }
   if(key==="api"){
   const total=Number(value.surfaces_total),ok=Number(value.surfaces_ok),verified=Number(value.surfaces_verified);
   if(value.absence_confirmed===true&&Number(value.subnet_age_days)>=30&&Number(value.identity_registry_checks)>=3&&value.bittensor_identity_checked===true&&total===0)return "bad";
   if(value.website_reachable===true&&Number.isFinite(total)&&total>0&&Number.isFinite(ok)&&verified>=total)return scoreStatus(Math.max(0,Math.min(100,ok/total*100)));
   if(Number.isFinite(total)&&total>0&&Number.isFinite(ok)&&verified>=total)return scoreStatus(Math.max(0,Math.min(100,ok/total*100)));
+  return "unknown";
  }
  if(key==="market"){
   const buy=toNum(value.buy_volume_tao_30d??value.buy_volume_tao??value.buys_tao);
@@ -845,7 +849,7 @@ function healthDisplayStatus(key,item,raw,netuid){
    const net=buy-sell,participant=Math.min(20,Math.max(0,buyers)/10*20)+Math.min(20,Math.max(0,sellers)/10*20);
    return net<=0?'bad':scoreStatus(Math.min(total<10?79:100,(net>0?60:0)+participant));
   }
-  if(raw==="green"||raw==="yellow"||raw==="red"||raw==="good"||raw==="warn"||raw==="bad")return ({green:"good",yellow:"warn",red:"bad",good:"good",warn:"warn",bad:"bad"})[raw];
+  return "unknown";
  }
  if(key==="burn"){
   const complete=value.coverage==="complete"&&value.stale!==true;
@@ -863,6 +867,7 @@ function healthDisplayStatus(key,item,raw,netuid){
     return total>=10?"good":total>=1?"warn":"bad";
    }
   }
+  return "unknown";
  }
   if(key==="miners"){
   const count=toNum(value.coldkeys_with_positive_incentive??value.distinct_rewarded_coldkeys??value.rewarded_miners??value.miner_count);
@@ -872,6 +877,7 @@ function healthDisplayStatus(key,item,raw,netuid){
    const score=measured===0?0:measured<=4?20:measured<=19?40:measured<=49?60:measured<=99?80:100;
    return scoreStatus(score);
   }
+  return "unknown";
  }
  if(raw==="red"||raw==="bad")return "bad";
  if(raw==="green"||raw==="good")return "good";
@@ -982,8 +988,8 @@ function healthPriceCell(x){
 }
 function healthRatingCell(id){
  const scores=window.tzGetNotationScores?.(),entry=scores instanceof Map?scores.get(Number(id)):scores?.[Number(id)];
- const score=Number(entry?.score),complete=entry?.count===9&&entry?.coverage===100&&Number.isFinite(score);
- return '<td class="tz-health-rating"><div class="tz-health-rating-card '+(complete?'scored':'unknown')+'" title="'+(complete?'Note officielle calculée sur les 9 critères vérifiés':'Note non disponible : les 9 critères ne sont pas tous vérifiés')+'"><strong>'+(complete?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(score)+'/100':'—')+'</strong><small>'+(complete?'9/9 critères':'Non noté')+'</small></div></td>';
+ const score=Number(entry?.score),complete=entry?.count===9&&entry?.coverage===100&&Number.isFinite(score),tone=!complete?'unknown':score>=80?'rating-good':score>=40?'rating-warn':'rating-bad';
+ return '<td class="tz-health-rating"><div class="tz-health-rating-card '+tone+'" title="'+(complete?'Note officielle · vert ≥80 · jaune ≥40 · rouge <40 · 9 critères vérifiés':'Note non disponible : les 9 critères ne sont pas tous vérifiés')+'"><strong>'+(complete?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(score)+'/100':'—')+'</strong><small>'+(complete?'9/9 critères':'Non noté')+'</small></div></td>';
 }
 function healthMetricCell(id,column){
  const item=column.key==='root'?null:readSubnetHealth(id)[column.source];
