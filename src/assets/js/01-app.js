@@ -796,7 +796,7 @@ const SUBNET_WORKS={
  116:{status:"yellow",detail:"Carbon · lancement mainnet et première compétition de physique IA ; adoption commerciale non démontrée."},
  127:{status:"yellow",detail:"Zils · z3-mini classé dans le top 10 de JevBench ; classement daté et évolutif."}
 };
-function healthDisplayStatus(key,item,raw){
+function healthDisplayStatus(key,item,raw,netuid){
  const value=item?.value&&typeof item.value==="object"?item.value:{};
  const toNum=v=>v===null||v===undefined||v===""?NaN:Number(v);
  const detail=String(value.detail||item?.detail||"");
@@ -809,22 +809,27 @@ function healthDisplayStatus(key,item,raw){
   const commits=toNum(value.commits_30d),age=toNum(value.subnet_age_days);
   if(value.repository&&Number.isFinite(commits)){
    if(commits===0&&!(age>=30))return "unknown";
-   const score=commits===0?0:commits<=4?20:commits<=9?40:commits<=14?60:commits<=19?80:100;
-   return scoreStatus(score);
+   if(commits>=30)return "good";
+   if(commits>=6)return "warn";
+   return "bad";
   }
   if(value.absence_confirmed===true&&age>=30&&Number(value.identity_registry_checks)>=3)return "bad";
  }
  if(key==="owner"){
   const pct=toNum(value.owner_pct);
-  if(Number.isFinite(pct)&&pct>=0)return scoreStatus(Math.max(0,Math.min(100,100-2*pct)));
+  const lock=Number.isFinite(Number(netuid))?readSubnetHealth(Number(netuid)).lock?.value||{}:{};
+  const lockedPct=toNum(lock.owner_locked_ratio_pct);
+  if(Number.isFinite(pct)&&pct>=0){
+   const unlockedOwnerPct=Number.isFinite(lockedPct)&&lockedPct>=0&&lockedPct<=100?pct*(1-lockedPct/100):pct;
+   return unlockedOwnerPct<=10?"good":unlockedOwnerPct<=20?"warn":"bad";
+  }
  }
  if(key==="lock"){
-  const ratio=toNum(value.owner_locked_ratio_pct),auto=value.owner_cut_auto_lock_enabled===true||value.owner_auto_lock_enabled===true;
+  const ratio=toNum(value.owner_locked_ratio_pct);
   if(value.owner_lock_decaying===true||Number(value.owner_decaying_locked_alpha_rao)>0)return "bad";
-  if(value.locks_known===true&&Number(value.owner_locked_alpha)===0&&Number(value.owner_total_alpha)===0&&auto===false)return "bad";
-  if(Number.isFinite(ratio))return scoreStatus(Math.max(0,Math.min(100,ratio*.8+(auto?20:0))));
+  if(Number.isFinite(ratio))return ratio>=80?"good":ratio>=40?"warn":"bad";
  }
- if(key==="api"){
+  if(key==="api"){
   const total=Number(value.surfaces_total),ok=Number(value.surfaces_ok),verified=Number(value.surfaces_verified);
   if(value.absence_confirmed===true&&Number(value.subnet_age_days)>=30&&Number(value.identity_registry_checks)>=3&&value.bittensor_identity_checked===true&&total===0)return "bad";
   if(value.website_reachable===true&&Number.isFinite(total)&&total>0&&Number.isFinite(ok)&&verified>=total)return scoreStatus(Math.max(0,Math.min(100,ok/total*100)));
@@ -843,18 +848,23 @@ function healthDisplayStatus(key,item,raw){
   if(raw==="green"||raw==="yellow"||raw==="red"||raw==="good"||raw==="warn"||raw==="bad")return ({green:"good",yellow:"warn",red:"bad",good:"good",warn:"warn",bad:"bad"})[raw];
  }
  if(key==="burn"){
-  const fields=value.field_coverage&&typeof value.field_coverage==="object"?value.field_coverage:{};
-  const required=["alpha_burn_30d","buyback_tao_30d","buyback_alpha_30d","owner_pool_buys_tao_30d","owner_pool_buys_alpha_30d"];
-  const complete=value.coverage==="complete"&&value.stale!==true&&required.every(k=>fields[k]===true);
+  const complete=value.coverage==="complete"&&value.stale!==true;
   if(complete){
-   const burn=Number(value.alpha_burn_30d),buybackAlpha=Number(value.buyback_alpha_30d),buybackTao=Number(value.buyback_tao_30d??value.buybacks_30d),poolBuy=Number(value.owner_pool_buys_tao_30d);
-   if([burn,buybackAlpha,buybackTao,poolBuy].every(Number.isFinite)){
-    const network=burn>=1,owner=buybackAlpha>=1||buybackTao>=1||poolBuy>=1;
-    return scoreStatus(network&&owner?100:network||owner?75:0);
+   const burnTao=toNum(value.burn_tao_equivalent_30d??value.alpha_burn_tao_30d??value.burn_value_tao_30d);
+   const buybackTao=toNum(value.buyback_tao_30d??value.buybacks_30d);
+   const poolBuyTao=toNum(value.owner_pool_buys_tao_30d);
+   const alphaPrice=toNum(value.alpha_price_tao??value.alpha_tao_price??value.price_tao);
+   const burnAlpha=toNum(value.alpha_burn_30d),buybackAlpha=toNum(value.buyback_alpha_30d);
+   const burnValue=Number.isFinite(burnTao)?burnTao:(Number.isFinite(burnAlpha)&&Number.isFinite(alphaPrice)?burnAlpha*alphaPrice:NaN);
+   const buybackValue=Number.isFinite(buybackTao)?buybackTao:(Number.isFinite(buybackAlpha)&&Number.isFinite(alphaPrice)?buybackAlpha*alphaPrice:NaN);
+   const poolValue=Number.isFinite(poolBuyTao)?poolBuyTao:0;
+   if(Number.isFinite(burnValue)&&Number.isFinite(buybackValue)){
+    const total=Math.max(0,burnValue)+Math.max(0,buybackValue)+Math.max(0,poolValue);
+    return total>=10?"good":total>=1?"warn":"bad";
    }
   }
  }
- if(key==="miners"){
+  if(key==="miners"){
   const count=toNum(value.coldkeys_with_positive_incentive??value.distinct_rewarded_coldkeys??value.rewarded_miners??value.miner_count);
   const parsed=detail.match(/(\d+) coldkey\(s\) distincte\(s\) avec incentive mineur positif/i);
   const measured=Number.isFinite(count)?count:parsed?Number(parsed[1]):null;
@@ -894,9 +904,9 @@ function rootBasketHealthStatus(id){
  const capital=Number(aggregate?.realizable_tao)||amounts.reduce((a,b)=>a+b,0),count=Number(aggregate?.validators_count??holdings.length);
  if(aggregate&&count===0)return {status:'bad',detail:'Aucune position Root Basket : absence confirmée dans le snapshot complet'};
  if((!aggregate&&!holdings.length)||!amounts.length||!(capital>0)||!(count>0))return {status:'unknown',detail:'Positions Root Basket non suffisamment documentées'};
- const sum=amounts.reduce((a,b)=>a+b,0),hhi=amounts.reduce((a,b)=>a+(b/sum)**2,0);
- const score=Math.max(0,Math.min(100,Math.min(100,count)/100*65+(1-hhi)*100*35));
- return {status:score>=80?'good':score>=40?'warn':'bad',detail:count+' validateurs Root · '+capital.toFixed(2)+' τ liquidables · score '+score.toFixed(1)+'/100 · '+providers+' fournisseurs'};
+ const status=capital>800?'good':capital>=300?'warn':'bad';
+ return {status,detail:count+' validateurs Root · '+capital.toFixed(2)+' τ liquidables · seuil direct par capital · '+providers+' fournisseurs'};
+ 
 }
 function healthDot(id,key,glyph){
  if(key==="root"){
@@ -911,7 +921,7 @@ function healthDot(id,key,glyph){
  const sourceKey=key==='economy'?'burn':key;
  const item=readSubnetHealth(id)[sourceKey],raw=item&&item.status?item.status:"unknown";
  const freshness=item?.freshness||"unverified";
- const status=healthDisplayStatus(sourceKey,item,raw);
+ const status=healthDisplayStatus(sourceKey,item,raw,id);
  return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-'+key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc(healthTitle(key,item))+'">'+healthLogo(key)+'</span>';
 }
 function healthCell(id){return '<div class="health-icons">'+healthDot(id,"github","GH")+healthDot(id,"owner","👑")+healthDot(id,"lock","🔒")+healthDot(id,"root","RB")+healthDot(id,"api","API")+healthDot(id,"market","↔")+healthDot(id,"works","🛠")+healthDot(id,"economy","💣")+healthDot(id,"miners","⛏")+'</div>';}
@@ -975,7 +985,7 @@ function healthMetricCell(id,column){
  const item=column.key==='root'?null:readSubnetHealth(id)[column.source];
  let status,freshness='unverified',detail='';
  if(column.key==='root'){const root=rootBasketHealthStatus(id);status=root.status;detail=root.detail;freshness=status==='unknown'?'unverified':'fresh';}
- else{const raw=item?.status||'unknown';status=healthDisplayStatus(column.source,item,raw);freshness=item?.freshness||'unverified';detail=healthTitle(column.key==='delivery'?'works':column.key==='economy'?'economy':column.source,item);}
+ else{const raw=item?.status||'unknown';status=healthDisplayStatus(column.source,item,raw,id);freshness=item?.freshness||'unverified';detail=healthTitle(column.key==='delivery'?'works':column.key==='economy'?'economy':column.source,item);}
  const parts=healthMetricValue(id,column,item).split('|');
  return '<td class="tz-health-cell"><div class="tz-health-value '+status+'" data-health="'+id+'-'+column.key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc((detail||column.label)+' · '+(parts[0]||'—')+(parts[1]?' · '+parts[1]:''))+'"><span class="tz-health-icon">'+healthLogo(column.icon)+'</span><span class="tz-health-copy"><strong>'+esc(parts[0]||'—')+'</strong><small>'+esc(parts[1]||column.label)+'</small></span></div></td>';
 }
@@ -984,7 +994,7 @@ function healthCoverageCell(id){
  for(const column of TZ_HEALTH_COLUMNS){
   let status;
   if(column.key==='root')status=rootBasketHealthStatus(id).status;
-  else{const item=readSubnetHealth(id)[column.source];status=healthDisplayStatus(column.source,item,item?.status||'unknown');}
+  else{const item=readSubnetHealth(id)[column.source];status=healthDisplayStatus(column.source,item,item?.status||'unknown',id);}
   if(['good','warn','bad'].includes(status))count++;
  }
  return '<td class="tz-health-coverage"><strong>'+count+'/9</strong><small>'+Math.round(count/9*100)+' % vérifiés</small></td>';
