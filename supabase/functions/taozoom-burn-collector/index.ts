@@ -43,7 +43,8 @@ Deno.serve(async (req: Request) => {
     if (token.length !== 64) return Response.json({ error: "Collector authentication unavailable" }, { status: 503 });
     if (!(await isValidCollectorToken(token))) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-    // Expiration affects only the dedicated Burn cache.
+    // Mark expired entries unknown in the dedicated Burn cache only.
+    await db("rpc/taozoom_burn_mark_expired_cache", { method: "POST", body: "{}" });
 
     const lock = await db("rpc/taozoom_burn_try_lock", { method: "POST", body: "{}" });
     if (lock !== true) return Response.json({ ok: true, skipped: "lock_held" }, { status: 202 });
