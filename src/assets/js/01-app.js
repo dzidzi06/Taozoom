@@ -1002,7 +1002,7 @@ function healthCoverageCell(id){
 function healthStatusCounts(id){
  const counts={good:0,warn:0,bad:0,unknown:0,known:0};
  for(const column of TZ_HEALTH_COLUMNS){
-  const status=column.key==='root'?rootBasketHealthStatus(id).status:(()=>{const item=readSubnetHealth(id)[column.source];return healthDisplayStatus(column.source,item,item?.status||'unknown')})();
+  const status=column.key==='root'?rootBasketHealthStatus(id).status:(()=>{const item=readSubnetHealth(id)[column.source];return healthDisplayStatus(column.source,item,item?.status||'unknown',id)})();
   if(Object.prototype.hasOwnProperty.call(counts,status))counts[status]++;
  }
  counts.known=counts.good+counts.warn+counts.bad;
