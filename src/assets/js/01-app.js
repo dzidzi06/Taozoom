@@ -1,5 +1,5 @@
 
-const API='/api/data';const localHealthCache=new Map();const sharedHealth=new Map();let sharedHealthLoading=false,sharedHealthPromise=null,sharedHealthRetryTimer=null;let all=[],pools=[],emissions=[],volumes=new Map(),chart=null,selected=null,selectedOwnerKey=null,ownerEventsCache=new Map(),ownerEventsInFlight=new Map(),repoCache={},analysisCache={};
+const API='/api/data';const localHealthCache=new Map();const sharedHealth=new Map();let sharedHealthSnapshotLoaded=false,sharedHealthLoading=false,sharedHealthPromise=null,sharedHealthRetryTimer=null;let all=[],pools=[],emissions=[],volumes=new Map(),chart=null,selected=null,selectedOwnerKey=null,ownerEventsCache=new Map(),ownerEventsInFlight=new Map(),repoCache={},analysisCache={};
 const $=id=>document.getElementById(id);
 const currencyMode=(()=>{try{return localStorage.getItem('taozoom:currency')==='usd'?'usd':'tao'}catch(_){return 'tao'}})();
 window.__tzCurrencyMode=currencyMode;window.__tzTaoUsd=null;
@@ -687,6 +687,7 @@ async function performLoadSharedHealth(){
   // Publier la santé de tous les subnets en une seule mise à jour.
   sharedHealth.clear();localHealthCache.clear();
   for(const [id,items] of next){sharedHealth.set(id,items);localHealthCache.set(id,items)}
+  sharedHealthSnapshotLoaded=true;
   const persistHealthCache=()=>{try{localStorage.setItem('taozoom:health:all',JSON.stringify({savedAt:Date.now(),entries:[...next.entries()]}))}catch(error){console.warn('Cache santé groupé non enregistré',error)}};
   if(typeof requestIdleCallback==='function')requestIdleCallback(persistHealthCache,{timeout:2500});else setTimeout(persistHealthCache,1200);
   if(next.size)render();
@@ -708,7 +709,8 @@ async function loadSharedHealth(){
 async function loadSubnetHealth(id){const current=sharedHealth.get(Number(id))||{};if(current.github?.value&&Number.isFinite(Number(current.github.value.commits_30d)))return current.github;try{const response=await fetch('/api/health?netuid='+encodeURIComponent(id),{headers:{accept:'application/json'},cache:'no-store'});if(!response.ok)throw new Error('Health API '+response.status);const payload=await response.json(),items={...current},statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};for(const rawRow of payload.data||[]){const row=normalizeLegacyEmissionSplitRow(normalizeOwnerLockRow(normalizeOwnerEconomicsRow(normalizeConfirmedMissingLinksRow(rawRow))));if(Number(row.netuid)!==Number(id))continue;const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();items[row.indicator]={status:statusMap[row.status]||'unknown',detail:row.value?.detail||'',at,source:row.source||'',value:row.value||null,freshness:healthFreshness(row),age_seconds:row.age_seconds??null}}sharedHealth.set(Number(id),items);return items.github||null}catch(error){console.warn('Subnet health unavailable for SN'+id,error.message);return current.github||null}}
 window.tzGetSharedHealthRows=async function(id){const key=Number(id);if(!sharedHealth.has(key)||!Object.keys(sharedHealth.get(key)||{}).length)await loadSharedHealth();const items=readSubnetHealth(key);const reverse={good:'green',warn:'yellow',bad:'red',unknown:'unknown'};return Object.entries(items).filter(([indicator])=>indicator!=='logo').map(([indicator,item])=>({netuid:key,indicator,status:reverse[item.status]||'unknown',value:item.value||{},source:item.source||'',verified_at:item.verified_at||null,observed_at:item.observed_at||(Number.isFinite(Number(item.at))?new Date(Number(item.at)).toISOString():null),freshness:item.freshness||'unverified',age_seconds:item.age_seconds??(Number.isFinite(Number(item.at))?Math.max(0,Math.floor((Date.now()-Number(item.at))/1000)):null)}));};
 window.tzGetSharedHealthSnapshot=async function(){
- if(!sharedHealth.size)await loadSharedHealth();
+ if(!sharedHealthSnapshotLoaded)await loadSharedHealth();
+ if(!sharedHealthSnapshotLoaded)return [];
  const reverse={good:'green',warn:'yellow',bad:'red',unknown:'unknown'};
  const rows=[];
  for(const [netuid,items] of sharedHealth){
