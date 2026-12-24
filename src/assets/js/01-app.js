@@ -915,6 +915,66 @@ function healthDot(id,key,glyph){
  return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-'+key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc(healthTitle(key,item))+'">'+healthLogo(key)+'</span>';
 }
 function healthCell(id){return '<div class="health-icons">'+healthDot(id,"github","GH")+healthDot(id,"owner","👑")+healthDot(id,"lock","🔒")+healthDot(id,"root","RB")+healthDot(id,"api","API")+healthDot(id,"market","↔")+healthDot(id,"works","🛠")+healthDot(id,"economy","💣")+healthDot(id,"miners","⛏")+'</div>';}
+const TZ_HEALTH_COLUMNS=[
+ {key:'commits',source:'github',label:'GitHub',icon:'github'},
+ {key:'owner',source:'owner',label:'Owner',icon:'owner'},
+ {key:'conviction',source:'lock',label:'Conviction',icon:'lock'},
+ {key:'root',source:'root',label:'Root Basket',icon:'root'},
+ {key:'health',source:'api',label:'Site / API',icon:'api'},
+ {key:'market',source:'market',label:'Flux',icon:'market'},
+ {key:'delivery',source:'delivery',label:'Réalisation',icon:'works'},
+ {key:'economy',source:'burn',label:'Burn',icon:'burn'},
+ {key:'miners',source:'miners',label:'Mineurs',icon:'miners'}
+];
+function healthMetricValue(id,column,item){
+ const v=item?.value&&typeof item.value==='object'?item.value:{};
+ const n=(...keys)=>{for(const k of keys){const x=Number(v[k]);if(v[k]!==null&&v[k]!==undefined&&v[k]!==''&&Number.isFinite(x))return x;}return null;};
+ const f=x=>x===null?'—':new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(x);
+ const pct=x=>x===null?'—':f(x)+' %';
+ if(column.key==='commits'){const x=n('commits_30d');return x===null?'—':f(x)+' commits|30 jours';}
+ if(column.key==='owner'){const x=n('owner_pct');return x===null?'—':pct(x)+'|de l’offre';}
+ if(column.key==='conviction'){const x=n('owner_locked_ratio_pct');return x===null?'—':pct(x)+'|Alpha Owner verrouillée';}
+ if(column.key==='root'){
+  const snap=rootBasketSnapshotCache?.rootBasket?.payload,agg=snap?.subnet_aggregates?.find(z=>Number(z.netuid)===Number(id));
+  const count=Number(agg?.validators_count),capital=Number(agg?.realizable_tao??agg?.spot_tao);
+  return Number.isFinite(count)?f(count)+' validateurs|'+(Number.isFinite(capital)?f(capital)+' τ liquidables':'positions Root'):'—';
+ }
+ if(column.key==='health'){const total=n('surfaces_total'),ok=n('surfaces_ok');return total!==null&&ok!==null?f(ok)+' / '+f(total)+' interfaces|vérifiées':v.website_reachable===true?'Site accessible|API vérifiée':'—';}
+ if(column.key==='market'){
+  const buy=n('buy_volume_tao_30d','buy_volume_tao','buys_tao'),sell=n('sell_volume_tao_30d','sell_volume_tao','sells_tao'),net=buy!==null&&sell!==null?buy-sell:null;
+  return net===null?'—':(net>0?'+':'')+f(net)+' τ|net · 30 jours';
+ }
+ if(column.key==='delivery'){
+  const launches=n('launches','developments','development_count'),partnerships=n('partnerships','partnership_count');
+  if(launches!==null||partnerships!==null)return f(launches??0)+' lancements · '+f(partnerships??0)+' partenariats|TAO Daily · 90 jours';
+  const d=String(v.detail||item?.detail||'');return d?d.slice(0,100)+'|TAO Daily · 90 jours':'—';
+ }
+ if(column.key==='economy'){
+  const burn=n('alpha_burn_30d'),buyback=n('buyback_alpha_30d'),buybackTao=n('buyback_tao_30d','buybacks_30d');
+  if(burn===null&&buyback===null&&buybackTao===null)return '—';
+  return f(burn??0)+' α brûlés|Rachat : '+f(buyback??buybackTao??0)+(buyback!==null?' α':' τ');
+ }
+ if(column.key==='miners'){const x=n('coldkeys_with_positive_incentive','distinct_rewarded_coldkeys','rewarded_miners','miner_count');return x===null?'—':f(x)+' mineurs|incentive positive';}
+ return '—';
+}
+function healthMetricCell(id,column){
+ const item=column.key==='root'?null:readSubnetHealth(id)[column.source];
+ let status,freshness='unverified',detail='';
+ if(column.key==='root'){const root=rootBasketHealthStatus(id);status=root.status;detail=root.detail;freshness=status==='unknown'?'unverified':'fresh';}
+ else{const raw=item?.status||'unknown';status=healthDisplayStatus(column.source,item,raw);freshness=item?.freshness||'unverified';detail=healthTitle(column.source,item);}
+ const parts=healthMetricValue(id,column,item).split('|');
+ return '<td class="tz-health-cell"><div class="tz-health-value '+status+'" data-health="'+id+'-'+column.key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc((detail||column.label)+' · '+(parts[0]||'—')+(parts[1]?' · '+parts[1]:''))+'"><span class="tz-health-icon">'+healthLogo(column.icon)+'</span><span class="tz-health-copy"><strong>'+esc(parts[0]||'—')+'</strong><small>'+esc(parts[1]||column.label)+'</small></span></div></td>';
+}
+function healthCoverageCell(id){
+ let count=0;
+ for(const column of TZ_HEALTH_COLUMNS){
+  let status;
+  if(column.key==='root')status=rootBasketHealthStatus(id).status;
+  else{const item=readSubnetHealth(id)[column.source];status=healthDisplayStatus(column.source,item,item?.status||'unknown');}
+  if(['good','warn','bad'].includes(status))count++;
+ }
+ return '<td class="tz-health-coverage"><strong>'+count+'/9</strong><small>'+Math.round(count/9*100)+' % vérifiés</small></td>';
+}
 window.addEventListener('tz-root-basket-snapshot-updated',()=>render());
 function subnetMark(x){const label=String(x.symbol||x.name||'α').replace(/[^A-Za-z0-9]/g,'').slice(0,2).toUpperCase()||'α';const hue=(Math.abs(Number(x.netuid)||0)*47+193)%360;const fallback='<span class="subnet-mark-fallback" style="background:hsl('+hue+' 48% 27%);color:hsl('+hue+' 90% 92%);border:1px solid hsl('+hue+' 55% 52% / .48)">'+esc(label)+'</span>';const logo=x.logoUrl||readSubnetHealth(x.netuid).logo?.value?.logo_url||subnetLogoUrl(x.raw);return '<span class="subnet-mark" style="--subnet-hue:'+hue+'" aria-label="Logo du subnet '+x.netuid+'" title="SN '+x.netuid+'">'+(logo?'<img class="subnet-logo-img" src="'+esc(logo)+'" alt="Logo SN '+x.netuid+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">':'')+fallback+'</span>'}
 let tzMarketHealthWarmupStarted=false;
@@ -2281,63 +2341,4 @@ window.tzOpenSubnetDetail=id=>openDetail(Number(id));
 window.tzGetHomeData=()=>({subnets:all.map(x=>({netuid:x.netuid,name:x.name,symbol:x.symbol,price:x.price,change24:x.change24,change7:x.change7,change30:x.change30})),taoUsd:Number(window.__tzTaoUsd)||null});
 
 
-const TZ_HEALTH_COLUMNS=[
- {key:'commits',source:'github',label:'GitHub',icon:'github'},
- {key:'owner',source:'owner',label:'Owner',icon:'owner'},
- {key:'conviction',source:'lock',label:'Conviction',icon:'lock'},
- {key:'root',source:'root',label:'Root Basket',icon:'root'},
- {key:'health',source:'api',label:'Site / API',icon:'api'},
- {key:'market',source:'market',label:'Flux',icon:'market'},
- {key:'delivery',source:'delivery',label:'Réalisation',icon:'works'},
- {key:'economy',source:'burn',label:'Burn',icon:'burn'},
- {key:'miners',source:'miners',label:'Mineurs',icon:'miners'}
-];
-function healthMetricValue(id,column,item){
- const v=item?.value&&typeof item.value==='object'?item.value:{};
- const n=(...keys)=>{for(const k of keys){const x=Number(v[k]);if(v[k]!==null&&v[k]!==undefined&&v[k]!==''&&Number.isFinite(x))return x;}return null;};
- const f=x=>x===null?'—':new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(x);
- const pct=x=>x===null?'—':f(x)+' %';
- if(column.key==='commits'){const x=n('commits_30d');return x===null?'—':f(x)+' commits|30 jours';}
- if(column.key==='owner'){const x=n('owner_pct');return x===null?'—':pct(x)+'|de l’offre';}
- if(column.key==='conviction'){const x=n('owner_locked_ratio_pct');return x===null?'—':pct(x)+'|Alpha Owner verrouillée';}
- if(column.key==='root'){
-  const snap=rootBasketSnapshotCache?.rootBasket?.payload,agg=snap?.subnet_aggregates?.find(z=>Number(z.netuid)===Number(id));
-  const count=Number(agg?.validators_count),capital=Number(agg?.realizable_tao??agg?.spot_tao);
-  return Number.isFinite(count)?f(count)+' validateurs|'+(Number.isFinite(capital)?f(capital)+' τ liquidables':'positions Root'):'—';
- }
- if(column.key==='health'){const total=n('surfaces_total'),ok=n('surfaces_ok');return total!==null&&ok!==null?f(ok)+' / '+f(total)+' interfaces|vérifiées':v.website_reachable===true?'Site accessible|API vérifiée':'—';}
- if(column.key==='market'){
-  const buy=n('buy_volume_tao_30d','buy_volume_tao','buys_tao'),sell=n('sell_volume_tao_30d','sell_volume_tao','sells_tao'),net=buy!==null&&sell!==null?buy-sell:null;
-  return net===null?'—':(net>0?'+':'')+f(net)+' τ|net · 30 jours';
- }
- if(column.key==='delivery'){
-  const launches=n('launches','developments','development_count'),partnerships=n('partnerships','partnership_count');
-  if(launches!==null||partnerships!==null)return f(launches??0)+' lancements · '+f(partnerships??0)+' partenariats|TAO Daily · 90 jours';
-  const d=String(v.detail||item?.detail||'');return d?d.slice(0,100)+'|TAO Daily · 90 jours':'—';
- }
- if(column.key==='economy'){
-  const burn=n('alpha_burn_30d'),buyback=n('buyback_alpha_30d'),buybackTao=n('buyback_tao_30d','buybacks_30d');
-  if(burn===null&&buyback===null&&buybackTao===null)return '—';
-  return f(burn??0)+' α brûlés|Rachat : '+f(buyback??buybackTao??0)+(buyback!==null?' α':' τ');
- }
- if(column.key==='miners'){const x=n('coldkeys_with_positive_incentive','distinct_rewarded_coldkeys','rewarded_miners','miner_count');return x===null?'—':f(x)+' mineurs|incentive positive';}
- return '—';
-}
-function healthMetricCell(id,column){
- const item=column.key==='root'?null:readSubnetHealth(id)[column.source];
- let status,freshness='unverified',detail='';
- if(column.key==='root'){const root=rootBasketHealthStatus(id);status=root.status;detail=root.detail;freshness=status==='unknown'?'unverified':'fresh';}
- else{const raw=item?.status||'unknown';status=healthDisplayStatus(column.source,item,raw);freshness=item?.freshness||'unverified';detail=healthTitle(column.source,item);}
- const parts=healthMetricValue(id,column,item).split('|');
- return '<td class="tz-health-cell"><div class="tz-health-value '+status+'" data-health="'+id+'-'+column.key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc((detail||column.label)+' · '+(parts[0]||'—')+(parts[1]?' · '+parts[1]:''))+'"><span class="tz-health-icon">'+healthLogo(column.icon)+'</span><span class="tz-health-copy"><strong>'+esc(parts[0]||'—')+'</strong><small>'+esc(parts[1]||column.label)+'</small></span></div></td>';
-}
-function healthCoverageCell(id){
- let count=0;
- for(const column of TZ_HEALTH_COLUMNS){
-  let status;
-  if(column.key==='root')status=rootBasketHealthStatus(id).status;
-  else{const item=readSubnetHealth(id)[column.source];status=healthDisplayStatus(column.source,item,item?.status||'unknown');}
-  if(['good','warn','bad'].includes(status))count++;
- }
- return '<td class="tz-health-coverage"><strong>'+count+'/9</strong><small>'+Math.round(count/9*100)+' % vérifiés</small></td>';
-}
+
