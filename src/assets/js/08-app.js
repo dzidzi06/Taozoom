@@ -98,7 +98,7 @@ async function load(){
    const reason=volr.status==='rejected'?(volr.reason?.message||'API indisponible'):'snapshot 24 h incomplet ou champs absents';
    $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · volumes 24 h indisponibles ('+reason+')'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
   }
- }););
+ });
 }
 let selectionRequest=0;
 async function readValidatorBasket(hotkey){
