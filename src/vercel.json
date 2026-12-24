@@ -26,5 +26,17 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/health.js": {
+      "regions": [
+        "cdg1"
+      ]
+    },
+    "api/health-fast.js": {
+      "regions": [
+        "cdg1"
+      ]
+    }
+  }
 }
