@@ -1240,7 +1240,7 @@ function renderTaoswapEmissionSplit(data){
  const gammaEntries=gamma.map((g,i)=>({key:'gamma-'+i,label:'Gamma · SN'+(g.netuid??'?'),pct:fraction(g.share),tao:numericValue(g.tao_per_day),cls:'gamma'}));
  const recycleShare=chainWeights?chainPercent(chainWeights.recycle):fraction(weights.recycle??d.recycle_emission);
  const gammaAllocationKnown=Array.isArray(d.gamma_emission_shares);
- const gammaAllocationShare=gammaAllocationKnown?gammaEntries.reduce((sum,item)=>sum+(item.pct??0),0):null;
+ const gammaAllocationShare=gammaAllocationKnown&&gammaEntries.every(item=>item.pct!==null)?gammaEntries.reduce((sum,item)=>sum+item.pct,0):null;
  const economicSlices=[
   {key:'owner',label:'Owner',value:ownerShare,color:'#b18ae8'},
   {key:'validator',label:'Validateurs',value:validatorShare,color:'#438ff0'},
