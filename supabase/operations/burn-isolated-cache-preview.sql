@@ -24,7 +24,6 @@ create policy "Burn cache is publicly readable"
 revoke insert, update, delete on public.taozoom_burn_cache from anon, authenticated;
 grant select on public.taozoom_burn_cache to anon, authenticated;
 grant all on public.taozoom_burn_cache to service_role;
-grant all on public.taozoom_burn_locks to service_role;
 
 create table if not exists public.taozoom_burn_locks (
   id boolean primary key default true check (id),
@@ -33,6 +32,7 @@ create table if not exists public.taozoom_burn_locks (
 );
 alter table public.taozoom_burn_locks enable row level security;
 revoke all on public.taozoom_burn_locks from public, anon, authenticated;
+grant all on public.taozoom_burn_locks to service_role;
 
 create or replace function public.taozoom_burn_try_lock()
 returns boolean language plpgsql security definer set search_path = public as $$
