@@ -27,8 +27,8 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  if(gh&&commits!==null&&(commits>0||n(g.subnet_age_days)>=30))add('commits',commitScore(commits));
  else if(gh&&!repo&&n(g.subnet_age_days)>=30&&g.bittensor_identity_checked===true&&g.bittensor_has_github_link===false&&(g.absence_confirmed===true||/dépôt github introuvable/i.test(String(g.detail||''))))add('commits',0);
  const ownerRow=valid('owner'),owner=ownerRow?.value||{},ownerPct=n(owner.owner_pct);
- if(ownerRow&&ownerPct!==null&&lockRow&&lock.locks_known===true&&ratio!==null&&ratio>=0&&ratio<=100){const unlockedOwnerPct=ownerPct*(1-ratio/100);add('owner',unlockedOwnerPct<=10?100:unlockedOwnerPct<=20?60:0);}
  const lockRow=valid('lock'),lock=lockRow?.value||{},ratio=n(lock.owner_locked_ratio_pct),lockedAlpha=n(lock.owner_locked_alpha),ownerTotalAlpha=n(lock.owner_total_alpha);
+ if(ownerRow&&ownerPct!==null&&lockRow&&lock.locks_known===true&&ratio!==null&&ratio>=0&&ratio<=100){const unlockedOwnerPct=ownerPct*(1-ratio/100);add('owner',unlockedOwnerPct<=10?100:unlockedOwnerPct<=20?60:0);}
  const noOwnerAlphaConfirmed=lock.locks_known===true&&ratio===null&&lockedAlpha===0&&ownerTotalAlpha===0&&lock.owner_lock_decaying==null;
  if(lockRow&&lock.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed))add('conviction',noOwnerAlphaConfirmed?0:(ratio>=80?100:ratio>=40?60:0));
  const apiRow=valid('api'),api=apiRow?.value||{},total=n(api.surfaces_total),ok=n(api.surfaces_ok),verified=n(api.surfaces_verified);
