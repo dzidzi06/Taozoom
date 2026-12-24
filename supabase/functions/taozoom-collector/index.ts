@@ -816,7 +816,7 @@ async function fetchBurnEventCounts30d(apiKeys: string[], nowIso: string): Promi
       if (!Number.isInteger(parsed) || parsed < 0) throw new Error("Bittensor.ai events: netuid absent sur un événement de burn");
       const netuid = args.netuid === undefined && args.netuid_index !== undefined ? parsed % 4096 : parsed;
       if (netuid <= 0) continue;
-      const operation = String(event.extrinsic_id || event.id || (String(event.height) + "-" + String(event.index)));
+      const operation = String(event.call_id || event.extrinsic_id || event.id || (String(event.height) + "-" + String(event.index)));
       const key = netuid + ":" + operation;
       if (!seenOperations.has(key)) {
         seenOperations.add(key);
@@ -949,6 +949,8 @@ async function refreshAllBurnMetrics(
         data_time: dataTime,
         data_version: dataVersion,
         source_fields: [
+          "SubtensorModule.AlphaBurned",
+          "SubtensorModule.AddStakeBurn",
           "alpha_burned_30d_rao",
           "owner_buyback_burn_30d_tao_rao",
           "owner_buyback_burn_30d_alpha_rao",
