@@ -515,7 +515,7 @@ async function fetchGlobalMarket(period){
  const task=Promise.all(Array.from({length:Math.min(18,subnets.length)},worker)).then(()=>{
   const data=globalMarketTotals(results.filter(Boolean),subnets.length);
   tzGlobalMarketCache.set(cacheKey,{at:Date.now(),data});
-  if(period==='30d')window.dispatchEvent(new Event('tz-home-data-updated'));
+  if(period==='30d'){window.dispatchEvent(new Event('tz-home-data-updated'));window.dispatchEvent(new Event('tz-market-health-updated'));}
   return data;
  }).finally(()=>tzGlobalMarketInflight.delete(cacheKey));
  tzGlobalMarketInflight.set(cacheKey,task);
@@ -840,32 +840,21 @@ function healthDisplayStatus(key,item,raw,netuid){
   return "unknown";
  }
  if(key==="market"){
-  const buy=toNum(value.buy_volume_tao_30d??value.buy_volume_tao??value.buys_tao);
-  const sell=toNum(value.sell_volume_tao_30d??value.sell_volume_tao??value.sells_tao);
-  const buyers=toNum(value.unique_buyers??value.buyers_count??value.distinct_buyers);
-  const sellers=toNum(value.unique_sellers??value.sellers_count??value.distinct_sellers);
-  const total=toNum(value.volume_tao_30d??value.volume_tao??value.total_volume_tao);
-  if([buy,sell,buyers,sellers,total].every(Number.isFinite)){
-   const net=buy-sell,participant=Math.min(20,Math.max(0,buyers)/10*20)+Math.min(20,Math.max(0,sellers)/10*20);
-   return net<=0?'bad':scoreStatus(Math.min(total<10?79:100,(net>0?60:0)+participant));
+  const buy=toNum(value.buy_volume_tao_30d??value.buy_volume_tao??value.buys_tao??value.buy);
+  const sell=toNum(value.sell_volume_tao_30d??value.sell_volume_tao??value.sells_tao??value.sell);
+  if(Number.isFinite(buy)&&Number.isFinite(sell)){
+   const net=buy-sell;
+   return net>0?"good":net===0?"warn":"bad";
   }
   return "unknown";
  }
  if(key==="burn"){
-  const complete=value.coverage==="complete"&&value.stale!==true;
+  const complete=value.coverage==="complete"&&value.stale!==true&&value.zero_is_measured===true;
   if(complete){
-   const burnTao=toNum(value.burn_tao_equivalent_30d??value.alpha_burn_tao_30d??value.burn_value_tao_30d);
-   const buybackTao=toNum(value.buyback_tao_30d??value.buybacks_30d);
-   const poolBuyTao=toNum(value.owner_pool_buys_tao_30d);
-   const alphaPrice=toNum(value.alpha_price_tao??value.alpha_tao_price??value.price_tao);
-   const burnAlpha=toNum(value.alpha_burn_30d),buybackAlpha=toNum(value.buyback_alpha_30d);
-   const burnValue=Number.isFinite(burnTao)?burnTao:(Number.isFinite(burnAlpha)&&Number.isFinite(alphaPrice)?burnAlpha*alphaPrice:NaN);
-   const buybackValue=Number.isFinite(buybackTao)?buybackTao:(Number.isFinite(buybackAlpha)&&Number.isFinite(alphaPrice)?buybackAlpha*alphaPrice:NaN);
-   const poolValue=Number.isFinite(poolBuyTao)?poolBuyTao:0;
-   if(Number.isFinite(burnValue)&&Number.isFinite(buybackValue)){
-    const total=Math.max(0,burnValue)+Math.max(0,buybackValue)+Math.max(0,poolValue);
-    return total>=10?"good":total>=1?"warn":"bad";
-   }
+   const count=toNum(value.burn_events_30d??value.burn_transactions_30d??value.burn_operations_30d??value.burn_count_30d??value.burns_30d);
+   if(Number.isFinite(count)&&count>=0)return count>2?"good":count>0?"warn":"bad";
+   const amount=toNum(value.alpha_burn_30d);
+   if(amount===0)return "bad";
   }
   return "unknown";
  }
@@ -961,7 +950,7 @@ function healthMetricValue(id,column,item){
  }
  if(column.key==='health'){const total=n('surfaces_total'),ok=n('surfaces_ok');return total!==null&&ok!==null?f(ok)+' / '+f(total)+' interfaces|vérifiées':v.website_reachable===true?'Site accessible|API vérifiée':'—';}
  if(column.key==='market'){
-  const buy=n('buy_volume_tao_30d','buy_volume_tao','buys_tao'),sell=n('sell_volume_tao_30d','sell_volume_tao','sells_tao'),net=buy!==null&&sell!==null?buy-sell:null;
+  const buy=n('buy_volume_tao_30d','buy_volume_tao','buys_tao','buy'),sell=n('sell_volume_tao_30d','sell_volume_tao','sells_tao','sell'),net=buy!==null&&sell!==null?buy-sell:null;
   return net===null?'—':(net>0?'+':'')+f(net)+' τ|net · 30 jours';
  }
  if(column.key==='delivery'){
@@ -970,9 +959,11 @@ function healthMetricValue(id,column,item){
   const d=String(v.detail||item?.detail||'');return d?d.slice(0,100)+'|TAO Daily · 90 jours':'—';
  }
  if(column.key==='economy'){
+  const count=n('burn_events_30d','burn_transactions_30d','burn_operations_30d','burn_count_30d','burns_30d');
+  if(count!==null)return f(count)+' opérations|Burn confirmé · 30 jours';
   const burn=n('alpha_burn_30d'),buyback=n('buyback_alpha_30d'),buybackTao=n('buyback_tao_30d','buybacks_30d');
   if(burn===null&&buyback===null&&buybackTao===null)return '—';
-  return f(burn??0)+' α brûlés|Rachat : '+f(buyback??buybackTao??0)+(buyback!==null?' α':' τ');
+  return f(burn??0)+' α brûlés|Nombre d’opérations non fourni par la source';
  }
  if(column.key==='miners'){const x=n('coldkeys_with_positive_incentive','distinct_rewarded_coldkeys','rewarded_miners','miner_count');return x===null?'—':f(x)+' mineurs|incentive positive';}
  return '—';
@@ -1066,6 +1057,7 @@ function render(){
   window.dispatchEvent(new CustomEvent('tz-explorer-render-error',{detail:{message:String(error?.message||error),stack:String(error?.stack||'')}}));
  }
 }
+window.addEventListener('tz-market-health-updated',()=>render());
 if($('search'))$('search').addEventListener('input',render);$('filter').addEventListener('change',render);$('sort').addEventListener('change',render);$('refresh').onclick=load;
 async function loadEconomics(id){
  const box=$('econarea');if(!box)return;box.innerHTML='<div class="small">Chargement des données économiques on-chain…</div>';
