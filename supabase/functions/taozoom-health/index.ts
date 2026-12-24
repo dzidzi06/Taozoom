@@ -115,12 +115,16 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
           headers: { accept: "application/json", Authorization: "Bearer " + apiKey, "X-API-Key": apiKey },
           signal: AbortSignal.timeout(4000),
         });
-        if (response.status === 429) { lastError = new Error("Bittensor API rate limit"); continue; }
+        if ([401, 403, 429].includes(response.status) || response.status >= 500) {
+          lastError = new Error("Bittensor API HTTP " + response.status);
+          continue;
+        }
         if (!response.ok) throw new Error("Bittensor API HTTP " + response.status);
         return await response.json();
       } catch (error) {
         lastError = error;
-        if (!String(error).includes("429")) throw error;
+        if (error?.name === "TimeoutError" || error instanceof TypeError) continue;
+        throw error;
       }
     }
     throw lastError || new Error("Bittensor API unavailable");
