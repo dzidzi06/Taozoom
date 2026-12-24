@@ -77,7 +77,7 @@ Deno.serve(async (req: Request) => {
     const apiKeys = await db("rpc/taozoom_get_bittensor_api_keys", { method: "POST", body: "{}" });
     const validApiKeys = Array.isArray(apiKeys) ? apiKeys.filter((key: any) => typeof key === "string" && key.length >= 20) : [];
     if (!validApiKeys.length) throw new Error("Bittensor.ai API keys unavailable in Vault");
-    const apiKey = validApiKeys[index % validApiKeys.length];
+    const apiKey = validApiKeys[(Number(state.api_key_cursor || 0) + index) % validApiKeys.length];
 
     const fromTime = new Date(now - WINDOW_MS).toISOString();
     const toTime = new Date(now).toISOString();
@@ -226,6 +226,7 @@ Deno.serve(async (req: Request) => {
       const retryMatch = message.match(/Retry-After\s+(\d+)/i);
       if (/HTTP 429\b/i.test(message)) {
         const retrySeconds = retryMatch ? Math.min(86400, Math.max(60, Number(retryMatch[1]))) : 1800;
+        state.api_key_cursor = Number(state.api_key_cursor || 0) + 1;
         state.retry_after_at = new Date(Date.now() + retrySeconds * 1000).toISOString();
       } else {
         state.consecutive_errors = Number(state.consecutive_errors || 0) + 1;
