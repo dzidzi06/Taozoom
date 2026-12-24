@@ -1531,15 +1531,19 @@ function emissionAlphaMetric(row,key){
   const raw=key==='daily_alpha'?chainVal(row,['daily_alpha_rao']):chainVal(row,['emission_alpha_rao']);
   if(raw===null)return null;const n=Number(raw);return Number.isFinite(n)?n/1e9:null;
 }
+function classifyEmissionRole(row){
+  const raw=String(row?.role||row?.neuron_role||row?.account_role||'').toLowerCase();
+  if(/^(staker|delegator|nominator|nominee)$/.test(raw))return 'staker';
+  if(raw==='owner'||row?.is_owner===true||row?.owner===true)return 'owner';
+  if(raw==='validator'||row?.is_validator===true||row?.validator_permit===true||row?.validator_permit===1)return 'validator';
+  if(raw==='miner'||row?.is_miner===true||row?.is_miner===1||row?.validator_permit===false||row?.validator_permit===0)return 'miner';
+  return 'unknown';
+}
 function renderEmissionMix(rows,meta){
   const labels={miner:'Miners',validator:'Validators',owner:'Owner',staker:'Stakers / délégateurs',unknown:'Rôle non classé'};
   const groups={miner:[],validator:[],owner:[],staker:[],unknown:[]};
   for(const row of rows||[]){
-    const raw=String(row.role||row.neuron_role||row.account_role||'').toLowerCase();
-    const role=/^(staker|delegator|nominator|nominee)$/.test(raw)?'staker':
-      (raw==='owner'||row.is_owner===true||row.owner===true)?'owner':
-      (raw==='validator'||row.is_validator===true||row.validator_permit===true)?'validator':
-      (raw==='miner'||row.is_miner===true||row.validator_permit===false)?'miner':'unknown';
+    const role=classifyEmissionRole(row);
     (labels[role]?groups[role]:groups.unknown).push(row);
   }
   const metrics={};
@@ -2074,6 +2078,12 @@ async function loadChainDetail(id){
     if(!owner&&oldOwner)owner=oldOwner;
   }
   if(!owner)owner={};
+  // When the official metagraph is available, it is the sole source of role membership
+  // for both emission panels. TaoMarketCap remains an enrichment source only.
+  if(mergedMetagraph.length){
+    miners=neurons.filter(n=>classifyEmissionRole(n)==='miner');
+    validatorRows=neurons.filter(n=>classifyEmissionRole(n)==='validator');
+  }
   const alphaTotal=neurons.reduce((sum,n)=>sum+(chainStakeAlpha(n)||0),0);
   const minerEmissionValues=miners.map(n=>{const direct=chainVal(n,['emission_alpha']);if(direct!==null){const v=Number(direct);return Number.isFinite(v)?v:null}return chainNum(n,['emission_alpha_rao','miner_emission_alpha_rao','miner_emission_rao','emission_rao'],1e9)}).filter(v=>v!==null);
   const rewardedMiners=minerEmissionValues.filter(v=>v>0).length;
