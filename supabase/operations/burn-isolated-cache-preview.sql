@@ -23,6 +23,8 @@ create policy "Burn cache is publicly readable"
   on public.taozoom_burn_cache for select to anon, authenticated using (true);
 revoke insert, update, delete on public.taozoom_burn_cache from anon, authenticated;
 grant select on public.taozoom_burn_cache to anon, authenticated;
+grant all on public.taozoom_burn_cache to service_role;
+grant all on public.taozoom_burn_locks to service_role;
 
 create table if not exists public.taozoom_burn_locks (
   id boolean primary key default true check (id),
