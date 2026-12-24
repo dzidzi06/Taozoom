@@ -1102,7 +1102,7 @@ async function loadEconomics(id){
   const manualTao=manualEvents.reduce((sum,event)=>sum+(fromRao(event.paid_tao_rao)||0),0);
   const emissionGammaAlpha=emissionEvents.reduce((sum,event)=>sum+(fromRao(event.burned_alpha_rao)||0),0);
   const gammaShares=Array.isArray(emissionSplit?.gamma_shares)?emissionSplit.gamma_shares:[];
-  const gammaShareTotal=gammaShares.reduce((sum,item)=>sum+(Number(item?.share_ratio)||0),0);
+  const gammaShareTotal=emissionSplit?gammaShares.reduce((sum,item)=>sum+(Number(item?.share_ratio)||0),0):null;
   const gammaShareRows=gammaShares.map(item=>'<div class="tz-econ-detail"><span>Gamma routé vers SN'+esc(item.target_netuid??'—')+'</span><strong>'+sharePct(item.share_ratio)+'</strong><small>Part de l’émission du subnet payeur</small></div>').join('');
   const eventWallet=event=>{const address=String(event?.coldkey?.ss58||'');return address?address.slice(0,8)+'…'+address.slice(-5):'Wallet non publié';};
   const manualRows=manualEvents.slice().sort((a,b)=>(fromRao(b.burned_alpha_rao)||0)-(fromRao(a.burned_alpha_rao)||0)).slice(0,5).map(event=>{
