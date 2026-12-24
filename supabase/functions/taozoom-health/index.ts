@@ -210,6 +210,8 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
       alpha_recycled_30d: units(row.alpha_recycled_30d_rao),
       emission_split: split,
       emission_split_verified: !!split && split.burn_ratio !== null,
+      gamma_enabled: typeof row.gamma_enabled === "boolean" ? row.gamma_enabled : null,
+      is_gamma_emission_target: typeof row.is_gamma_emission_target === "boolean" ? row.is_gamma_emission_target : null,
       net_emission_windows: netEmissionWindows,
       owner_buyback_burn_30d_tao: units(row.owner_buyback_burn_30d_tao_rao),
       owner_buyback_burn_30d_alpha: units(row.owner_buyback_burn_30d_alpha_rao),
