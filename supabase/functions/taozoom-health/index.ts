@@ -224,7 +224,7 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
       data_block: payload?.meta?.at?.height ?? null,
       data_time: payload?.meta?.at?.time ?? null,
       data_version: payload?.meta?.data_version ?? null,
-      source: "Bittensor.ai API v2 · /subnets/{netuid}?include=buyback",
+      source: "Bittensor.ai API v2 · /subnets/{netuid}?include=buyback,net_emission",
     };
   }
 
