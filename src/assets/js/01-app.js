@@ -629,28 +629,17 @@ function normalizeLegacyEmissionSplitRow(row){
 }
 async function performLoadSharedHealth(){
  try{
-  // Charger le registre santé de façon résiliente : un seul snapshot complet est publié.
+  // Le snapshot rapide est la source commune. Éviter de relancer la même lecture
+  // via une seconde route Supabase : le cache local conserve le dernier état valide.
   let payload=null,lastHealthError=null;
-  for(let attempt=0;attempt<3&&!payload;attempt++){
-   try{
-    const response=await fetch('/api/health-fast',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(10000)});
-    if(!response.ok)throw new Error('Santé rapide HTTP '+response.status);
-    const candidate=await response.json();
-    if(candidate?.mode!=='fast-live'||!Array.isArray(candidate.data)||!candidate.data.length||Number(candidate.count)!==candidate.data.length)throw new Error('Snapshot Santé rapide incomplet');
-    payload=candidate;
-   }catch(error){lastHealthError=error}
-   if(!payload){
-    try{
-     const fallback=await fetch('/api/health?detail=1',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000)});
-     if(!fallback.ok)throw new Error('Registre Santé HTTP '+fallback.status);
-     const candidate=await fallback.json();
-     if(!Array.isArray(candidate?.data)||!candidate.data.length)throw new Error('Registre Santé de secours incomplet');
-     payload=candidate;
-    }catch(error){lastHealthError=error}
-   }
-   if(!payload&&attempt<2)await new Promise(resolve=>setTimeout(resolve,1200*(attempt+1)));
-  }
-  if(!payload)throw lastHealthError||new Error('Registre Santé indisponible après trois tentatives');
+  try{
+   const response=await fetch('/api/health-fast',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(22000)});
+   if(!response.ok)throw new Error('Santé rapide HTTP '+response.status);
+   const candidate=await response.json();
+   if(candidate?.mode!=='fast-live'||!Array.isArray(candidate.data)||!candidate.data.length||Number(candidate.count)!==candidate.data.length)throw new Error('Snapshot Santé rapide incomplet');
+   payload=candidate;
+  }catch(error){lastHealthError=error}
+  if(!payload)throw lastHealthError||new Error('Registre Santé indisponible');
   const next=new Map();
   const snapshotMonitor=$('tz-snapshot-status');
   if(snapshotMonitor&&payload.market_snapshots){
@@ -708,7 +697,7 @@ async function performLoadSharedHealth(){
    const activeState=chainCache[activeId];
    if(activeState)renderConviction(activeState.conviction||{},activeState.economics||{});
   }
- }catch(e){console.warn('Registre Santé partagé indisponible ; nouvelle tentative automatique',e?.message||e);if(!sharedHealthRetryTimer)sharedHealthRetryTimer=setTimeout(()=>{sharedHealthRetryTimer=null;if(document.visibilityState==='visible')loadSharedHealth()},5000)}finally{sharedHealthLoading=false}
+ }catch(e){console.warn('Registre Santé partagé indisponible ; nouvelle tentative automatique',e?.message||e);if(!sharedHealthRetryTimer)sharedHealthRetryTimer=setTimeout(()=>{sharedHealthRetryTimer=null;if(document.visibilityState==='visible')loadSharedHealth()},15000)}finally{sharedHealthLoading=false}
 }
 async function loadSharedHealth(){
  if(sharedHealthPromise)return sharedHealthPromise;
@@ -718,6 +707,18 @@ async function loadSharedHealth(){
 }
 async function loadSubnetHealth(id){const current=sharedHealth.get(Number(id))||{};if(current.github?.value&&Number.isFinite(Number(current.github.value.commits_30d)))return current.github;try{const response=await fetch('/api/health?netuid='+encodeURIComponent(id),{headers:{accept:'application/json'},cache:'no-store'});if(!response.ok)throw new Error('Health API '+response.status);const payload=await response.json(),items={...current},statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};for(const rawRow of payload.data||[]){const row=normalizeLegacyEmissionSplitRow(normalizeOwnerLockRow(normalizeOwnerEconomicsRow(normalizeConfirmedMissingLinksRow(rawRow))));if(Number(row.netuid)!==Number(id))continue;const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();items[row.indicator]={status:statusMap[row.status]||'unknown',detail:row.value?.detail||'',at,source:row.source||'',value:row.value||null,freshness:healthFreshness(row),age_seconds:row.age_seconds??null}}sharedHealth.set(Number(id),items);return items.github||null}catch(error){console.warn('Subnet health unavailable for SN'+id,error.message);return current.github||null}}
 window.tzGetSharedHealthRows=async function(id){const key=Number(id);if(!sharedHealth.has(key)||!Object.keys(sharedHealth.get(key)||{}).length)await loadSharedHealth();const items=readSubnetHealth(key);const reverse={good:'green',warn:'yellow',bad:'red',unknown:'unknown'};return Object.entries(items).filter(([indicator])=>indicator!=='logo').map(([indicator,item])=>({netuid:key,indicator,status:reverse[item.status]||'unknown',value:item.value||{},source:item.source||'',verified_at:item.verified_at||null,observed_at:item.observed_at||(Number.isFinite(Number(item.at))?new Date(Number(item.at)).toISOString():null),freshness:item.freshness||'unverified',age_seconds:item.age_seconds??(Number.isFinite(Number(item.at))?Math.max(0,Math.floor((Date.now()-Number(item.at))/1000)):null)}));};
+window.tzGetSharedHealthSnapshot=async function(){
+ if(!sharedHealth.size)await loadSharedHealth();
+ const reverse={good:'green',warn:'yellow',bad:'red',unknown:'unknown'};
+ const rows=[];
+ for(const [netuid,items] of sharedHealth){
+  for(const [indicator,item] of Object.entries(items||{})){
+   if(indicator==='logo')continue;
+   rows.push({netuid,indicator,status:reverse[item.status]||'unknown',value:item.value||{},source:item.source||'',verified_at:item.verified_at||null,observed_at:item.observed_at||(Number.isFinite(Number(item.at))?new Date(Number(item.at)).toISOString():null),freshness:item.freshness||'unverified',age_seconds:item.age_seconds??(Number.isFinite(Number(item.at))?Math.max(0,Math.floor((Date.now()-Number(item.at))/1000)):null)});
+  }
+ }
+ return rows;
+};
 function readSubnetHealth(id){
  const key=Number(id);let local=localHealthCache.get(key);
  if(!local){local={};try{const x=JSON.parse(localStorage.getItem('taozoom:health:'+key)||'null');if(x&&Date.now()-x.savedAt<=7*86400000)local=x.items||{}}catch(e){}localHealthCache.set(key,local)}
@@ -996,6 +997,7 @@ window.tzGetMarketActivitySnapshot=function(id,period='30d'){
  const d=entry.data,age=Date.now()-entry.at;
  return {buy:d.buy??null,sell:d.sell??null,total:d.total??null,buyers:d.buyers??null,sellers:d.sellers??null,verified_at:new Date(entry.at).toISOString(),freshness:age<=2*3600000?'fresh':'aging',source:'Cache marché partagé'};
 };
+window.tzWarmMarketHealth=()=>fetchGlobalMarket('30d');
 function activityValue(obj,keys){
  const raw=deepValue(obj,keys);
  if(raw===null)return null;
