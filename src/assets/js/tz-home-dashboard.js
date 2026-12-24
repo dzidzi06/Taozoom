@@ -83,7 +83,7 @@ async function getRootScores(){
 }
 async function loadRatingLeaderboard(force=false){
  const host=$('tz-home-rating-list'),tag=$('tz-home-rating-note');if(!host)return;
- if(!force&&ratingCache.items.length&&Date.now()-ratingCache.at<600000){renderRatingLeaderboard();return}
+ if(!force&&ratingCache.items.length===5&&Date.now()-ratingCache.at<600000){renderRatingLeaderboard();return}
  host.innerHTML='<p>Calcul des notes à partir des indicateurs vérifiés…</p>';
  try{
   const response=await fetch('/api/health?detail=1',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(20000)});
