@@ -82,11 +82,38 @@ async function load(){
  });
 }
 let selectionRequest=0;
+function rootHotkeyHex(value){
+ const address=String(value||'').trim();
+ const hex=address.replace(/^0x/i,'').toLowerCase();
+ if(/^[0-9a-f]{64}$/.test(hex))return hex;
+ const alphabet='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+ if(address.length<40||address.length>60)return null;
+ let number=0n;
+ for(const char of address){const digit=alphabet.indexOf(char);if(digit<0)return null;number=number*58n+BigInt(digit);}
+ const bytes=[];while(number>0n){bytes.unshift(Number(number&255n));number>>=8n;}
+ for(let i=0;i<address.length&&address[i]==='1';i++)bytes.unshift(0);
+ if(bytes.length!==35||bytes[0]!==42)return null;
+ return bytes.slice(1,33).map(byte=>byte.toString(16).padStart(2,'0')).join('');
+}
 async function readValidatorBasket(hotkey){
+  // Reuse the same verified Root snapshot already consumed by the dashboard.
+  // This avoids a second provider lookup and keeps the selected validator's
+  // composition aligned with the Root Basket ranking.
+  try{
+   if(typeof window.tzReadRootBasketSnapshotData==='function'){
+    const chain=await window.tzReadRootBasketSnapshotData();
+    const snapshot=chain?.rootBasket,payload=snapshot?.payload;
+    const target=rootHotkeyHex(hotkey);
+    const validator=Array.isArray(payload?.validators)?payload.validators.find(item=>rootHotkeyHex(item?.hotkey)===target):null;
+    if(validator&&Array.isArray(validator.holdings)){
+     return {ok:true,holdings:validator.holdings,block_number:snapshot.block_number,provider_count:snapshot.provider_count};
+    }
+   }
+  }catch(snapshotError){/* Fall back to the dedicated validator endpoint. */}
   const url='/api/root-basket-validator?hotkey='+encodeURIComponent(String(hotkey||''));
   const response=await fetch(url,{
    headers:{Accept:'application/json'},
-   cache:'no-store',signal:AbortSignal.timeout(12000)
+   cache:'no-store',signal:AbortSignal.timeout(20000)
   });
   const body=await response.json().catch(()=>({}));
   if(!response.ok)throw Error(body.detail||body.error||('HTTP '+response.status));
