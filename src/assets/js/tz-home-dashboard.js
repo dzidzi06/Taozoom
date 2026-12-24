@@ -67,21 +67,34 @@ async function getRootScores(){
   let chain=typeof window.tzReadRootBasketSnapshotData==='function'?await window.tzReadRootBasketSnapshotData():null;
   if(!chain){const response=await fetch('/api/root-basket',{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error('Root Basket indisponible');const bundle=await response.json();chain={rootBasket:bundle.rootBasket,rootBasketFlows:bundle.rootBasketFlows};}
   const snap=chain?.rootBasket,p=snap?.payload,captured=Date.parse(snap?.captured_at||''),providers=n(snap?.provider_count);
-  if(!p||!Array.isArray(p.validators)||!Array.isArray(p.subnet_aggregates)||!Number.isFinite(captured)||Date.now()-captured>2*3600000||providers===null||providers<2)return new Map();
-  const expected=n(p.validator_count),complete=expected!==null&&p.validators.length===expected&&p.validators.every(v=>Array.isArray(v?.holdings));if(!complete)return new Map();
-  // Un snapshot complet avec tous les validateurs et au moins deux fournisseurs
-  // permet de confirmer à zéro les subnets absents des agrégats Root Basket.
-  // Sans cette initialisation, seuls les subnets avec une position pouvaient être notés,
-  // ce qui supprimait artificiellement toutes les notes strictes 9/9.
+  if(!p||!Array.isArray(p.validators)||!Number.isFinite(captured)||Date.now()-captured>2*3600000||providers===null||providers<2)return new Map();
+  const expected=n(p.validator_count),complete=expected!==null&&p.validators.length===expected&&p.validators.every(v=>Array.isArray(v?.holdings));
+  if(!complete)return new Map();
+  // Le snapshot validé des validateurs est la source de vérité. Les agrégats
+  // subnet ne sont pas toujours présents dans toutes les versions du payload.
+  // On reconstruit donc les positions depuis les holdings et on compte chaque
+  // validateur une seule fois, même s'il détient plusieurs lignes du même subnet.
+  const totals=new Map();
+  for(let id=1;id<=255;id++)totals.set(id,{capital:0,validators:0});
+  for(const validator of p.validators){
+   const perValidator=new Map();
+   for(const holding of validator.holdings){
+    const id=Number(holding?.netuid);
+    if(!Number.isInteger(id)||id<1||id>255)continue;
+    const amount=n(holding.realizable_tao??holding.spot_tao);
+    if(amount===null||amount<0)continue;
+    perValidator.set(id,(perValidator.get(id)||0)+amount);
+   }
+   for(const [id,amount] of perValidator){
+    const current=totals.get(id);current.capital+=amount;current.validators++;
+   }
+  }
   const values=new Map();
-  for(let id=1;id<=255;id++)values.set(id,0);
-  for(const agg of p.subnet_aggregates){
-   const id=Number(agg.netuid),count=n(agg.validators_count),capital=n(agg.realizable_tao??agg.spot_tao);
-   if(!Number.isInteger(id)||id<1||id>255||count===null||capital===null||capital<0)continue;
-   values.set(id,capital>800?100:capital>=300?60:0);
+  for(const [id,item] of totals){
+   values.set(id,item.capital>800?100:item.capital>=300?60:0);
   }
   rootScoreCache={at:Date.now(),values};return values;
- }catch(_){return new Map();}
+ }catch(error){console.warn('Notation Root Basket indisponible:',error?.message||error);return new Map();}
 }
 async function loadRatingLeaderboard(force=false){
  const host=$('tz-home-rating-list'),tag=$('tz-home-rating-note');if(!host)return;
