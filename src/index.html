@@ -134,13 +134,13 @@
 </section>
 </div></div>
 <script defer src="/assets/js/01-app.js?v=20261224-health-shared-cache2"></script><script defer src="/assets/js/tz-home-dashboard.js?v=20261224-top5-9of9-warmup3"></script>
-<script defer src="/assets/js/20-price-attribution.js?v=20261219-price-attribution-fix1"></script>
-<script defer src="/assets/js/19-explorer-recovery.js?v=20261220-explorer-independent-fallback2"></script><script defer  id="taozoom-investor-health-script" src="/assets/js/03-taozoom-investor-health-script.js?v=20261214-subnet-works2"></script>
-<script defer  id="taozoom-owner-flow-chart-script" src="/assets/js/04-taozoom-owner-flow-chart-script.js?v=20261207-fr1"></script>
-<script defer  id="tz-owner-flow-svg-js" src="/assets/js/05-tz-owner-flow-svg-js.js?v=20261210-owner-chartjs-lazyfix1"></script><script defer  id="tz-subnet-tabs-js" src="/assets/js/06-tz-subnet-tabs-js.js?v=20261219-holder-attribution3"></script><script defer id="tz-rating-js" src="/assets/js/22-tz-rating.js?v=20261224-rating-health-timeout1"></script><script defer src="/assets/js/14-tz-gamma-info.js?v=20261219-gamma-layout2"></script><script defer id="tz-realizations-dashboard-js" src="/assets/js/21-tz-realizations-dashboard.js?v=20261223-taodaily-summary2"></script>
-<script defer  id="tz-tabs-recovery-js" src="/assets/js/07-tz-tabs-recovery-js.js?v=20261208-navfix1"></script>
+
+<script defer src="/assets/js/19-explorer-recovery.js?v=20261220-explorer-independent-fallback2"></script>
+
+
+
 <script defer src="/assets/js/08-app.js?v=20261223-root-volume-recursive1"></script>
-<script defer  id="tz-rootbasket-detail-js" src="/assets/js/09-tz-rootbasket-detail-js.js?v=20261218-rootbasket-render-fix4"></script><script defer id="tz-taoswap-metrics-js" src="/assets/js/10-taoswap-metrics.js?v=20261216-fast-metrics2"></script><script defer id="tz-rootbasket-analytics-js" src="/assets/js/11-tz-rootbasket-analytics.js?v=20261220-rootbasket-clean2"></script><script defer id="tz-revenue-js" src="/assets/js/12-tz-revenue.js?v=20261216-gamma-tao-labels1"></script><script defer src="/assets/js/13-tz-ui-preferences.js?v=20261208-perf2"></script><script>
+<script defer src="/assets/js/13-tz-ui-preferences.js?v=20261208-perf2"></script><script>
 /* TaoZoom local resilience: keep successful public API responses for offline/API-outage fallback. */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -148,4 +148,79 @@ if ('serviceWorker' in navigator) {
       .catch(() => { /* API remains available through the normal server cache. */ });
   });
 }
-</script><script defer id="tz-realizations-live-news-js" src="/assets/js/23-tz-realizations-live-news.js?v=20261220-news1"></script></body></html>
+</script><script>
+/* Load secondary features only when the visitor opens the matching section. */
+(()=>{
+ const sources={
+  tabs:"/assets/js/07-tz-tabs-recovery-js.js?v=20261224-lazy2",
+  healthHelp:"/assets/js/03-taozoom-investor-health-script.js?v=20261224-lazy2",
+  ownerChart:"/assets/js/04-taozoom-owner-flow-chart-script.js?v=20261224-lazy2",
+  ownerChartEnhanced:"/assets/js/05-tz-owner-flow-svg-js.js?v=20261224-lazy2",
+  subnetTabs:"/assets/js/06-tz-subnet-tabs-js.js?v=20261224-lazy2",
+  rating:"/assets/js/22-tz-rating.js?v=20261224-lazy2",
+  gamma:"/assets/js/14-tz-gamma-info.js?v=20261224-lazy2",
+  realizations:"/assets/js/21-tz-realizations-dashboard.js?v=20261224-lazy2",
+  priceAttribution:"/assets/js/20-price-attribution.js?v=20261224-lazy2",
+  rootDetail:"/assets/js/09-tz-rootbasket-detail-js.js?v=20261224-lazy2",
+  metrics:"/assets/js/10-taoswap-metrics.js?v=20261224-lazy2",
+  rootAnalytics:"/assets/js/11-tz-rootbasket-analytics.js?v=20261224-lazy2",
+  revenue:"/assets/js/12-tz-revenue.js?v=20261224-lazy2"
+ };
+ const loaded=new Map(),tabLoading=new Map();
+ function load(name){
+  if(loaded.has(name))return loaded.get(name);
+  const src=sources[name];if(!src)return Promise.resolve();
+  const task=new Promise((resolve,reject)=>{
+   const script=document.createElement("script");script.src=src;script.async=true;
+   script.onload=resolve;script.onerror=()=>{loaded.delete(name);reject(Error("Module TaoZoom indisponible : "+name))};
+   document.head.appendChild(script);
+  });
+  loaded.set(name,task);return task;
+ }
+ function replay(button){
+  if(!button)return;
+  const event=new MouseEvent("click",{bubbles:true,cancelable:true,view:window});
+  event.__tzLazyReplay=true;button.dispatchEvent(event);
+ }
+ function prepare(key,names,button,after){
+  if(tabLoading.has(key))return;
+  const task=names.reduce((promise,name)=>promise.then(()=>load(name)),Promise.resolve()).then(()=>{
+   if(typeof after==="function")after();
+   replay(button);
+  }).catch(error=>{console.warn(error);tabLoading.delete(key)});
+  tabLoading.set(key,task);
+ }
+ let detailLoading=null;
+ function loadDetail(){
+  if(detailLoading)return detailLoading;
+  detailLoading=(async()=>{
+   await load("subnetTabs");
+   await load("tabs");
+   await load("rating");
+  })().catch(error=>{console.warn(error);detailLoading=null});
+  return detailLoading;
+ }
+ const modal=document.getElementById("modal");
+ if(modal)new MutationObserver(()=>{
+  if(modal.classList.contains("open"))loadDetail();
+ }).observe(modal,{attributes:true,attributeFilter:["class"]});
+ document.addEventListener("click",event=>{
+  if(event.__tzLazyReplay)return;
+  const main=event.target.closest("#tz-overview,#tz-root-tab,#tz-metrics-tab,#tz-revenue-tab");
+  if(main){
+   if(main.id==="tz-overview")load("healthHelp").catch(console.warn);
+   if(main.id==="tz-root-tab")load("rootAnalytics").then(()=>window.tzLoadRootBasketAnalytics?.()).catch(console.warn);
+   if(main.id==="tz-metrics-tab")load("metrics").then(()=>window.tzLoadTaoswapMetrics?.()).catch(console.warn);
+   if(main.id==="tz-revenue-tab")load("revenue").then(()=>window.tzLoadRevenue?.()).catch(console.warn);
+   return;
+  }
+  const tab=event.target.closest("#tz-detail-tabs [data-tab]");
+  if(!tab)return;
+  const name=tab.dataset.tab;
+  if(name==="chart")prepare("chart",["ownerChart","ownerChartEnhanced","priceAttribution"],tab,()=>window.dispatchEvent(new Event("tz-subnet-selected")));
+  if(name==="infos")prepare("infos",["gamma"],tab);
+  if(name==="rootbasket")prepare("rootbasket",["rootDetail"],tab,()=>window.dispatchEvent(new Event("tz-subnet-selected")));
+  if(name==="notation"||name==="realisations")prepare("realizations",["realizations"],tab);
+ },true);
+})();
+</script></body></html>

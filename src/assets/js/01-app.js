@@ -2221,10 +2221,9 @@ async function drawChart(period){try{await window.ensureChartJs()}catch(e){$('ch
 document.querySelectorAll('[data-tz-global-period]').forEach(b=>b.addEventListener('click',()=>{tzGlobalMarketPeriod=b.dataset.tzGlobalPeriod;document.querySelectorAll('[data-tz-global-period]').forEach(x=>{const active=x===b;x.classList.toggle('is-active',active);x.setAttribute('aria-pressed',active?'true':'false')});loadGlobalMarket(tzGlobalMarketPeriod)}));
 document.querySelectorAll('[data-market-period]').forEach(b=>b.onclick=()=>loadMarketActivity(selected,b.dataset.marketPeriod));document.querySelectorAll('[data-chart]').forEach(b=>b.onclick=()=>drawChart(b.dataset.chart));const closeSubnetDetail=()=>{$('modal').classList.remove('open');window.__tzSelectedSubnet=null;window.__tzDetailRequestId=(window.__tzDetailRequestId||0)+1};$('close').onclick=closeSubnetDetail;$('modal').onclick=e=>{if(e.target===$('modal'))closeSubnetDetail()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('modal').classList.contains('open'))closeSubnetDetail()});window.addEventListener('error',()=>{const s=document.querySelector('header .status');if(s){s.style.color='#e7b45b';s.firstChild.textContent='● AFFICHAGE PROTÉGÉ '}});window.addEventListener('unhandledrejection',()=>{const s=document.querySelector('header .status');if(s){s.style.color='#e7b45b';s.firstChild.textContent='● SOURCE EN RETARD '}});load();
 const scheduleHealthRefresh=()=>{if(document.visibilityState!=='visible')return;loadSharedHealth()};
-scheduleHealthRefresh();
-// Prime the same Root Basket snapshot used by both Explorer and Notation before the user opens a subnet.
-readRootBasketSnapshotData().catch(error=>console.warn('Root Basket initial snapshot unavailable',error));
-setInterval(()=>{if(document.visibilityState==='visible'){load();scheduleHealthRefresh()}},60000);window.addEventListener('online',()=>load());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
+if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(scheduleHealthRefresh,{timeout:4500});else setTimeout(scheduleHealthRefresh,2500);
+// Root Basket is fetched only when the strict home ranking or its dedicated tab needs it.
+setInterval(()=>{if(document.visibilityState==='visible'){load();scheduleHealthRefresh()}},300000);window.addEventListener('online',()=>load());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
 
 async function runGlobalLookup(){
  const input=$('global-search'),box=$('global-lookup-results');if(!input||!box)return;
