@@ -136,7 +136,10 @@ function readSaved(path){try{const raw=localStorage.getItem('taozoom:v1:'+path);
 const subnetDescriptionPromises=new Map();
 const SUBNET_DOCS_BASE='https://raw.githubusercontent.com/General-Tao-Ventures/subnet-docs/main/data/';
 function subnetDescriptionText(value,max=3400){
- return String(value||'').replace(/<picture[\s\S]*?<\/picture>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').replace(/[ \t]+/g,' ').trim().slice(0,max);
+ return String(value||'').replace(/<picture[\s\S]*?<\/picture>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/\r/g,'').replace(/
+{3,}/g,'
+
+').replace(/[ \t]+/g,' ').trim().slice(0,max);
 }
 function compactSubnetDescription(value,max=1050,maxSentences=6){
  const clean=String(value||'').replace(/\s+/g,' ').trim();
@@ -158,7 +161,8 @@ function compactSubnetDescription(value,max=1050,maxSentences=6){
 }
 function subnetReadmeText(value){
  let text=String(value||'').replace(/<picture[\s\S]*?<\/picture>/gi,' ').replace(/<[^>]*>/g,' ').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/!\[[^\]]*\]/g,' ').replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g,' ').replace(/\x60{3}[\s\S]*?\x60{3}/g,' ').replace(/\x60([^\x60]+)\x60/g,'$1').replace(/https?:\/\/[^\s)]+/g,' ').replace(/\r/g,'');
- const lines=text.split('\n').map(line=>line.replace(/^\s{0,3}#{1,6}\s*/,'').replace(/^\s*[-*+]\s+/,'').replace(/[*_]{1,3}/g,'').trim()).filter(line=>line.length>45&&!/^([|:=-]+|badge|license|table of contents)$/i.test(line)&&!/shields\.io|^https?:/i.test(line));
+ const lines=text.split('
+').map(line=>line.replace(/^\s{0,3}#{1,6}\s*/,'').replace(/^\s*[-*+]\s+/,'').replace(/[*_]{1,3}/g,'').trim()).filter(line=>line.length>45&&!/^([|:=-]+|badge|license|table of contents)$/i.test(line)&&!/shields\.io|^https?:/i.test(line));
  return compactSubnetDescription(lines.slice(0,7).join(' '),850,5);
 }
 function subnetGithubRepo(value){
@@ -857,7 +861,8 @@ function healthDisplayStatus(key,item,raw,netuid){
    const burnTao=toNum(value.burn_tao_equivalent_30d??value.alpha_burn_tao_30d??value.burn_value_tao_30d);
    const buybackTao=toNum(value.buyback_tao_30d??value.buybacks_30d);
    const poolBuyTao=toNum(value.owner_pool_buys_tao_30d);
-   const subnetPrice=Number(all.find(x=>Number(x.netuid)===Number(netuid))?.price);\n   const alphaPrice=toNum(value.alpha_price_tao??value.alpha_tao_price??value.price_tao??(Number.isFinite(subnetPrice)&&subnetPrice>0?subnetPrice:null));
+   const subnetPrice=Number(all.find(x=>Number(x.netuid)===Number(netuid))?.price);
+   const alphaPrice=toNum(value.alpha_price_tao??value.alpha_tao_price??value.price_tao??(Number.isFinite(subnetPrice)&&subnetPrice>0?subnetPrice:null));
    const burnAlpha=toNum(value.alpha_burn_30d),buybackAlpha=toNum(value.buyback_alpha_30d);
    const burnValue=Number.isFinite(burnTao)?burnTao:(Number.isFinite(burnAlpha)&&Number.isFinite(alphaPrice)?burnAlpha*alphaPrice:NaN);
    const buybackValue=Number.isFinite(buybackTao)?buybackTao:(Number.isFinite(buybackAlpha)&&Number.isFinite(alphaPrice)?buybackAlpha*alphaPrice:NaN);
@@ -962,7 +967,8 @@ function healthMetricValue(id,column,item){
  if(column.key==='health'){const total=n('surfaces_total'),ok=n('surfaces_ok');return total!==null&&ok!==null?f(ok)+' / '+f(total)+' interfaces|vérifiées':v.website_reachable===true?'Site accessible|API vérifiée':'—';}
  if(column.key==='market'){
   const buy=n('buy_volume_tao_30d','buy_volume_tao','buys_tao','buy'),sell=n('sell_volume_tao_30d','sell_volume_tao','sells_tao','sell'),net=buy!==null&&sell!==null?buy-sell:null;
-  const buyers=n('unique_buyers','buyers_count','distinct_buyers','buyers'),sellers=n('unique_sellers','sellers_count','distinct_sellers','sellers');\n  return net===null?'—':(net>0?'+':'')+f(net)+' τ|net · 30 jours'+(buyers!==null&&sellers!==null?' · '+f(buyers)+' acheteurs / '+f(sellers)+' vendeurs':'');
+  const buyers=n('unique_buyers','buyers_count','distinct_buyers','buyers'),sellers=n('unique_sellers','sellers_count','distinct_sellers','sellers');
+  return net===null?'—':(net>0?'+':'')+f(net)+' τ|net · 30 jours'+(buyers!==null&&sellers!==null?' · '+f(buyers)+' acheteurs / '+f(sellers)+' vendeurs':'');
  }
  if(column.key==='delivery'){
   const launches=n('launches','developments','development_count'),partnerships=n('partnerships','partnership_count');
@@ -1019,7 +1025,8 @@ function healthStatusCounts(id){
  return counts;
 }
 window.addEventListener('tz-root-basket-snapshot-updated',()=>render());
-window.addEventListener('tz-rating-scores-updated',()=>render());\nwindow.addEventListener('tz-market-health-updated',()=>render());
+window.addEventListener('tz-rating-scores-updated',()=>render());
+window.addEventListener('tz-market-health-updated',()=>render());
 function subnetMark(x){const label=String(x.symbol||x.name||'α').replace(/[^A-Za-z0-9]/g,'').slice(0,2).toUpperCase()||'α';const hue=(Math.abs(Number(x.netuid)||0)*47+193)%360;const fallback='<span class="subnet-mark-fallback" style="background:hsl('+hue+' 48% 27%);color:hsl('+hue+' 90% 92%);border:1px solid hsl('+hue+' 55% 52% / .48)">'+esc(label)+'</span>';const logo=x.logoUrl||readSubnetHealth(x.netuid).logo?.value?.logo_url||subnetLogoUrl(x.raw);return '<span class="subnet-mark" style="--subnet-hue:'+hue+'" aria-label="Logo du subnet '+x.netuid+'" title="SN '+x.netuid+'">'+(logo?'<img class="subnet-logo-img" src="'+esc(logo)+'" alt="Logo SN '+x.netuid+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">':'')+fallback+'</span>'}
 let tzMarketHealthWarmupStarted=false;
 function renderCore(){if(!tzMarketHealthWarmupStarted&&all.length){tzMarketHealthWarmupStarted=true;const startMarketWarmup=()=>{if(document.visibilityState==='visible')fetchGlobalMarket('30d').catch(error=>console.warn('Santé Flux globale indisponible',error))};if(typeof requestIdleCallback==='function')requestIdleCallback(()=>setTimeout(startMarketWarmup,5000),{timeout:10000});else setTimeout(startMarketWarmup,8000)}all.forEach(x=>{const repo=readSubnetHealth(x.netuid).github?.value?.repository;if(repo)x.repo=repo});updateBreadth();window.dispatchEvent(new Event('tz-home-data-updated'));const q=String($('search')?.value||'').toLowerCase(),f=$('filter').value;let list=all.filter(x=>{const v=volumeData(x.netuid);return (String(x.netuid).includes(q)||x.name.toLowerCase().includes(q)||x.symbol.toLowerCase().includes(q))&&(f==='all'||(f==='validated'?healthStatusCounts(x.netuid).good===9:f==='partial'?healthStatusCounts(x.netuid).warn>0:f==='adverse'?healthStatusCounts(x.netuid).bad>0:f==='unknown'?healthStatusCounts(x.netuid).known===0:false))});const order=$('sort')?.value||'netuid';list.sort((a,b)=>{
