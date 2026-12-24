@@ -788,7 +788,7 @@ async function refreshAllBurnMetrics(
   apiKeys: string[],
   subnets: any[],
   nowIso: string
-): Promise<{ count: number; complete: number; partial: number; identity_enriched: number; identity_error: string | null; dataBlock: string | null; dataTime: string | null }> {
+): Promise<{ count: number; complete: number; partial: number; identity_enriched: number; identity_error: string | null; dataBlock: string | null; dataTime: string | null; burn_events?: { complete: boolean; events: number; pages: number; by_subnet: number } }> {
   const { data: payload } = await fetchBittensorWithKeyRotation(
     "https://api.bittensor.ai/api/v2/subnets?include=buyback,meta",
     apiKeys,
@@ -1378,7 +1378,7 @@ Deno.serve(async (req: Request) => {
     const deliveryByNetuid = state.delivery_by_netuid && typeof state.delivery_by_netuid === "object"
       ? state.delivery_by_netuid : {};
     try {
-      const delivery = await collectTaoDailyEvidence(netuid, String(subnet.name || ""));
+      const delivery = await collectTaoDailyEvidence(subnet.netuid, String(subnet.name || ""));
       const previous = deliveryByNetuid[String(netuid)] || {};
       if (delivery.complete === true) {
         deliveryByNetuid[String(netuid)] = {
