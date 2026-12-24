@@ -846,39 +846,8 @@ async function refreshAllBurnMetrics(
   const dataBlock = meta?.at?.height == null ? null : String(meta.at.height);
   const dataTime = typeof meta?.at?.time === "string" ? meta.at.time : null;
   const dataVersion = typeof meta?.data_version === "string" ? meta.data_version : null;
-  const toRatio = (raw: any): number | null => {
-    if (raw === null || raw === undefined || raw === "") return null;
-    const value = Number(raw);
-    return Number.isFinite(value) ? value : null;
-  };
   const currentRows = liveRows.map((row: any) => {
     const burnAlpha = toUnits(row.alpha_burned_30d_rao);
-    const burn24h = toUnits(row.alpha_burned_24h_rao);
-    const burn7d = toUnits(row.alpha_burned_7d_rao);
-    const burnLifetime = toUnits(row.alpha_burned_rao);
-    const recycle24h = toUnits(row.alpha_recycled_24h_rao);
-    const recycle7d = toUnits(row.alpha_recycled_7d_rao);
-    const recycle30d = toUnits(row.alpha_recycled_30d_rao);
-    const alphaIssuance = toUnits(row.alpha_issuance_rao);
-    const emissionSplitRaw = row?.emission_split && typeof row.emission_split === "object" ? row.emission_split : null;
-    const emissionSplit = emissionSplitRaw ? {
-      burn_ratio: toRatio(emissionSplitRaw.burn_ratio),
-      recycle_ratio: toRatio(emissionSplitRaw.recycle_ratio),
-      owner_ratio: toRatio(emissionSplitRaw.owner_ratio),
-      validator_ratio: toRatio(emissionSplitRaw.validator_ratio),
-      miner_ratio: toRatio(emissionSplitRaw.miner_ratio),
-      is_default: emissionSplitRaw.is_default === true,
-      set_height: emissionSplitRaw.set_height !== null && emissionSplitRaw.set_height !== undefined && Number.isFinite(Number(emissionSplitRaw.set_height)) ? Number(emissionSplitRaw.set_height) : null,
-      gamma_shares: Array.isArray(emissionSplitRaw.gamma_shares) ? emissionSplitRaw.gamma_shares.map((share: any) => ({
-        target_netuid: Number.isFinite(Number(share?.target_netuid)) ? Number(share.target_netuid) : null,
-        share_ratio: toRatio(share?.share_ratio),
-      })).filter((share: any) => share.target_netuid !== null && share.share_ratio !== null) : [],
-    } : null;
-    const ownerBurnTao = toUnits(row.owner_buyback_burn_30d_tao_rao);
-    const ownerBurnAlpha = toUnits(row.owner_buyback_burn_30d_alpha_rao);
-    const ownerBurnLifetimeTao = toUnits(row.owner_buyback_burn_lifetime_tao_rao);
-    const ownerBurnLifetimeAlpha = toUnits(row.owner_buyback_burn_lifetime_alpha_rao);
-    const ownerBurnLifetimeCount = row.owner_buyback_burn_lifetime_count !== null && row.owner_buyback_burn_lifetime_count !== undefined && Number.isFinite(Number(row.owner_buyback_burn_lifetime_count)) ? Number(row.owner_buyback_burn_lifetime_count) : null;
     const buybackTao = toUnits(row.owner_buyback_burn_30d_tao_rao);
     const buybackAlpha = toUnits(row.owner_buyback_burn_30d_alpha_rao);
     const ownerPoolBuysTao = toUnits(row.owner_pool_buys_30d_tao_rao);
@@ -907,21 +876,6 @@ async function refreshAllBurnMetrics(
           " · buyback brûlé owner 30j : " + (buybackTao === null ? "non publié" : buybackTao + " τ") +
           " · achats pool owner distincts : " + (ownerPoolBuysTao === null ? "non publié" : ownerPoolBuysTao + " τ"),
         alpha_burn_30d: burnAlpha,
-        alpha_burn_24h: burn24h,
-        alpha_burn_7d: burn7d,
-        alpha_burn_lifetime: burnLifetime,
-        alpha_burned_supply_ratio: toRatio(row.alpha_burned_supply_ratio),
-        alpha_issuance: alphaIssuance,
-        alpha_recycled_24h: recycle24h,
-        alpha_recycled_7d: recycle7d,
-        alpha_recycled_30d: recycle30d,
-        emission_split: emissionSplit,
-        emission_split_verified: !!emissionSplit && emissionSplit.burn_ratio !== null,
-        owner_buyback_burn_30d_tao: ownerBurnTao,
-        owner_buyback_burn_30d_alpha: ownerBurnAlpha,
-        owner_buyback_burn_lifetime_tao: ownerBurnLifetimeTao,
-        owner_buyback_burn_lifetime_alpha: ownerBurnLifetimeAlpha,
-        owner_buyback_burn_lifetime_count: ownerBurnLifetimeCount,
         buybacks_30d: buybackTao,
         buyback_alpha_30d: buybackAlpha,
         owner_pool_buys_tao_30d: ownerPoolBuysTao,
@@ -942,21 +896,9 @@ async function refreshAllBurnMetrics(
         data_time: dataTime,
         data_version: dataVersion,
         source_fields: [
-          "alpha_burned_24h_rao",
-          "alpha_burned_7d_rao",
           "alpha_burned_30d_rao",
-          "alpha_burned_rao",
-          "alpha_burned_supply_ratio",
-          "alpha_issuance_rao",
-          "alpha_recycled_24h_rao",
-          "alpha_recycled_7d_rao",
-          "alpha_recycled_30d_rao",
-          "emission_split",
           "owner_buyback_burn_30d_tao_rao",
           "owner_buyback_burn_30d_alpha_rao",
-          "owner_buyback_burn_lifetime_tao_rao",
-          "owner_buyback_burn_lifetime_alpha_rao",
-          "owner_buyback_burn_lifetime_count",
           "owner_pool_buys_30d_tao_rao",
           "owner_pool_buys_30d_alpha_rao"
         ]
@@ -1228,33 +1170,7 @@ Deno.serve(async (req: Request) => {
     }
     if (!subnets.length) throw new Error("Subnet list unavailable");
 
-    // Burn / Buyback / automatic emission split: one bulk request inside the existing
-    // collector, aligned with the 8-hour full subnet cycle. No dedicated cron,
-    // collector, table or per-subnet polling is created.
-    const burnLastSuccess = Date.parse(String(state.burn_bulk_refreshed_at || ""));
-    const burnRetryAt = Date.parse(String(state.burn_bulk_retry_after_at || ""));
-    const burnRefreshDue = !Number.isFinite(burnLastSuccess) || Date.now() - burnLastSuccess >= 8 * 60 * 60 * 1000;
-    const burnRetryAllowed = !Number.isFinite(burnRetryAt) || Date.now() >= burnRetryAt;
-    if (burnRefreshDue && burnRetryAllowed) {
-      const burnRefreshAt = new Date().toISOString();
-      try {
-        const refreshedBurn = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, burnRefreshAt);
-        state.burn_bulk_refreshed_at = burnRefreshAt;
-        state.burn_bulk_refresh_count = refreshedBurn.count;
-        state.burn_bulk_refresh_expected = refreshedBurn.expected ?? subnets.length;
-        state.burn_bulk_retry_after_at = null;
-        state.burn_bulk_last_error = null;
-      } catch (burnError) {
-        state.burn_bulk_retry_after_at = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString();
-        state.burn_bulk_last_error = String(burnError).slice(0, 220);
-        errors.push("Burn bulk refresh (nouvelle tentative dans 6h): " + String(burnError).slice(0, 160));
-      }
-      await db("taozoom_collector_state?on_conflict=key", {
-        method: "POST",
-        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify({ key: "subnet_cursor", value: state, updated_at: new Date().toISOString() })
-      });
-    }
+    // Burn/Buyback runs in taozoom-burn-collector with its own cursor and cache.
 
     // Refresh the complete official logo directory in one request; retain the last good snapshot on errors.
     const logosStale = !state.subnet_logos_refreshed_at || Date.now() - Date.parse(state.subnet_logos_refreshed_at) > 30 * 60 * 1000;
