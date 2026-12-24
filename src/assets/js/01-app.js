@@ -903,6 +903,10 @@ function rootBasketHealthStatus(id){
  const amounts=holdings.map(h=>Number(h.realizable_tao??h.spot_tao)).filter(n=>Number.isFinite(n)&&n>0);
  const capital=Number(aggregate?.realizable_tao)||amounts.reduce((a,b)=>a+b,0),count=Number(aggregate?.validators_count??holdings.length);
  if(aggregate&&count===0)return {status:'bad',detail:'Aucune position Root Basket : absence confirmée dans le snapshot complet'};
+ if(complete&&aggregate&&Number.isFinite(capital)&&capital>=0){
+  const status=capital>800?'good':capital>=300?'warn':'bad';
+  return {status,detail:count+' validateurs Root · '+capital.toFixed(2)+' τ liquidables · seuil direct par capital · '+providers+' fournisseurs'};
+ }
  if((!aggregate&&!holdings.length)||!amounts.length||!(capital>0)||!(count>0))return {status:'unknown',detail:'Positions Root Basket non suffisamment documentées'};
  const status=capital>800?'good':capital>=300?'warn':'bad';
  return {status,detail:count+' validateurs Root · '+capital.toFixed(2)+' τ liquidables · seuil direct par capital · '+providers+' fournisseurs'};
