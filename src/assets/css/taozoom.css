@@ -1813,6 +1813,9 @@ a:hover{color:#e0ceff}
 .tz-health-price-card small,.tz-health-rating-card small{font-size:9px;line-height:1.15;white-space:nowrap;opacity:.85}
 .tz-health-price-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%}
 .tz-health-rating-card.scored{border-color:#1bb879;background:#0d3027;color:#72e3b2}
+.tz-health-rating-card.rating-good{border-color:#1bb879;background:#0d3027;color:#72e3b2}
+.tz-health-rating-card.rating-warn{border-color:#d6a916;background:#3a3015;color:#ffdc68}
+.tz-health-rating-card.rating-bad{border-color:#e34c68;background:#3b1b25;color:#ff8799}
 @media(max-width:700px){.tz-health-explorer{min-width:1680px!important;width:1680px!important}.tz-health-explorer thead th{font-size:10px;padding:8px 4px}.tz-health-explorer tbody td{height:64px;padding:5px}.tz-health-value,.tz-health-price-card,.tz-health-rating-card{height:48px;min-height:48px}.tz-health-cell{width:126px;min-width:0}}
 
 /* Explorer: taille strictement uniforme pour chaque indicateur */
