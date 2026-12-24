@@ -67,7 +67,7 @@ module.exports = async (req, res) => {
     if (!netuid) url.searchParams.set("fast", "1");
     let livePayload = null;
     try {
-      const upstream = await fetch(url.toString(), { headers: { accept: "application/json", apikey: "sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen" }, signal: AbortSignal.timeout(9000) });
+      const upstream = await fetch(url.toString(), { headers: { accept: "application/json", apikey: "sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen" }, signal: AbortSignal.timeout(20000) });
       if (upstream.ok) {
         const payload = await upstream.json();
         if (Array.isArray(payload.data) && payload.data.length) livePayload = payload;
