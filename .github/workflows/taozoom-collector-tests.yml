@@ -8,7 +8,7 @@ on:
       - "supabase/functions/taozoom-collector/**"
       - "supabase/functions/taozoom-burn-collector/**"
   pull_request:
-    branches: [main, health-candidate]
+    branches: [main, health-candidate, feature/notation-thresholds-reference]
     paths:
       - ".github/workflows/taozoom-collector-tests.yml"
       - "supabase/functions/taozoom-collector/**"
