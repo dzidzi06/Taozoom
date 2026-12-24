@@ -59,7 +59,7 @@ grant execute on function public.taozoom_burn_try_lock() to service_role;
 grant execute on function public.taozoom_burn_release_lock() to service_role;
 
 create or replace function public.taozoom_burn_mark_expired_cache()
-returns integer language plpgsql security definer set search_path = public as $
+returns integer language plpgsql security definer set search_path = public as $$
 declare changed integer := 0;
 begin
   update public.taozoom_health_current h
@@ -81,12 +81,14 @@ begin
   get diagnostics changed = row_count;
   return changed;
 end;
-$;
+$$;
 revoke all on function public.taozoom_burn_mark_expired_cache() from public, anon, authenticated;
 grant execute on function public.taozoom_burn_mark_expired_cache() to service_role;
 
 -- Scheduled separately from the main health collector. 2-59/3 = every 3 minutes,
 -- offset by 2 minutes. The shared collector token already lives in Supabase Vault.
+select cron.unschedule(jobid) from cron.job where jobname = 'taozoom-burn-isolated-collector';
+
 select cron.schedule(
   'taozoom-burn-isolated-collector',
   '2-59/3 * * * *',
