@@ -476,6 +476,16 @@ function globalBarMarkup(labelA,valueA,labelB,valueB){
 }
 async function fetchGlobalMarket(period){
  const subnets=all.slice().filter(x=>Number.isInteger(Number(x.netuid))).sort((a,b)=>Number(a.netuid)-Number(b.netuid));
+ // Sur 24 h, les métriques buy/sell sont déjà présentes dans le snapshot réseau chargé au démarrage.
+ // Les réutiliser évite 143 appels trading-volume supplémentaires sur l'accueil.
+ if(period==='24h'){
+  const cached=tzGlobalMarketCache.get('24h|'+subnets.map(x=>x.netuid).join(','));
+  if(cached&&Date.now()-cached.at<4*3600000)return cached.data;
+  const values=subnets.map(x=>marketActivityFallback(Number(x.netuid),'24h')||{buy:null,sell:null,total:null});
+  const data=globalMarketTotals(values,subnets.length);
+  tzGlobalMarketCache.set('24h|'+subnets.map(x=>x.netuid).join(','),{at:Date.now(),data});
+  return data;
+ }
  const signature=subnets.map(x=>x.netuid).join(',');
  const cacheKey=period+'|'+signature;
  const cached=tzGlobalMarketCache.get(cacheKey);
@@ -517,7 +527,7 @@ function renderGlobalMarket(data,period){
  $('tz-global-volume-period').textContent=label;
  const netKpi=$('tz-home-net-flow'),netNote=$('tz-home-net-flow-note'),volumeKpi=$('tz-home-total-volume'),volumeNote=$('tz-home-total-volume-note');
  if(netKpi&&netNote){const netAvailable=data.buy!==null&&data.sell!==null&&Number.isFinite(Number(data.net));netKpi.textContent=netAvailable?(data.net>0?'+':'')+window.tzFormatTao(data.net,0):'N/D';netKpi.classList.toggle('positive',netAvailable&&data.net>=0);netKpi.classList.toggle('negative',netAvailable&&data.net<0);netNote.textContent=netAvailable?'Solde net · '+label:'Achats et ventes séparés indisponibles · '+label;}
- if(volumeKpi&&volumeNote){const volumeValue=data.total!==null&&Number.isFinite(Number(data.total))?Number(data.total):null;const volumeAvailable=volumeValue!==null&&Number.isFinite(Number(volumeValue));volumeKpi.textContent=volumeAvailable?(volumeValue>0?'+':'')+window.tzFormatTao(volumeValue,0):'N/D';volumeKpi.classList.toggle('positive',volumeAvailable&&volumeValue>=0);volumeKpi.classList.toggle('negative',volumeAvailable&&volumeValue<0);volumeNote.textContent=(volumeAvailable?'Achats + ventes':'Volume total indisponible')+' · '+label;}
+ if(volumeKpi&&volumeNote){const volumeValue=data.net!==null&&Number.isFinite(Number(data.net))?Number(data.net):null;const volumeAvailable=volumeValue!==null&&Number.isFinite(Number(volumeValue));volumeKpi.textContent=volumeAvailable?(volumeValue>0?'+':'')+window.tzFormatTao(volumeValue,0):'N/D';volumeKpi.classList.toggle('positive',volumeAvailable&&volumeValue>=0);volumeKpi.classList.toggle('negative',volumeAvailable&&volumeValue<0);volumeNote.textContent=(volumeAvailable?'Solde net achats − ventes':'Solde net indisponible')+' · '+label;}
  if(data.buy!==null&&data.sell!==null){
   const net=data.net;
   flow.innerHTML=globalBarMarkup('Entrées nettes',data.inflow,'Sorties nettes',data.outflow)+'<div class="tz-global-market-meta">Solde net : <strong class="'+(net>=0?'positive':'negative')+'">'+(net>0?'+':'')+window.tzFormatTao(net,0)+'</strong> · '+data.covered+'/'+data.subnets+' subnets avec achats et ventes disponibles</div>';
