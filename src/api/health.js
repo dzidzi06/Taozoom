@@ -33,27 +33,6 @@ function compactHealthRow(row) {
   return { ...row, value: compact };
 }
 
-async function mergePreviewBurnCache(payload, netuidFilter) {
-  if (process.env.VERCEL_ENV !== "preview" || !payload || !Array.isArray(payload.data)) return payload;
-  try {
-    const endpoint = "https://pathzbfbsgztwgdhkvxp.supabase.co/rest/v1/taozoom_burn_cache?select=netuid,subnet_name,status,event_count_30d,value,source,verified_at,cache_expires_at,updated_at";
-    const response = await fetch(endpoint, { headers: { accept: "application/json", apikey: "sb_publishable_bT8NoOCq9d8tNgxnREio6w_QtnU8uen" }, signal: AbortSignal.timeout(8000) });
-    if (!response.ok) return payload;
-    const rows = await response.json();
-    const selected = (Array.isArray(rows) ? rows : []).filter(row => !netuidFilter || Number(row.netuid) === Number(netuidFilter));
-    if (!selected.length) return payload;
-    const byNetuid = new Set(selected.map(row => Number(row.netuid)));
-    payload.data = payload.data.filter(row => row.indicator !== "burn" || !byNetuid.has(Number(row.netuid)));
-    for (const row of selected) payload.data.push({
-      netuid: Number(row.netuid), indicator: "burn", status: row.status,
-      value: { ...(row.value || {}), event_count_30d: Number(row.event_count_30d), coverage: row.value?.coverage || "complete",
-        stale: row.status === "unknown" || row.cache_expires_at <= new Date().toISOString() },
-      source: row.source, verified_at: row.verified_at, updated_at: row.updated_at
-    });
-  } catch (_) {}
-  return payload;
-}
-
 module.exports = async (req, res) => {
   if (req.method !== "GET") return res.status(405).json({ error: "Méthode non autorisée" });
   try {
@@ -105,7 +84,6 @@ module.exports = async (req, res) => {
           }
         }
       }
-      livePayload = await mergePreviewBurnCache(livePayload, netuid);
       livePayload.data = livePayload.data.map(compactHealthRow);
       res.setHeader("Cache-Control", "public, s-maxage=600, stale-while-revalidate=1800, stale-if-error=86400");
       res.setHeader("Content-Type", "application/json; charset=utf-8");
