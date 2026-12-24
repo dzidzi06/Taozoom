@@ -89,15 +89,17 @@ async function load(){
  volumeTask.then(volr=>{
   const payload=volr.status==='fulfilled'?volr.value:null;
   const current=payload?.current;
-  const complete=payload?.coverage?.current_complete===true;
+  const complete=payload?.coverage?.current_complete===true||payload?.coverage?.current_complete===1||payload?.coverage?.current_complete==='true';
   const read=(raw)=>{if(raw===null||raw===undefined||raw==='')return null;const value=Number(raw);return Number.isFinite(value)&&value>=0?value:null};
   const buy=read(current?.buy_volume_tao),sell=read(current?.sell_volume_tao);
-  if(complete&&buy!==null&&sell!==null){
-   $('tz-buy').textContent=window.tzFormatTao?window.tzFormatTao(buy,1):fmt(buy,1)+' τ';
-   $('tz-sell').textContent=window.tzFormatTao?window.tzFormatTao(sell,1):fmt(sell,1)+' τ';
+  if(buy!==null&&sell!==null){
+   // Les KPI Root sont toujours exprimés en TAO : ne pas dépendre du taux USD global.
+   $('tz-buy').textContent=fmt(buy,1)+' τ';
+   $('tz-sell').textContent=fmt(sell,1)+' τ';
+   if(!complete)$('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · volumes 24 h disponibles, couverture partielle'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
   }else{
    $('tz-buy').textContent='—';$('tz-sell').textContent='—';
-   const reason=volr.status==='rejected'?(volr.reason?.message||'API indisponible'):'snapshot 24 h incomplet ou champs absents';
+   const reason=volr.status==='rejected'?(volr.reason?.message||'API indisponible'):'champs buy_volume_tao / sell_volume_tao absents';
    $('tz-status').textContent='Classement chargé · '+rows.length+' validateurs · volumes 24 h indisponibles ('+reason+')'+(rootSnapshotFallback?' · classement issu du snapshot blockchain vérifié':'')+staleNote+'.';
   }
  });
