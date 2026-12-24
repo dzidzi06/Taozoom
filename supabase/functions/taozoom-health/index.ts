@@ -107,39 +107,42 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
   if (!apiKeys.length) throw new Error("No Bittensor API key available");
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
 
+  async function getBittensorJson(endpoint: string) {
+    let lastError: any = null;
+    for (const apiKey of apiKeys) {
+      try {
+        const response = await fetch(endpoint, {
+          headers: { accept: "application/json", Authorization: "Bearer " + apiKey, "X-API-Key": apiKey },
+          signal: AbortSignal.timeout(12000),
+        });
+        if (response.status === 429) { lastError = new Error("Bittensor API rate limit"); continue; }
+        if (!response.ok) throw new Error("Bittensor API HTTP " + response.status);
+        return await response.json();
+      } catch (error) {
+        lastError = error;
+        if (!String(error).includes("429")) throw error;
+      }
+    }
+    throw lastError || new Error("Bittensor API unavailable");
+  }
+
   async function readKind(kind: "minted" | "emission_minted") {
     const rows: any[] = [];
     let cursor: string | null = null;
     let pages = 0;
     let reachedWindowStart = false;
     let hasMore = false;
+    let unknownTimestamp = false;
     for (let page = 0; page < 6; page++) {
       const query = new URLSearchParams({ kind, limit: "100" });
       if (cursor) query.set("cursor", cursor);
-      const endpoint = "https://api.bittensor.ai/api/v2/subnets/" + netuid + "/gamma/activity?" + query.toString();
-      let payload: any = null;
-      let lastError: any = null;
-      for (const apiKey of apiKeys) {
-        try {
-          const response = await fetch(endpoint, {
-            headers: { accept: "application/json", Authorization: "Bearer " + apiKey, "X-API-Key": apiKey },
-            signal: AbortSignal.timeout(12000),
-          });
-          if (response.status === 429) { lastError = new Error("Bittensor API rate limit"); continue; }
-          if (!response.ok) throw new Error("Bittensor gamma activity HTTP " + response.status);
-          payload = await response.json();
-          break;
-        } catch (error) {
-          lastError = error;
-          if (!String(error).includes("429")) throw error;
-        }
-      }
-      if (!payload) throw lastError || new Error("Bittensor gamma activity unavailable");
+      const payload = await getBittensorJson("https://api.bittensor.ai/api/v2/subnets/" + netuid + "/gamma/activity?" + query.toString());
       const batch = Array.isArray(payload?.data) ? payload.data : [];
       for (const event of batch) {
         const timestamp = Date.parse(String(event?.block_time || ""));
-        if (Number.isFinite(timestamp) && timestamp >= cutoff) rows.push(event);
-        else if (Number.isFinite(timestamp) && timestamp < cutoff) reachedWindowStart = true;
+        if (!Number.isFinite(timestamp)) unknownTimestamp = true;
+        else if (timestamp >= cutoff) rows.push(event);
+        else reachedWindowStart = true;
       }
       pages++;
       cursor = typeof payload?.meta?.page?.next_cursor === "string" ? payload.meta.page.next_cursor : null;
@@ -147,17 +150,81 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
       if (reachedWindowStart || !cursor) { hasMore = false; break; }
     }
     rows.sort((a, b) => Date.parse(String(b.block_time || "")) - Date.parse(String(a.block_time || "")));
-    return { events: rows, count: rows.length, pages, complete: reachedWindowStart || !hasMore, truncated: hasMore };
+    return { ok: true, events: rows, count: rows.length, pages, complete: (reachedWindowStart || !hasMore) && !unknownTimestamp, truncated: hasMore, unknown_timestamps: unknownTimestamp };
   }
 
-  const [manual, emission] = await Promise.all([readKind("minted"), readKind("emission_minted")]);
+  let subnetMetrics: any = null;
+  let subnetError: string | null = null;
+  try {
+    const payload = await getBittensorJson("https://api.bittensor.ai/api/v2/subnets/" + netuid + "?include=buyback");
+    const row = payload?.data && typeof payload.data === "object" ? payload.data : null;
+    if (!row) throw new Error("Subnet burn metrics missing");
+    const units = (raw: any): number | null => raw === null || raw === undefined || raw === "" ? null : Number.isFinite(Number(raw)) ? Number(raw) / 1e9 : null;
+    const ratio = (raw: any): number | null => raw === null || raw === undefined || raw === "" ? null : Number.isFinite(Number(raw)) ? Number(raw) : null;
+    const split = row.emission_split && typeof row.emission_split === "object" ? {
+      burn_ratio: ratio(row.emission_split.burn_ratio),
+      recycle_ratio: ratio(row.emission_split.recycle_ratio),
+      owner_ratio: ratio(row.emission_split.owner_ratio),
+      validator_ratio: ratio(row.emission_split.validator_ratio),
+      miner_ratio: ratio(row.emission_split.miner_ratio),
+      is_default: row.emission_split.is_default === true,
+      set_height: row.emission_split.set_height ?? null,
+      gamma_shares: Array.isArray(row.emission_split.gamma_shares) ? row.emission_split.gamma_shares.map((share: any) => ({
+        target_netuid: share?.target_netuid ?? null,
+        share_ratio: ratio(share?.share_ratio),
+      })) : [],
+    } : null;
+    subnetMetrics = {
+      alpha_burn_24h: units(row.alpha_burned_24h_rao),
+      alpha_burn_7d: units(row.alpha_burned_7d_rao),
+      alpha_burn_30d: units(row.alpha_burned_30d_rao),
+      alpha_burn_lifetime: units(row.alpha_burned_rao),
+      alpha_burned_supply_ratio: ratio(row.alpha_burned_supply_ratio),
+      alpha_issuance: units(row.alpha_issuance_rao),
+      alpha_recycled_24h: units(row.alpha_recycled_24h_rao),
+      alpha_recycled_7d: units(row.alpha_recycled_7d_rao),
+      alpha_recycled_30d: units(row.alpha_recycled_30d_rao),
+      emission_split: split,
+      emission_split_verified: !!split && split.burn_ratio !== null,
+      owner_buyback_burn_30d_tao: units(row.owner_buyback_burn_30d_tao_rao),
+      owner_buyback_burn_30d_alpha: units(row.owner_buyback_burn_30d_alpha_rao),
+      owner_buyback_burn_lifetime_tao: units(row.owner_buyback_burn_lifetime_tao_rao),
+      owner_buyback_burn_lifetime_alpha: units(row.owner_buyback_burn_lifetime_alpha_rao),
+      owner_buyback_burn_lifetime_count: row.owner_buyback_burn_lifetime_count ?? null,
+      buybacks_30d: units(row.owner_buyback_burn_30d_tao_rao),
+      buyback_alpha_30d: units(row.owner_buyback_burn_30d_alpha_rao),
+      owner_pool_buys_tao_30d: units(row.owner_pool_buys_30d_tao_rao),
+      owner_pool_buys_alpha_30d: units(row.owner_pool_buys_30d_alpha_rao),
+      coverage: "live",
+      data_block: payload?.meta?.at?.height ?? null,
+      data_time: payload?.meta?.at?.time ?? null,
+      data_version: payload?.meta?.data_version ?? null,
+      source: "Bittensor.ai API v2 · /subnets/{netuid}?include=buyback",
+    };
+  } catch (error) {
+    subnetError = String(error).slice(0, 180);
+  }
+
+  const [manualResult, emissionResult] = await Promise.allSettled([
+    readKind("minted"),
+    readKind("emission_minted"),
+  ]);
+  const manual = manualResult.status === "fulfilled"
+    ? manualResult.value
+    : { ok: false, events: [], count: 0, pages: 0, complete: false, truncated: false, error: String(manualResult.reason).slice(0, 160) };
+  const emission = emissionResult.status === "fulfilled"
+    ? emissionResult.value
+    : { ok: false, events: [], count: 0, pages: 0, complete: false, truncated: false, error: String(emissionResult.reason).slice(0, 160) };
+  const ok = !!subnetMetrics || manual.ok || emission.ok;
   return {
-    ok: true,
+    ok,
     window_days: days,
     generated_at: new Date().toISOString(),
+    subnet_metrics: subnetMetrics,
+    subnet_error: subnetError,
     manual,
     emission,
-    source: "Bittensor.ai API v2 · gamma/activity",
+    source: "Bittensor.ai API v2 · subnet metrics + gamma/activity",
   };
 }
 
