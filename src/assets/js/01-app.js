@@ -1071,10 +1071,10 @@ async function loadEconomics(id){
   const subnetPrice=Number((all||[]).find(x=>Number(x.netuid)===Number(id))?.price);
   const pairedMetric=(value,unit)=>{
    if(value===null||value===undefined||value===''||!Number.isFinite(Number(value)))return 'Non publié';
-   const n=Number(value),primary=unit.includes('τ')?window.tzFormatTao(n,0):fmt(n,0)+unit;
+   const n=Number(value),primary=unit.includes('τ')?window.tzFormatTao(n,3):fmt(n,2)+unit;
    if(!(subnetPrice>0))return primary;
-   if(unit.includes('α'))return primary+' · ≈ '+window.tzFormatAlphaPrice(n*subnetPrice,0);
-   if(unit.includes('τ'))return primary+' · ≈ '+fmt(n/subnetPrice,0)+' α (dTAO)';
+   if(unit.includes('α'))return primary+' · ≈ '+window.tzFormatAlphaPrice(n*subnetPrice,2);
+   if(unit.includes('τ'))return primary+' · ≈ '+fmt(n/subnetPrice,2)+' α (dTAO)';
    return primary;
   };
   const healthBurn=readSubnetHealth(id).burn||null,apiBurn=d.burn&&typeof d.burn==='object'?d.burn:null,chainRow=healthBurn||null;
