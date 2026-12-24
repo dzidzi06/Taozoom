@@ -1083,6 +1083,28 @@ async function loadEconomics(id){
   const burn=chain.alpha_burn_30d??d.alphaBurn30d?.value,buyTao=chain.buybacks_30d??d.buybacks30d?.value,buyAlpha=chain.buyback_alpha_30d??d.buybacks30d?.alpha_value,poolTao=chain.owner_pool_buys_tao_30d,poolAlpha=chain.owner_pool_buys_alpha_30d;
   const recycle=chain.recycle_alpha_30d??chain.alpha_recycled_30d??d.recycleAlpha30d?.value;
   const burnAlpha=chain.burn_alpha_30d??d.burnAlpha30d?.value;
+  const burn24h=chain.alpha_burn_24h,burn7d=chain.alpha_burn_7d,burnLifetime=chain.alpha_burn_lifetime;
+  const recycle24h=chain.alpha_recycled_24h,recycle7d=chain.alpha_recycled_7d,recycle30d=chain.alpha_recycled_30d;
+  const emissionSplit=chain.emission_split&&typeof chain.emission_split==='object'?chain.emission_split:null;
+  const sharePct=v=>v===null||v===undefined||v===''||!Number.isFinite(Number(v))?'Non publié':fmt(Number(v)*100,2)+' %';
+  const fromRao=v=>v===null||v===undefined||v===''||!Number.isFinite(Number(v))?null:Number(v)/1e9;
+  const burnActivity=d.burnActivity&&typeof d.burnActivity==='object'?d.burnActivity:null;
+  const manualEvents=Array.isArray(burnActivity?.manual?.events)?burnActivity.manual.events:[];
+  const emissionEvents=Array.isArray(burnActivity?.emission?.events)?burnActivity.emission.events:[];
+  const manualAlpha=manualEvents.reduce((sum,event)=>sum+(fromRao(event.burned_alpha_rao)||0),0);
+  const manualTao=manualEvents.reduce((sum,event)=>sum+(fromRao(event.paid_tao_rao)||0),0);
+  const emissionGammaAlpha=emissionEvents.reduce((sum,event)=>sum+(fromRao(event.burned_alpha_rao)||0),0);
+  const eventWallet=event=>{const address=String(event?.coldkey?.ss58||'');return address?address.slice(0,8)+'…'+address.slice(-5):'Wallet non publié';};
+  const manualRows=manualEvents.slice().sort((a,b)=>(fromRao(b.burned_alpha_rao)||0)-(fromRao(a.burned_alpha_rao)||0)).slice(0,5).map(event=>{
+   const alpha=fromRao(event.burned_alpha_rao),tao=fromRao(event.paid_tao_rao),date=event.block_time?new Date(event.block_time).toLocaleString('fr-FR'):'Date non publiée';
+   const source=event.mint_source==='stake'?'Burn depuis le stake':'Mint Gamma avec TAO';
+   return '<div class="tz-econ-detail"><span>'+esc(date)+' · '+esc(source)+'</span><strong>'+(alpha===null?'—':fmt(alpha,2)+' α')+' · '+(tao===null?'TAO non publié':window.tzFormatTao(tao,3))+'</strong><small>'+esc(eventWallet(event))+' · bloc '+esc(event.height??'—')+'</small></div>';
+  }).join('');
+  const emissionRows=emissionEvents.slice(0,5).map(event=>{
+   const alpha=fromRao(event.burned_alpha_rao),date=event.block_time?new Date(event.block_time).toLocaleString('fr-FR'):'Date non publiée';
+   return '<div class="tz-econ-detail"><span>'+esc(date)+' · Gamma d’émission automatique</span><strong>'+(alpha===null?'—':fmt(alpha,2)+' α')+'</strong><small>Subnet payeur : SN'+esc(event.paying_netuid??'—')+' · bloc '+esc(event.height??'—')+'</small></div>';
+  }).join('');
+  const manualCoverage=burnActivity?.manual?.complete===true?'Historique 7 jours complet':burnActivity?.manual?.truncated?'Historique partiel · pagination limitée':'Historique non confirmé';
   const card=(tone,label,value,note)=>'<article class="tz-econ-card tz-econ-'+tone+'"><div class="tz-econ-label">'+label+'</div><strong>'+value+'</strong><p>'+note+'</p></article>';
   const owner=d.ownerEconomics||null,ol=owner&&(owner.latest||(owner.points||[])[0]);
   const pct=v=>v===null||v===undefined||v===''?'Non publié':Number.isFinite(Number(v))?fmt(Number(v)*100,2)+' %':'Non publié';
@@ -1105,21 +1127,36 @@ async function loadEconomics(id){
   const fallback=chain.fallback_metrics||null;
   const fallbackNote=fallback?'<p class="tz-econ-note">Mesure complémentaire non reconstruite par l’indexeur : burn '+(fallback.alpha_burn_30d==null?'non publié':fmt(fallback.alpha_burn_30d,0)+' α')+' · buybacks '+(fallback.buybacks_30d==null?'non publiés':window.tzFormatTao(fallback.buybacks_30d,0))+'. Elle ne remplace pas les champs on-chain détaillés.</p>':'';
   const revenues=(d.revenues||[]).map(x=>'<div class="tz-econ-detail"><span>Revenu externe · '+esc(String(x.status||'').toUpperCase())+'</span><strong>'+esc(x.display)+'</strong><small>Revenu externe déclaré</small></div>').join('');
+  const gammaActivityHtml='<div class="tz-econ-section"><h4>Burns déclenchés par des wallets · 7 jours</h4><div class="tz-econ-kpis">'+card('burn','Opérations Gamma',fmt(manualEvents.length,0),'Événements GammaMinted recensés')+card('burn','Alpha brûlés par wallets',fmt(manualAlpha,2)+' α','Somme des événements visibles sur 7 jours')+card('buyback','TAO dépensés',window.tzFormatTao(manualTao,3),'TAO réellement prélevés pour les mints')+'</div><p class="tz-econ-note">'+esc(manualCoverage)+' · '+(burnActivity?.manual?.pages??0)+' page(s) lue(s). Ces opérations sont déjà incluses dans le compteur global de burn : ne pas les additionner une seconde fois.</p>'+(manualRows?'<div class="tz-econ-detail-grid">'+manualRows+'</div>':'<p class="tz-econ-note">Aucun mint Gamma wallet trouvé sur la fenêtre vérifiée, ou source temporairement indisponible.</p>')+'</div>';
+  const gammaEmissionHtml='<div class="tz-econ-section"><h4>Burns Gamma automatiques · émissions croisées</h4><div class="tz-econ-kpis">'+card('gamma','Alpha brûlés par Gamma émission',fmt(emissionGammaAlpha,2)+' α','Événements GammaEmissionMinted observés')+'</div>'+(emissionRows?'<div class="tz-econ-detail-grid">'+emissionRows+'</div>':'<p class="tz-econ-note">Aucun événement GammaEmissionMinted trouvé sur la fenêtre vérifiée.</p>')+'</div>';
   box.innerHTML='<style>.tz-econ-dashboard{display:grid;gap:14px;--tz-econ-burn:#c65a62;--tz-econ-recycle:#c49b42;--tz-econ-owner:#7b83d5;--tz-econ-validateurs:#329f91;--tz-econ-mineurs:#5d9bd0}.tz-econ-subhead{display:flex;align-items:center;gap:11px;padding:4px 0}.tz-econ-subhead>span{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--surface);font-weight:700;font-size:12px}.tz-econ-subhead h4{margin:0;font-size:15px}.tz-econ-subhead p{margin:3px 0 0;color:var(--muted);font-size:11px}.tz-econ-chart{border:1px solid var(--border);border-radius:12px;padding:13px;background:var(--card)}.tz-econ-chart-title{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:12px}.tz-econ-chart-title span{font-size:11px;color:var(--muted)}.tz-econ-chart-row{display:grid;grid-template-columns:minmax(115px,1fr) minmax(60px,2fr) minmax(70px,auto);gap:10px;align-items:center;margin:11px 0}.tz-econ-chart-label b,.tz-econ-chart-label small{display:block}.tz-econ-chart-label b{font-size:12px}.tz-econ-chart-label small{font-size:10px;color:var(--muted)}.tz-econ-track{height:12px;border-radius:20px;background:var(--surface);overflow:hidden}.tz-econ-track i{display:block;height:100%;border-radius:20px;min-width:0}.tz-econ-chart-row>strong{font-size:12px;text-align:right;white-space:nowrap}.tz-econ-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}.tz-econ-head h4{margin:0;color:var(--text)}.tz-econ-head p,.tz-econ-note{margin:5px 0;color:var(--muted);font-size:12px}.tz-econ-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:9px}.tz-econ-card,.tz-econ-detail,.tz-econ-net{border:1px solid var(--border);border-radius:12px;background:var(--card);padding:12px;min-width:0}.tz-econ-label,.tz-econ-detail span{display:block;color:var(--muted);font-size:11px}.tz-econ-card strong{display:block;font-size:clamp(17px,2.4vw,23px);margin:7px 0;overflow-wrap:anywhere}.tz-econ-card p,.tz-econ-detail small{display:block;margin:0;color:var(--muted);font-size:11px;line-height:1.45}.tz-econ-burn{border-color:#b94a554d}.tz-econ-buyback{border-color:#1ba87566}.tz-econ-gamma{border-color:#20b9d866}.tz-econ-pool{border-color:#7185a866}.tz-econ-section{border:1px solid var(--border);border-radius:12px;padding:12px}.tz-econ-section h4{margin:0 0 10px;font-size:14px}.tz-econ-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}.tz-econ-detail strong{display:block;margin:5px 0;font-size:15px;overflow-wrap:anywhere}.tz-econ-net{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;background:var(--surface,var(--card))}.tz-econ-net strong{font-size:20px}.tz-econ-status{font-size:11px;color:var(--muted)}.tz-econ-visual{display:grid;grid-template-columns:minmax(130px,190px) 1fr;gap:18px;align-items:center;margin:10px 0 14px}.tz-econ-donut{width:min(42vw,176px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;position:relative}.tz-econ-donut:before{content:"";position:absolute;inset:23%;background:var(--card);border-radius:50%}.tz-econ-donut>div{z-index:1;text-align:center}.tz-econ-donut strong,.tz-econ-donut small{display:block}.tz-econ-donut small{font-size:10px;color:var(--muted)}.tz-econ-bars{display:grid;gap:9px}.tz-econ-bar-row{display:grid;grid-template-columns:90px minmax(40px,1fr) 54px;gap:8px;align-items:center;font-size:11px}.tz-econ-bar-row>div{height:9px;border-radius:9px;background:var(--surface);overflow:hidden}.tz-econ-bar-row i{display:block;height:100%;border-radius:9px}.tz-econ-burn{--tz-econ-burn:#c65a62}.tz-econ-recycle{--tz-econ-recycle:#c49b42}.tz-econ-owner{--tz-econ-owner:#7b83d5}.tz-econ-validateurs{--tz-econ-validateurs:#329f91}.tz-econ-mineurs{--tz-econ-mineurs:#5d9bd0}@media(max-width:520px){.tz-econ-visual{grid-template-columns:1fr 1.3fr;gap:10px}.tz-econ-bar-row{grid-template-columns:70px minmax(30px,1fr) 48px}}@media(max-width:520px){.tz-econ-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.tz-econ-card{padding:10px}.tz-econ-card strong{font-size:17px}}</style>'+
   '<div class="tz-econ-dashboard"><div class="tz-econ-head"><div><h4>Économie du subnet · Burn / Buyback</h4><p>Mesures complémentaires sur 30 jours. Les achats de pool restent distincts des tokens effectivement brûlés.</p></div><span class="tag">Fenêtre 30 jours</span></div>'+
-  '<div class="tz-econ-subhead"><span>01</span><div><h4>Destruction et recyclage</h4><p>Mesures distinctes sur 30 jours.</p></div></div>'+
+  '<div class="tz-econ-subhead"><span>01</span><div><h4>Burn automatique · paramètres du subnet</h4><p>Répartition de l’émission enregistrée sur la chaîne.</p></div></div>'+
   '<div class="tz-econ-kpis">'+
-  card('burn','Alpha détruits',pairedMetric(burn,' α'),'Burn confirmé par la source')+
-  card('recycle','Recycle',pairedMetric(recycle,' α'),'Non assimilé à une destruction définitive')+
-  
+  card('burn','Part de l’émission brûlée',sharePct(emissionSplit?.burn_ratio),'Burn automatique configuré · vector on-chain')+
+  card('recycle','Part recyclée',sharePct(emissionSplit?.recycle_ratio),'Alpha remis dans le réservoir, pas détruit')+
+  card('owner','Part Owner',sharePct(emissionSplit?.owner_ratio),'Cut vers le propriétaire')+
+  card('buyback','Part Validators',sharePct(emissionSplit?.validator_ratio),'Part du slot validateurs')+
+  card('pool','Part Miners',sharePct(emissionSplit?.miner_ratio),'Part du slot mineurs')+
+  '</div><p class="tz-econ-note">'+(emissionSplit?'Split '+(emissionSplit.is_default?'par défaut':'personnalisé')+(emissionSplit.set_height?' · défini au bloc '+esc(emissionSplit.set_height):' · bloc de définition non publié')+'.':'Répartition automatique non publiée par la source.')+' La part de burn peut aussi intégrer les incentives mineurs retenus par le protocole ; TaoZoom ne les isole pas encore dans un montant distinct.</p>'+
+  '<div class="tz-econ-subhead"><span>02</span><div><h4>Burn et recyclage réellement observés</h4><p>Compteurs on-chain sur plusieurs fenêtres.</p></div></div>'+
+  '<div class="tz-econ-kpis">'+
+  card('burn','Burn · 24 h',pairedMetric(burn24h,' α'),'Alpha effectivement détruits')+
+  card('burn','Burn · 7 jours',pairedMetric(burn7d,' α'),'Alpha effectivement détruits')+
+  card('burn','Burn · 30 jours',pairedMetric(burn,' α'),'Alpha effectivement détruits')+
+  card('burn','Burn depuis cette vie',pairedMetric(burnLifetime,' α'),'Compteur cumulatif du subnet actuel')+
+  card('recycle','Recycle · 24 h',pairedMetric(recycle24h,' α'),'Alpha recyclés')+
+  card('recycle','Recycle · 7 jours',pairedMetric(recycle7d,' α'),'Alpha recyclés')+
+  card('recycle','Recycle · 30 jours',pairedMetric(recycle30d,' α'),'Alpha recyclés')+
   '</div>'+burnChart+
-  '<div class="tz-econ-subhead"><span>02</span><div><h4>Rachats et achats</h4><p>Volumes d’achat séparés des destructions.</p></div></div>'+
+  '<div class="tz-econ-subhead"><span>03</span><div><h4>Buyback owner · destruction dédiée</h4><p>add_stake_burn et achats bruts du pool restent séparés.</p></div></div>'+
   '<div class="tz-econ-kpis">'+
-  card('buyback','Buyback owner · TAO',pairedMetric(buyTao,' τ'),'TAO dépensés selon la mesure publiée')+
-  card('buyback','Alpha rachetés',pairedMetric(buyAlpha,' α'),'Achat, pas destruction automatique')+
-  card('pool','Achats bruts du pool · TAO',pairedMetric(poolTao,' τ'),'Achats owner dans le pool')+
-  card('pool','Alpha achetés dans le pool',pairedMetric(poolAlpha,' α'),'Volume brut, non assimilé à une destruction')+
-  '</div>'+
+  card('buyback','Owner · TAO brûlés',pairedMetric(chain.owner_buyback_burn_30d_tao??buyTao,' τ'),'TAO réellement engagés dans add_stake_burn')+
+  card('buyback','Owner · Alpha brûlés',pairedMetric(chain.owner_buyback_burn_30d_alpha??buyAlpha,' α'),'Alpha achetés puis détruits par add_stake_burn')+
+  card('buyback','Buyback owner · 30 jours',fmt(chain.owner_buyback_burn_lifetime_count??'—',0),'Nombre de calls depuis la création du subnet actuel')+
+  card('pool','Achats bruts du pool · TAO',pairedMetric(poolTao,' τ'),'Achats owner dans le pool · pas une destruction')+
+  card('pool','Alpha achetés dans le pool',pairedMetric(poolAlpha,' α'),'Volume brut, non assimilé à un burn')+
+  '</div>'+gammaActivityHtml+gammaEmissionHtml+
   '<div class="tz-econ-section"><h4>Lecture des données</h4><div class="tz-econ-status">Couverture : '+esc(coverage)+' · Dernière vérification : '+esc(verified)+(Array.isArray(chain.missing_fields)&&chain.missing_fields.length?' · Champs absents : '+esc(chain.missing_fields.join(', ')):'')+'. Une valeur nulle publiée est affichée comme 0 ; un champ absent reste « Non publié ».</div>'+fallbackNote+'</div>'+
   '<div class="tz-econ-section"><h4>Économie du propriétaire</h4>'+grid(ownerCards)+'<p class="tz-econ-note">'+esc(owner?.interpretation||'Données owner non disponibles ou attribution incomplète')+' · '+esc(owner?.point_count??0)+' point(s) historique(s) · '+esc(owner?.updated_at||'horodatage non communiqué')+'</p></div>'+
 
