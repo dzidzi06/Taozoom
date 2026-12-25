@@ -1899,3 +1899,5 @@ body[data-tz-layout="desktop"] .tz-metrics-grid{grid-template-columns:repeat(2,m
 body[data-tz-layout="desktop"] .tz-metrics-card.wide{grid-column:1/-1}
 body[data-tz-layout="desktop"] .tz-revenue-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
+
+.tz-layout-toggle button svg{display:block;width:17px;height:17px;flex:0 0 17px}
