@@ -153,7 +153,9 @@ async function loadRatingLeaderboard(force=false){
  if(!force&&ratingCache.loaded&&Date.now()-ratingCache.at<(ratingCache.failed?60000:(ratingCache.items.length===5?600000:60000))){renderRatingLeaderboard();return}
  if(ratingCache.loading)return;
  ratingCache.loading=true;
- host.innerHTML='<p>Calcul des notes à partir des indicateurs vérifiés…</p>';
+ // Ne pas effacer un classement déjà vérifié pendant un recalcul asynchrone.
+ if(!ratingCache.allItems.length)host.innerHTML='<p>Calcul des notes à partir des indicateurs vérifiés…</p>';
+ const previousAllItems=ratingCache.allItems.slice(),previousAt=ratingCache.at;
  try{
   let healthRows=[];
   if(typeof window.tzGetSharedHealthSnapshot==='function'){
@@ -183,8 +185,16 @@ async function loadRatingLeaderboard(force=false){
   ]);
   const evaluated=[...grouped.entries()].map(([id,rows])=>({netuid:id,name:names.get(id)||'Subnet '+id,...scoreSubnet(rows,rootScores,deliveryScores,liquidityScores)}));
   const missingCounts={};for(const item of evaluated)for(const key of item.missing||[])missingCounts[key]=(missingCounts[key]||0)+1;
-  ratingCache.diagnostics={total:evaluated.length,complete:evaluated.filter(x=>x.complete).length,missingCounts,rootScores:rootScores.size};
-  ratingCache.allItems=evaluated.filter(item=>item.complete);ratingCache.items=ratingCache.allItems.slice().sort((a,b)=>b.score-a.score).slice(0,5);window.__tzNotationScores=new Map(ratingCache.allItems.map(item=>[Number(item.netuid),item]));window.dispatchEvent(new Event('tz-rating-scores-updated'));
+  const newlyComplete=evaluated.filter(item=>item.complete);
+  // Un rafraîchissement partiel ne doit pas effacer une note complète publiée
+  // quelques secondes plus tôt. Fusionner les nouvelles notes vérifiées avec
+  // le dernier relevé complet pendant la fenêtre du cache central (8 h).
+  const retained=new Map();
+  if(previousAllItems.length&&Date.now()-previousAt<8*3600000){for(const item of previousAllItems)retained.set(Number(item.netuid),item)}
+  for(const item of newlyComplete)retained.set(Number(item.netuid),item);
+  ratingCache.diagnostics={total:evaluated.length,complete:newlyComplete.length,missingCounts,rootScores:rootScores.size,retained:retained.size>newlyComplete.length};
+  ratingCache.allItems=[...retained.values()];ratingCache.items=ratingCache.allItems.slice().sort((a,b)=>b.score-a.score).slice(0,5);window.__tzNotationScores=new Map(ratingCache.allItems.map(item=>[Number(item.netuid),item]));
+  if(newlyComplete.length||!previousAllItems.length||Date.now()-previousAt>=8*3600000)window.dispatchEvent(new Event('tz-rating-scores-updated'));
   ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=false;renderRatingLeaderboard();
  }catch(error){ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=true;host.innerHTML='<p>Classement temporairement indisponible : '+esc(error.message||error)+'.</p>';if(tag)tag.textContent='Source de notation indisponible'}finally{ratingCache.loading=false}
 }
