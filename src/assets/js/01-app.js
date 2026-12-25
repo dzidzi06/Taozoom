@@ -1036,15 +1036,18 @@ function healthMetricCell(id,column){
  return '<td class="tz-health-cell"><div class="tz-health-value '+status+'" data-health="'+id+'-'+column.key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc((detail||column.label)+' · '+(parts[0]||'—')+(parts[1]?' · '+parts[1]:''))+'"><span class="tz-health-icon">'+healthLogo(column.icon)+'</span><span class="tz-health-copy"><strong>'+esc(parts[0]||'—')+'</strong><small>'+esc(parts[1]||column.label)+'</small></span></div></td>';
 }
 function liquidityImpact100Tao(row){
- const tao=Number(row?.root_in_pool),alpha=Number(row?.alpha_in_pool);
- if(!Number.isFinite(tao)||!Number.isFinite(alpha)||tao<=0||alpha<=0)return null;
- const input=100,fee=33/65535,netInput=input*(1-fee);
- const alphaOut=alpha*netInput/(tao+netInput);
- const spotAlpha=input*alpha/tao;
- if(!(alphaOut>0)||!(spotAlpha>0))return null;
- const impact=Math.max(0,Math.min(100,(1-alphaOut/spotAlpha)*100));
- return {tao,alpha,alphaOut,impact};
-}
+  // Les réserves proviennent du snapshot des pools : tao_in_tao / alpha_in_tao
+  // (ou équivalents RAO). Les champs root_in_pool / alpha_in_pool sont absents
+  // de l'endpoint subnets et rendaient le critère systématiquement inconnu.
+  const tao=reserve(row),alpha=alphaReserve(row);
+  if(!Number.isFinite(tao)||!Number.isFinite(alpha)||tao<=0||alpha<=0)return null;
+  const input=100,fee=33/65535,netInput=input*(1-fee);
+  const alphaOut=alpha*netInput/(tao+netInput);
+  const spotAlpha=input*alpha/tao;
+  if(!(alphaOut>0)||!(spotAlpha>0))return null;
+  const impact=Math.max(0,Math.min(100,(1-alphaOut/spotAlpha)*100));
+  return {tao,alpha,alphaOut,impact};
+ }
 async function loadLiquiditySnapshot(){
  if(liquidityLoadPromise)return liquidityLoadPromise;
  if(liquidityByNetuid.size&&liquidityFetchedAt>0&&Date.now()-liquidityFetchedAt<30*60*1000)return;
@@ -1066,6 +1069,31 @@ async function loadLiquiditySnapshot(){
  })().finally(()=>{liquidityLoadPromise=null});
  return liquidityLoadPromise;
 }
+async function loadLiquiditySnapshot(){
+  if(liquidityLoadPromise)return liquidityLoadPromise;
+  if(liquidityByNetuid.size&&liquidityFetchedAt>0&&Date.now()-liquidityFetchedAt<30*60*1000)return;
+  liquidityLoadPromise=(async()=>{
+   try{
+    // Réutiliser le snapshot de pools déjà chargé par l'Explorateur et partagé
+    // avec les fiches subnet. L'endpoint /subnets/ ne fournit pas les réserves.
+    const rows=Array.isArray(pools)?pools:[];
+    const next=new Map(),capturedTimes=[];
+    for(const row of rows){
+     const id=normPool(row),tao=reserve(row),alpha=alphaReserve(row);
+     if(!Number.isInteger(id)||id<0||!(tao>0)||!(alpha>0))continue;
+     const captured=Date.parse(row.chain_captured_at||row.captured_at||row.updated_at||'');
+     if(!Number.isFinite(captured)||captured>Date.now()+5*60000||Date.now()-captured>5*3600000)continue;
+     next.set(id,row);capturedTimes.push(captured);
+    }
+    liquidityByNetuid=next;
+    liquidityLoadedAt=capturedTimes.length?Math.min(...capturedTimes):0;
+    liquidityFetchedAt=Date.now();
+    if(next.size)render();
+    else console.warn('Mesure de liquidité indisponible : aucun snapshot de pools frais avec réserves vérifiables');
+   }catch(error){console.warn('Mesure de liquidité indisponible',error?.message||error)}
+  })().finally(()=>{liquidityLoadPromise=null});
+  return liquidityLoadPromise;
+ }
 window.tzGetLiquidityScoreMap=async()=>{
  await loadLiquiditySnapshot();
  const values=new Map();
