@@ -70,7 +70,23 @@ module.exports = async function handler(req,res){
     const isSubnetList=parts.length===2&&parts[0]==='v2'&&parts[1]==='subnets';
     const isSubnetRegistrations=parts.length===4&&parts[0]==='v2'&&parts[1]==='subnets'&&/^\d+$/.test(parts[2])&&parts[3]==='registrations';
     const isEvents=parts.length===1&&parts[0]==='events';
-    if(isSubnetDetails){for(const key of parsed.searchParams.keys())if(key!=='omit'){res.status(400).json({error:'Invalid subnet detail query parameter'});return;}const omit=parsed.searchParams.get('omit');if(omit&&omit!=='conviction,hyperparameters'){res.status(400).json({error:'Invalid subnet detail omit parameter'});return;}}
+    if(isSubnetDetails){
+      const allowed=['account','after','delegators','group_by','mechid','omit','page','page_size','parents','search','sort_by','sort_dir'];
+      for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid subnet detail query parameter'});return;}
+      const account=parsed.searchParams.get('account'),after=parsed.searchParams.get('after');
+      const delegators=parsed.searchParams.get('delegators'),groupBy=parsed.searchParams.get('group_by');
+      const page=parsed.searchParams.get('page'),pageSize=parsed.searchParams.get('page_size'),mechid=parsed.searchParams.get('mechid');
+      const sortBy=parsed.searchParams.get('sort_by'),sortDir=parsed.searchParams.get('sort_dir');
+      if(account&&!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(account)){res.status(400).json({error:'Invalid subnet account parameter'});return;}
+      if(after&&after.length>400){res.status(400).json({error:'Invalid subnet cursor'});return;}
+      if(delegators!==null&&delegators!=='true'&&delegators!=='false'){res.status(400).json({error:'Invalid subnet delegators parameter'});return;}
+      if(groupBy&&groupBy!=='coldkey'){res.status(400).json({error:'Invalid subnet group_by parameter'});return;}
+      if(page&&(!/^\\d+$/.test(page)||Number(page)<1)||pageSize&&(!/^\\d+$/.test(pageSize)||Number(pageSize)<1||Number(pageSize)>500)||mechid&&(!/^\\d+$/.test(mechid))){res.status(400).json({error:'Invalid subnet pagination or mechanism parameter'});return;}
+      if(sortDir&&!['asc','desc'].includes(sortDir)){res.status(400).json({error:'Invalid subnet sort direction'});return;}
+      if(sortBy&&!['account','alpha_raw_tao','alpha_root_tao','net_flow_24h','net_flow_30d','net_flow_7d','net_flow_90d','realized_pnl_tao','stake_percent','unrealized_pnl_tao','validator_hotkey'].includes(sortBy)){res.status(400).json({error:'Invalid subnet sort column'});return;}
+      const omit=parsed.searchParams.get('omit');
+      if(omit&&omit.split(',').some((item)=>!['neurons','conviction','hyperparameters'].includes(item))){res.status(400).json({error:'Invalid subnet detail omit parameter'});return;}
+    }
     if(isSubnetList||isSubnetRegistrations){if(parsed.searchParams.size){res.status(400).json({error:'Invalid subnet query parameter'});return;}}
     if(isEvents){
       const allowed=['block','from_block','method','page','page_size','section','to_block'];
