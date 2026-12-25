@@ -16,8 +16,8 @@ async function getLiquidityScores(){
  liquidityScoreCache.loading=(async()=>{
   const response=await fetch('/api/data?path='+encodeURIComponent('taoswap/v2/subnets/'),{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw Error('TaoSwap liquidité HTTP '+response.status);
-  const payload=await response.json(),containers=[payload?.data,payload?.result,payload?.payload,payload];let rows=[];
-  for(const container of containers){if(Array.isArray(container)){rows=container;break;}if(container&&typeof container==='object'){for(const key of ['subnets','items','results','records'])if(Array.isArray(container[key])){rows=container[key];break;}if(rows.length)break;}}
+  const payload=await response.json(),containers=[payload?._embedded,payload?.data,payload?.result,payload?.payload,payload];let rows=[];
+  for(const container of containers){if(Array.isArray(container)){rows=container;break;}if(container&&typeof container==='object'){for(const key of ['subnets','items','results','records'])if(Array.isArray(container[key])){rows=container[key];break;}if(!rows.length){const nested=Object.values(container).find(Array.isArray);if(nested)rows=nested;}if(rows.length)break;}}
   const values=new Map();
   for(const pool of rows){
    const id=n(pool?.netuid??pool?.subnet??pool?.subnet_id??pool?.id),tao=n(pool?.root_in_pool),alpha=n(pool?.alpha_in_pool);
