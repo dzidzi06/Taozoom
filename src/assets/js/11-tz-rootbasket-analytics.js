@@ -53,7 +53,7 @@
   finally{
    betaBasketLoading=false;render();
    const base=status.textContent.replace(/ · Comparaison TaoSwap Beta Baskets.*$/,'');
-   if(betaBasketMeta)status.textContent=base+(betaBasketError?' · Comparaison TaoSwap indisponible · dernier bloc '+fmt(betaBasketMeta.as_of_block,0):' · Comparaison TaoSwap Beta Baskets : '+fmt(betaBasketMeta.funds,0)+' fonds · NAV '+fmt(betaBasketMeta.total_nav_tao,2)+' τ · bloc '+fmt(betaBasketMeta.as_of_block,0));
+   if(betaBasketMeta)status.textContent=base+(betaBasketError?' · Comparaison TaoSwap indisponible · dernier bloc '+fmt(betaBasketMeta.as_of_block,0):' · Comparaison indépendante TaoSwap Beta Baskets (fonds issus des dividendes Root, distincts des positions Root directes) : '+fmt(betaBasketMeta.funds,0)+' fonds · NAV '+fmt(betaBasketMeta.total_nav_tao,2)+' τ · bloc '+fmt(betaBasketMeta.as_of_block,0));
    else if(betaBasketError)status.textContent=base+' · Comparaison TaoSwap Beta Baskets indisponible (positions Subtensor conservées)';
   }
  }
