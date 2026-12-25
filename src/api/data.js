@@ -67,7 +67,10 @@ module.exports = async function handler(req,res){
    const isGamma=parts.length===2&&parts[0]==='v1'&&parts[1]==='gamma';
    const isGammaServices=parts.length===3&&parts[0]==='v1'&&parts[1]==='gamma'&&parts[2]==='services';
     const isSubnetDetails=parts.length===3&&parts[0]==='v2'&&parts[1]==='subnets'&&/^\d+$/.test(parts[2]);
+    const isSubnetHistory=parts.length===4&&parts[0]==='v2'&&parts[1]==='subnets'&&/^\d+$/.test(parts[2])&&parts[3]==='history';
     const isSubnetList=parts.length===2&&parts[0]==='v2'&&parts[1]==='subnets';
+    const isSubnetPriceHistory=parts.length===1&&parts[0]==='subnet-price-history';
+    const isTrades=parts.length===1&&parts[0]==='trades';
     const isSubnetRegistrations=parts.length===4&&parts[0]==='v2'&&parts[1]==='subnets'&&/^\d+$/.test(parts[2])&&parts[3]==='registrations';
     const isSubnetValidators=parts.length===4&&parts[0]==='v2'&&parts[1]==='subnets'&&/^\d+$/.test(parts[2])&&parts[3]==='validators';
     const isEvents=parts.length===1&&parts[0]==='events';
@@ -79,7 +82,10 @@ module.exports = async function handler(req,res){
      const omit=parsed.searchParams.get('omit');
      if(omit&&omit.split(',').some(item=>!['neurons','conviction','hyperparameters'].includes(item))){res.status(400).json({error:'Invalid subnet detail omit parameter'});return;}
     }
-    if(isSubnetRegistrations&&parsed.searchParams.size){res.status(400).json({error:'Invalid subnet registrations query parameter'});return;}
+    if(isSubnetHistory){for(const key of parsed.searchParams.keys())if(!['date_from','date_to','days'].includes(key)){res.status(400).json({error:'Invalid subnet history query parameter'});return;}const days=parsed.searchParams.get('days');if(days&&days!=='all'&&(!/^\d+$/.test(days)||Number(days)<1||Number(days)>730)){res.status(400).json({error:'Invalid subnet history days'});return;}}
+   if(isSubnetPriceHistory){for(const key of parsed.searchParams.keys())if(!['from','to','netuid','resolution','limit'].includes(key)){res.status(400).json({error:'Invalid subnet price history query parameter'});return;}const netuid=parsed.searchParams.get('netuid'),resolution=parsed.searchParams.get('resolution'),limit=parsed.searchParams.get('limit');if(!netuid||!/^\d+$/.test(netuid)||resolution&&!['1','5','15','30','60','240','D','W'].includes(resolution)||limit&&(!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>10000)){res.status(400).json({error:'Invalid subnet price history parameters'});return;}}
+   if(isTrades){const allowed=['before','coldkey','date_from','date_to','hotkey','max_value_rao','min_value_rao','moves','netuid','operation','page','page_size','previous_subnets','side','validator'];for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid trades query parameter'});return;}const page=parsed.searchParams.get('page'),size=parsed.searchParams.get('page_size'),netuid=parsed.searchParams.get('netuid');if(page&&(!/^\d+$/.test(page)||Number(page)<1)||size&&(!/^\d+$/.test(size)||Number(size)<1||Number(size)>200)||netuid&&!/^\d+$/.test(netuid)){res.status(400).json({error:'Invalid trades pagination or netuid'});return;}}
+   if(isSubnetRegistrations&&parsed.searchParams.size){res.status(400).json({error:'Invalid subnet registrations query parameter'});return;}
     if(isSubnetValidators){
      const allowed=['mechid','page','page_size','parents','sort_by','sort_dir'];
      for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid subnet validators query parameter'});return;}
@@ -88,7 +94,7 @@ module.exports = async function handler(req,res){
      const dir=parsed.searchParams.get('sort_dir');
      if(dir&&!['asc','desc'].includes(dir)){res.status(400).json({error:'Invalid subnet validators sort direction'});return;}
     }
-   if(!isList&&!isSubnets&&!isSwaps&&!isMetrics&&!isMetricsHistory&&!isGamma&&!isGammaServices&&!isSubnetDetails&&!isSubnetList&&!isSubnetRegistrations&&!isSubnetValidators&&!isEvents){res.status(404).json({error:'Not found'});return;}
+   if(!isList&&!isSubnets&&!isSwaps&&!isMetrics&&!isMetricsHistory&&!isGamma&&!isGammaServices&&!isSubnetDetails&&!isSubnetHistory&&!isSubnetPriceHistory&&!isTrades&&!isSubnetList&&!isSubnetRegistrations&&!isSubnetValidators&&!isEvents){res.status(404).json({error:'Not found'});return;}
    if(isMetricsHistory){for(const key of parsed.searchParams.keys())if(!['date_from','date_to','resolution'].includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}}
    if(isGamma){
     const allowed=['account','changes','hotkey','netuid','page','page_size','search','service'];
@@ -110,6 +116,9 @@ module.exports = async function handler(req,res){
    if(isList||isSubnets)cacheHeader='s-maxage=900, stale-while-revalidate=1800, stale-if-error=604800';
    else if(isGamma||isGammaServices)cacheHeader='s-maxage=600, stale-while-revalidate=1800, stale-if-error=604800';
     else if(isSubnetDetails||isSubnetList||isSubnetValidators||isSubnetRegistrations)cacheHeader='s-maxage=900, stale-while-revalidate=1800, stale-if-error=604800';
+   else if(isSubnetHistory)cacheHeader='s-maxage=1800, stale-while-revalidate=3600, stale-if-error=604800';
+   else if(isSubnetPriceHistory)cacheHeader='s-maxage=900, stale-while-revalidate=1800, stale-if-error=604800';
+   else if(isTrades)cacheHeader='s-maxage=60, stale-while-revalidate=300, stale-if-error=604800';
    else if(isEvents)cacheHeader='s-maxage=300, stale-while-revalidate=900, stale-if-error=604800';
    else if(isMetrics||isMetricsHistory)cacheHeader='s-maxage=60, stale-while-revalidate=300, stale-if-error=604800';
   }else{
