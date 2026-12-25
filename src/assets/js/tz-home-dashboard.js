@@ -104,7 +104,16 @@ async function getDeliveryScores(){
   return values;
  })().finally(()=>{
   deliveryScoreCache.promise=null;
-  if(snapshot){ratingCache.loaded=false;loadRatingLeaderboard(true).catch(error=>console.warn('Recalcul différé de la notation impossible',error));}
+  if(snapshot){
+   // La première passe du classement peut encore être en cours lorsque TAO Daily
+   // termine. Attendre sa fin évite de perdre le recalcul sur ratingCache.loading.
+   const refreshAfterInitial=(remaining=60)=>{
+    if(ratingCache.loading&&remaining>0){setTimeout(()=>refreshAfterInitial(remaining-1),500);return;}
+    ratingCache.loaded=false;
+    loadRatingLeaderboard(true).catch(error=>console.warn('Recalcul différé de la notation impossible',error));
+   };
+   setTimeout(()=>refreshAfterInitial(),250);
+  }
  });
  return deliveryScoreCache.values;
 }
