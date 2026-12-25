@@ -138,9 +138,10 @@ let ratingScheduled=false;
 function scheduleRatingLeaderboard(){
  if(ratingScheduled||ratingCache.loaded||ratingCache.loading)return;
  ratingScheduled=true;
+ // Le calcul des notes démarre dès que le snapshot réseau est affiché.
+ // Il lit le registre Santé local déjà hydraté et ne bloque pas le rendu du tableau.
  const run=()=>{ratingScheduled=false;loadRatingLeaderboard()};
- if(typeof window.requestIdleCallback==="function")window.requestIdleCallback(run,{timeout:5000});
- else setTimeout(run,3500);
+ setTimeout(run,0);
 }
 window.tzGetNotationScores=()=>window.__tzNotationScores||new Map();
 function renderRatingLeaderboard(){
