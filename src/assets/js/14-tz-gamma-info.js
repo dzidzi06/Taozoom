@@ -56,9 +56,10 @@ function renderEmissionFlows(id,directory,taoUsd){
 }
 function metric(label,value,note=''){return '<article class="tz-gamma-metric"><span>'+label+'</span><strong>'+value+'</strong>'+(note?'<small>'+note+'</small>':'')+'</article>'}
 function eventLabel(e){
- if(e.kind==='minted')return e.mint_source==='tao'?'Gamma créé avec TAO':e.mint_source==='stake'?'Gamma créé depuis le staking':'Gamma créé';
- if(e.kind==='emission_minted')return 'Gamma reçu par émission';
- if(e.kind==='spent')return 'Gamma dépensé pour un service';
+ if(e.kind==='mint'||e.kind==='minted')return 'Gamma créé avec TAO';
+ if(e.kind==='mint_with_stake')return 'Gamma créé depuis le staking';
+ if(e.kind==='emission_mint'||e.kind==='emission_minted')return 'Gamma reçu par émission';
+ if(e.kind==='spend'||e.kind==='spent')return 'Gamma dépensé pour un service';
  if(e.kind==='moved')return 'Transfert entre dépôts';
  if(e.kind==='transferred')return 'Gamma transféré';
  if(e.kind==='deposited')return 'Gamma déposé';
@@ -71,26 +72,26 @@ function eventLabel(e){
 }
 function eventDetails(e){
  const parts=[];
- const gamma=amount(e.gamma_rao);if(gamma!==null)parts.push(fmt(gamma)+' Gamma');
- const paid=amount(e.paid_tao_rao);if(paid!==null&&paid>0)parts.push('TAO payé : '+tao(paid));
- const alpha=amount(e.burned_alpha_rao);if(alpha!==null)parts.push('Alpha brûlé : '+fmt(alpha)+' α');
- if(e.kind==='emission_minted'&&e.paying_netuid!==null&&e.paying_netuid!==undefined)parts.push('Émission payée par SN'+e.paying_netuid);
+ const gamma=amount(e.gamma_rao??e.gamma);if(gamma!==null)parts.push(fmt(gamma)+' Gamma');
+ const paid=amount(e.paid_tao_rao??e.tao_rao);if(paid!==null&&paid>0)parts.push('TAO payé : '+tao(paid));
+ const alpha=amount(e.burned_alpha_rao??e.alpha_rao);if(alpha!==null)parts.push('Alpha brûlé : '+fmt(alpha)+' α');
+ if((e.kind==='emission_minted'||e.kind==='emission_mint')&&(e.paying_netuid??e.source_netuid)!==null&&(e.paying_netuid??e.source_netuid)!==undefined)parts.push('Émission payée par SN'+(e.paying_netuid??e.source_netuid));
  const value=amount(e.value_tao_rao);if(value!==null)parts.push('Valeur indicative de l’Alpha : '+tao(value)+' (pas un paiement TAO)');
  if(e.service?.ss58)parts.push('Service : '+esc(e.service.ss58.slice(0,10))+'…');
  if(e.skip_reason)parts.push('Motif : '+esc(e.skip_reason));
  return parts.join(' · ')||'Détail non fourni';
 }
 function render(host,summary,activity,emissionDirectory){
- const data=summary?.data||{},life=data.current_life||data.lifetime||{},isCurrent=!!data.current_life;
+ const data=summary?.data||summary||{},life=data.current_life||data.lifetime||{},isCurrent=!!data.current_life;const taoSwapSummary=data.source==='taoswap';
  host.classList.add('tz-gamma-organized');
  if(!document.getElementById('tz-gamma-organized-style')){const st=document.createElement('style');st.id='tz-gamma-organized-style';st.textContent='.tz-gamma-organized{display:grid;gap:12px;min-width:0;max-width:100%;overflow:hidden}.tz-gamma-organized .tz-gamma-table-wrap{width:100%;max-width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch}.tz-gamma-organized .tz-gamma-table-wrap table{width:100%;min-width:560px;table-layout:auto}.tz-gamma-organized .tz-gamma-events,.tz-gamma-organized .tz-gamma-emission-flow{min-width:0;max-width:100%}.tz-gamma-section-title{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;padding:3px 1px}.tz-gamma-section-title strong{font-size:14px}.tz-gamma-section-title span{font-size:11px;color:var(--muted)}.tz-gamma-category{display:flex;align-items:center;gap:10px;padding:4px 0}.tz-gamma-category>span{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--surface);font-size:12px;font-weight:700}.tz-gamma-category strong,.tz-gamma-category small{display:block}.tz-gamma-category strong{font-size:14px}.tz-gamma-category small{font-size:11px;color:var(--muted);margin-top:2px}.tz-gamma-activity-chart{display:grid;gap:10px;padding:13px}.tz-gamma-activity-row{display:grid;grid-template-columns:110px minmax(50px,1fr) 82px;gap:9px;align-items:center;font-size:11px}.tz-gamma-activity-row>div{height:11px;border-radius:10px;background:var(--surface);overflow:hidden}.tz-gamma-activity-row i{display:block;height:100%;border-radius:10px}.tz-gamma-activity-row b{text-align:right;font-size:11px}@media(max-width:520px){.tz-gamma-activity-row{grid-template-columns:88px minmax(35px,1fr) 70px;gap:6px}}';document.head.appendChild(st);}
 
- const lifeLabel=isCurrent?'Période actuelle':'Cumul historique · aucune période actuelle documentée';
+ const lifeLabel=taoSwapSummary?'Dernier état publié · TaoSwap':isCurrent?'Période actuelle':'Cumul historique · aucune période actuelle documentée';
  const createdTotal=['minted_from_tao_gamma_rao','minted_from_stake_gamma_rao','minted_from_emission_gamma_rao'].map(k=>amount(life[k])).every(v=>v!==null)?['minted_from_tao_gamma_rao','minted_from_stake_gamma_rao','minted_from_emission_gamma_rao'].reduce((s,k)=>s+amount(life[k]),0):null;
  const metrics=[
   metric('Gamma créé',fmt(createdTotal)+' Γ','Total des trois origines détaillées ci-dessous'),
   metric('Gamma dépensé',fmt(amount(life.spent_gamma_rao))+' Γ','Crédits consommés'),
-  metric('Gamma en dépôt',fmt(amount(life.outstanding_gamma_rao))+' Γ','Solde restant'),
+  metric('Gamma en dépôt',fmt(amount(life.outstanding_gamma_rao)??amount(data.gamma_supply))+' Γ','Solde actuel publié par TaoSwap'),
   metric('TAO payé',tao(amount(life.paid_tao_rao)),'Créations financées directement en TAO'),
   metric('Alpha brûlé',fmt(amount(life.burned_alpha_rao))+' α','Lors des créations Gamma')
  ];
@@ -101,7 +102,7 @@ function render(host,summary,activity,emissionDirectory){
  ].filter(x=>x.value!==null&&Number.isFinite(x.value)&&x.value>=0);
  const gammaCreated=gammaSources.reduce((sum,x)=>sum+x.value,0);
  const gammaBars=gammaCreated>0?'<section class="tz-gamma-events"><div class="tz-gamma-events-head"><strong>Origine des crédits Gamma</strong><span>'+fmt(gammaCreated)+' Γ créés</span></div><div style="display:grid;gap:10px;padding:12px">'+gammaSources.map((x,i)=>'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(45px,2fr) minmax(42px,auto);gap:8px;align-items:center;font-size:12px;min-width:0"><span>'+x.label+'</span><div style="height:10px;background:var(--surface);border-radius:8px;overflow:hidden"><i style="display:block;height:100%;width:'+Math.min(100,x.value/gammaCreated*100)+'%;background:'+['#4e9f91','#658ac8','#8b79c9'][i]+';border-radius:8px"></i></div><b style="text-align:right">'+fmt(x.value/gammaCreated*100,1)+' %</b></div>').join('')+'</div><p class="tz-gamma-foot">Répartition calculée uniquement sur les trois sources Gamma publiées pour ce subnet. Elle ne représente pas une répartition de revenus.</p></section>':'<section class="tz-gamma-events"><strong>Origine des crédits Gamma</strong><p class="small">Graphique indisponible : aucune quantité de création Gamma exploitable n’est publiée.</p></section>';
- const events=Array.isArray(activity)?activity:(Array.isArray(activity?.data)?activity.data:[]);
+ const events=Array.isArray(activity)?activity:(Array.isArray(activity?.results)?activity.results:Array.isArray(activity?.data)?activity.data:[]);
  const eventRows=events.map(e=>'<tr><td>'+date(e.block_time)+'</td><td>'+esc(eventLabel(e))+'</td><td>'+eventDetails(e)+'</td></tr>').join('');
  const flows=renderEmissionFlows(activeId,emissionDirectory,taoUsd||null);
  host.innerHTML='<div class="tz-gamma-intro"><div><strong>'+lifeLabel+'</strong><span>Gamma est un crédit de service valorisé à 1 USD lors de sa création. Il ne constitue ni un solde TAO ni un revenu automatiquement encaissé par le subnet.</span></div><button class="btn" id="tz-gamma-refresh" type="button">↻ Actualiser Gamma</button></div>'+
@@ -121,8 +122,8 @@ async function load(id,force=false){
   let summary=force?null:readCache(summaryKey),activity=force?null:readCache(activityKey),emissionRows=Array.isArray(emissionDirectory)&&Date.now()-emissionDirectoryAt<4*60*60*1000?emissionDirectory:null;
   const jobs=[];
   jobs.push(loadTaoUsd(force).catch(()=>null));
-  if(!summary)jobs.push(request('bittensor-ai/subnets/'+id+'/gamma',force).then(v=>{summary=v;saveCache(summaryKey,v)}));
-  if(!activity)jobs.push(request('bittensor-ai/subnets/'+id+'/gamma/activity?limit=20',force).then(v=>{activity=v;saveCache(activityKey,v)}));
+  if(!summary)jobs.push(request('taoswap/v2/subnets/'+id+'/?omit=neurons,hyperparameters',force).then(v=>{summary={...v,source:'taoswap'};saveCache(summaryKey,summary)}));
+  if(!activity)jobs.push(request('taoswap/v1/gamma/?netuid='+id+'&page_size=20&changes=true&transfers=true',force).then(v=>{activity=v;saveCache(activityKey,v)}));
   if(!emissionRows)jobs.push(loadEmissionDirectory(force).then(v=>{emissionRows=v;}));
   const settled=await Promise.allSettled(jobs);
   if(seq!==requestNo||Number(window.__tzSelectedSubnet)!==Number(id))return;
