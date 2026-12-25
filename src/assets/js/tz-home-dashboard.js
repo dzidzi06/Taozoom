@@ -9,28 +9,10 @@ const thresholdScore=(v,green,yellow)=>v>green?100:v>=yellow?50:0;
 const commitScore=v=>v>30?100:v>=6?50:0;
 const minerScore=v=>v===0?0:v<=4?20:v<=19?40:v<=49?60:v<=99?80:100;
 const marketParticipantScore=v=>v===null?null:Math.min(20,Math.max(0,v)/10*20);
-let liquidityScoreCache={at:0,values:new Map(),loading:null};
 async function getLiquidityScores(){
- if(liquidityScoreCache.values.size&&Date.now()-liquidityScoreCache.at<30*60*1000)return liquidityScoreCache.values;
- if(liquidityScoreCache.loading)return liquidityScoreCache.loading;
- liquidityScoreCache.loading=(async()=>{
-  const response=await fetch('/api/data?path='+encodeURIComponent('taoswap/v2/subnets/'),{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
-  if(!response.ok)throw Error('TaoSwap liquidité HTTP '+response.status);
-  const payload=await response.json(),containers=[payload?._embedded,payload?.data,payload?.result,payload?.payload,payload];let rows=[];
-  for(const container of containers){if(Array.isArray(container)){rows=container;break;}if(container&&typeof container==='object'){for(const key of ['subnets','items','results','records'])if(Array.isArray(container[key])){rows=container[key];break;}if(!rows.length){const nested=Object.values(container).find(Array.isArray);if(nested)rows=nested;}if(rows.length)break;}}
-  const values=new Map();
-  for(const pool of rows){
-   const id=n(pool?.netuid??pool?.subnet??pool?.subnet_id??pool?.id),tao=n(pool?.root_in_pool),alpha=n(pool?.alpha_in_pool);
-   if(id===null||tao===null||alpha===null||tao<=0||alpha<=0)continue;
-   const netInput=100*(1-33/65535),alphaOut=alpha*netInput/(tao+netInput),spotAlpha=100*alpha/tao;
-   if(!(alphaOut>0)||!(spotAlpha>0))continue;
-   const impact=Math.max(0,Math.min(100,(1-alphaOut/spotAlpha)*100));
-   values.set(id,impact<=1?100:impact<=3?50:0);
-  }
-  if(values.size){liquidityScoreCache={at:Date.now(),values,loading:null};return values;}
-  throw Error('Aucun pool TaoSwap vérifiable');
- })().catch(error=>{console.warn('Notation liquidité indisponible',error?.message||error);return new Map()}).finally(()=>{liquidityScoreCache.loading=null});
- return liquidityScoreCache.loading;
+ if(typeof window.tzGetLiquidityScoreMap!=='function')return new Map();
+ try{return await window.tzGetLiquidityScoreMap();}
+ catch(error){console.warn('Notation liquidité indisponible',error?.message||error);return new Map();}
 }
 function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
  const items=[],by=new Map(rows.map(r=>[r.indicator,r]));
