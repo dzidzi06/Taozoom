@@ -783,18 +783,176 @@ async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => P
   };
 }
 
+async function fetchBurnEventCounts30d(nowIso: string): Promise<{
+  counts: Map<number, number>; complete: boolean; events: number; pages: number;
+  at: string | null; cutoffBlock: number; latestBlock: number;
+}> {
+  const cutoffMs = Date.parse(nowIso) - 30 * 86400000;
+  if (!Number.isFinite(cutoffMs)) throw new Error("Burn 30j: date de référence invalide");
+  const base = "https://api.taoswap.org";
+
+  async function getJson(path: string): Promise<any> {
+    const response = await fetch(base + path, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (response.status === 429) {
+      const retry = Number(response.headers.get("retry-after"));
+      throw new Error("TaoSwap Retry-After " + (Number.isFinite(retry) && retry > 0 ? Math.ceil(retry) : 900));
+    }
+    if (!response.ok) throw new Error("TaoSwap HTTP " + response.status + " · " + path.split("?")[0]);
+    return await response.json();
+  }
+
+  // Read the current subnet directory once. first_block is the start of the
+  // current occupant's life, so a recycled netuid never inherits old burns.
+  const directory = await getJson("/v2/subnets/");
+  const subnetRows = Array.isArray(directory?.results) ? directory.results : null;
+  if (!subnetRows || subnetRows.length < 100) {
+    throw new Error("TaoSwap directory incomplete for burn life checks");
+  }
+  const firstBlockByNetuid = new Map<number, number>();
+  for (const row of subnetRows) {
+    const netuid = Number(row?.id);
+    const firstBlock = Number(row?.first_block);
+    if (Number.isInteger(netuid) && netuid > 0 && Number.isSafeInteger(firstBlock) && firstBlock > 0) {
+      firstBlockByNetuid.set(netuid, firstBlock);
+    }
+  }
+
+  // /events/ has block bounds, not timestamps. Find the exact first block
+  // whose own timestamp is at or after the 30-day cutoff (binary search).
+  const headPayload = await getJson("/blocks/?page=1&page_size=1");
+  const headResults = headPayload?.results;
+  const headRows = Array.isArray(headResults) ? headResults : headResults && typeof headResults === "object" ? Object.values(headResults) : [];
+  const head = headRows[0] as any;
+  const latestBlock = Number(head?.id ?? (headResults && typeof headResults === "object" && !Array.isArray(headResults) ? Object.keys(headResults)[0] : NaN));
+  const latestTime = Date.parse(String(head?.timestamp || ""));
+  if (!Number.isSafeInteger(latestBlock) || latestBlock < 1 || !Number.isFinite(latestTime)) {
+    throw new Error("TaoSwap latest block missing timestamp");
+  }
+  const blockTimeCache = new Map<number, number>([[latestBlock, latestTime]]);
+  async function blockTime(block: number): Promise<number> {
+    const cached = blockTimeCache.get(block);
+    if (cached !== undefined) return cached;
+    const payload = await getJson("/blocks/" + block + "/");
+    const row = payload?.data && typeof payload.data === "object" ? payload.data : payload;
+    const value = Date.parse(String(row?.timestamp || ""));
+    if (!Number.isFinite(value)) throw new Error("TaoSwap block timestamp unavailable at " + block);
+    blockTimeCache.set(block, value);
+    return value;
+  }
+
+  let low = Math.max(1, latestBlock - 260000);
+  let lowTime = await blockTime(low);
+  for (let widen = 0; lowTime >= cutoffMs && low > 1 && widen < 6; widen++) {
+    low = Math.max(1, low - 100000);
+    lowTime = await blockTime(low);
+  }
+  if (lowTime >= cutoffMs || latestTime < cutoffMs) {
+    throw new Error("TaoSwap block history does not bracket the 30-day window");
+  }
+  let high = latestBlock;
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (await blockTime(middle) >= cutoffMs) high = middle;
+    else low = middle;
+  }
+  const cutoffBlock = high;
+
+  const counts = new Map<number, number>();
+  const seenOperations = new Set<string>();
+  let pages = 0;
+  let events = 0;
+  let complete = true;
+  const methods = ["AlphaBurned", "AddStakeBurn"];
+
+  for (const method of methods) {
+    let page = 1;
+    let hasNext = true;
+    while (hasNext) {
+      if (page > 100) { complete = false; break; }
+      const query = new URLSearchParams({
+        section: "SubtensorModule",
+        method,
+        from_block: String(cutoffBlock),
+        to_block: String(latestBlock),
+        page: String(page),
+        page_size: "100",
+      });
+      const payload = await getJson("/events/?" + query.toString());
+      const rows = Array.isArray(payload?.results) ? payload.results : null;
+      if (!rows) throw new Error("TaoSwap events: réponse results invalide pour " + method);
+      pages++;
+
+      for (const event of rows) {
+        const block = Number(event?.block);
+        const index = Number(event?.idx);
+        if (!Number.isSafeInteger(block) || !Number.isInteger(index)) {
+          throw new Error("TaoSwap events: block/index absent pour " + method);
+        }
+        if (block < cutoffBlock || block > latestBlock) continue;
+        let decoded: any;
+        try {
+          decoded = typeof event?.data === "string" ? JSON.parse(event.data) : event?.data;
+        } catch (_) {
+          throw new Error("TaoSwap events: arguments JSON invalides pour " + method);
+        }
+        const values = Array.isArray(decoded?.values) ? decoded.values : Array.isArray(decoded) ? decoded : [];
+        const namedNetuid = decoded?.netuid ?? decoded?.netuid_index ?? decoded?.netuidIndex;
+        const rawNetuid = namedNetuid ?? (method === "AlphaBurned" ? values[3] : values[0]);
+        const netuid = Number(rawNetuid);
+        if (!Number.isInteger(netuid) || netuid < 0 || netuid > 65535) {
+          throw new Error("TaoSwap events: netuid absent pour " + method + " au bloc " + block);
+        }
+        if (netuid === 0) continue;
+        const firstBlock = firstBlockByNetuid.get(netuid);
+        if (firstBlock === undefined) {
+          // A netuid absent from the current directory is no longer active.
+          continue;
+        }
+        if (block < firstBlock) continue;
+
+        // Both event types may describe the same extrinsic. Count one
+        // operation per subnet/extrinsic, not one row per emitted event.
+        const extrinsicIndex = Number(event?.extrinsic_idx);
+        const operation = Number.isInteger(extrinsicIndex) && extrinsicIndex >= 0
+          ? block + "-" + extrinsicIndex
+          : block + "-" + index;
+        const key = netuid + ":" + operation;
+        if (!seenOperations.has(key)) {
+          seenOperations.add(key);
+          counts.set(netuid, (counts.get(netuid) || 0) + 1);
+        }
+        events++;
+      }
+      hasNext = payload?.pagination?.has_next === true;
+      if (!hasNext) break;
+      page++;
+    }
+  }
+
+  if (!complete) throw new Error("TaoSwap events: pagination 30 jours incomplète après 100 pages");
+  return {
+    counts, complete, events, pages,
+    at: new Date(latestTime).toISOString(),
+    cutoffBlock, latestBlock,
+  };
+}
+
 async function refreshAllBurnMetrics(
   db: (path: string, init?: RequestInit) => Promise<any>,
   apiKeys: string[],
   subnets: any[],
   nowIso: string
-): Promise<{ count: number; complete: number; partial: number; identity_enriched: number; identity_error: string | null; dataBlock: string | null; dataTime: string | null; burn_events?: { complete: boolean; events: number; pages: number; by_subnet: number } }> {
+): Promise<{ count: number; complete: number; partial: number; identity_enriched: number; identity_error: string | null; dataBlock: string | null; dataTime: string | null }> {
   const { data: payload } = await fetchBittensorWithKeyRotation(
     "https://api.bittensor.ai/api/v2/subnets?include=buyback,meta",
     apiKeys,
     25000
   );
   const dataRows = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : [];
+  const burnEvents = await fetchBurnEventCounts30d(nowIso);
   const allowed = new Set(subnets.map((row: any) => Number(row.netuid)).filter((n: number) => Number.isInteger(n) && n > 0));
   const liveRows = dataRows.filter((row: any) => Number.isInteger(Number(row?.netuid)) && allowed.has(Number(row.netuid)));
   if (liveRows.length < Math.min(allowed.size, 100)) {
@@ -852,29 +1010,35 @@ async function refreshAllBurnMetrics(
     const buybackAlpha = toUnits(row.owner_buyback_burn_30d_alpha_rao);
     const ownerPoolBuysTao = toUnits(row.owner_pool_buys_30d_tao_rao);
     const ownerPoolBuysAlpha = toUnits(row.owner_pool_buys_30d_alpha_rao);
+    const burnEvents30d = burnEvents.complete ? (burnEvents.counts.get(Number(row.netuid)) || 0) : null;
     const fieldCoverage = {
       alpha_burn_30d: burnAlpha !== null,
       buyback_tao_30d: buybackTao !== null,
       buyback_alpha_30d: buybackAlpha !== null,
       owner_pool_buys_tao_30d: ownerPoolBuysTao !== null,
-      owner_pool_buys_alpha_30d: ownerPoolBuysAlpha !== null
+      owner_pool_buys_alpha_30d: ownerPoolBuysAlpha !== null,
+      burn_events_30d: burnEvents30d !== null
     };
     const missingFields = Object.entries(fieldCoverage).filter(([, available]) => !available).map(([field]) => field);
-    const complete = missingFields.length === 0;
-    const ownerBuybackPositive = (buybackTao !== null && buybackTao > 0) || (buybackAlpha !== null && buybackAlpha > 0);
-    const networkBurnPositive = burnAlpha !== null && burnAlpha > 0;
-    const positive = networkBurnPositive || ownerBuybackPositive;
-    const status = complete
-      ? ((networkBurnPositive && ownerBuybackPositive) ? "green" : positive ? "yellow" : "red")
-      : positive ? "yellow" : "unknown";
+    const complete = burnEvents30d !== null;
+    const status = !complete ? "unknown" :
+      burnEvents30d > 2 ? "green" : burnEvents30d > 0 ? "yellow" : "red";
     return {
       netuid: Number(row.netuid),
       indicator: "burn",
       status,
       value: {
-        detail: "Bittensor.ai · burn alpha 30j : " + (burnAlpha === null ? "non publié" : burnAlpha + " α") +
-          " · buyback brûlé owner 30j : " + (buybackTao === null ? "non publié" : buybackTao + " τ") +
-          " · achats pool owner distincts : " + (ownerPoolBuysTao === null ? "non publié" : ownerPoolBuysTao + " τ"),
+        detail: "Bittensor.ai · " + (burnEvents30d === null ? "nombre d'opérations non vérifié" : burnEvents30d + " opération(s) de burn confirmée(s) sur 30 jours") +
+          " · burn Alpha : " + (burnAlpha === null ? "non publié" : burnAlpha + " α") +
+          " · buyback owner : " + (buybackTao === null ? "non publié" : buybackTao + " τ"),
+        burn_events_30d: burnEvents30d,
+        event_count_30d: burnEvents30d,
+        burn_events_source: "TaoSwap API · /events/ · SubtensorModule.AlphaBurned + AddStakeBurn",
+        burn_events_window_start: new Date(Date.parse(nowIso) - 30 * 86400000).toISOString(),
+        burn_events_cutoff_block: burnEvents.cutoffBlock,
+        burn_events_latest_block: burnEvents.latestBlock,
+        burn_events_complete: burnEvents.complete,
+        burn_events_pages: burnEvents.pages,
         alpha_burn_30d: burnAlpha,
         buybacks_30d: buybackTao,
         buyback_alpha_30d: buybackAlpha,
@@ -886,9 +1050,10 @@ async function refreshAllBurnMetrics(
         owner_pool_buys_tao_30d_rao: row.owner_pool_buys_30d_tao_rao ?? null,
         owner_pool_buys_alpha_30d_rao: row.owner_pool_buys_30d_alpha_rao ?? null,
         coverage: complete ? "complete" : "partial",
+        economic_coverage: missingFields.length === 0 ? "complete" : "partial",
         field_coverage: fieldCoverage,
         missing_fields: missingFields,
-        zero_is_measured: true,
+        zero_is_measured: complete,
         stale: false,
         generation: row.generation ?? null,
         is_current_life: row.is_current_life ?? null,
@@ -896,6 +1061,8 @@ async function refreshAllBurnMetrics(
         data_time: dataTime,
         data_version: dataVersion,
         source_fields: [
+          "TaoSwap /events/ · SubtensorModule.AlphaBurned",
+          "TaoSwap /events/ · SubtensorModule.AddStakeBurn",
           "alpha_burned_30d_rao",
           "owner_buyback_burn_30d_tao_rao",
           "owner_buyback_burn_30d_alpha_rao",
@@ -936,6 +1103,7 @@ async function refreshAllBurnMetrics(
     count: currentRows.length,
     complete: currentRows.filter((row: any) => row.value.coverage === "complete").length,
     partial: currentRows.filter((row: any) => row.value.coverage !== "complete").length,
+    burn_events: { complete: burnEvents.complete, events: burnEvents.events, pages: burnEvents.pages, by_subnet: burnEvents.counts.size },
     identity_enriched: identityEnriched,
     identity_error: null,
     dataBlock,
@@ -1025,9 +1193,11 @@ async function fetchBittensorWithKeyRotation(
   let retryAfterMs = 0;
   for (const key of validKeys) {
     try {
+      // Bittensor.ai documents one credential header per request. Keep only
+      // Authorization; sending the same key twice is unnecessary and can be
+      // rejected by stricter gateways.
       return await fetchJson(target, timeout, {
-        Authorization: "Bearer " + key,
-        "X-API-Key": key
+        Authorization: "Bearer " + key
       });
     } catch (error) {
       lastError = error;
@@ -1035,14 +1205,18 @@ async function fetchBittensorWithKeyRotation(
       if (!message.includes("HTTP 429")) throw error;
       const cooldown = getBittensorApiCooldown(message);
       if (cooldown) retryAfterMs = Math.max(retryAfterMs, Date.parse(cooldown.retryAfter));
+      // Keys on one Bittensor.ai account share its plan quota. Rotate only
+      // for per-key concurrency limits; an account/IP rate limit is shared
+      // and retrying the other keys only multiplies requests without helping.
+      if (!/CONCURRENCY_LIMIT/i.test(message)) break;
     }
   }
   if (lastError && String(lastError).includes("HTTP 429")) {
     bittensorApiCooldownUntilMs = Math.max(
       bittensorApiCooldownUntilMs,
-      retryAfterMs || Date.now() + 30 * 60 * 1000
+      retryAfterMs || Date.now() + 60 * 1000
     );
-    throw new Error(String(lastError) + " · global cooldown until " + new Date(bittensorApiCooldownUntilMs).toISOString());
+    throw new Error(String(lastError) + " · shared Bittensor.ai quota cooldown until " + new Date(bittensorApiCooldownUntilMs).toISOString());
   }
   throw lastError || new Error("Toutes les clés Bittensor.ai sont limitées");
 }
@@ -1130,6 +1304,27 @@ Deno.serve(async (req: Request) => {
       return Response.json({ ok: true, mode: "lock_backfill", ...refreshed, complete: state.lock_bulk_backfill_v2_done, source: "Bittensor.ai coldkey locks + Alpha positions" });
     }
 
+    if (body?.mode === "burn_backfill") {
+      const stateRows = await db("taozoom_collector_state?key=eq.subnet_cursor&select=value&limit=1");
+      const state = stateRows?.[0]?.value && typeof stateRows[0].value === "object" ? stateRows[0].value : {};
+      const storedBittensorCooldown = Date.parse(String(state.bittensor_api_retry_after_at || ""));
+      bittensorApiCooldownUntilMs = Number.isFinite(storedBittensorCooldown) && storedBittensorCooldown > Date.now()
+        ? storedBittensorCooldown : 0;
+      const subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
+      if (!subnets.length) throw new Error("Liste des subnets absente pour le burn bulk");
+      const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, new Date().toISOString());
+      state.burn_bulk_refresh_at = new Date().toISOString();
+      state.burn_bulk_refresh_count = refreshed.count;
+      state.burn_bulk_refresh_block = refreshed.dataBlock;
+      state.burn_bulk_retry_after_at = null;
+      await db("taozoom_collector_state?on_conflict=key", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ key: "subnet_cursor", value: state, updated_at: new Date().toISOString() })
+      });
+      return Response.json({ ok: true, mode: "burn_backfill", ...refreshed, cache_hours: 4 });
+    }
+
     const started = await db("taozoom_collector_runs", {
       method: "POST",
       headers: { Prefer: "return=representation" },
@@ -1170,7 +1365,28 @@ Deno.serve(async (req: Request) => {
     }
     if (!subnets.length) throw new Error("Subnet list unavailable");
 
-    // Burn/Buyback runs in taozoom-burn-collector with its own cursor and cache.
+    // One network-wide Burn/Buyback snapshot replaces 132 per-subnet API calls.
+    // Refresh at most once every 4 hours and honor the provider's daily Retry-After.
+    const burnLastAt = state.burn_bulk_refresh_at ? Date.parse(state.burn_bulk_refresh_at) : 0;
+    const burnRetryAt = state.burn_bulk_retry_after_at ? Date.parse(state.burn_bulk_retry_after_at) : 0;
+    const burnCacheStale = !Number.isFinite(burnLastAt) || Date.now() - burnLastAt >= 4 * 60 * 60 * 1000;
+    if (burnCacheStale && (!Number.isFinite(burnRetryAt) || Date.now() >= burnRetryAt)) {
+      try {
+        const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, new Date().toISOString());
+        if (refreshed.identity_error) errors.push("Social account map (indépendant du Burn): " + refreshed.identity_error);
+        state.burn_bulk_refresh_at = new Date().toISOString();
+        state.burn_bulk_refresh_count = refreshed.count;
+        state.burn_bulk_refresh_block = refreshed.dataBlock;
+        state.burn_bulk_retry_after_at = null;
+      } catch (error) {
+        const message = String(error);
+        const retryMatch = message.match(/Retry-After\s+(\d+)/i);
+        const retrySeconds = retryMatch ? Math.max(900, Number(retryMatch[1])) : 4 * 60 * 60;
+        state.burn_bulk_retry_after_at = new Date(Date.now() + retrySeconds * 1000).toISOString();
+        state.burn_bulk_last_error = message.slice(0, 180);
+        errors.push("Burn/Buyback bulk: " + message.slice(0, 160));
+      }
+    }
 
     // Refresh the complete official logo directory in one request; retain the last good snapshot on errors.
     const logosStale = !state.subnet_logos_refreshed_at || Date.now() - Date.parse(state.subnet_logos_refreshed_at) > 30 * 60 * 1000;
@@ -1378,7 +1594,7 @@ Deno.serve(async (req: Request) => {
     const deliveryByNetuid = state.delivery_by_netuid && typeof state.delivery_by_netuid === "object"
       ? state.delivery_by_netuid : {};
     try {
-      const delivery = await collectTaoDailyEvidence(subnet.netuid, String(subnet.name || ""));
+      const delivery = await collectTaoDailyEvidence(netuid, String(subnet.name || ""));
       const previous = deliveryByNetuid[String(netuid)] || {};
       if (delivery.complete === true) {
         deliveryByNetuid[String(netuid)] = {
