@@ -812,12 +812,16 @@ async function fetchBurnEventCounts30d(nowIso: string): Promise<{
     throw new Error("TaoSwap directory incomplete for burn life checks");
   }
   const firstBlockByNetuid = new Map<number, number>();
+  const activeNetuids = new Set<number>();
   for (const row of subnetRows) {
     const netuid = Number(row?.id);
+    if (!Number.isInteger(netuid) || netuid <= 0) continue;
+    activeNetuids.add(netuid);
     const firstBlock = Number(row?.first_block);
-    if (Number.isInteger(netuid) && netuid > 0 && Number.isSafeInteger(firstBlock) && firstBlock > 0) {
-      firstBlockByNetuid.set(netuid, firstBlock);
+    if (!Number.isSafeInteger(firstBlock) || firstBlock <= 0) {
+      throw new Error("TaoSwap directory: first_block missing for current subnet " + netuid);
     }
+    firstBlockByNetuid.set(netuid, firstBlock);
   }
 
   // /events/ has block bounds, not timestamps. Find the exact first block
@@ -826,12 +830,11 @@ async function fetchBurnEventCounts30d(nowIso: string): Promise<{
   const headResults = headPayload?.results;
   const headRows = Array.isArray(headResults) ? headResults : headResults && typeof headResults === "object" ? Object.values(headResults) : [];
   const head = headRows[0] as any;
-  const latestBlock = Number(head?.id ?? (headResults && typeof headResults === "object" && !Array.isArray(headResults) ? Object.keys(headResults)[0] : NaN));
-  const latestTime = Date.parse(String(head?.timestamp || ""));
-  if (!Number.isSafeInteger(latestBlock) || latestBlock < 1 || !Number.isFinite(latestTime)) {
-    throw new Error("TaoSwap latest block missing timestamp");
-  }
-  const blockTimeCache = new Map<number, number>([[latestBlock, latestTime]]);
+  const headBlock = Number(head?.id ?? (headResults && typeof headResults === "object" && !Array.isArray(headResults) ? Object.keys(headResults)[0] : NaN));
+  if (!Number.isSafeInteger(headBlock) || headBlock < 6) throw new Error("TaoSwap latest block missing");
+  // Stay a few blocks behind the indexed head so the count only includes finalized history.
+  const latestBlock = headBlock - 5;
+  const blockTimeCache = new Map<number, number>();
   async function blockTime(block: number): Promise<number> {
     const cached = blockTimeCache.get(block);
     if (cached !== undefined) return cached;
@@ -843,6 +846,7 @@ async function fetchBurnEventCounts30d(nowIso: string): Promise<{
     return value;
   }
 
+  const latestTime = await blockTime(latestBlock);
   let low = Math.max(1, latestBlock - 260000);
   let lowTime = await blockTime(low);
   for (let widen = 0; lowTime >= cutoffMs && low > 1 && widen < 6; widen++) {
@@ -908,6 +912,7 @@ async function fetchBurnEventCounts30d(nowIso: string): Promise<{
         if (netuid === 0) continue;
         const firstBlock = firstBlockByNetuid.get(netuid);
         if (firstBlock === undefined) {
+          if (activeNetuids.has(netuid)) throw new Error("TaoSwap directory: current-life start missing for subnet " + netuid);
           // A netuid absent from the current directory is no longer active.
           continue;
         }
@@ -945,7 +950,7 @@ async function refreshAllBurnMetrics(
   apiKeys: string[],
   subnets: any[],
   nowIso: string
-): Promise<{ count: number; complete: number; partial: number; identity_enriched: number; identity_error: string | null; dataBlock: string | null; dataTime: string | null }> {
+): Promise<{ count: number; complete: number; partial: number; identity_enriched: number; identity_error: string | null; dataBlock: string | null; dataTime: string | null; burn_events?: { complete: boolean; events: number; pages: number; by_subnet: number; cutoff_block: number; latest_block: number } }> {
   const { data: payload } = await fetchBittensorWithKeyRotation(
     "https://api.bittensor.ai/api/v2/subnets?include=buyback,meta",
     apiKeys,
@@ -1028,7 +1033,7 @@ async function refreshAllBurnMetrics(
       indicator: "burn",
       status,
       value: {
-        detail: "Bittensor.ai · " + (burnEvents30d === null ? "nombre d'opérations non vérifié" : burnEvents30d + " opération(s) de burn confirmée(s) sur 30 jours") +
+        detail: "TaoSwap · " + (burnEvents30d === null ? "nombre d'opérations non vérifié" : burnEvents30d + " opération(s) de burn confirmée(s) sur 30 jours") +
           " · burn Alpha : " + (burnAlpha === null ? "non publié" : burnAlpha + " α") +
           " · buyback owner : " + (buybackTao === null ? "non publié" : buybackTao + " τ"),
         burn_events_30d: burnEvents30d,
@@ -1070,7 +1075,7 @@ async function refreshAllBurnMetrics(
           "owner_pool_buys_30d_alpha_rao"
         ]
       },
-      source: "Bittensor.ai API v2 · /subnets?include=buyback · snapshot réseau",
+      source: "TaoSwap on-chain events + Bittensor.ai bulk economics",
       observed_at: nowIso,
       verified_at: nowIso,
       updated_at: nowIso
@@ -1103,7 +1108,7 @@ async function refreshAllBurnMetrics(
     count: currentRows.length,
     complete: currentRows.filter((row: any) => row.value.coverage === "complete").length,
     partial: currentRows.filter((row: any) => row.value.coverage !== "complete").length,
-    burn_events: { complete: burnEvents.complete, events: burnEvents.events, pages: burnEvents.pages, by_subnet: burnEvents.counts.size },
+    burn_events: { complete: burnEvents.complete, events: burnEvents.events, pages: burnEvents.pages, by_subnet: burnEvents.counts.size, cutoff_block: burnEvents.cutoffBlock, latest_block: burnEvents.latestBlock },
     identity_enriched: identityEnriched,
     identity_error: null,
     dataBlock,
