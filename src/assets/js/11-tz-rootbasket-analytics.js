@@ -24,7 +24,7 @@
   const sorted=[...rows].sort((a,b)=>(Number(b.capital)||0)-(Number(a.capital)||0));
   const deltaCell=(h,base)=>{if(!h||h[base]==null||h.latest_realizable_tao==null)return '<span class="unknown">'+(base==='week1_realizable_tao'?'Historique 7 j en constitution':'Comparaison 24 h indisponible')+'</span>';const before=Number(h[base]),after=Number(h.latest_realizable_tao),delta=after-before,pct=before?delta/before*100:null;return '<span class="'+(delta>=0?'positive':'negative')+'">'+(delta>=0?'+':'')+fmt(delta,2)+' τ</span><div class="small">'+(pct==null?'—':(pct>=0?'+':'')+fmt(pct,2)+' %')+'</div>';};
   const countCell=(v,key,matched)=>{if(!v||v[key]==null)return '<span class="unknown">'+(key.endsWith('_7d')?'Historique 7 j en constitution':'Comparaison 24 h indisponible')+'</span>';return '<span class="'+(key.includes('accumulators')?'positive':'negative')+'">'+fmt(v[key],0)+'</span><div class="small">'+fmt(v[matched],0)+' fonds comparés</div>';};
-  body.innerHTML=sorted.map((r,i)=>{const h=historyBySubnet.get(Number(r.netuid)),v=validatorFlowBySubnet.get(Number(r.netuid)),beta=betaBasketBySubnet.get(Number(r.netuid));const betaCell=beta?'<div class="small" title="Agrégat indépendant TaoSwap des Beta Baskets : fonds issus des dividendes Root, distincts des positions Root directes">Beta Baskets TaoSwap : '+fmt(beta.realizable_tao,3)+' τ · '+fmt(beta.nav_pct,2)+' % NAV · '+fmt(beta.funds,0)+' fonds</div>':betaBasketError?'<div class="small unknown">Beta Baskets TaoSwap : dernier relevé indisponible</div>':'<div class="small unknown">Beta Baskets TaoSwap : comparaison en attente</div>';return '<tr><td>'+(i+1)+'</td><td><b>SN'+r.netuid+'</b><div class="small">'+esc(r.name)+'</div></td><td>'+fmt(r.capital,3)+' τ'+betaCell+'</td><td>'+fmt(r.validators,0)+'</td><td>'+(complete&&total>0?fmt(r.capital/total*100,2)+' %':'—')+'</td><td>'+deltaCell(h,'day1_realizable_tao')+'</td><td>'+deltaCell(h,'week1_realizable_tao')+'</td><td>'+countCell(v,'accumulators_24h','matched_24h')+'</td><td>'+countCell(v,'distributors_24h','matched_24h')+'</td><td>'+countCell(v,'accumulators_7d','matched_7d')+'</td><td>'+countCell(v,'distributors_7d','matched_7d')+'</td><td>'+(r.anchor?fmt(r.anchor,0):'—')+'</td></tr>';}).join('')||'<tr><td colspan="12">En attente des premières positions Root Basket.</td></tr>';
+  body.innerHTML=sorted.map((r,i)=>{const h=historyBySubnet.get(Number(r.netuid)),v=validatorFlowBySubnet.get(Number(r.netuid)),beta=betaBasketBySubnet.get(Number(r.netuid));const betaLabel=betaBasketError?'Beta Baskets TaoSwap (dernier cache) : ':'Beta Baskets TaoSwap : ';const betaCell=beta?'<div class="small" title="Agrégat indépendant TaoSwap des Beta Baskets : fonds issus des dividendes Root, distincts des positions Root directes">'+betaLabel+fmt(beta.realizable_tao,3)+' τ · '+fmt(beta.nav_pct,2)+' % NAV · '+fmt(beta.funds,0)+' fonds</div>':betaBasketError?'<div class="small unknown">Beta Baskets TaoSwap : dernier relevé indisponible</div>':'<div class="small unknown">Beta Baskets TaoSwap : comparaison en attente</div>';return '<tr><td>'+(i+1)+'</td><td><b>SN'+r.netuid+'</b><div class="small">'+esc(r.name)+'</div></td><td>'+fmt(r.capital,3)+' τ'+betaCell+'</td><td>'+fmt(r.validators,0)+'</td><td>'+(complete&&total>0?fmt(r.capital/total*100,2)+' %':'—')+'</td><td>'+deltaCell(h,'day1_realizable_tao')+'</td><td>'+deltaCell(h,'week1_realizable_tao')+'</td><td>'+countCell(v,'accumulators_24h','matched_24h')+'</td><td>'+countCell(v,'distributors_24h','matched_24h')+'</td><td>'+countCell(v,'accumulators_7d','matched_7d')+'</td><td>'+countCell(v,'distributors_7d','matched_7d')+'</td><td>'+(r.anchor?fmt(r.anchor,0):'—')+'</td></tr>';}).join('')||'<tr><td colspan="12">En attente des premières positions Root Basket.</td></tr>';
   setText('tz-rb-validators',complete?fmt(unique.size,0):fmt(unique.size,0)+' · partiel');
   setText('tz-rb-subnets',rows.length+' / '+(totalSubnets||131));
   setText('tz-rb-capital',(complete?'':'≥ ')+fmt(total,2)+' τ');
@@ -33,7 +33,7 @@
  }
  async function loadTaoSwapBetaBaskets(force=false){
   if(betaBasketLoading)return;
-  if(!force&&betaBasketBySubnet.size&&Date.now()-betaBasketLoadedAt<5*60*1000)return;
+  if(!force&&betaBasketBySubnet.size&&Date.now()-betaBasketLoadedAt<15*60*1000)return;
   betaBasketLoading=true;
   try{
    const url='/api/data?path='+encodeURIComponent('taoswap/v1/beta-baskets/subnets/');
@@ -53,7 +53,7 @@
   finally{
    betaBasketLoading=false;render();
    const base=status.textContent.replace(/ · Comparaison TaoSwap Beta Baskets.*$/,'');
-   if(betaBasketMeta)status.textContent=base+' · Comparaison TaoSwap Beta Baskets : '+fmt(betaBasketMeta.funds,0)+' fonds · NAV '+fmt(betaBasketMeta.total_nav_tao,2)+' τ · bloc '+fmt(betaBasketMeta.as_of_block,0);
+   if(betaBasketMeta)status.textContent=base+(betaBasketError?' · Comparaison TaoSwap indisponible · dernier bloc '+fmt(betaBasketMeta.as_of_block,0):' · Comparaison TaoSwap Beta Baskets : '+fmt(betaBasketMeta.funds,0)+' fonds · NAV '+fmt(betaBasketMeta.total_nav_tao,2)+' τ · bloc '+fmt(betaBasketMeta.as_of_block,0));
    else if(betaBasketError)status.textContent=base+' · Comparaison TaoSwap Beta Baskets indisponible (positions Subtensor conservées)';
   }
  }
