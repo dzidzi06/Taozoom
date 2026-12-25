@@ -2083,26 +2083,63 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Count distinct coldkeys with positive miner incentive; dual-role neurons still count as miners.
+    // TaoSwap daily miner rewards: one network-wide sealed-day response,
+    // cached in collector state so the 140-subnet sweep does not repeat the same request.
     try {
-      const taoKey=(typeof body?.tao_app_api_key==="string"?body.tao_app_api_key:"")||Deno.env.get("TAO_APP_API_KEY")||"";
-      const sources:any[]=[];
-      if(taoKey)sources.push({name:"TAO.app metagraph",url:"https://api.tao.app/api/beta/analytics/subnets/metagraph/"+netuid,headers:{"X-API-Key":taoKey}});
-      sources.push({name:"TaoMarketCap metagraph",url:"https://api.taomarketcap.com/public/v1/subnets/neurons/"+netuid+"/"});
-      sources.push({name:"Metagraphed metagraph",url:"https://api.metagraph.sh/api/v1/subnets/"+netuid+"/metagraph"});
-      const findRows=(n:any,d=0):any[]=>{if(!n||d>8)return[];if(Array.isArray(n))return n;if(typeof n!=="object")return[];for(const k of ["neurons","results","items","data","metagraph","subnet","_embedded"]){if(n[k]!==undefined){const z=findRows(n[k],d+1);if(z.length)return z;}}for(const v of Object.values(n)){if(v&&typeof v==="object"){const z=findRows(v,d+1);if(z.length)return z;}}return[];};
-      let neurons:any[]=[];let minerSource="";let payload:any=null;const failures:string[]=[];
-      for(const src of sources){try{const {data}=await fetchJson(src.url,12000,src.headers||{});const rows=findRows(data);const hi=rows.some((r:any)=>deepNumber(r,["incentive","incentive_ratio","incentive_alpha_rao","incentive_rao","miner_incentive"])!==null);const hc=rows.some((r:any)=>deepValue(r,["coldkey","cold_key","coldkey_ss58","coldkey_address","coldkey_address_ss58","owner"])!==null);if(!rows.length||!hi||!hc)throw new Error("schéma sans incentive/coldkey");neurons=rows;payload=data;minerSource=src.name;break;}catch(e){failures.push(src.name+": "+String(e).slice(0,80));}}
-      if(!neurons.length)throw new Error(failures.join(" | ")||"aucun metagraph exploitable");
-      const inc=(r:any)=>deepNumber(r,["incentive","incentive_ratio","incentive_alpha_rao","incentive_rao","miner_incentive"]);
-      // `incentive` is the miner-reward allocation; `dividends` is the separate validator reward.
-      // A hybrid neuron can hold a validator permit and still earn miner incentive, so role flags must not exclude it.
-      const rewarded=neurons.filter((r:any)=>{const amount=inc(r);return amount!==null&&amount>0;});
-      const keyOf=(r:any)=>{const k=String(deepValue(r,["coldkey","cold_key","coldkey_ss58","coldkey_address","coldkey_address_ss58","owner"])||"").trim();return /^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(k)?k:"";};
-      const keys=rewarded.map(keyOf).filter(Boolean);const distinct=[...new Set(keys)];const missing=rewarded.length-keys.length;const complete=missing===0;const count=distinct.length;
-      const status=!complete?"unknown":count>100?"green":count>=20?"yellow":"red";
-      metrics.push({indicator:"miners",status,value:{detail:complete?count+" coldkey(s) distincte(s) avec incentive mineur positif · rouge <20 / jaune 20–100 / vert >100":count+" coldkey(s) vérifiée(s) sur "+rewarded.length+" neurone(s) rémunéré(s) · couverture incomplète",miners:count,distinct_rewarded_coldkeys:count,rewarded_neurons:rewarded.length,total_neurons:neurons.length,coldkey_coverage:keys.length+"/"+rewarded.length,missing_coldkeys:missing,block_number:deepNumber(payload,["block_number","source_block","at_block"]),complete,thresholds:{red_max_exclusive:20,yellow_min:20,yellow_max:100,green_min_exclusive:100}},source:minerSource+" · coldkeys distinctes / incentive positif",verified_at:complete?nowIso:null});
-    }catch(e){errors.push("SN "+netuid+" miners: "+String(e).slice(0,150));metrics.push({indicator:"miners",status:"unknown",value:{detail:"Aucune source n'a fourni un couple coldkey + incentive complet; zéro non supposé"},source:"TAO.app / TaoMarketCap / Metagraphed",verified_at:null});}
+      const cache = state.taoswap_miner_rewards_daily && typeof state.taoswap_miner_rewards_daily === "object"
+        ? state.taoswap_miner_rewards_daily : null;
+      const cacheAt = Date.parse(String(cache?.fetched_at || ""));
+      let dailyPayload = cache?.payload && Array.isArray(cache.payload.subnets) &&
+        Number.isFinite(cacheAt) && Date.now() - cacheAt < 8 * 60 * 60 * 1000
+        ? cache.payload : null;
+      let fetchedAt = Number.isFinite(cacheAt) ? new Date(cacheAt).toISOString() : null;
+      if (!dailyPayload) {
+        const response = await fetchJson("https://api.taoswap.org/v1/miner-rewards/", 15000);
+        const candidate = response?.data ?? response;
+        if (!candidate || !Array.isArray(candidate.subnets) || !candidate.date) {
+          throw new Error("TaoSwap miner rewards: réponse journalière incomplète");
+        }
+        dailyPayload = candidate;
+        fetchedAt = new Date().toISOString();
+        state.taoswap_miner_rewards_daily = { fetched_at: fetchedAt, payload: dailyPayload };
+      }
+      const rewardRow = dailyPayload.subnets.find((row: any) => Number(row?.netuid) === netuid);
+      const countRaw = rewardRow?.accounts_paid;
+      const count = countRaw === null || countRaw === undefined ? null : Number(countRaw);
+      if (!Number.isInteger(count) || count < 0) {
+        throw new Error("TaoSwap miner rewards: accounts_paid absent pour SN " + netuid);
+      }
+      const status = count > 100 ? "green" : count >= 20 ? "yellow" : "red";
+      metrics.push({
+        indicator: "miners",
+        status,
+        value: {
+          detail: count + " compte(s) distinct(s) rémunéré(s) sur la dernière journée clôturée · rouge <20 / jaune 20–100 / vert >100",
+          miners: count,
+          distinct_rewarded_coldkeys: count,
+          entries_paid: Number.isFinite(Number(rewardRow?.entries_paid)) ? Number(rewardRow.entries_paid) : null,
+          rewards_alpha: rewardRow?.rewards_alpha ?? null,
+          rewards_tao: rewardRow?.rewards_tao ?? null,
+          tao_price: rewardRow?.price_tao ?? null,
+          reward_date: dailyPayload.date,
+          reward_block: dailyPayload.block ?? null,
+          snapshot_fetched_at: fetchedAt,
+          complete: true,
+          thresholds: { red_max_exclusive: 20, yellow_min: 20, yellow_max: 100, green_min_exclusive: 100 }
+        },
+        source: "TaoSwap API · /v1/miner-rewards/ · comptes rémunérés",
+        verified_at: fetchedAt || nowIso
+      });
+    } catch (e) {
+      errors.push("SN " + netuid + " miners: " + String(e).slice(0, 150));
+      metrics.push({
+        indicator: "miners",
+        status: "unknown",
+        value: { detail: "Récompenses mineurs TaoSwap indisponibles ou journée non clôturée; aucune valeur zéro supposée" },
+        source: "TaoSwap API · /v1/miner-rewards/",
+        verified_at: null
+      });
+    }
 
     // Owner lock health: read the actual Subtensor storage, never infer lock mode from conviction alone.
     try {
