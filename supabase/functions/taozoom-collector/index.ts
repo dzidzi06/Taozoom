@@ -1066,7 +1066,7 @@ async function refreshAllBurnMetrics(
     const status = !eventsVerified ? "unknown" :
       burnEvents30d > 2 ? "green" : burnEvents30d > 0 ? "yellow" : "red";
     const source = eventsVerified
-      ? "TaoSwap API /events/ · Bittensor.ai bulk economics"
+      ? (bulkError ? "TaoSwap API /events/ · économie Bittensor.ai indisponible" : "TaoSwap API /events/ · volumes économiques Bittensor.ai")
       : "TaoSwap event scan incomplete · economics Bittensor.ai";
     return {
       netuid: Number(row.netuid),
