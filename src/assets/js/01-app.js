@@ -806,6 +806,20 @@ function healthDisplayStatus(key,item,raw,netuid){
  const value=item?.value&&typeof item.value==="object"?item.value:{};
  const toNum=v=>v===null||v===undefined||v===""?NaN:Number(v);
  const detail=String(value.detail||item?.detail||"");
+ // TaoSwap conviction is a verified network-wide snapshot. Evaluate its measured
+ // percentage before the generic freshness gate, which otherwise turned the
+ // whole column grey when the shared health cache labelled rows unverified/stale.
+ if(key==="lock"&&String(item?.source||"").includes("TaoSwap")){
+  const conviction=toNum(value.conviction_pct);
+  const block=toNum(value.as_of_block);
+  const stamp=Date.parse(item?.verified_at||item?.observed_at||"");
+  const age=Number.isFinite(stamp)?Date.now()-stamp:Infinity;
+  if(value.locks_known===true&&Number.isFinite(conviction)&&conviction>=0&&conviction<=100&&
+     Number.isSafeInteger(block)&&block>0&&age>=-5*60*1000&&age<=14*60*60*1000){
+   return conviction>=80?"good":conviction>=40?"warn":"bad";
+  }
+  return "unknown";
+ }
  const freshness=item?.freshness||"unverified";
  const transientUnavailable=freshness==="unverified"&&/(?:temporarily unavailable|temporairement indisponible|timeout|timed out|signal timed out|comptage github temporairement indisponible|HTTP\s*503|service unavailable)/i.test(detail);
  if((freshness==="stale"||freshness==="unverified")&&!transientUnavailable)return "unknown";
