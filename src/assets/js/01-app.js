@@ -2326,6 +2326,10 @@ function showChainTab(id,tab='holders'){
 async function loadChainDetail(id){
   $('chainstamp').textContent='Connexion TaoSwap…';
   $('holder-content').innerHTML='<div class="notice">Chargement des données du subnet…</div>';
+  // Garantit que Conviction/Burn disposent du relevé santé complet, même si
+  // GitHub était déjà en cache lors de l'ouverture de la fiche.
+  await loadSubnetHealth(id);
+  if(selected!==id)return;
   const cached=chainCache[id];
   if(cached&&Date.now()-(chainCacheAt[id]||0)<300000){
     chainState[id]=cached;$('chainstamp').textContent=cached.stamp||'Snapshot partagé';
