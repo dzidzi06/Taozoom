@@ -243,16 +243,6 @@ Deno.serve(async (req: Request) => {
         }
       }
     }
-    if (sharedCollectorState.taoswap_api_retry_after_at) {
-      const cooldownWrite = await fetch(supabaseUrl + "/rest/v1/taozoom_collector_state?on_conflict=key", {
-        method: "POST",
-        headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...jsonHeaders, Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify({ key: "subnet_cursor", value: sharedCollectorState, updated_at: now.toISOString() }),
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!cooldownWrite.ok) errors.push("TaoSwap cooldown state write HTTP " + cooldownWrite.status);
-    }
-
     // Rotate through subnet-specific Taoswap detail records so the browser can
     // read a durable snapshot instead of calling the provider on every modal open.
     const subnetDetailResults: any[] = [];
@@ -481,15 +471,6 @@ Deno.serve(async (req: Request) => {
       if (!cursorWrite.ok) throw new Error("Cursor state write HTTP " + cursorWrite.status);
     } catch (error) {
       subnetDetailErrors.push("Taoswap detail batch: " + String(error).slice(0, 180));
-    }
-    if (sharedCollectorState.taoswap_api_retry_after_at) {
-      const cooldownWrite = await fetch(supabaseUrl + "/rest/v1/taozoom_collector_state?on_conflict=key", {
-        method: "POST",
-        headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...jsonHeaders, Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify({ key: "subnet_cursor", value: sharedCollectorState, updated_at: now.toISOString() }),
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!cooldownWrite.ok) errors.push("TaoSwap cooldown state write HTTP " + cooldownWrite.status);
     }
     errors.push(...subnetDetailErrors.slice(0, 20));
 
