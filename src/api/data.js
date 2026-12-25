@@ -69,6 +69,7 @@ module.exports = async function handler(req,res){
     const isSubnetDetails=parts.length===3&&parts[0]==='v2'&&parts[1]==='subnets'&&/^\d+$/.test(parts[2]);
     const isSubnetList=parts.length===2&&parts[0]==='v2'&&parts[1]==='subnets';
     const isSubnetRegistrations=parts.length===4&&parts[0]==='v2'&&parts[1]==='subnets'&&/^\d+$/.test(parts[2])&&parts[3]==='registrations';
+    const isV1Gamma=parts.length===2&&parts[0]==='v1'&&parts[1]==='gamma';
     const isEvents=parts.length===1&&parts[0]==='events';
     if(isSubnetDetails){
       const allowed=['account','after','delegators','group_by','mechid','omit','page','page_size','parents','search','sort_by','sort_dir'];
@@ -88,6 +89,23 @@ module.exports = async function handler(req,res){
       if(omit&&omit.split(',').some((item)=>!['neurons','conviction','hyperparameters'].includes(item))){res.status(400).json({error:'Invalid subnet detail omit parameter'});return;}
     }
     if(isSubnetList||isSubnetRegistrations){if(parsed.searchParams.size){res.status(400).json({error:'Invalid subnet query parameter'});return;}}
+    if(isV1Gamma){
+      const allowed=['account','changes','hotkey','netuid','page','page_size','search','service','transfers'];
+      for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid Gamma query parameter'});return;}
+      const netuid=parsed.searchParams.get('netuid'),page=parsed.searchParams.get('page'),pageSize=parsed.searchParams.get('page_size');
+      if(!netuid||!/^\d+$/.test(netuid)||Number(netuid)<1||!Number.isSafeInteger(Number(netuid))){res.status(400).json({error:'Invalid Gamma netuid'});return;}
+      if(page&&(!/^\d+$/.test(page)||Number(page)<1)||pageSize&&(!/^\d+$/.test(pageSize)||Number(pageSize)<1||Number(pageSize)>100)){res.status(400).json({error:'Invalid Gamma pagination'});return;}
+      for(const key of ['changes','transfers']){
+        const value=parsed.searchParams.get(key);
+        if(value!==null&&value!=='true'&&value!=='false'){res.status(400).json({error:'Invalid Gamma '+key+' parameter'});return;}
+      }
+      for(const key of ['account','hotkey','service']){
+        const value=parsed.searchParams.get(key);
+        if(value!==null&&!/^[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(value)){res.status(400).json({error:'Invalid Gamma '+key+' parameter'});return;}
+      }
+      const search=parsed.searchParams.get('search');
+      if(search!==null&&search.length>100){res.status(400).json({error:'Invalid Gamma search parameter'});return;}
+    }
     if(isEvents){
       const allowed=['block','from_block','method','page','page_size','section','to_block'];
       for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid event query parameter'});return;}
@@ -102,13 +120,13 @@ module.exports = async function handler(req,res){
         if(value!==null&&(!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(value))){res.status(400).json({error:'Invalid event '+key+' parameter'});return;}
       }
     }
-   if(!isList&&!isSubnets&&!isSwaps&&!isMetrics&&!isMetricsHistory&&!isGamma&&!isGammaServices&&!isSubnetDetails&&!isSubnetList&&!isSubnetRegistrations&&!isEvents){res.status(404).json({error:'Not found'});return;}
+   if(!isList&&!isSubnets&&!isSwaps&&!isMetrics&&!isMetricsHistory&&!isGamma&&!isGammaServices&&!isSubnetDetails&&!isSubnetList&&!isSubnetRegistrations&&!isV1Gamma&&!isEvents){res.status(404).json({error:'Not found'});return;}
    if(isMetricsHistory){for(const key of parsed.searchParams.keys())if(!['date_from','date_to','resolution'].includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}}
    if(isGamma){const netuid=parsed.searchParams.get('netuid'),page=parsed.searchParams.get('page'),size=parsed.searchParams.get('page_size');if(!netuid||!/^\d+$/.test(netuid)||Number(netuid)<1||page&&(!/^\d+$/.test(page)||Number(page)<1)||size&&(!/^\d+$/.test(size)||Number(size)<1||Number(size)>100)){res.status(400).json({error:'Invalid Gamma query parameter'});return;}for(const key of parsed.searchParams.keys())if(!['netuid','page','page_size'].includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}}
    upstream=parsed;
    if(isGamma||isGammaServices)cacheHeader='s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800';
     else if(isSubnetDetails||isSubnetList||isSubnetRegistrations)cacheHeader='s-maxage=900, stale-while-revalidate=1800, stale-if-error=604800';
-   else if(isEvents)cacheHeader='s-maxage=300, stale-while-revalidate=900, stale-if-error=604800';
+   else if(isEvents||isV1Gamma)cacheHeader='s-maxage=300, stale-while-revalidate=900, stale-if-error=604800';
    else if(isMetrics||isMetricsHistory)cacheHeader='s-maxage=60, stale-while-revalidate=300, stale-if-error=604800';
   }else{
    const route=raw.startsWith('data/v1/')?raw.slice(8):raw;
