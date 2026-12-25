@@ -33,12 +33,13 @@ async function loadTaoSwapRootValidators(){
  const all=[];let page=1,first=null;
  while(page<=20){
   const payload=await get('taoswap/v2/subnets/0/validators/?page_size=500&page='+page,15000);
-  if(!Array.isArray(payload?.results))throw Error('Réponse TaoSwap validators invalide');
+  if(!Array.isArray(payload?.results)||typeof payload?.pagination?.has_next!=='boolean')throw Error('Réponse TaoSwap validators invalide ou pagination absente');
   if(page===1)first=payload;
   all.push(...payload.results);
-  if(payload.pagination?.has_next!==true)break;
+  if(payload.pagination.has_next!==true)break;
   page++;
  }
+ if(page>20)throw Error('Pagination TaoSwap validators anormalement longue');
  if(!all.length)throw Error('TaoSwap n’a retourné aucun validateur Root');
  const validators=all.map(row=>{
   const stake=Number(row?.stake);
