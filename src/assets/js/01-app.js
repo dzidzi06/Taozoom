@@ -2272,7 +2272,7 @@ async function loadChainDetail(id){
   if(!metagraphRows.length||!validatorRows.length||!holders.length){
     const fallback=await Promise.allSettled([
       !metagraphRows.length?get('/subnets/'+id+'/metagraph'):Promise.resolve(null),
-      !validatorRows.length?get('/taoswap/v2/subnets/'+id+'/validators/'):Promise.resolve(null),
+      !validatorRows.length?get('/taoswap/v2/subnets/'+id+'/validators/?page_size=500'):Promise.resolve(null),
       !holders.length?get('/subnets/'+id+'/holders/top'):Promise.resolve(null)
     ]);
     const fv=i=>fallback[i].status==='fulfilled'?fallback[i].value:null;
@@ -2281,7 +2281,7 @@ async function loadChainDetail(id){
     const oldNeurons=chainRows(md,['neurons','metagraph','items']).length?chainRows(md,['neurons','metagraph','items']):chainRows(fallbackMeta,['neurons','metagraph','items']);
     if(!neurons.length)neurons=oldNeurons;
     if(!miners.length)miners=neurons.filter(n=>n.role==='miner'||n.is_miner===true||n.is_miner===1||(!n.role&&!(n.validator_permit===true||n.validator_permit===1||n.is_validator===true)));
-    if(!validatorRows.length)validatorRows=chainRows(fallbackVal,['validators','items','data']).length?chainRows(fallbackVal,['validators','items','data']):neurons.filter(n=>n.role==='validator'||n.validator_permit===true||n.validator_permit===1||n.is_validator===true);
+    if(!validatorRows.length)validatorRows=chainRows(fallbackVal,['results','validators','items','data']).length?chainRows(fallbackVal,['validators','items','data']):neurons.filter(n=>n.role==='validator'||n.validator_permit===true||n.validator_permit===1||n.is_validator===true);
     if(!holders.length)holders=chainRows(fallbackHolder,['holders','items','accounts','data']);
     const oldOwner=md.owner||md.subnet_owner||summary.owner;
     if(!owner&&oldOwner)owner=oldOwner;
