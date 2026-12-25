@@ -462,7 +462,7 @@ Deno.serve(async (req: Request) => {
       }
       await Promise.all(Array.from({ length: Math.min(fullRefresh ? 8 : 6, batch.length) }, () => detailWorker()));
 
-      const nextCursor = (detailCursor + batchSize) % netuids.length;
+      const nextCursor = taoswapPaused ? detailCursor : (detailCursor + batchSize) % netuids.length;
       const cursorWrite = await fetch(supabaseUrl + "/rest/v1/taozoom_collector_state?on_conflict=key", {
         method: "POST",
         headers: {
