@@ -2370,7 +2370,6 @@ async function loadChainDetail(id){
   if(!miners.length&&neurons.length)miners=neurons.filter(n=>n.validator_permit===false||n.validator_permit===0||n.role==='miner'||n.is_miner===true||n.is_miner===1);
   if(!validatorRows.length&&validatorRowsFromApi.length)validatorRows=validatorRowsFromApi;
   const convictionData=detail.conviction||{};
-  const economicsData={owner,holders};
   const ownerMeta=mergedMetagraph.find(n=>String(n.role||'').toLowerCase()==='owner'||n.is_owner===true)||null;
   const detailOwner=typeof detail.owner==='string'?detail.owner:chainVal(detail,['owner_coldkey','subnet_owner_coldkey']);
   const owner=ownerMeta?{
@@ -2383,6 +2382,7 @@ async function loadChainDetail(id){
     root_stake:chainVal(ownerMeta,['root_stake']),
     uid:chainVal(ownerMeta,['uid'])
   }:(detailOwner?{owner_coldkey:detailOwner,owner_hotkey:chainVal(detail,['owner_hotkey'])}:null);
+  const economicsData={owner,holders};
   const trades=chainRows(tradePayload,['results','trades','items','events','data']);
   const ownerKey=chainVal(owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);
   selectedOwnerKey=ownerKey?String(ownerKey):null;
