@@ -36,12 +36,10 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  if(gh&&commits!==null&&(commits>0||n(g.subnet_age_days)>=30))add('commits',commitScore(commits));
  else if(gh&&!repo&&n(g.subnet_age_days)>=30&&g.bittensor_identity_checked===true&&g.bittensor_has_github_link===false&&(g.absence_confirmed===true||/dépôt github introuvable/i.test(String(g.detail||''))))add('commits',0);
  const ownerRow=valid('owner'),owner=ownerRow?.value||{},ownerPct=n(owner.owner_pct);
+ // Le critère Owner est autonome : une mesure Owner vérifiée est notée
+ // selon son seuil même si le snapshot Conviction est absent ou en retard.
+ if(ownerRow&&ownerPct!==null&&ownerPct>=0)add('owner',ownerPct<=10?100:ownerPct<=20?50:0);
  const lockRow=valid('lock'),lock=lockRow?.value||{},lockedRatio=n(lock.owner_locked_ratio_pct);
- // Owner concentration is measured only on the owner's Alpha that is not locked in conviction.
- if(ownerRow&&ownerPct!==null&&lockRow&&lock.locks_known===true&&lockedRatio!==null&&lockedRatio>=0&&lockedRatio<=100){
-  const unlockedOwnerPct=ownerPct*(1-lockedRatio/100);
-  add('owner',unlockedOwnerPct<=10?100:unlockedOwnerPct<=20?50:0);
- }
  const ratio=lockedRatio,lockedAlpha=n(lock.owner_locked_alpha),ownerTotalAlpha=n(lock.owner_total_alpha);
  const auto=lock.owner_cut_auto_lock_enabled===true||lock.owner_auto_lock_enabled===true;
  const noOwnerAlphaConfirmed=lock.locks_known===true&&ratio===null&&lockedAlpha===0&&ownerTotalAlpha===0&&lock.owner_lock_decaying==null&&auto===false;
