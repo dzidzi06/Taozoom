@@ -2159,7 +2159,7 @@ function holderEventWallet(event){
  return String(value||'');
 }
 function holderEventAmounts(event){
- const alpha=deepNumber(event,['amount_alpha_rao','alpha_amount_rao','token_amount_alpha_rao','alpha_rao'],1e9)??alphaAmount(event,['amount_alpha','alpha_amount','token_amount_alpha','amount_in_alpha','alpha']);
+ const alpha=deepNumber(event,['amount_alpha_rao','alpha_amount_rao','token_amount_alpha_rao','alpha_rao','alpha'],1e9)??alphaAmount(event,['amount_alpha','alpha_amount','token_amount_alpha','amount_in_alpha']);
  const tao=deepNumber(event,['amount_tao_rao','tao_amount_rao','tao_rao'],1e9)??deepNumber(event,['amount_tao','tao_amount','value_tao','gross_tao','tao']);
  return {alpha,tao};
 }
