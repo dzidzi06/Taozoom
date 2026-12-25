@@ -10,7 +10,7 @@ export type SurfaceHealthInput = {
 };
 
 export function classifySurfaceHealth(input: SurfaceHealthInput): { status: "green" | "yellow" | "red" | "unknown"; detail: string } {
-  const { absenceConfirmed, websiteDeclared, surfacesTotal, surfacesVerified, ok, degraded, failed } = input;
+  const { absenceConfirmed, websiteDeclared, surfacesTotal, surfacesVerified, ok, degraded, failed, failureDays } = input;
   const websiteNote = websiteDeclared ? "" : absenceConfirmed
     ? " · absence du site officiel confirmée"
     : " · site officiel non confirmé";
