@@ -1,6 +1,6 @@
 (()=>{const $=id=>document.getElementById(id);let snapshot=null;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const pct=n=>(n>0?'+':'')+Number(n).toLocaleString('fr-FR',{maximumFractionDigits:2})+' %';function row(x,v){return '<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'</span><strong class="'+(v>=0?'positive':'negative')+'">'+pct(v)+'</strong></button>'}function render(){if(typeof window.tzGetHomeData!=='function')return; snapshot=window.tzGetHomeData();const a=snapshot.subnets||[];const up=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24>0),down=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24<0),flat=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24===0),valid=up.length+down.length+flat.length;const tao=snapshot.taoUsd;if(tao>0)$('tz-home-tao-price').textContent='$'+tao.toLocaleString('fr-FR',{maximumFractionDigits:2});$('tz-home-count').textContent=a.length.toLocaleString('fr-FR');$('tz-home-up').textContent=up.length;$('tz-home-down').textContent=down.length;$('tz-home-up-legend').textContent='Hausse '+up.length;$('tz-home-down-legend').textContent='Baisse '+down.length;$('tz-home-flat-legend').textContent='Stable '+flat.length;const upPct=valid?up.length/valid*100:0,downPct=valid?down.length/valid*100:0,flatPct=valid?flat.length/valid*100:0;
 const dominance=[{key:'ACHAT',count:up.length},{key:'VENTE',count:down.length},{key:'NEUTRE',count:flat.length}].sort((x,y)=>y.count-x.count);const tied=valid>0&&dominance[0].count===dominance[1].count;const dominanceValue=$('tz-home-dominance'),dominanceNote=$('tz-home-dominance-note');if(dominanceValue&&dominanceNote){dominanceValue.textContent=valid?(tied?'ÉQUILIBRE':dominance[0].key):'N/D';dominanceValue.classList.remove('tz-dominance-buy','tz-dominance-sell','tz-dominance-neutral','tz-dominance-equilibrium');if(valid)dominanceValue.classList.add(tied?'tz-dominance-equilibrium':dominance[0].key==='ACHAT'?'tz-dominance-buy':dominance[0].key==='VENTE'?'tz-dominance-sell':'tz-dominance-neutral');dominanceNote.textContent=valid?(tied?'Aucune catégorie ne domine · '+dominance[0].count+' subnets à égalité':dominance[0].count+' subnets · '+(dominance[0].count/valid*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' % des '+valid+' subnets évalués'):'Aucune variation vérifiée disponible';}$('tz-home-up-bar').style.width=upPct+'%';$('tz-home-down-bar').style.width=downPct+'%';const flatBar=$('tz-home-flat-bar');if(flatBar)flatBar.style.width=flatPct+'%';$('tz-home-up-list').innerHTML=rank('change24',true);$('tz-home-down-list').innerHTML=rank('change24',false);scheduleRatingLeaderboard();}function rank(key,rising){const items=(snapshot?.subnets||[]).filter(x=>Number.isFinite(Number(x[key]))).sort((a,b)=>rising?Number(b[key])-Number(a[key]):Number(a[key])-Number(b[key])).slice(0,5);return items.length?items.map(x=>row(x,Number(x[key]))).join(''):'<p>Aucune variation vérifiée disponible pour cette période.</p>'}function updateRank(){if(!snapshot)return;const u=$('tz-home-up-period').value,d=$('tz-home-down-period').value;$('tz-home-up-list').innerHTML=rank(u,true);$('tz-home-down-list').innerHTML=rank(d,false)}
-const ratingWeights={commits:12,owner:12,conviction:12,root:10,health:12,market:10,delivery:10,economy:10,miners:12};
+const ratingWeights={commits:10,owner:10,conviction:10,root:10,health:10,market:10,delivery:10,economy:10,miners:10,liquidity:10};
 const ratingCache={at:0,items:[],allItems:[],loaded:false,failed:false,loading:false};
 let ratingMarketWarmupStarted=false;
 const n=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);
@@ -9,7 +9,30 @@ const thresholdScore=(v,green,yellow)=>v>green?100:v>=yellow?50:0;
 const commitScore=v=>v>30?100:v>=6?50:0;
 const minerScore=v=>v===0?0:v<=4?20:v<=19?40:v<=49?60:v<=99?80:100;
 const marketParticipantScore=v=>v===null?null:Math.min(20,Math.max(0,v)/10*20);
-function scoreSubnet(rows,rootScores,deliveryScores){
+let liquidityScoreCache={at:0,values:new Map(),loading:null};
+async function getLiquidityScores(){
+ if(liquidityScoreCache.values.size&&Date.now()-liquidityScoreCache.at<30*60*1000)return liquidityScoreCache.values;
+ if(liquidityScoreCache.loading)return liquidityScoreCache.loading;
+ liquidityScoreCache.loading=(async()=>{
+  const response=await fetch('/api/data?path='+encodeURIComponent('taoswap/v2/subnets/'),{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw Error('TaoSwap liquidité HTTP '+response.status);
+  const payload=await response.json(),containers=[payload?.data,payload?.result,payload?.payload,payload];let rows=[];
+  for(const container of containers){if(Array.isArray(container)){rows=container;break;}if(container&&typeof container==='object'){for(const key of ['subnets','items','results','records'])if(Array.isArray(container[key])){rows=container[key];break;}if(rows.length)break;}}
+  const values=new Map();
+  for(const pool of rows){
+   const id=n(pool?.netuid??pool?.subnet??pool?.subnet_id??pool?.id),tao=n(pool?.root_in_pool),alpha=n(pool?.alpha_in_pool);
+   if(id===null||tao===null||alpha===null||tao<=0||alpha<=0)continue;
+   const netInput=100*(1-33/65535),alphaOut=alpha*netInput/(tao+netInput),spotAlpha=100*alpha/tao;
+   if(!(alphaOut>0)||!(spotAlpha>0))continue;
+   const impact=Math.max(0,Math.min(100,(1-alphaOut/spotAlpha)*100));
+   values.set(id,impact<=1?100:impact<=3?50:0);
+  }
+  if(values.size){liquidityScoreCache={at:Date.now(),values,loading:null};return values;}
+  throw Error('Aucun pool TaoSwap vérifiable');
+ })().catch(error=>{console.warn('Notation liquidité indisponible',error?.message||error);return new Map()}).finally(()=>{liquidityScoreCache.loading=null});
+ return liquidityScoreCache.loading;
+}
+function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
  const items=[],by=new Map(rows.map(r=>[r.indicator,r]));
  const valid=k=>{
   const r=by.get(k);if(!r)return null;
@@ -63,8 +86,9 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  const rootScore=rootScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(rootScore))add('root',rootScore);
  const deliveryRow=valid('delivery'),delivery=deliveryRow?.value||{};
  if(deliveryRow&&delivery.complete===true&&n(delivery.score)!==null)add('delivery',clamp(n(delivery.score)));
+ const liquidityScore=liquidityScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(liquidityScore))add('liquidity',liquidityScore);
  const weight=items.reduce((s,x)=>s+x.weight,0),missing=Object.keys(ratingWeights).filter(key=>!items.some(item=>item.key===key));
- return {score:items.length===9&&weight===100?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,complete:items.length===9&&weight===100,missing,criteria:Object.fromEntries(items.map(x=>[x.key,x.score]))};
+ return {score:items.length===10&&weight===100?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,complete:items.length===10&&weight===100,missing,criteria:Object.fromEntries(items.map(x=>[x.key,x.score]))};
 }
 let rootScoreCache={at:0,values:new Map()};
 let deliveryScoreCache={at:0,values:new Map()};
@@ -116,11 +140,12 @@ async function loadRatingLeaderboard(force=false){
    const marketWarmup=typeof window.tzWarmMarketHealth==='function'?window.tzWarmMarketHealth():Promise.resolve(null);
    marketWarmup.then(()=>{ratingCache.loaded=false;loadRatingLeaderboard(true)}).catch(error=>console.warn('Actualisation différée du score marché indisponible',error));
   }
-  const [rootScores,deliveryScores]=await Promise.all([
+  const [rootScores,deliveryScores,liquidityScores]=await Promise.all([
    getRootScores(),
-   getDeliveryScores().catch(()=>new Map())
+   getDeliveryScores().catch(()=>new Map()),
+   getLiquidityScores()
   ]);
-  const evaluated=[...grouped.entries()].map(([id,rows])=>({netuid:id,name:names.get(id)||'Subnet '+id,...scoreSubnet(rows,rootScores,deliveryScores)}));
+  const evaluated=[...grouped.entries()].map(([id,rows])=>({netuid:id,name:names.get(id)||'Subnet '+id,...scoreSubnet(rows,rootScores,deliveryScores,liquidityScores)}));
   const missingCounts={};for(const item of evaluated)for(const key of item.missing||[])missingCounts[key]=(missingCounts[key]||0)+1;
   ratingCache.diagnostics={total:evaluated.length,complete:evaluated.filter(x=>x.complete).length,missingCounts,rootScores:rootScores.size};
   ratingCache.allItems=evaluated.filter(item=>item.complete);ratingCache.items=ratingCache.allItems.slice().sort((a,b)=>b.score-a.score).slice(0,5);window.__tzNotationScores=new Map(ratingCache.allItems.map(item=>[Number(item.netuid),item]));window.dispatchEvent(new Event('tz-rating-scores-updated'));
@@ -138,8 +163,8 @@ function scheduleRatingLeaderboard(){
 window.tzGetNotationScores=()=>window.__tzNotationScores||new Map();
 function renderRatingLeaderboard(){
  const host=$('tz-home-rating-list'),tag=$('tz-home-rating-note');if(!host)return;
- if(!ratingCache.items.length){const d=ratingCache.diagnostics||{},labels={commits:'GitHub',owner:'Owner',conviction:'Conviction',root:'Root Basket',health:'Site / API',market:'Marché',delivery:'Réalisations TAO Daily',economy:'Burn / Buyback',miners:'Mineurs'};const blockers=Object.entries(d.missingCounts||{}).sort((a,b)=>b[1]-a[1]).map(([key,count])=>(labels[key]||key)+': '+count).join(' · ');host.innerHTML='<p>Aucun subnet ne remplit actuellement les 9 critères vérifiés sur 9.</p>'+(blockers?'<p class="tz-home-rating-coverage">Critères bloquants : '+esc(blockers)+'</p>':'');if(tag)tag.textContent='Diagnostic : '+(d.complete||0)+' / '+(d.total||0)+' subnets complets · Root Basket évalué pour '+(d.rootScores||0)+' subnets. Les données manquantes ne sont pas assimilées à zéro.';return}
- host.innerHTML=ratingCache.items.map((x,i)=>'<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">#'+(i+1)+' · SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'<small class="tz-home-rating-coverage">'+x.count+'/9 critères évaluables · '+x.coverage+' % du poids</small></span><strong class="positive">'+x.score.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/100</strong></button>').join('');
+ if(!ratingCache.items.length){const d=ratingCache.diagnostics||{},labels={commits:'GitHub',owner:'Owner',conviction:'Conviction',root:'Root Basket',health:'Site / API',market:'Marché',delivery:'Réalisations TAO Daily',economy:'Burn / Buyback',miners:'Mineurs',liquidity:'Liquidité · achat 100 TAO'};const blockers=Object.entries(d.missingCounts||{}).sort((a,b)=>b[1]-a[1]).map(([key,count])=>(labels[key]||key)+': '+count).join(' · ');host.innerHTML='<p>Aucun subnet ne remplit actuellement les 10 critères vérifiés sur 10.</p>'+(blockers?'<p class="tz-home-rating-coverage">Critères bloquants : '+esc(blockers)+'</p>':'');if(tag)tag.textContent='Diagnostic : '+(d.complete||0)+' / '+(d.total||0)+' subnets complets · Root Basket évalué pour '+(d.rootScores||0)+' subnets. Les données manquantes ne sont pas assimilées à zéro.';return}
+ host.innerHTML=ratingCache.items.map((x,i)=>'<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">#'+(i+1)+' · SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'<small class="tz-home-rating-coverage">'+x.count+'/10 critères évaluables · '+x.coverage+' % du poids</small></span><strong class="positive">'+x.score.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/100</strong></button>').join('');
 
 }
 async function loadFearGreed(){
