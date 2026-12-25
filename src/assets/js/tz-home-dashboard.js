@@ -69,12 +69,24 @@ function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
 }
 let rootScoreCache={at:0,values:new Map()};
 let deliveryScoreCache={at:0,values:new Map(),promise:null};
-async function getDeliveryScores(){
+async function getDeliveryScores(existingRows=[]){
  const expectedCount=(snapshot?.subnets||[]).filter(x=>Number.isInteger(Number(x.netuid))&&Number(x.netuid)>0).length;
  if(deliveryScoreCache.at&&Date.now()-deliveryScoreCache.at<(deliveryScoreCache.values.size>=expectedCount?600000:60000))return deliveryScoreCache.values;
  if(deliveryScoreCache.promise)return deliveryScoreCache.values;
  const subnets=(snapshot?.subnets||[]).filter(x=>Number.isInteger(Number(x.netuid))&&Number(x.netuid)>0);
  const values=new Map(deliveryScoreCache.values);
+ // Réutiliser d'abord les synthèses TAO Daily déjà publiées par le collecteur
+ // partagé : on ne recherche en direct que les subnets réellement manquants.
+ const now=Date.now();
+ for(const row of existingRows){
+  if(!row||row.indicator!=='delivery'||row.value?.complete!==true)continue;
+  const id=Number(row.netuid),score=n(row.value.score),verifiedAt=Date.parse(row.verified_at||row.observed_at||'');
+  const age=now-verifiedAt;
+  if(Number.isInteger(id)&&id>0&&score!==null&&score>=0&&score<=100&&
+    Number.isFinite(verifiedAt)&&verifiedAt<=now+5*60000&&age<=14*3600000&&
+    ['fresh','aging'].includes(String(row.freshness||'')))values.set(id,score);
+ }
+ deliveryScoreCache.values=values;
  // TAO Daily ne doit jamais bloquer le calcul global : 144 recherches subnet
  // peuvent prendre plusieurs minutes. On renvoie immédiatement le cache courant,
  // puis on enrichit les scores en arrière-plan et on relance le classement à la fin.
@@ -166,7 +178,7 @@ async function loadRatingLeaderboard(force=false){
   }
   const [rootScores,deliveryScores,liquidityScores]=await Promise.all([
    getRootScores(),
-   getDeliveryScores().catch(()=>new Map()),
+   getDeliveryScores(healthRows).catch(()=>new Map()),
    getLiquidityScores()
   ]);
   const evaluated=[...grouped.entries()].map(([id,rows])=>({netuid:id,name:names.get(id)||'Subnet '+id,...scoreSubnet(rows,rootScores,deliveryScores,liquidityScores)}));
