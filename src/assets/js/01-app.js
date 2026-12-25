@@ -1151,7 +1151,6 @@ async function loadEconomics(id){
    summaryCard('Recyclage · 7 jours',pairedMetric(recycle7d,' α'),'Alpha recyclés','purple')+
    summaryCard('Recyclage · 30 jours',pairedMetric(recycle30d,' α'),'Alpha recyclés','purple')+
    '</div></section></div>'+
-   '<div class="tz-burn-panel"><h4>Qualité et fraîcheur des données</h4><p class="tz-burn-muted">'+esc(statusText)+(Array.isArray(chain.missing_fields)&&chain.missing_fields.length?' · Champs absents : '+esc(chain.missing_fields.join(', ')):'')+'. Une valeur nulle explicitement publiée est affichée comme 0 ; un champ absent reste « Non publié ».</p><p class="tz-burn-muted">Sources économiques · '+esc(d.updated||'Horodatage non communiqué')+'. Aucune donnée manquante n’est remplacée par zéro.</p></div>'+
    '</div>';
  }catch(error){if(selected!==id)return;box.innerHTML='<div class="small">Les données économiques on-chain sont temporairement indisponibles. Aucun chiffre n’est remplacé par zéro.</div>'}
 }
