@@ -733,7 +733,27 @@ async function loadSharedHealth(){
  sharedHealthPromise=performLoadSharedHealth().finally(()=>{sharedHealthLoading=false;sharedHealthPromise=null});
  return sharedHealthPromise;
 }
-async function loadSubnetHealth(id){const current=sharedHealth.get(Number(id))||{};if(current.github?.value&&Number.isFinite(Number(current.github.value.commits_30d)))return current.github;try{const response=await fetch('/api/health?netuid='+encodeURIComponent(id),{headers:{accept:'application/json'},cache:'no-store'});if(!response.ok)throw new Error('Health API '+response.status);const payload=await response.json(),items={...current},statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};for(const rawRow of payload.data||[]){const row=normalizeLegacyEmissionSplitRow(normalizeOwnerLockRow(normalizeOwnerEconomicsRow(normalizeConfirmedMissingLinksRow(rawRow))));if(Number(row.netuid)!==Number(id))continue;const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();items[row.indicator]={status:statusMap[row.status]||'unknown',detail:row.value?.detail||'',at,source:row.source||'',value:row.value||null,freshness:healthFreshness(row),age_seconds:row.age_seconds??null}}sharedHealth.set(Number(id),items);return items.github||null}catch(error){console.warn('Subnet health unavailable for SN'+id,error.message);return current.github||null}}
+const subnetHealthLoads=new Map();
+async function loadSubnetHealth(id){
+ const key=Number(id),current=sharedHealth.get(key)||{};
+ const fresh=row=>row&&row.value&&Date.now()-(Date.parse(row.verified_at||'')||Number(row.at)||0)<10*60*1000;
+ if(fresh(current.lock)&&fresh(current.burn))return current.github||null;
+ if(subnetHealthLoads.has(key))return subnetHealthLoads.get(key);
+ const task=(async()=>{try{
+  const response=await fetch('/api/health?netuid='+encodeURIComponent(id),{headers:{accept:'application/json'},cache:'no-store'});
+  if(!response.ok)throw new Error('Health API '+response.status);
+  const payload=await response.json(),items={...(sharedHealth.get(key)||{}),...current},statusMap={red:'bad',yellow:'warn',green:'good',unknown:'unknown'};
+  for(const rawRow of payload.data||[]){
+   const row=normalizeLegacyEmissionSplitRow(normalizeOwnerLockRow(normalizeOwnerEconomicsRow(normalizeConfirmedMissingLinksRow(rawRow))));
+   if(Number(row.netuid)!==key)continue;
+   const at=Date.parse(row.verified_at||row.updated_at||row.observed_at||'')||Date.now();
+   items[row.indicator]={status:statusMap[row.status]||'unknown',detail:row.value?.detail||'',at,verified_at:row.verified_at||null,observed_at:row.observed_at||null,source:row.source||'',value:row.value||null,freshness:healthFreshness(row),age_seconds:row.age_seconds??null};
+  }
+  sharedHealth.set(key,items);saveSubnetHealth(key,items);return items.github||null;
+ }catch(error){console.warn('Subnet health unavailable for SN'+id,error.message);return (sharedHealth.get(key)||current).github||null}
+ })().finally(()=>subnetHealthLoads.delete(key));
+ subnetHealthLoads.set(key,task);return task;
+}
 window.tzGetSharedHealthRows=async function(id){const key=Number(id);if(!sharedHealth.has(key)||!Object.keys(sharedHealth.get(key)||{}).length)await loadSharedHealth();const items=readSubnetHealth(key);const reverse={good:'green',warn:'yellow',bad:'red',unknown:'unknown'};return Object.entries(items).filter(([indicator])=>indicator!=='logo').map(([indicator,item])=>({netuid:key,indicator,status:reverse[item.status]||'unknown',value:item.value||{},source:item.source||'',verified_at:item.verified_at||null,observed_at:item.observed_at||(Number.isFinite(Number(item.at))?new Date(Number(item.at)).toISOString():null),freshness:item.freshness||'unverified',age_seconds:item.age_seconds??(Number.isFinite(Number(item.at))?Math.max(0,Math.floor((Date.now()-Number(item.at))/1000)):null)}));};
 window.tzGetSharedHealthSnapshot=async function(){
  if(!sharedHealthSnapshotLoaded)await loadSharedHealth();
@@ -1874,17 +1894,18 @@ function alphaAmount(obj,keys){
 }
 function renderConviction(conv,econ){
   conv=conv?.conviction||conv?.data?.conviction||conv?.data||conv||{};
-  const locked=alphaAmount(conv,['locked_alpha','total_locked','locked_alpha_rao','total_locked_alpha_rao','alpha_locked_rao','locked']);
-  const unlocked=alphaAmount(conv,['unlocked_alpha','unlocked_alpha_rao','total_unlocked_alpha_rao','alpha_unlocked_rao','unlocked']);
+  const lockHealth=readSubnetHealth(selected).lock?.value||{};
+  const metricNumber=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))?Number(value):null;
+  const totalLockedPct=metricNumber(lockHealth.total_locked_pct_supply);
+  const locked=alphaAmount(conv,['locked_alpha','total_locked','locked_alpha_rao','total_locked_alpha_rao','alpha_locked_rao','locked'])??metricNumber(lockHealth.total_locked_alpha);
+  const unlocked=alphaAmount(conv,['unlocked_alpha','unlocked_alpha_rao','total_unlocked_alpha_rao','alpha_unlocked_rao','unlocked'])??(locked!==null&&totalLockedPct!==null&&totalLockedPct>0&&totalLockedPct<=100?locked*(100-totalLockedPct)/totalLockedPct:null);
   const owner=alphaAmount(conv,['owner_conviction_alpha_rao','owner_conviction_rao','owner_conviction_alpha','owner_conviction']);
   const leaderDirect=deepNumber(conv,['leader_concentration','leader_concentration_pct','leader_share','leader_pct','leader_conviction_percent','leader_conviction_pct']);
   const leaderAlpha=alphaAmount(conv,['leader_conviction_alpha','leader_conviction_alpha_rao','leader_alpha','leader_alpha_rao']);
   const totalConvictionAlpha=alphaAmount(conv,['total_conviction_alpha','total_conviction_alpha_rao','total_alpha']);
   const leader=leaderDirect!==null?leaderDirect:(leaderAlpha!==null&&totalConvictionAlpha>0?leaderAlpha/totalConvictionAlpha*100:null);
-  const lockHealth=readSubnetHealth(selected).lock?.value||{};
   const lockAuto=typeof lockHealth.owner_cut_auto_lock_enabled==='boolean'?(lockHealth.owner_cut_auto_lock_enabled?'Activé':'Désactivé'):'Non vérifié';
   const lockMode=typeof lockHealth.owner_lock_decaying==='boolean'?(lockHealth.owner_lock_decaying?'Décroissant · sortie':'Perpétuel'):'Non vérifié';
-  const metricNumber=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))?Number(value):null;
   const convictionPct=metricNumber(lockHealth.conviction_pct),convictionBlock=metricNumber(lockHealth.as_of_block);
   const convictionSnapshot=lockHealth.locks_known===true&&convictionPct!==null&&convictionPct>=0&&convictionPct<=100&&Number.isSafeInteger(convictionBlock)&&convictionBlock>0
     ?'<section class="owner-conviction-chart"><div class="owner-conviction-chart-head"><strong>Conviction globale du subnet · TaoSwap</strong><span>SN'+esc(String(selected))+'</span></div><div class="detail"><span class="klabel">Part du King dans la conviction totale</span><strong>'+fmt(convictionPct,2)+' %</strong></div><div class="small">'+esc(String(lockHealth.detail||'Mesure TaoSwap vérifiée'))+' · bloc '+fmt(convictionBlock,0)+'</div></section>'
@@ -2147,7 +2168,7 @@ async function fetchNextHolderPage(id,ds){
 }
 function holderDataset(id,raw,initialRows){
  const key=Number(id);let ds=holderDatasetCache.get(key);if(ds)return ds;
- const rows=Array.isArray(initialRows)?initialRows:holderPageRows(raw),info=holderPageInfo(raw),count=info.count,hasNext=info.next!==null;
+ const rows=Array.isArray(initialRows)&&initialRows.length?initialRows:holderPageRows(raw),info=holderPageInfo(raw),count=info.count,hasNext=info.next!==null;
  const byKey=new Map();for(const row of rows){const address=holderAddress(row);if(address)byKey.set(address.toLowerCase(),row)}
  const clean=[...byKey.values()];
  const initialOffset=info.nextOffset!==null&&info.nextOffset>0?info.nextOffset:rows.length;
@@ -2199,8 +2220,9 @@ return '<section class="tz-holder-history"><div class="sectionhead"><h3>Évoluti
 async function loadHolderHistory(id,days=90){const key=Number(id)+':'+days;if(holderHistoryCache.has(key)||holderHistoryLoading.has(key))return;holderHistoryLoading.add(key);const ds=holderDatasetCache.get(Number(id));if(ds)ds.historyDays=days;renderHolderPanel(id);try{const raw=await get('taoswap/v2/subnets/'+encodeURIComponent(id)+'/history/?days='+days);holderHistoryCache.set(key,holderHistoryRows(raw));}catch(error){holderHistoryCache.set(key,[]);const current=holderDatasetCache.get(Number(id));if(current)current.historyError=String(error?.message||error);}finally{holderHistoryLoading.delete(key);if(Number(selected)===Number(id))renderHolderPanel(id);}}
 function renderHolderPanel(id){
  const box=$('holder-content'),ds=holderDatasetCache.get(Number(id));if(!box||!ds)return;
- const valid=ds.rows.map((row,index)=>({row,index,balance:holderAlphaBalance(row),address:holderAddress(row)})).filter(x=>x.address&&x.balance!==null&&x.balance>=0);
- const loadedBalance=valid.reduce((sum,x)=>sum+x.balance,0),totalBalance=ds.complete?loadedBalance:null;
+ const valid=ds.rows.map((row,index)=>({row,index,balance:holderAlphaBalance(row),address:holderAddress(row)})).filter(x=>x.address);
+ const measuredBalances=valid.filter(x=>x.balance!==null&&x.balance>=0);
+ const loadedBalance=measuredBalances.reduce((sum,x)=>sum+x.balance,0),totalBalance=ds.complete&&measuredBalances.length===valid.length?loadedBalance:null;
  const search=String(ds.search||'').trim().toLowerCase();
  const filtered=valid.filter(x=>!search||x.address.toLowerCase().includes(search));
  const pages=Math.max(1,Math.ceil(filtered.length/HOLDER_DISPLAY_PAGE_SIZE));ds.page=Math.max(0,Math.min(ds.page,pages-1));
@@ -2332,7 +2354,7 @@ async function loadChainDetail(id){
   const tradePayload=detailResult[2].status==='fulfilled'?(detailResult[2].value?.data||detailResult[2].value||{}):{};
   const holderRaw=holderResult[0].status==='fulfilled'?holderResult[0].value:null;
   let neurons=chainRows(detail,['neurons','metagraph','items']);
-  let holders=chainRows(holderRaw,['holders','accounts','items']);
+  let holders=holderPageRows(holderRaw);
   const validatorRowsFromApi=chainRows(validatorPayload,['results','validators','items','data']);
   const validatorByHotkey=new Map(validatorRowsFromApi.map(v=>[String(chainVal(v,['hotkey','hot_key'])||'').toLowerCase(),v]).filter(x=>x[0]));
   const mergedMetagraph=neurons.map(n=>({... (validatorByHotkey.get(String(chainVal(n,['hotkey','hot_key'])||'').toLowerCase())||{}),...n}));
