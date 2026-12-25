@@ -1901,3 +1901,17 @@ body[data-tz-layout="desktop"] .tz-revenue-grid{grid-template-columns:repeat(2,m
 body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
 
 .tz-layout-toggle button svg{display:block;width:17px;height:17px;flex:0 0 17px}
+
+/* Explorer — liquidité simulée pour un achat de référence de 100 TAO */
+.tz-health-explorer{min-width:1828px!important}
+.tz-health-explorer thead th:nth-child(n+4):nth-child(-n+14){width:126px!important;min-width:126px}
+.tz-health-explorer thead th:last-child{width:126px!important;min-width:126px}
+.tz-health-explorer tbody td.tz-health-liquidity{box-sizing:border-box;width:126px!important;min-width:126px;max-width:126px;padding:6px;text-align:center}
+.tz-health-liquidity-card{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;height:52px;min-height:52px;max-height:52px;padding:5px 4px;border:1px solid #536174;border-radius:8px;background:#202a38;color:#b5c0ce;overflow:hidden}
+.tz-health-liquidity-card strong{font-size:11px;font-weight:800;white-space:nowrap}
+.tz-health-liquidity-card small{font-size:9px;line-height:1.15;white-space:nowrap;opacity:.86}
+.tz-health-liquidity-card.good{border-color:#1bb879;background:#0d3027;color:#72e3b2}
+.tz-health-liquidity-card.warn{border-color:#d6a916;background:#3a3015;color:#ffdc68}
+.tz-health-liquidity-card.bad{border-color:#e34c68;background:#3b1b25;color:#ff8799}
+.tz-health-liquidity-card.unknown{border-color:#536174;background:#202a38;color:#b5c0ce}
+@media(max-width:700px){.tz-health-explorer{min-width:1828px!important;width:1828px!important}.tz-health-liquidity-card{height:48px;min-height:48px;max-height:48px}}
