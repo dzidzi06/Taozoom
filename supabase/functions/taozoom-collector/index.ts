@@ -784,206 +784,183 @@ async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => P
   };
 }
 
-async function fetchBurnEventCounts30d(nowIso: string): Promise<{
-  counts: Map<number, number>; lifetimeAlpha: Map<number, number>; complete: boolean; events: number; pages: number;
-  at: string | null; cutoffBlock: number; latestBlock: number;
-}> {
-  const cutoffMs = Date.parse(nowIso) - 30 * 86400000;
-  if (!Number.isFinite(cutoffMs)) throw new Error("Burn 30j: date de référence invalide");
-  const base = "https://api.taoswap.org";
+type BurnScanProgress = {
+  version: 1; scan_at: string; cutoff_block: number; latest_block: number; latest_time: string;
+  first_blocks: Record<string, number>; active_netuid_ids: number[]; lifetime_alpha: Record<string, number>;
+  method_index: number; window_from: number; page: number; counts: Record<string, number>;
+  seen_operations: string[]; events: number; pages: number;
+};
 
-  // Keep the network-wide event scan below TaoSwap's shared explore budget.
-  // Requests are sequential and start at least 500ms apart (120/minute).
+async function fetchBurnEventCounts30d(nowIso: string, savedProgress?: BurnScanProgress | null): Promise<{
+  counts: Map<number, number>; lifetimeAlpha: Map<number, number>; complete: boolean;
+  events: number; pages: number; at: string | null; cutoffBlock: number; latestBlock: number;
+  progress: BurnScanProgress | null; error: string | null;
+}> {
+  const base = "https://api.taoswap.org";
   let lastRequestAt = 0;
   async function getJson(path: string): Promise<any> {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const waitMs = taoSwapRequestWaitMs(lastRequestAt, Date.now(), 500);
-      if (waitMs > 0) await new Promise(resolve => setTimeout(resolve, waitMs));
-      lastRequestAt = Date.now();
-      const response = await fetch(base + path, {
-        headers: { accept: "application/json" },
-        signal: AbortSignal.timeout(12000),
+    const waitMs = taoSwapRequestWaitMs(lastRequestAt, Date.now(), 700);
+    if (waitMs > 0) await new Promise(resolve => setTimeout(resolve, waitMs));
+    lastRequestAt = Date.now();
+    const response = await fetch(base + path, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(9000) });
+    if (response.status === 429) {
+      let retry = parseTaoSwapRetryAfterSeconds(response.headers.get("retry-after"));
+      if (!retry) {
+        try { const body = await response.json(); retry = Number(body?.detail?.retry_after || body?.retry_after || 0); } catch (_) {}
+      }
+      throw new Error("TaoSwap Retry-After " + Math.max(1, retry || 1));
+    }
+    if (!response.ok) throw new Error("TaoSwap HTTP " + response.status + " · " + path.split("?")[0]);
+    return await response.json();
+  }
+
+  let progress: BurnScanProgress;
+  const reusable = savedProgress?.version === 1 &&
+    Date.now() - Date.parse(savedProgress.scan_at) < 48 * 60 * 60 * 1000 &&
+    Number.isSafeInteger(savedProgress.cutoff_block) && Number.isSafeInteger(savedProgress.latest_block) &&
+    savedProgress.first_blocks && savedProgress.counts && Array.isArray(savedProgress.seen_operations);
+  if (reusable) {
+    progress = savedProgress as BurnScanProgress;
+  } else {
+    const cutoffMs = Date.parse(nowIso) - 30 * 86400000;
+    if (!Number.isFinite(cutoffMs)) throw new Error("Burn 30j: date de référence invalide");
+    const directory = await getJson("/v2/subnets/");
+    const subnetRows = Array.isArray(directory?.results) ? directory.results : null;
+    if (!subnetRows || subnetRows.length < 100) throw new Error("TaoSwap directory incomplete for burn life checks");
+    const firstBlocks: Record<string, number> = {}, lifetimeAlpha: Record<string, number> = {};
+    const activeNetuidIds: number[] = [];
+    for (const row of subnetRows) {
+      const netuid = Number(row?.id);
+      if (!Number.isInteger(netuid) || netuid <= 0) continue;
+      const firstBlock = Number(row?.first_block);
+      if (!Number.isSafeInteger(firstBlock) || firstBlock <= 0) throw new Error("TaoSwap directory: first_block missing for current subnet " + netuid);
+      firstBlocks[String(netuid)] = firstBlock; activeNetuidIds.push(netuid);
+      const lifetimeRaw = row?.alpha_burned_all_time;
+      if (lifetimeRaw !== null && lifetimeRaw !== undefined && /^\d+$/.test(String(lifetimeRaw))) {
+        lifetimeAlpha[String(netuid)] = Number(BigInt(String(lifetimeRaw))) / 1e9;
+      }
+    }
+    const headPayload = await getJson("/blocks/?page=1&page_size=1");
+    const headResults = headPayload?.results;
+    const headRows = Array.isArray(headResults) ? headResults : headResults && typeof headResults === "object" ? Object.values(headResults) : [];
+    const head = headRows[0] as any;
+    const headBlock = Number(head?.id ?? (headResults && typeof headResults === "object" && !Array.isArray(headResults) ? Object.keys(headResults)[0] : NaN));
+    if (!Number.isSafeInteger(headBlock) || headBlock < 6) throw new Error("TaoSwap latest block missing");
+    const latestBlock = headBlock - 5;
+    const blockTimeCache = new Map<number, number>();
+    async function blockTime(block: number): Promise<number> {
+      const cached = blockTimeCache.get(block);
+      if (cached !== undefined) return cached;
+      const payload = await getJson("/blocks/" + block + "/");
+      const row = payload?.data && typeof payload.data === "object" ? payload.data : payload;
+      const value = Date.parse(String(row?.timestamp || ""));
+      if (!Number.isFinite(value)) throw new Error("TaoSwap block timestamp unavailable at " + block);
+      blockTimeCache.set(block, value); return value;
+    }
+    const safeHeadPayload = await getJson("/blocks/" + latestBlock + "/");
+    const safeHead = safeHeadPayload?.data && typeof safeHeadPayload.data === "object" ? safeHeadPayload.data : safeHeadPayload;
+    if (safeHead?.is_final !== true || safeHead?.is_indexed !== true || safeHead?.has_decode_error === true) {
+      throw new Error("TaoSwap safe head is not final, indexed and fully decoded");
+    }
+    const latestTime = Date.parse(String(safeHead.timestamp || ""));
+    if (!Number.isFinite(latestTime) || latestTime < cutoffMs) throw new Error("TaoSwap finalized head does not cover the 30-day window");
+    blockTimeCache.set(latestBlock, latestTime);
+    let low = Math.max(1, latestBlock - 260000), lowTime = await blockTime(low);
+    for (let widen = 0; lowTime >= cutoffMs && low > 1 && widen < 6; widen++) {
+      low = Math.max(1, low - 100000); lowTime = await blockTime(low);
+    }
+    if (lowTime >= cutoffMs) throw new Error("TaoSwap block history does not bracket the 30-day window");
+    let high = latestBlock;
+    while (high - low > 1) {
+      const middle = Math.floor((low + high) / 2);
+      if (await blockTime(middle) >= cutoffMs) high = middle; else low = middle;
+    }
+    progress = {
+      version: 1, scan_at: nowIso, cutoff_block: high, latest_block: latestBlock,
+      latest_time: new Date(latestTime).toISOString(), first_blocks: firstBlocks,
+      active_netuid_ids: activeNetuidIds, lifetime_alpha: lifetimeAlpha,
+      method_index: 0, window_from: high, page: 1, counts: {}, seen_operations: [], events: 0, pages: 0,
+    };
+    return {
+      counts: new Map(), lifetimeAlpha: new Map(Object.entries(lifetimeAlpha).map(([k,v])=>[Number(k),v])),
+      complete: false, events: 0, pages: 0, at: progress.latest_time,
+      cutoffBlock: progress.cutoff_block, latestBlock: progress.latest_block, progress, error: null,
+    };
+  }
+
+  const methods = ["AlphaBurned", "AddStakeBurn"], blockWindow = 7200, maxPagesThisRun = 4;
+  const seen = new Set(progress.seen_operations);
+  let processedPages = 0;
+  try {
+    while (progress.method_index < methods.length && processedPages < maxPagesThisRun) {
+      const method = methods[progress.method_index];
+      const windowTo = Math.min(progress.latest_block, progress.window_from + blockWindow - 1);
+      const query = new URLSearchParams({
+        section: "SubtensorModule", method, from_block: String(progress.window_from),
+        to_block: String(windowTo), page: String(progress.page), page_size: "100",
       });
-      if (response.status === 429) {
-        const retrySeconds = parseTaoSwapRetryAfterSeconds(response.headers.get("retry-after"));
-        // A short provider cooldown can be retried once inside this scan.
-        // Repeated or long cooldowns return to the outer collector backoff.
-        if (attempt === 0 && retrySeconds <= 5) {
-          await new Promise(resolve => setTimeout(resolve, retrySeconds * 1000));
+      const payload = await getJson("/events/?" + query.toString());
+      const rows = Array.isArray(payload?.results) ? payload.results : null;
+      if (!rows) throw new Error("TaoSwap events: réponse results invalide pour " + method);
+      for (const event of rows) {
+        const block = Number(event?.block), index = Number(event?.idx);
+        if (!Number.isSafeInteger(block) || !Number.isInteger(index)) throw new Error("TaoSwap events: block/index absent pour " + method);
+        if (block < progress.cutoff_block || block > progress.latest_block) continue;
+        let decoded: any;
+        try { decoded = typeof event?.data === "string" ? JSON.parse(event.data) : event?.data; }
+        catch (_) { throw new Error("TaoSwap events: arguments JSON invalides pour " + method); }
+        const values = Array.isArray(decoded?.values) ? decoded.values : Array.isArray(decoded) ? decoded : [];
+        const namedNetuid = decoded?.netuid ?? decoded?.netuid_index ?? decoded?.netuidIndex;
+        const rawNetuid = namedNetuid ?? (method === "AlphaBurned" ? values[3] : values[0]);
+        const netuid = Number(rawNetuid);
+        if (!Number.isInteger(netuid) || netuid < 0 || netuid > 65535) throw new Error("TaoSwap events: netuid absent pour " + method + " au bloc " + block);
+        if (netuid === 0) continue;
+        const firstBlock = progress.first_blocks[String(netuid)];
+        if (firstBlock === undefined) {
+          if (progress.active_netuid_ids.includes(netuid)) throw new Error("TaoSwap directory: current-life start missing for subnet " + netuid);
           continue;
         }
-        throw new Error("TaoSwap Retry-After " + retrySeconds);
+        if (block < firstBlock) continue;
+        const extrinsicIndex = Number(event?.extrinsic_idx);
+        const operation = Number.isInteger(extrinsicIndex) && extrinsicIndex >= 0 ? block + "-" + extrinsicIndex : block + "-" + index;
+        const key = netuid + ":" + operation;
+        if (!seen.has(key)) { seen.add(key); progress.counts[String(netuid)] = (progress.counts[String(netuid)] || 0) + 1; }
+        progress.events++;
       }
-      if (!response.ok) throw new Error("TaoSwap HTTP " + response.status + " · " + path.split("?")[0]);
-      return await response.json();
-    }
-    throw new Error("TaoSwap request retry exhausted");
-  }
-
-  // Read the current subnet directory once. first_block is the start of the
-  // current occupant's life, so a recycled netuid never inherits old burns.
-  const directory = await getJson("/v2/subnets/");
-  const subnetRows = Array.isArray(directory?.results) ? directory.results : null;
-  if (!subnetRows || subnetRows.length < 100) {
-    throw new Error("TaoSwap directory incomplete for burn life checks");
-  }
-  const firstBlockByNetuid = new Map<number, number>();
-  const lifetimeAlpha = new Map<number, number>();
-  const activeNetuids = new Set<number>();
-  for (const row of subnetRows) {
-    const netuid = Number(row?.id);
-    if (!Number.isInteger(netuid) || netuid <= 0) continue;
-    activeNetuids.add(netuid);
-    const firstBlock = Number(row?.first_block);
-    if (!Number.isSafeInteger(firstBlock) || firstBlock <= 0) {
-      throw new Error("TaoSwap directory: first_block missing for current subnet " + netuid);
-    }
-    firstBlockByNetuid.set(netuid, firstBlock);
-    const lifetimeRaw = row?.alpha_burned_all_time;
-    if (lifetimeRaw !== null && lifetimeRaw !== undefined && /^\d+$/.test(String(lifetimeRaw))) {
-      lifetimeAlpha.set(netuid, Number(BigInt(String(lifetimeRaw))) / 1e9);
-    }
-  }
-
-  // /events/ has block bounds, not timestamps. Find the exact first block
-  // whose own timestamp is at or after the 30-day cutoff (binary search).
-  const headPayload = await getJson("/blocks/?page=1&page_size=1");
-  const headResults = headPayload?.results;
-  const headRows = Array.isArray(headResults) ? headResults : headResults && typeof headResults === "object" ? Object.values(headResults) : [];
-  const head = headRows[0] as any;
-  const headBlock = Number(head?.id ?? (headResults && typeof headResults === "object" && !Array.isArray(headResults) ? Object.keys(headResults)[0] : NaN));
-  if (!Number.isSafeInteger(headBlock) || headBlock < 6) throw new Error("TaoSwap latest block missing");
-  // Stay a few blocks behind the indexed head so the count only includes finalized history.
-  const latestBlock = headBlock - 5;
-  const blockTimeCache = new Map<number, number>();
-  async function blockTime(block: number): Promise<number> {
-    const cached = blockTimeCache.get(block);
-    if (cached !== undefined) return cached;
-    const payload = await getJson("/blocks/" + block + "/");
-    const row = payload?.data && typeof payload.data === "object" ? payload.data : payload;
-    const value = Date.parse(String(row?.timestamp || ""));
-    if (!Number.isFinite(value)) throw new Error("TaoSwap block timestamp unavailable at " + block);
-    blockTimeCache.set(block, value);
-    return value;
-  }
-
-  const safeHeadPayload = await getJson("/blocks/" + latestBlock + "/");
-  const safeHead = safeHeadPayload?.data && typeof safeHeadPayload.data === "object" ? safeHeadPayload.data : safeHeadPayload;
-  if (safeHead?.is_final !== true || safeHead?.is_indexed !== true || safeHead?.has_decode_error === true) {
-    throw new Error("TaoSwap safe head is not final, indexed and fully decoded");
-  }
-  const latestTime = Date.parse(String(safeHead.timestamp || ""));
-  if (!Number.isFinite(latestTime)) throw new Error("TaoSwap finalized block timestamp unavailable");
-  blockTimeCache.set(latestBlock, latestTime);
-  let low = Math.max(1, latestBlock - 260000);
-  let lowTime = await blockTime(low);
-  for (let widen = 0; lowTime >= cutoffMs && low > 1 && widen < 6; widen++) {
-    low = Math.max(1, low - 100000);
-    lowTime = await blockTime(low);
-  }
-  if (lowTime >= cutoffMs || latestTime < cutoffMs) {
-    throw new Error("TaoSwap block history does not bracket the 30-day window");
-  }
-  let high = latestBlock;
-  while (high - low > 1) {
-    const middle = Math.floor((low + high) / 2);
-    if (await blockTime(middle) >= cutoffMs) high = middle;
-    else low = middle;
-  }
-  const cutoffBlock = high;
-
-  const counts = new Map<number, number>();
-  const seenOperations = new Set<string>();
-  let pages = 0;
-  let events = 0;
-  let complete = true;
-  const methods = ["AlphaBurned", "AddStakeBurn"];
-
-  // Keep each request window to roughly one day. The API's 100-page
-  // ceiling applies to a single query; one 30-day query can exceed it even
-  // when every daily slice is individually complete.
-  const blockWindow = 7200;
-  for (const method of methods) {
-    for (let windowFrom = cutoffBlock; windowFrom <= latestBlock; windowFrom += blockWindow) {
-      const windowTo = Math.min(latestBlock, windowFrom + blockWindow - 1);
-      let page = 1;
-      let hasNext = true;
-      while (hasNext) {
-        if (page > 100) {
-          throw new Error("TaoSwap events: pagination incomplète pour " + method + " sur les blocs " + windowFrom + "-" + windowTo);
+      progress.pages++; processedPages++;
+      if (payload?.pagination?.has_next === true) progress.page++;
+      else {
+        progress.page = 1; progress.window_from += blockWindow;
+        if (progress.window_from > progress.latest_block) {
+          progress.method_index++; progress.window_from = progress.cutoff_block;
         }
-        const query = new URLSearchParams({
-          section: "SubtensorModule",
-          method,
-          from_block: String(windowFrom),
-          to_block: String(windowTo),
-          page: String(page),
-          page_size: "100",
-        });
-        const payload = await getJson("/events/?" + query.toString());
-        const rows = Array.isArray(payload?.results) ? payload.results : null;
-        if (!rows) throw new Error("TaoSwap events: réponse results invalide pour " + method);
-        pages++;
-
-        for (const event of rows) {
-          const block = Number(event?.block);
-          const index = Number(event?.idx);
-          if (!Number.isSafeInteger(block) || !Number.isInteger(index)) {
-            throw new Error("TaoSwap events: block/index absent pour " + method);
-          }
-          if (block < cutoffBlock || block > latestBlock) continue;
-          let decoded: any;
-          try {
-            decoded = typeof event?.data === "string" ? JSON.parse(event.data) : event?.data;
-          } catch (_) {
-            throw new Error("TaoSwap events: arguments JSON invalides pour " + method);
-          }
-          const values = Array.isArray(decoded?.values) ? decoded.values : Array.isArray(decoded) ? decoded : [];
-          const namedNetuid = decoded?.netuid ?? decoded?.netuid_index ?? decoded?.netuidIndex;
-          const rawNetuid = namedNetuid ?? (method === "AlphaBurned" ? values[3] : values[0]);
-          const netuid = Number(rawNetuid);
-          if (!Number.isInteger(netuid) || netuid < 0 || netuid > 65535) {
-            throw new Error("TaoSwap events: netuid absent pour " + method + " au bloc " + block);
-          }
-          if (netuid === 0) continue;
-          const firstBlock = firstBlockByNetuid.get(netuid);
-          if (firstBlock === undefined) {
-            if (activeNetuids.has(netuid)) throw new Error("TaoSwap directory: current-life start missing for subnet " + netuid);
-            // A netuid absent from the current directory is no longer active.
-            continue;
-          }
-          if (block < firstBlock) continue;
-
-          // Both event types may describe the same extrinsic. Count one
-          // operation per subnet/extrinsic, not one row per emitted event.
-          const extrinsicIndex = Number(event?.extrinsic_idx);
-          const operation = Number.isInteger(extrinsicIndex) && extrinsicIndex >= 0
-            ? block + "-" + extrinsicIndex
-            : block + "-" + index;
-          const key = netuid + ":" + operation;
-          if (!seenOperations.has(key)) {
-            seenOperations.add(key);
-            counts.set(netuid, (counts.get(netuid) || 0) + 1);
-          }
-          events++;
-        }
-        hasNext = payload?.pagination?.has_next === true;
-        if (!hasNext) break;
-        page++;
       }
     }
+  } catch (error) {
+    progress.seen_operations = [...seen];
+    return {
+      counts: new Map(Object.entries(progress.counts).map(([k,v])=>[Number(k),v])),
+      lifetimeAlpha: new Map(Object.entries(progress.lifetime_alpha).map(([k,v])=>[Number(k),v])),
+      complete: false, events: progress.events, pages: progress.pages, at: progress.latest_time,
+      cutoffBlock: progress.cutoff_block, latestBlock: progress.latest_block, progress,
+      error: String(error).slice(0,180),
+    };
   }
+  progress.seen_operations = [...seen];
+  const complete = progress.method_index >= methods.length;
   return {
-    counts, lifetimeAlpha, complete, events, pages,
-    at: new Date(latestTime).toISOString(),
-    cutoffBlock, latestBlock,
+    counts: new Map(Object.entries(progress.counts).map(([k,v])=>[Number(k),v])),
+    lifetimeAlpha: new Map(Object.entries(progress.lifetime_alpha).map(([k,v])=>[Number(k),v])),
+    complete, events: progress.events, pages: progress.pages, at: progress.latest_time,
+    cutoffBlock: progress.cutoff_block, latestBlock: progress.latest_block,
+    progress: complete ? null : progress, error: null,
   };
 }
 
 function taoswapBackoffMs(error: unknown): number {
   const message = String(error || "").toLowerCase();
   const retryMatch = message.match(/retry-after\s+(\d+)/i);
-  if (retryMatch) return Math.max(15 * 60, Number(retryMatch[1])) * 1000;
+  if (retryMatch) return Math.max(60, Number(retryMatch[1]) * 2) * 1000;
   if (/connection refused|error sending request|dns|timed? out|timeout|connect error/.test(message)) {
     return 60 * 60 * 1000;
   }
@@ -1085,7 +1062,8 @@ async function refreshAllBurnMetrics(
   db: (path: string, init?: RequestInit) => Promise<any>,
   apiKeys: string[],
   subnets: any[],
-  nowIso: string
+  nowIso: string,
+  burnEventsOverride?: any
 ): Promise<{
   count: number; complete: number; partial: number; identity_enriched: number;
   identity_error: string | null; dataBlock: string | null; dataTime: string | null;
@@ -1097,9 +1075,9 @@ async function refreshAllBurnMetrics(
     fetchBittensorWithKeyRotation(
       "https://api.bittensor.ai/api/v2/subnets?include=buyback,meta",
       apiKeys,
-      25000
+      8000
     ),
-    fetchBurnEventCounts30d(nowIso),
+    burnEventsOverride ? Promise.resolve(burnEventsOverride) : fetchBurnEventCounts30d(nowIso),
   ]);
 
   const payload = bulkResult.status === "fulfilled" ? bulkResult.value?.data : null;
@@ -1683,46 +1661,47 @@ Deno.serve(async (req: Request) => {
     const taoswapRetryAt = Date.parse(String(state.taoswap_api_retry_after_at || ""));
     const taoswapCoolingDown = Number.isFinite(taoswapRetryAt) && Date.now() < taoswapRetryAt;
     const burnCacheStale = !Number.isFinite(burnLastAt) || Date.now() - burnLastAt >= 8 * 60 * 60 * 1000;
-    // The full 30-day TaoSwap event history can exceed the Edge Function wall-clock limit.
-    // Keep the 3-minute subnet collector responsive; Burn is refreshed only by the
-    // dedicated resumable backfill worker, which checkpoints each bounded batch.
-    const allowInlineBurnBackfill = false;
-    if (allowInlineBurnBackfill && burnCacheStale && !taoswapCoolingDown &&
+    // Resume a bounded 30-day scan. Four event pages are processed per 3-minute
+    // collector tick; the cursor and dedupe keys are saved before this run continues.
+    if (burnCacheStale && !taoswapCoolingDown &&
         (!burnRetryIsTaoSwap || !Number.isFinite(burnRetryAt) || Date.now() >= burnRetryAt)) {
-      try {
-        const burnAttemptAt = new Date().toISOString();
-        const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, burnAttemptAt);
-        if (refreshed.identity_error) errors.push("Économie complémentaire Bittensor.ai (facultative): " + refreshed.identity_error);
-        state.burn_bulk_last_attempt_at = burnAttemptAt;
+      const burnAttemptAt = new Date().toISOString();
+      const scan = await fetchBurnEventCounts30d(burnAttemptAt, state.burn_scan_progress || null);
+      state.burn_bulk_last_attempt_at = burnAttemptAt;
+      state.burn_scan_progress = scan.progress;
+      state.burn_scan_progress_at = burnAttemptAt;
+      if (scan.complete) {
+        const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, burnAttemptAt, scan);
         state.burn_bulk_refresh_count = refreshed.count;
         state.burn_bulk_refresh_block = refreshed.dataBlock;
-        if (refreshed.burn_events.complete) {
-          state.burn_bulk_refresh_at = burnAttemptAt;
-          state.burn_bulk_retry_after_at = null;
-          state.burn_bulk_last_error = null;
-          delete state.taoswap_api_retry_after_at;
-          delete state.taoswap_api_last_error;
-        } else {
-          const message = refreshed.burn_events.error || "TaoSwap event scan incomplete";
+        state.burn_bulk_refresh_at = burnAttemptAt;
+        state.burn_bulk_retry_after_at = null;
+        state.burn_bulk_last_error = null;
+        delete state.burn_scan_progress;
+        delete state.burn_scan_progress_at;
+        delete state.taoswap_api_retry_after_at;
+        delete state.taoswap_api_last_error;
+        if (refreshed.identity_error) errors.push("Économie complémentaire Bittensor.ai (facultative): " + refreshed.identity_error);
+      } else if (scan.error) {
+        const message = scan.error;
+        state.burn_bulk_last_error = message.slice(0, 180);
+        if (isTaoSwapTransportError(message)) {
           const retryAt = new Date(Date.now() + taoswapBackoffMs(message)).toISOString();
           state.burn_bulk_retry_after_at = retryAt;
-          state.burn_bulk_last_error = message.slice(0, 180);
-          if (isTaoSwapTransportError(message)) {
-            state.taoswap_api_retry_after_at = retryAt;
-            state.taoswap_api_last_error = message.slice(0, 180);
-          }
-          errors.push("Burn events TaoSwap: " + message.slice(0, 160));
+          state.taoswap_api_retry_after_at = retryAt;
+          state.taoswap_api_last_error = message.slice(0, 180);
         }
-      } catch (error) {
-        const message = String(error);
-        const retryMatch = message.match(/Retry-After\s+(\d+)/i);
-        const retrySeconds = retryMatch ? Math.max(900, Number(retryMatch[1])) : 4 * 60 * 60;
-        state.burn_bulk_retry_after_at = new Date(Date.now() + retrySeconds * 1000).toISOString();
-        state.burn_bulk_last_error = message.slice(0, 180);
-        errors.push("Burn/Buyback bulk: " + message.slice(0, 160));
+        errors.push("Burn TaoSwap: " + message.slice(0, 150));
+      } else {
+        state.burn_bulk_last_error = "Scan TaoSwap en cours · " + scan.pages + " pages · " + scan.events + " événements";
+        state.burn_bulk_retry_after_at = null;
       }
+      await db("taozoom_collector_state?on_conflict=key", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ key: "subnet_cursor", value: state, updated_at: new Date().toISOString() })
+      });
     }
-
     // Refresh the complete official logo directory in one request; retain the last good snapshot on errors.
     const logosStale = !state.subnet_logos_refreshed_at || Date.now() - Date.parse(state.subnet_logos_refreshed_at) > 30 * 60 * 1000;
     if (logosStale) {
