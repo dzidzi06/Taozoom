@@ -1529,11 +1529,16 @@ async function openDetail(id){id=Number(id);if(!Number.isInteger(id)||id<0)retur
  const gh=readSubnetHealth(id).github?.value||{};
  try{
   let stats={d7:numericValue(gh.commits_7d),d30:numericValue(gh.commits_30d)};
-  if(stats.d7===null||stats.d30===null)stats=await commitWindowStats(x.repo);
-  let detailStats=null;try{detailStats=await commitStats(x.repo)}catch(_){}
-  if(window.__tzDetailRequestId!==detailRequestId)return;$('gitgrid').innerHTML=subnetAgeCard(x)+'<div class="detail"><span class="klabel">Commits · 7 jours</span><strong>'+fmt(stats.d7,0)+'</strong></div><div class="detail"><span class="klabel">Commits · 30 jours</span><strong>'+fmt(stats.d30,0)+'</strong></div><div class="detail"><span class="klabel">Big Commit (5 derniers)</span><strong>'+(detailStats?fmt(detailStats.big,0)+' lignes':'—')+'</strong></div><div class="detail"><span class="klabel">Avg Lines (5 derniers)</span><strong>'+(detailStats?fmt(detailStats.avg,0)+' lignes':'—')+'</strong></div><div class="detail"><span class="klabel">Lines / Day (5 derniers)</span><strong>'+(detailStats?fmt(detailStats.perDay,0):'—')+'</strong></div>';
+  if(stats.d7===null||stats.d30===null){
+   try{const fetched=await commitWindowStats(x.repo);if(stats.d7===null)stats.d7=fetched.d7;if(stats.d30===null)stats.d30=fetched.d30}catch(error){console.warn('Compteurs GitHub indisponibles pour SN '+id,error)}
+  }
+  let detailStats=null;
+  try{detailStats=await commitStats(x.repo)}catch(error){console.warn('Détail des lignes GitHub indisponible pour SN '+id,error)}
+  if(window.__tzDetailRequestId!==detailRequestId)return;
+  $('gitgrid').innerHTML=subnetAgeCard(x)+'<div class="detail"><span class="klabel">Commits · 7 jours</span><strong>'+fmt(stats.d7,0)+'</strong></div><div class="detail"><span class="klabel">Commits · 30 jours</span><strong>'+fmt(stats.d30,0)+'</strong></div><div class="detail"><span class="klabel">Big Commit (5 derniers)</span><strong>'+(detailStats?fmt(detailStats.big,0)+' lignes':'—')+'</strong></div><div class="detail"><span class="klabel">Avg Lines (5 derniers)</span><strong>'+(detailStats?fmt(detailStats.avg,0)+' lignes':'—')+'</strong></div><div class="detail"><span class="klabel">Lines / Day (5 derniers)</span><strong>'+(detailStats?fmt(detailStats.perDay,0):'—')+'</strong></div>';
  }catch(error){
-  if(window.__tzDetailRequestId!==detailRequestId)return;$('gitgrid').innerHTML=subnetAgeCard(x)+'<div class="detail"><span class="klabel">Activité GitHub</span><strong>Indisponible</strong><div class="small">'+esc(error.message||'Erreur de lecture')+'</div></div>';
+  if(window.__tzDetailRequestId!==detailRequestId)return;
+  $('gitgrid').innerHTML=subnetAgeCard(x)+'<div class="detail"><span class="klabel">Commits · 7 jours</span><strong>'+fmt(numericValue(readSubnetHealth(id).github?.value?.commits_7d),0)+'</strong></div><div class="detail"><span class="klabel">Commits · 30 jours</span><strong>'+fmt(numericValue(readSubnetHealth(id).github?.value?.commits_30d),0)+'</strong></div><div class="detail"><span class="klabel">Big Commit (5 derniers)</span><strong>—</strong><div class="small">Détail GitHub indisponible</div></div><div class="detail"><span class="klabel">Avg Lines (5 derniers)</span><strong>—</strong><div class="small">Détail GitHub indisponible</div></div><div class="detail"><span class="klabel">Lines / Day (5 derniers)</span><strong>—</strong><div class="small">Détail GitHub indisponible</div></div>';
  }
  const g=await ghRepo(x.repo);
  if(g&&!g.error){if(window.__tzDetailRequestId!==detailRequestId)return;$('repoarea').innerHTML='<div class="repo"><div><a href="'+esc(g.url)+'" target="_blank" rel="noopener">'+esc(g.full)+'</a><div class="small">'+esc(g.description||'Dépôt GitHub')+' · '+(g.stars||0)+' stars · '+(g.forks||0)+' forks · '+esc(g.language||'langage non précisé')+'</div></div></div>'}
