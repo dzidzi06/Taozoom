@@ -1013,7 +1013,7 @@ async function loadLiquiditySnapshot(){
     const id=Number(row?.netuid??row?.subnet??row?.subnet_id??row?.id);
     if(Number.isInteger(id)&&id>=0)next.set(id,row);
    }
-   if(next.size){liquidityByNetuid=next;liquidityLoadedAt=Date.now();render();}
+   liquidityByNetuid=next;liquidityLoadedAt=Date.now();if(next.size)render();
   }catch(error){console.warn('Mesure de liquidité TaoSwap indisponible',error?.message||error)}
  })().finally(()=>{liquidityLoadPromise=null});
  return liquidityLoadPromise;
@@ -1027,6 +1027,7 @@ window.tzGetLiquidityScoreMap=async()=>{
  }
  return values;
 };
+window.tzLiquiditySnapshotAt=()=>liquidityLoadedAt;
 function liquidityStatus(id){const m=liquidityImpact100Tao(liquidityByNetuid.get(Number(id)));return !m?'unknown':m.impact<=1?'good':m.impact<=3?'warn':'bad';}
 function healthLiquidityCell(id){
  const row=liquidityByNetuid.get(Number(id)),m=liquidityImpact100Tao(row);
