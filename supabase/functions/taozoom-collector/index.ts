@@ -1245,9 +1245,38 @@ async function refreshAllBurnMetrics(
     };
   });
 
-  const oldRows = await db("taozoom_health_current?indicator=eq.burn&select=netuid,status,value,source&limit=200");
+  const oldRows = await db("taozoom_health_current?indicator=eq.burn&select=netuid,status,value,source,verified_at,observed_at&limit=200");
   const oldByNetuid = new Map((oldRows || []).map((row: any) => [Number(row.netuid), row]));
-  const historyRows = currentRows.filter((row: any) => {
+  // A failed/limited refresh is not a new zero and must not erase the last
+  // complete event count. Keep the last measured count for audit/display,
+  // but leave this row unverified so the UI renders it grey, never green/red.
+  const rowsToSave = currentRows.map((row: any) => {
+    if (row.value?.burn_events_complete === true) return row;
+    const previous: any = oldByNetuid.get(Number(row.netuid));
+    const previousValue = previous?.value && typeof previous.value === "object" ? previous.value : {};
+    const previousCount = Number(previousValue.event_count_30d ?? previousValue.burn_events_30d);
+    if (previousValue.burn_events_complete !== true || !Number.isFinite(previousCount) || previousCount < 0) return row;
+    const previousVerifiedAt = previousValue.burn_events_verified_at || previous.verified_at || null;
+    return {
+      ...row,
+      source: String(row.source || "TaoSwap") + " · dernière mesure complète conservée",
+      verified_at: previousVerifiedAt,
+      value: {
+        ...row.value,
+        event_count_30d: previousCount,
+        burn_events_30d: previousCount,
+        last_good_event_count_30d: previousCount,
+        last_good_verified_at: previousVerifiedAt,
+        detail: String(row.value?.detail || "Burn non vérifié") +
+          " · dernière mesure complète conservée : " + previousCount +
+          " opération(s) au " + String(previousVerifiedAt || "date inconnue"),
+        burn_events_complete: false,
+        zero_is_measured: false,
+        stale: true,
+      },
+    };
+  });
+  const historyRows = rowsToSave.filter((row: any) => {
     const old: any = oldByNetuid.get(row.netuid);
     return !old || old.status !== row.status || JSON.stringify(old.value) !== JSON.stringify(row.value) || old.source !== row.source;
   }).map((row: any) => ({
@@ -1258,7 +1287,7 @@ async function refreshAllBurnMetrics(
   await db("taozoom_health_current?on_conflict=netuid,indicator", {
     method: "POST",
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify(currentRows),
+    body: JSON.stringify(rowsToSave),
   });
   if (historyRows.length) {
     await db("taozoom_health_history", {
@@ -1269,8 +1298,8 @@ async function refreshAllBurnMetrics(
   }
   return {
     count: currentRows.length,
-    complete: currentRows.filter((row: any) => row.value.burn_events_complete === true).length,
-    partial: currentRows.filter((row: any) => row.value.burn_events_complete !== true).length,
+    complete: rowsToSave.filter((row: any) => row.value.burn_events_complete === true).length,
+    partial: rowsToSave.filter((row: any) => row.value.burn_events_complete !== true).length,
     burn_events: {
       complete: burnEvents?.complete === true,
       events: burnEvents?.events ?? 0,
