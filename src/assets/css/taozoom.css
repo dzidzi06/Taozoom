@@ -2178,3 +2178,33 @@ body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
   }
   .tablebox>.scroll>.tz-health-explorer{height:auto!important;max-height:none!important}
 }
+
+
+/* Desktop Explorer: independent horizontal viewport, natural vertical page flow. */
+@media(min-width:701px){
+  .tablebox{
+    width:100%!important;max-width:100%!important;
+    height:auto!important;max-height:none!important;
+    overflow:visible!important;contain:none!important;
+  }
+  .tablebox>.scroll{
+    display:block!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    height:auto!important;max-height:none!important;
+    overflow-x:auto!important;overflow-y:visible!important;
+    overscroll-behavior-x:contain!important;
+    overscroll-behavior-y:auto!important;
+    scrollbar-width:thin;
+  }
+  .tablebox>.scroll>.tz-health-explorer{
+    display:table!important;
+    width:1700px!important;min-width:1700px!important;max-width:none!important;
+    table-layout:fixed!important;
+    height:auto!important;max-height:none!important;
+  }
+  .tablebox>.scroll>.tz-health-explorer th,
+  .tablebox>.scroll>.tz-health-explorer td{
+    position:static!important;left:auto!important;right:auto!important;
+    transform:none!important;
+  }
+}
