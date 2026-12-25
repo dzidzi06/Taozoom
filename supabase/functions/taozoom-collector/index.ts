@@ -1550,7 +1550,7 @@ Deno.serve(async (req: Request) => {
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify({ key: "subnet_cursor", value: state, updated_at: new Date().toISOString() })
       });
-      return Response.json({ ok: true, mode: "burn_backfill", ...refreshed, cache_hours: 4 });
+      return Response.json({ ok: true, mode: "burn_backfill", ...refreshed, cache_hours: 8 });
     }
 
     const started = await db("taozoom_collector_runs", {
@@ -1593,12 +1593,15 @@ Deno.serve(async (req: Request) => {
     }
     if (!subnets.length) throw new Error("Subnet list unavailable");
 
-    // One network-wide Burn/Buyback snapshot replaces 132 per-subnet API calls.
-    // Refresh at most once every 4 hours and honor the provider's daily Retry-After.
+    // One network-wide Burn/Buyback snapshot replaces per-subnet API calls.
+    // The verified event count comes from TaoSwap and must not be blocked by
+    // a Bittensor.ai cooldown on the optional economic enrichment.
+    // Cache the full 30-day scan for 8 hours; only honor Retry-After for TaoSwap failures.
     const burnLastAt = state.burn_bulk_refresh_at ? Date.parse(state.burn_bulk_refresh_at) : 0;
     const burnRetryAt = state.burn_bulk_retry_after_at ? Date.parse(state.burn_bulk_retry_after_at) : 0;
-    const burnCacheStale = !Number.isFinite(burnLastAt) || Date.now() - burnLastAt >= 4 * 60 * 60 * 1000;
-    if (burnCacheStale && (!Number.isFinite(burnRetryAt) || Date.now() >= burnRetryAt)) {
+    const burnRetryIsTaoSwap = String(state.burn_bulk_last_error || "").toLowerCase().includes("taoswap");
+    const burnCacheStale = !Number.isFinite(burnLastAt) || Date.now() - burnLastAt >= 8 * 60 * 60 * 1000;
+    if (burnCacheStale && (!burnRetryIsTaoSwap || !Number.isFinite(burnRetryAt) || Date.now() >= burnRetryAt)) {
       try {
         const burnAttemptAt = new Date().toISOString();
         const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, burnAttemptAt);
