@@ -133,7 +133,7 @@
   <div class="tz-pa-method">Lecture : la ligne blanche représente le chemin du prix ; les points indiquent le prix Alpha de clôture de chaque intervalle. Les triangles jaunes signalent les achats Owner et les losanges magenta leurs ventes. Le volume TAO et le nombre d’opérations sont visibles au survol. L’API ne sépare pas encore leur impact exact en points de base des achats/ventes utilisateurs : les marqueurs Owner restent donc identifiés à part, sans double comptage. Les transferts Alpha ne sont pas des échanges de pool.</div>
 </section>
 </div></div>
-<script defer src="/assets/js/01-app.js?v=20261226-detail-taoswap1"></script><script defer src="/assets/js/tz-home-dashboard.js?v=20261225-rating10-v5"></script>
+<script defer src="/assets/js/01-app.js?v=20261226-detail-taoswap2"></script><script defer src="/assets/js/tz-home-dashboard.js?v=20261225-rating10-v5"></script>
 
 <script defer src="/assets/js/19-explorer-recovery.js?v=20261220-explorer-independent-fallback2"></script>
 
@@ -152,19 +152,19 @@ if ('serviceWorker' in navigator) {
 /* Load secondary features only when the visitor opens the matching section. */
 (()=>{
  const sources={
-  tabs:"/assets/js/07-tz-tabs-recovery-js.js?v=20261226-detail-taoswap1",
+  tabs:"/assets/js/07-tz-tabs-recovery-js.js?v=20261226-detail-taoswap2",
   healthHelp:"/assets/js/03-taozoom-investor-health-script.js?v=20261225-explorer-help3",
-  ownerChart:"/assets/js/04-taozoom-owner-flow-chart-script.js?v=20261226-detail-taoswap1",
-  ownerChartEnhanced:"/assets/js/05-tz-owner-flow-svg-js.js?v=20261226-detail-taoswap1",
-  subnetTabs:"/assets/js/06-tz-subnet-tabs-js.js?v=20261226-detail-taoswap1",
+  ownerChart:"/assets/js/04-taozoom-owner-flow-chart-script.js?v=20261226-detail-taoswap2",
+  ownerChartEnhanced:"/assets/js/05-tz-owner-flow-svg-js.js?v=20261226-detail-taoswap2",
+  subnetTabs:"/assets/js/06-tz-subnet-tabs-js.js?v=20261226-detail-taoswap2",
   rating:"/assets/js/22-tz-rating.js?v=20261224-shared-score1",
-  gamma:"/assets/js/14-tz-gamma-info.js?v=20261226-detail-taoswap1",
-  realizations:"/assets/js/21-tz-realizations-dashboard.js?v=20261226-detail-taoswap1",
-  priceAttribution:"/assets/js/20-price-attribution.js?v=20261226-detail-taoswap1",
-  rootDetail:"/assets/js/09-tz-rootbasket-detail-js.js?v=20261226-detail-taoswap1",
-  metrics:"/assets/js/10-taoswap-metrics.js?v=20261226-detail-taoswap1",
-  rootAnalytics:"/assets/js/11-tz-rootbasket-analytics.js?v=20261226-detail-taoswap1",
-  revenue:"/assets/js/12-tz-revenue.js?v=20261226-detail-taoswap1"
+  gamma:"/assets/js/14-tz-gamma-info.js?v=20261226-detail-taoswap2",
+  realizations:"/assets/js/21-tz-realizations-dashboard.js?v=20261226-detail-taoswap2",
+  priceAttribution:"/assets/js/20-price-attribution.js?v=20261226-detail-taoswap2",
+  rootDetail:"/assets/js/09-tz-rootbasket-detail-js.js?v=20261226-detail-taoswap2",
+  metrics:"/assets/js/10-taoswap-metrics.js?v=20261226-detail-taoswap2",
+  rootAnalytics:"/assets/js/11-tz-rootbasket-analytics.js?v=20261226-detail-taoswap2",
+  revenue:"/assets/js/12-tz-revenue.js?v=20261226-detail-taoswap2"
  };
  const loaded=new Map(),tabLoading=new Map();
  function load(name){
