@@ -1616,8 +1616,9 @@ async function renderSubnetMarketLiquidity(id,x,p,requestId){
  await Promise.all(windows.map(async([key,interval,limit])=>{
   try{
    const end=new Date(),start=new Date(end.getTime()-(key==='1h'?3600000:key==='7d'?7*86400000:30*86400000));
-   const params=new URLSearchParams({start:start.toISOString(),end:end.toISOString(),interval,currency:'tao',limit:String(limit)});
-   const raw=await get('/bittensor/subnets/'+id+'/prices?'+params.toString());
+   const resolution=interval==='5m'?'5':interval==='1h'?'60':'D';
+   const params=new URLSearchParams({from:start.toISOString(),to:end.toISOString(),resolution,limit:String(limit)});
+   const raw=await get('taoswap/subnet-price-history/?netuid='+id+'&'+params.toString());
    const points=embedded(raw).map(row=>({at:chartDate(pick(row,['time','timestamp','created_at','date'])),price:Number(pick(row,['close_tao','price_tao','close','price','value']))})).filter(row=>row.at&&Number.isFinite(row.price)&&row.price>0).sort((a,b)=>a.at-b.at);
    if(window.__tzDetailRequestId!==requestId)return;
    const cell=box.querySelector('[data-subnet-change="'+key+'"]');if(!cell)return;
@@ -2163,7 +2164,7 @@ function holderEventAmounts(event){
  return {alpha,tao};
 }
 function holderCursor(raw){
- const direct=raw?.pagination?.next_cursor??raw?.meta?.page?.next_cursor??raw?.next_cursor;
+ const direct=raw?.pagination?.next_before??raw?.pagination?.next_cursor??raw?.meta?.page?.next_cursor??raw?.next_cursor;
  if(direct)return direct;
  const href=raw?._links?.next?.href||raw?._links?.next;
  if(typeof href==='string'){try{return new URL(href,'https://api.tao.com').searchParams.get('cursor')}catch(e){}}
@@ -2177,13 +2178,13 @@ function holderRenderActivityCell(item,side,complete){
  return (complete?'':'≥ ')+count+' op. · '+amount+(tao>0?' · '+fmt(tao,0)+' τ':'');
 }
 const holderHistoryCache=new Map(),holderHistoryLoading=new Set();
-function holderHistoryRows(raw){const root=Array.isArray(raw?.data)?raw.data[0]:raw?.data||raw;return (Array.isArray(root?.days)?root.days:[]).map(x=>({day:String(x.day||''),count:Number(x.holder_count)})).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.day)&&Number.isFinite(x.count)).sort((a,b)=>a.day.localeCompare(b.day));}
+function holderHistoryRows(raw){const root=raw?.data&&typeof raw.data==='object'?raw.data:raw;const rows=Array.isArray(root?.results)?root.results:Array.isArray(root?.days)?root.days:[];return rows.map(x=>({day:String(x.date||x.day||''),count:Number(x.holders_count??x.holder_count)})).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.day)&&Number.isFinite(x.count)).sort((a,b)=>a.day.localeCompare(b.day));}
 function holderHistoryMarkup(id,days=90){const key=Number(id)+':'+days,rows=holderHistoryCache.get(key),loading=holderHistoryLoading.has(key),buttons=[30,90,180].map(n=>'<button class="btn '+(n===days?'active':'')+'" type="button" data-holder-history-days="'+n+'">'+n+' j</button>').join('');
-if(!rows)return '<section class="tz-holder-history"><div class="sectionhead"><h3>Évolution du nombre de holders</h3><span class="tag">Bittensor.ai · quotidien</span></div><div class="tz-holder-history-controls">'+buttons+'</div><div class="notice">'+(loading?'Chargement de l’historique…':'Historique non encore chargé.')+'</div></section>';
-if(!rows.length)return '<section class="tz-holder-history"><div class="sectionhead"><h3>Évolution du nombre de holders</h3><span class="tag">Bittensor.ai · quotidien</span></div><div class="tz-holder-history-controls">'+buttons+'</div><div class="notice">Historique indisponible pour cette période.</div></section>';
+if(!rows)return '<section class="tz-holder-history"><div class="sectionhead"><h3>Évolution du nombre de holders</h3><span class="tag">TaoSwap · quotidien</span></div><div class="tz-holder-history-controls">'+buttons+'</div><div class="notice">'+(loading?'Chargement de l’historique…':'Historique non encore chargé.')+'</div></section>';
+if(!rows.length)return '<section class="tz-holder-history"><div class="sectionhead"><h3>Évolution du nombre de holders</h3><span class="tag">TaoSwap · quotidien</span></div><div class="tz-holder-history-controls">'+buttons+'</div><div class="notice">Historique indisponible pour cette période.</div></section>';
 const w=720,h=190,l=48,r=14,t=12,b=32,vals=rows.map(x=>x.count),min=Math.min(...vals),max=Math.max(...vals),span=Math.max(1,max-min),xx=i=>l+(rows.length===1?0:i*(w-l-r)/(rows.length-1)),yy=v=>t+(max-v)*(h-t-b)/span,points=rows.map((p,i)=>xx(i).toFixed(1)+','+yy(p.count).toFixed(1)).join(' '),first=rows[0],last=rows[rows.length-1],delta=last.count-first.count,pct=first.count?delta/first.count*100:null,date=v=>v.slice(8,10)+'/'+v.slice(5,7);
-return '<section class="tz-holder-history"><div class="sectionhead"><h3>Évolution du nombre de holders</h3><span class="tag">Bittensor.ai · quotidien</span></div><div class="tz-holder-history-controls">'+buttons+'</div><div class="tz-holder-history-kpis"><div><span>Dernier relevé</span><strong>'+fmt(last.count,0)+'</strong></div><div><span>Variation période</span><strong class="'+(delta>0?'pos':delta<0?'neg':'')+'">'+(delta>0?'+':'')+fmt(delta,0)+(pct===null?'':' · '+(pct>0?'+':'')+fmt(pct,2)+'%')+'</strong></div><div><span>Historique</span><strong>'+rows.length+' jours</strong></div></div><div class="tz-holder-history-chart"><svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Évolution quotidienne du nombre de holders"><line x1="'+l+'" y1="'+t+'" x2="'+(w-r)+'" y2="'+t+'" class="tz-holder-grid"/><line x1="'+l+'" y1="'+(h-b)+'" x2="'+(w-r)+'" y2="'+(h-b)+'" class="tz-holder-grid"/><polyline points="'+points+'" fill="none" stroke="var(--accent,#43d3a0)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+xx(rows.length-1)+'" cy="'+yy(last.count)+'" r="4" fill="var(--accent,#43d3a0)"/><text x="4" y="'+(t+4)+'" class="tz-holder-axis">'+fmt(max,0)+'</text><text x="4" y="'+(h-b+4)+'" class="tz-holder-axis">'+fmt(min,0)+'</text><text x="'+l+'" y="'+(h-7)+'" class="tz-holder-axis">'+date(first.day)+'</text><text x="'+(w-r)+'" y="'+(h-7)+'" text-anchor="end" class="tz-holder-axis">'+date(last.day)+'</text></svg></div><div class="tz-holder-method">Coldkeys détenant de l’Alpha (&gt; 0), à la clôture de chaque journée UTC. Source : API Bittensor.ai.</div></section>';}
-async function loadHolderHistory(id,days=90){const key=Number(id)+':'+days;if(holderHistoryCache.has(key)||holderHistoryLoading.has(key))return;holderHistoryLoading.add(key);const ds=holderDatasetCache.get(Number(id));if(ds)ds.historyDays=days;renderHolderPanel(id);try{const raw=await get('bittensor-ai/subnets/'+encodeURIComponent(id)+'/holders/daily?days='+days);holderHistoryCache.set(key,holderHistoryRows(raw));}catch(error){holderHistoryCache.set(key,[]);const current=holderDatasetCache.get(Number(id));if(current)current.historyError=String(error?.message||error);}finally{holderHistoryLoading.delete(key);if(Number(selected)===Number(id))renderHolderPanel(id);}}
+return '<section class="tz-holder-history"><div class="sectionhead"><h3>Évolution du nombre de holders</h3><span class="tag">TaoSwap · quotidien</span></div><div class="tz-holder-history-controls">'+buttons+'</div><div class="tz-holder-history-kpis"><div><span>Dernier relevé</span><strong>'+fmt(last.count,0)+'</strong></div><div><span>Variation période</span><strong class="'+(delta>0?'pos':delta<0?'neg':'')+'">'+(delta>0?'+':'')+fmt(delta,0)+(pct===null?'':' · '+(pct>0?'+':'')+fmt(pct,2)+'%')+'</strong></div><div><span>Historique</span><strong>'+rows.length+' jours</strong></div></div><div class="tz-holder-history-chart"><svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Évolution quotidienne du nombre de holders"><line x1="'+l+'" y1="'+t+'" x2="'+(w-r)+'" y2="'+t+'" class="tz-holder-grid"/><line x1="'+l+'" y1="'+(h-b)+'" x2="'+(w-r)+'" y2="'+(h-b)+'" class="tz-holder-grid"/><polyline points="'+points+'" fill="none" stroke="var(--accent,#43d3a0)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+xx(rows.length-1)+'" cy="'+yy(last.count)+'" r="4" fill="var(--accent,#43d3a0)"/><text x="4" y="'+(t+4)+'" class="tz-holder-axis">'+fmt(max,0)+'</text><text x="4" y="'+(h-b+4)+'" class="tz-holder-axis">'+fmt(min,0)+'</text><text x="'+l+'" y="'+(h-7)+'" class="tz-holder-axis">'+date(first.day)+'</text><text x="'+(w-r)+'" y="'+(h-7)+'" text-anchor="end" class="tz-holder-axis">'+date(last.day)+'</text></svg></div><div class="tz-holder-method">Coldkeys détenant de l’Alpha (&gt; 0), à la clôture de chaque journée UTC. Source : historique quotidien TaoSwap.</div></section>';}
+async function loadHolderHistory(id,days=90){const key=Number(id)+':'+days;if(holderHistoryCache.has(key)||holderHistoryLoading.has(key))return;holderHistoryLoading.add(key);const ds=holderDatasetCache.get(Number(id));if(ds)ds.historyDays=days;renderHolderPanel(id);try{const raw=await get('taoswap/v2/subnets/'+encodeURIComponent(id)+'/history/?days='+days);holderHistoryCache.set(key,holderHistoryRows(raw));}catch(error){holderHistoryCache.set(key,[]);const current=holderDatasetCache.get(Number(id));if(current)current.historyError=String(error?.message||error);}finally{holderHistoryLoading.delete(key);if(Number(selected)===Number(id))renderHolderPanel(id);}}
 function renderHolderPanel(id){
  const box=$('holder-content'),ds=holderDatasetCache.get(Number(id));if(!box||!ds)return;
  const valid=ds.rows.map((row,index)=>({row,index,balance:holderAlphaBalance(row),address:holderAddress(row)})).filter(x=>x.address&&x.balance!==null&&x.balance>=0);
@@ -2252,8 +2253,8 @@ async function loadSubnetHolderActivity(id){
  try{
   // Une seule page de 100 opérations par chargement : la fiche reste réactive.
   // Les pages suivantes sont lues uniquement si l'utilisateur le demande.
-  const params=new URLSearchParams({start,end,limit:'100'});if(cursor)params.set('cursor',cursor);
-  const raw=await get('/bittensor/subnets/'+encodeURIComponent(id)+'/trades?'+params.toString());
+  const params=new URLSearchParams({netuid:String(id),date_from:start.slice(0,10),date_to:end,page_size:'100'});if(cursor)params.set('before',cursor);
+  const raw=await get('taoswap/trades/?'+params.toString());
   const events=chainRows(raw,['trades','events','items','data']);
   for(const event of events){
    const time=chartDate(chainVal(event,['timestamp','time','created_at','block_timestamp']));if(!time||time.getTime()<Date.now()-86400000||time.getTime()>Date.now()+60000)continue;
@@ -2287,121 +2288,96 @@ function showChainTab(id,tab='holders'){
 }
 
 async function loadChainDetail(id){
-  $('chainstamp').textContent='Connexion TaoMarketCap…';
-  $('holder-content').innerHTML='<div class="notice">Chargement des données publiques TaoMarketCap…</div>';
+  $('chainstamp').textContent='Connexion TaoSwap…';
+  $('holder-content').innerHTML='<div class="notice">Chargement des données du subnet…</div>';
   const cached=chainCache[id];
-  if(cached&&Date.now()-(chainCacheAt[id]||0)<300000){chainState[id]=cached;$('chainstamp').textContent=cached.stamp||'Snapshot API';$('chainstats').innerHTML=cached.stats;renderEmissionMixSafely(cached.neurons||[],cached.emissionMeta||{});try{renderMinerValidatorInsights(id,cached.miners||[],cached.validators||[])}catch(error){console.warn('Miner/validator insights unavailable',error)}try{renderConviction(cached.conviction||{},cached.economics||{})}catch(error){console.warn('Conviction panel unavailable',error)}const cachedOwner=chainVal(cached.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);ownerTradeCards(cached.trades||[],cachedOwner);showChainTab(id,'holders');return}
+  if(cached&&Date.now()-(chainCacheAt[id]||0)<300000){
+    chainState[id]=cached;$('chainstamp').textContent=cached.stamp||'Snapshot partagé';
+    $('chainstats').innerHTML=cached.stats;renderEmissionMixSafely(cached.neurons||[],cached.emissionMeta||{});
+    try{renderMinerValidatorInsights(id,cached.miners||[],cached.validators||[])}catch(error){console.warn('Miner/validator insights unavailable',error)}
+    try{renderConviction(cached.conviction||{},cached.economics||{})}catch(error){console.warn('Conviction panel unavailable',error)}
+    const cachedOwner=chainVal(cached.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);
+    ownerTradeCards(cached.trades||[],cachedOwner);showChainTab(id,'holders');return;
+  }
   const q=encodeURIComponent(id);
-  // Chargement initial limité pour éviter les appels redondants et lourds sur mobile.
-  // Ces six lectures sont indépendantes : les lancer ensemble évite deux vagues réseau successives.
-  const [tmcRequests,extraRequests]=await Promise.all([
+  // TaoSwap fournit le metagraph, la conviction, les validateurs et les trades.
+  // TaoMarketCap reste uniquement le complément pour la liste des holders Alpha.
+  const [detailResult,validatorResult,tradeResult,holderResult]=await Promise.all([
     Promise.allSettled([
-      tmcGet('/subnets/neurons/'+q+'/',300000),
-      tmcGet('/accounts/subnet-holders/'+q+'/?limit='+HOLDER_PAGE_SIZE+'&offset=0&order_by=rank&sort=asc')
+      get('taoswap/v2/subnets/'+q+'/?omit=hyperparameters'),
+      get('taoswap/v2/subnets/'+q+'/validators/?page_size=500'),
+      get('taoswap/trades/?netuid='+q+'&page_size=20')
     ]),
     Promise.allSettled([
-      get('/bittensor/subnets/'+q+'/conviction'),
-      get('/bittensor/subnets/'+q+'/economics?start='+encodeURIComponent(new Date(Date.now()-30*86400000).toISOString())+'&end='+encodeURIComponent(new Date().toISOString())),
-      get('/subnets/'+q+'/metagraph'),
-      get('/bittensor/subnets/'+q+'/trades?limit=20')
+      tmcGet('/accounts/subnet-holders/'+q+'/?limit='+HOLDER_PAGE_SIZE+'&offset=0&order_by=rank&sort=asc')
     ])
   ]);
   if(selected!==id)return;
-  const tv=i=>tmcRequests[i].status==='fulfilled'?tmcRequests[i].value:null;
-  const neuronRaw=tv(0),holderRaw=tv(1);
-  let neurons=chainRows(neuronRaw,['neurons','items']);
+  const detail=detailResult[0].status==='fulfilled'?(detailResult[0].value?.data||detailResult[0].value||{}):{};
+  const validatorPayload=detailResult[1].status==='fulfilled'?(detailResult[1].value?.data||detailResult[1].value||{}):{};
+  const tradePayload=detailResult[2].status==='fulfilled'?(detailResult[2].value?.data||detailResult[2].value||{}):{};
+  const holderRaw=holderResult[0].status==='fulfilled'?holderResult[0].value:null;
+  let neurons=chainRows(detail,['neurons','metagraph','items']);
   let holders=chainRows(holderRaw,['holders','accounts','items']);
-  // TaoMarketCap owner is not a protocol-owner proof; never substitute a holder.
-  const metagraphData=extraRequests[2].status==='fulfilled'?extraRequests[2].value:null;
-  const metagraphRows=chainRows(metagraphData,['neurons','metagraph','items']);
-  const tmcByHotkey=new Map(neurons.map(n=>[String(chainVal(n,['hotkey','hot_key'])||'').toLowerCase(),n]).filter(x=>x[0]));
-  const mergedMetagraph=metagraphRows.map(n=>{
-    const identity=tmcByHotkey.get(String(chainVal(n,['hotkey','hot_key'])||'').toLowerCase())||{};
-    return {...identity,...n,name:chainVal(n,['name','identity_name'])||chainVal(identity,['name','identity_name'])||null};
-  });
-  let miners=mergedMetagraph.length?mergedMetagraph.filter(n=>n.role==='miner'||(!n.role&&n.is_miner===true)):neurons.filter(n=>n.is_miner===true||n.is_miner===1);
-  let validatorRows=mergedMetagraph.length?mergedMetagraph.filter(n=>n.validator_permit===true||n.validator_permit===1||n.role==='validator'):neurons.filter(n=>n.is_validator===true||n.is_validator===1);
-  const officialValidators=[],officialHolders=[];
-  if(officialValidators.length)validatorRows=officialValidators;
-  if(officialHolders.length)holders=officialHolders;
-  if(mergedMetagraph.length)neurons=mergedMetagraph;
-  let trades=extraRequests[3].status==='fulfilled'?chainRows(extraRequests[3].value,['trades','items','events','data']):[];
-  const ownerMeta=mergedMetagraph.find(n=>String(n.role||'').toLowerCase()==='owner')||null;
-  let owner=ownerMeta?{owner_coldkey:chainVal(ownerMeta,['coldkey','owner_coldkey']),owner_hotkey:chainVal(ownerMeta,['hotkey','owner_hotkey']),name:chainVal(ownerMeta,['name','identity_name']),emission_alpha:chainVal(ownerMeta,['emission_alpha']),daily_alpha:chainVal(ownerMeta,['daily_alpha']),alpha_stake:chainVal(ownerMeta,['alpha_stake']),root_stake:chainVal(ownerMeta,['root_stake']),uid:chainVal(ownerMeta,['uid'])}:null,summary={};
-  let fallbackMeta=null,fallbackVal=null,fallbackHolder=null;
-  if(!metagraphRows.length||!validatorRows.length||!holders.length){
-    const fallback=await Promise.allSettled([
-      !metagraphRows.length?get('/subnets/'+id+'/metagraph'):Promise.resolve(null),
-      !validatorRows.length?get('/taoswap/v2/subnets/'+id+'/validators/?page_size=500'):Promise.resolve(null),
-      !holders.length?get('/subnets/'+id+'/holders/top'):Promise.resolve(null)
-    ]);
-    const fv=i=>fallback[i].status==='fulfilled'?fallback[i].value:null;
-    fallbackMeta=fv(0);fallbackVal=fv(1);fallbackHolder=fv(2);
-    const md=fallbackMeta?.data||fallbackMeta||{};summary=md.summary||fallbackMeta?.summary||{};
-    const oldNeurons=chainRows(md,['neurons','metagraph','items']).length?chainRows(md,['neurons','metagraph','items']):chainRows(fallbackMeta,['neurons','metagraph','items']);
-    if(!neurons.length)neurons=oldNeurons;
-    if(!miners.length)miners=neurons.filter(n=>n.role==='miner'||n.is_miner===true||n.is_miner===1||(!n.role&&!(n.validator_permit===true||n.validator_permit===1||n.is_validator===true)));
-    if(!validatorRows.length)validatorRows=chainRows(fallbackVal,['results','validators','items','data']).length?chainRows(fallbackVal,['validators','items','data']):neurons.filter(n=>n.role==='validator'||n.validator_permit===true||n.validator_permit===1||n.is_validator===true);
-    if(!holders.length)holders=chainRows(fallbackHolder,['holders','items','accounts','data']);
-    const oldOwner=md.owner||md.subnet_owner||summary.owner;
-    if(!owner&&oldOwner)owner=oldOwner;
-  }
-  if(!owner)owner={};
-  // When the official metagraph is available, it is the sole source of role membership
-  // for both emission panels. TaoMarketCap remains an enrichment source only.
-  if(mergedMetagraph.length){
-    miners=neurons.filter(n=>classifyEmissionRole(n)==='miner');
-    validatorRows=neurons.filter(n=>classifyEmissionRole(n)==='validator');
-  }
-  const alphaTotal=neurons.reduce((sum,n)=>sum+(chainStakeAlpha(n)||0),0);
-  const minerEmissionValues=miners.map(n=>{const direct=chainVal(n,['emission_alpha']);if(direct!==null){const v=Number(direct);return Number.isFinite(v)?v:null}return chainNum(n,['emission_alpha_rao','miner_emission_alpha_rao','miner_emission_rao','emission_rao'],1e9)}).filter(v=>v!==null);
-  const rewardedMiners=minerEmissionValues.filter(v=>v>0).length;
-  // The Explorer miners badge uses the same verified distinct-coldkey incentive row as Notation; local neuron counts are not a substitute.
-  const convictionData=extraRequests[0].status==='fulfilled'?extraRequests[0].value:null;
-  const economicsData=extraRequests[1].status==='fulfilled'?extraRequests[1].value:null;
-  const convObj=convictionData?.data||convictionData||{};
-  // L'indicateur lock est alimenté par le relevé coldkey on-chain du collecteur ; ne pas l'écraser avec la conviction agrégée du hotkey.
-  const econObj=economicsData?.data||economicsData||{};
-  const ownerKey=chainVal(owner,['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);
+  const validatorRowsFromApi=chainRows(validatorPayload,['results','validators','items','data']);
+  const validatorByHotkey=new Map(validatorRowsFromApi.map(v=>[String(chainVal(v,['hotkey','hot_key'])||'').toLowerCase(),v]).filter(x=>x[0]));
+  const mergedMetagraph=neurons.map(n=>({... (validatorByHotkey.get(String(chainVal(n,['hotkey','hot_key'])||'').toLowerCase())||{}),...n}));
+  if(!neurons.length&&validatorRowsFromApi.length)neurons=validatorRowsFromApi.slice();
+  let miners=mergedMetagraph.length?mergedMetagraph.filter(n=>classifyEmissionRole(n)==='miner'):[];
+  let validatorRows=mergedMetagraph.length?mergedMetagraph.filter(n=>classifyEmissionRole(n)==='validator'):validatorRowsFromApi;
+  if(!miners.length&&neurons.length)miners=neurons.filter(n=>n.validator_permit===false||n.validator_permit===0||n.role==='miner'||n.is_miner===true||n.is_miner===1);
+  if(!validatorRows.length&&validatorRowsFromApi.length)validatorRows=validatorRowsFromApi;
+  const convictionData=detail.conviction||{};
+  const economicsData={};
+  const ownerMeta=mergedMetagraph.find(n=>String(n.role||'').toLowerCase()==='owner'||n.is_owner===true)||null;
+  const detailOwner=typeof detail.owner==='string'?detail.owner:chainVal(detail,['owner_coldkey','subnet_owner_coldkey']);
+  const owner=ownerMeta?{
+    owner_coldkey:chainVal(ownerMeta,['coldkey','owner_coldkey'])||detailOwner,
+    owner_hotkey:chainVal(ownerMeta,['hotkey','owner_hotkey']),
+    name:chainVal(ownerMeta,['name','identity_name']),
+    emission_alpha:chainVal(ownerMeta,['emission_alpha']),
+    daily_alpha:chainVal(ownerMeta,['daily_alpha']),
+    alpha_stake:chainVal(ownerMeta,['alpha_stake']),
+    root_stake:chainVal(ownerMeta,['root_stake']),
+    uid:chainVal(ownerMeta,['uid'])
+  }:(detailOwner?{owner_coldkey:detailOwner,owner_hotkey:chainVal(detail,['owner_hotkey'])}:null);
+  const trades=chainRows(tradePayload,['results','trades','items','events','data']);
+  const ownerKey=chainVal(owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);
   selectedOwnerKey=ownerKey?String(ownerKey):null;
-  // L'historique owner est chargé en arrière-plan : il ne doit jamais retarder la fiche.
-  let chainTrades=[];
-  ownerTradeCards(chainTrades,ownerKey);
+  ownerTradeCards(trades,ownerKey);
   if(ownerKey){
-    get('/bittensor/subnets/'+q+'/trades?wallet='+encodeURIComponent(ownerKey)+'&limit=100')
-      .then(ownerFeed=>{
-        if(selected!==id)return;
-        chainTrades=chainRows(ownerFeed,['trades','events','items']);
-        const current=chainCache[id];
-        if(current){current.trades=chainTrades;chainState[id]=current;}
-        ownerTradeCards(chainTrades,ownerKey);
-      })
-      .catch(()=>{});
+    const params=new URLSearchParams({netuid:String(id),coldkey:String(ownerKey),page_size:'100'});
+    get('taoswap/trades/?'+params.toString()).then(ownerFeed=>{
+      if(selected!==id)return;
+      const ownerTrades=chainRows(ownerFeed,['results','trades','items','events','data']);
+      const current=chainCache[id];
+      if(current){current.trades=ownerTrades;chainState[id]=current;}
+      ownerTradeCards(ownerTrades,ownerKey);
+    }).catch(()=>{});
   }
-  renderConviction(convObj,econObj);
+  renderConviction(convictionData,economicsData);
+  const alphaTotal=neurons.reduce((sum,n)=>sum+(chainStakeAlpha(n)||0),0);
+  const rewardedMiners=miners.filter(n=>{
+    const v=emissionAlphaMetric(n,'emission_alpha')??chainEmission(n);
+    return Number.isFinite(Number(v))&&Number(v)>0;
+  }).length;
   const rankedValidators=validatorRows.map(n=>chainStakeAlpha(n)??chainStakeTao(n)).filter(v=>v!==null).sort((a,b)=>b-a);
   const validatorStakeTotal=rankedValidators.reduce((a,b)=>a+b,0);
   const concentration=count=>validatorStakeTotal>0?rankedValidators.slice(0,count).reduce((a,b)=>a+b,0)/validatorStakeTotal*100:null;
-  const stats='<div class="detail"><span class="klabel">UID récupérés</span><strong>'+fmt(neurons.length)+'</strong></div><div class="detail"><span class="klabel">Miners enregistrés</span><strong>'+fmt(miners.length)+'</strong></div><div class="detail"><span class="klabel">Miners rémunérés</span><strong>'+fmt(rewardedMiners)+'</strong><div class="small">Émission Alpha positive au dernier epoch · uniquement les lignes avec émission publiée</div></div><div class="detail"><span class="klabel">Validators</span><strong>'+fmt(validatorRows.length)+'</strong></div><div class="detail"><span class="klabel">Détenteurs listés</span><strong>'+fmt(holders.length)+'</strong></div><div class="detail"><span class="klabel">Stake Alpha observé</span><strong>'+(alphaTotal?fmt(alphaTotal,0)+' α'+alphaTaoLabel(alphaTotal):'—')+'</strong></div><div class="detail"><span class="klabel">Stake validators Top 5</span><strong>'+(concentration(5)===null?'—':fmt(concentration(5),1)+'%')+'</strong></div><div class="detail"><span class="klabel">Stake validators Top 10</span><strong>'+(concentration(10)===null?'—':fmt(concentration(10),1)+'%')+'</strong></div>';
-  const tmcPaths=['/subnets/neurons/'+q+'/','/accounts/subnet-holders/'+q+'/?limit=100&order_by=rank&sort=asc'];
-  const tmcStates=tmcPaths.map(path=>tmcMeta.get(path)).filter(Boolean);
-  const tmcAgeSeconds=tmcStates.length?Math.max(...tmcStates.map(meta=>Math.max(0,(Number(meta.ageMs)||0)+(Date.now()-(meta.fetchedAt||Date.now())))/1000)):null;
-  const tmcStale=tmcStates.some(meta=>meta.fallback||meta.cacheStatus==='STALE')||(tmcAgeSeconds!==null&&tmcAgeSeconds>300);
-  const tmcSuccessCount=tmcRequests.filter(result=>result.status==='fulfilled').length;
-  const stamp='TaoMarketCap via TaoZoom · '+new Date().toLocaleString('fr-FR')+(tmcSuccessCount===0?' · source secondaire utilisée':tmcStale?' · cache ancien / repli':tmcSuccessCount<2?' · source partielle':' · données récentes');
-
-  const state={miners,validators:validatorRows,neurons,emissionMeta:metagraphData||fallbackMeta,holders,holderRaw,trades:chainTrades,owner,stamp,stats,source:'TAO Public API + TaoMarketCap',conviction:convObj,economics:econObj};
+  const stats='<div class="detail"><span class="klabel">UID récupérés</span><strong>'+fmt(neurons.length)+'</strong></div><div class="detail"><span class="klabel">Miners enregistrés</span><strong>'+fmt(miners.length)+'</strong></div><div class="detail"><span class="klabel">Miners rémunérés</span><strong>'+fmt(rewardedMiners)+'</strong><div class="small">Émission Alpha positive au dernier relevé disponible</div></div><div class="detail"><span class="klabel">Validators</span><strong>'+fmt(validatorRows.length)+'</strong></div><div class="detail"><span class="klabel">Détenteurs Alpha listés</span><strong>'+fmt(holders.length)+'</strong></div><div class="detail"><span class="klabel">Stake Alpha observé</span><strong>'+(alphaTotal?fmt(alphaTotal,0)+' α'+alphaTaoLabel(alphaTotal):'—')+'</strong></div><div class="detail"><span class="klabel">Stake validators Top 5</span><strong>'+(concentration(5)===null?'—':fmt(concentration(5),1)+'%')+'</strong></div><div class="detail"><span class="klabel">Stake validators Top 10</span><strong>'+(concentration(10)===null?'—':fmt(concentration(10),1)+'%')+'</strong></div>';
+  const holderPath='/accounts/subnet-holders/'+q+'/?limit='+HOLDER_PAGE_SIZE+'&offset=0&order_by=rank&sort=asc';
+  const tmcState=tmcMeta.get(holderPath);
+  const stamp='TaoSwap · metagraph, conviction, validateurs et trades'+(holderRaw?' · holders TaoMarketCap':' · holders non disponibles')+(tmcState?.fallback?' · cache de secours':'');
+  const state={miners,validators:validatorRows,neurons,emissionMeta:detail,holders,holderRaw,trades,owner,stamp,stats,source:'TaoSwap + TaoMarketCap (holders)',conviction:convictionData,economics:economicsData};
   chainState[id]=state;chainCache[id]=state;chainCacheAt[id]=Date.now();
-  // Le rendu Émission est indépendant des autres panneaux : une erreur dans une autre analyse ne doit pas le bloquer.
-  renderEmissionMixSafely(neurons,metagraphData||fallbackMeta);
+  renderEmissionMixSafely(neurons,detail);
   try{renderOwnerQuick(id,state)}catch(error){console.warn('Owner quick panel unavailable',error)}
   $('chainstats').innerHTML=stats;
   try{renderMinerValidatorInsights(id,miners,validatorRows)}catch(error){console.warn('Miner/validator insights unavailable',error)}
   $('chainstamp').textContent=stamp;
-  state.neurons=neurons;
   if(!neurons.length&&!miners.length&&!holders.length&&!validatorRows.length){
-    const errors=tmcRequests.map((r,i)=>r.status==='rejected'?['Neurons','Holders','Subnet owner'][i]+': '+r.reason.message:null).filter(Boolean);
-    $('holder-content').innerHTML='<div class="chain-empty">TaoMarketCap et la source secondaire sont indisponibles. '+esc(errors.join(' · '))+'</div>';return;
+    const errors=[detailResult[0],detailResult[1],detailResult[2],holderResult[0]].map((r,i)=>r.status==='rejected'?['Metagraph TaoSwap','Validateurs TaoSwap','Trades TaoSwap','Holders TaoMarketCap'][i]+': '+r.reason.message:null).filter(Boolean);
+    $('holder-content').innerHTML='<div class="chain-empty">Données de la fiche temporairement indisponibles. '+esc(errors.join(' · '))+'</div>';return;
   }
   showChainTab(id,'holders');
 }
@@ -2513,7 +2489,7 @@ window.ensureChartJs=window.ensureChartJs||function(){
  }).catch(error=>{__tzChartJsPromise=null;throw error});
  return __tzChartJsPromise;
 };
-async function drawChart(period){try{await window.ensureChartJs()}catch(e){$('chartnote').textContent='Bibliothèque graphique indisponible : '+e.message;return}document.querySelectorAll('[data-chart]').forEach(b=>b.classList.toggle('active',b.dataset.chart===period));$('chartnote').textContent='Chargement des prix et volumes…';$('chartstats').innerHTML='<div class="chartstat"><span>Dernier prix</span><strong>—</strong></div><div class="chartstat"><span>Variation période</span><strong>—</strong></div><div class="chartstat"><span>Plus haut / bas</span><strong>—</strong></div><div class="chartstat"><span>Volume cumulé</span><strong>—</strong></div>';try{const interval=period==='24h'?'5m':period==='7d'?'1h':'1d',limit=period==='24h'?288:period==='7d'?168:30,raw=await get('/bittensor/subnets/'+selected+'/prices?interval='+interval+'&currency=tao&limit='+limit),data=embedded(raw),pts=data.map(p=>{const dt=chartDate(pick(p,['time','timestamp','created_at','date']));const y=Number(pick(p,['close_tao','close_usd','close','price_tao','price','value']));const v=Number(pick(p,['volume_tao','volume_usd','volume']));return {x:dt,y,volume:Number.isFinite(v)&&v>=0?v:null}}).filter(p=>p.x&&Number.isFinite(p.y)).sort((a,b)=>a.x-b.x);if(!pts.length)throw Error('Aucun point historique renvoyé.');loadOwnerChartEvents(period,pts).catch(()=>{});if(chart)chart.destroy();const labels=pts.map(p=>p.x.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:period==='30d'?undefined:'2-digit',minute:period==='30d'?undefined:'2-digit'}));const first=pts[0].y,last=pts[pts.length-1].y,low=Math.min(...pts.map(p=>p.y)),high=Math.max(...pts.map(p=>p.y)),vols=pts.map(p=>p.volume),hasVolume=vols.some(v=>v!==null),totalVol=hasVolume?vols.reduce((a,v)=>a+(v||0),0):null;const change=first!==0?(last/first-1)*100:null;$('chartstats').innerHTML='<div class="chartstat"><span>Dernier prix · TAO</span><strong>'+fmt(last,6)+'</strong></div><div class="chartstat"><span>Variation période</span><strong style="color:'+(change>=0?'#55d6a0':'#ff7185')+'">'+signed(change,2)+'%</strong></div><div class="chartstat"><span>Plus haut / bas · TAO</span><strong>'+fmt(high,5)+' / '+fmt(low,5)+'</strong></div><div class="chartstat"><span>Volume cumulé · TAO</span><strong>'+(totalVol===null?'—':fmt(totalVol,2))+'</strong></div>';const datasets=[{type:'line',label:'Prix Alpha (TAO)',data:pts.map(p=>p.y),yAxisID:'y',borderColor:'#55d6a0',backgroundColor:'#55d6a022',fill:true,tension:.22,pointRadius:0,borderWidth:2,order:1}];if(hasVolume)datasets.push({type:'bar',label:'Volume (TAO)',data:vols.map(v=>v||0),yAxisID:'y1',backgroundColor:'#5c83ad55',borderColor:'#5c83ad88',borderWidth:0,barPercentage:.9,categoryPercentage:.95,order:2});chart=new Chart($('pricechart').getContext('2d'),{type:'bar',data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,labels:{color:'#91a2b9',boxWidth:10,font:{size:10}}},tooltip:{callbacks:{label:c=>{if(c.dataset.ownerEventsByIndex){const evs=c.dataset.ownerEventsByIndex[c.dataIndex]||[];return evs.slice(0,5).map(e=>(e.direction==='buy'||e.direction==='stake'?'ACHAT':'VENTE')+' · '+(e.amount===null?'—':fmt(e.amount,0)+' τ')+' · bloc '+(e.block??'—')+(e.extrinsic?' · '+String(e.extrinsic).slice(0,16):''))}return c.dataset.yAxisID==='y1'?'Volume : '+fmt(c.parsed.y,4)+' TAO':'Prix : '+fmt(c.parsed.y,7)+' TAO'}}}},scales:{x:{ticks:{color:'#91a2b9',maxTicksLimit:8},grid:{color:'#223248'}},y:{position:'left',ticks:{color:'#91a2b9'},grid:{color:'#223248'},title:{display:true,text:'Prix Alpha · TAO',color:'#91a2b9'}},y1:{position:'right',display:hasVolume,grid:{drawOnChartArea:false},ticks:{display:false},title:{display:false}}}}});$('chartnote').textContent=pts.length+' points historiques · '+interval+' · prix et volumes exprimés en TAO'+(hasVolume?'':' · volume non fourni par la source')}catch(e){$('chartnote').textContent='Historique indisponible : '+e.message;if(chart){chart.destroy();chart=null}}}
+async function drawChart(period){try{await window.ensureChartJs()}catch(e){$('chartnote').textContent='Bibliothèque graphique indisponible : '+e.message;return}document.querySelectorAll('[data-chart]').forEach(b=>b.classList.toggle('active',b.dataset.chart===period));$('chartnote').textContent='Chargement des prix et volumes…';$('chartstats').innerHTML='<div class="chartstat"><span>Dernier prix</span><strong>—</strong></div><div class="chartstat"><span>Variation période</span><strong>—</strong></div><div class="chartstat"><span>Plus haut / bas</span><strong>—</strong></div><div class="chartstat"><span>Volume cumulé</span><strong>—</strong></div>';try{const interval=period==='24h'?'5m':period==='7d'?'1h':'1d',resolution=period==='24h'?'5':period==='7d'?'60':'D',limit=period==='24h'?288:period==='7d'?168:30,raw=await get('taoswap/subnet-price-history/?netuid='+selected+'&resolution='+resolution+'&limit='+limit),data=embedded(raw),pts=data.map(p=>{const dt=chartDate(pick(p,['time','timestamp','created_at','date']));const y=Number(pick(p,['close','close_tao','price_tao','price','value']));const hi=Number(pick(p,['high','high_tao','close'])),lo=Number(pick(p,['low','low_tao','close']));const v=Number(pick(p,['volume','volume_tao']));return {x:dt,y,high:Number.isFinite(hi)?hi:y,low:Number.isFinite(lo)?lo:y,volume:Number.isFinite(v)&&v>=0?v:null}}).filter(p=>p.x&&Number.isFinite(p.y)).sort((a,b)=>a.x-b.x);if(!pts.length)throw Error('Aucun point historique renvoyé.');loadOwnerChartEvents(period,pts).catch(()=>{});if(chart)chart.destroy();const labels=pts.map(p=>p.x.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:period==='30d'?undefined:'2-digit',minute:period==='30d'?undefined:'2-digit'}));const first=pts[0].y,last=pts[pts.length-1].y,low=Math.min(...pts.map(p=>p.low)),high=Math.max(...pts.map(p=>p.high)),vols=pts.map(p=>p.volume),hasVolume=vols.some(v=>v!==null),totalVol=hasVolume?vols.reduce((a,v)=>a+(v||0),0):null;const change=first!==0?(last/first-1)*100:null;$('chartstats').innerHTML='<div class="chartstat"><span>Dernier prix · TAO</span><strong>'+fmt(last,6)+'</strong></div><div class="chartstat"><span>Variation période</span><strong style="color:'+(change>=0?'#55d6a0':'#ff7185')+'">'+signed(change,2)+'%</strong></div><div class="chartstat"><span>Plus haut / bas · TAO</span><strong>'+fmt(high,5)+' / '+fmt(low,5)+'</strong></div><div class="chartstat"><span>Volume cumulé · TAO</span><strong>'+(totalVol===null?'—':fmt(totalVol,2))+'</strong></div>';const datasets=[{type:'line',label:'Prix Alpha (TAO)',data:pts.map(p=>p.y),yAxisID:'y',borderColor:'#55d6a0',backgroundColor:'#55d6a022',fill:true,tension:.22,pointRadius:0,borderWidth:2,order:1}];if(hasVolume)datasets.push({type:'bar',label:'Volume (TAO)',data:vols.map(v=>v||0),yAxisID:'y1',backgroundColor:'#5c83ad55',borderColor:'#5c83ad88',borderWidth:0,barPercentage:.9,categoryPercentage:.95,order:2});chart=new Chart($('pricechart').getContext('2d'),{type:'bar',data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,labels:{color:'#91a2b9',boxWidth:10,font:{size:10}}},tooltip:{callbacks:{label:c=>{if(c.dataset.ownerEventsByIndex){const evs=c.dataset.ownerEventsByIndex[c.dataIndex]||[];return evs.slice(0,5).map(e=>(e.direction==='buy'||e.direction==='stake'?'ACHAT':'VENTE')+' · '+(e.amount===null?'—':fmt(e.amount,0)+' τ')+' · bloc '+(e.block??'—')+(e.extrinsic?' · '+String(e.extrinsic).slice(0,16):''))}return c.dataset.yAxisID==='y1'?'Volume : '+fmt(c.parsed.y,4)+' TAO':'Prix : '+fmt(c.parsed.y,7)+' TAO'}}}},scales:{x:{ticks:{color:'#91a2b9',maxTicksLimit:8},grid:{color:'#223248'}},y:{position:'left',ticks:{color:'#91a2b9'},grid:{color:'#223248'},title:{display:true,text:'Prix Alpha · TAO',color:'#91a2b9'}},y1:{position:'right',display:hasVolume,grid:{drawOnChartArea:false},ticks:{display:false},title:{display:false}}}}});$('chartnote').textContent=pts.length+' points historiques · '+interval+' · prix et volumes exprimés en TAO'+(hasVolume?'':' · volume non fourni par la source')}catch(e){$('chartnote').textContent='Historique indisponible : '+e.message;if(chart){chart.destroy();chart=null}}}
 document.querySelectorAll('[data-tz-global-period]').forEach(b=>b.addEventListener('click',()=>{tzGlobalMarketPeriod=b.dataset.tzGlobalPeriod;document.querySelectorAll('[data-tz-global-period]').forEach(x=>{const active=x===b;x.classList.toggle('is-active',active);x.setAttribute('aria-pressed',active?'true':'false')});loadGlobalMarket(tzGlobalMarketPeriod)}));
 document.querySelectorAll('[data-market-period]').forEach(b=>b.onclick=()=>loadMarketActivity(selected,b.dataset.marketPeriod));document.querySelectorAll('[data-chart]').forEach(b=>b.onclick=()=>drawChart(b.dataset.chart));const closeSubnetDetail=()=>{$('modal').classList.remove('open');window.__tzSelectedSubnet=null;window.__tzDetailRequestId=(window.__tzDetailRequestId||0)+1};$('close').onclick=closeSubnetDetail;$('modal').onclick=e=>{if(e.target===$('modal'))closeSubnetDetail()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('modal').classList.contains('open'))closeSubnetDetail()});window.addEventListener('error',()=>{const s=document.querySelector('header .status');if(s){s.style.color='#e7b45b';s.firstChild.textContent='● AFFICHAGE PROTÉGÉ '}});window.addEventListener('unhandledrejection',()=>{const s=document.querySelector('header .status');if(s){s.style.color='#e7b45b';s.firstChild.textContent='● SOURCE EN RETARD '}});load();
 const scheduleHealthRefresh=()=>{if(document.visibilityState!=='visible')return;loadSharedHealth()};
