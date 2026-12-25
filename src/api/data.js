@@ -97,7 +97,7 @@ module.exports = async function handler(req,res){
    if(!isList&&!isSubnets&&!isSwaps&&!isMetrics&&!isMetricsHistory&&!isGamma&&!isGammaServices&&!isSubnetDetails&&!isSubnetHistory&&!isSubnetPriceHistory&&!isTrades&&!isSubnetList&&!isSubnetRegistrations&&!isSubnetValidators&&!isEvents){res.status(404).json({error:'Not found'});return;}
    if(isMetricsHistory){for(const key of parsed.searchParams.keys())if(!['date_from','date_to','resolution'].includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}}
    if(isGamma){
-    const allowed=['account','changes','hotkey','netuid','page','page_size','search','service'];
+    const allowed=['account','changes','hotkey','netuid','page','page_size','search','service','transfers'];
     for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid Gamma query parameter'});return;}
     const netuid=parsed.searchParams.get('netuid'),page=parsed.searchParams.get('page'),size=parsed.searchParams.get('page_size');
     if(!netuid||!/^\d+$/.test(netuid)||Number(netuid)<1||page&&(!/^\d+$/.test(page)||Number(page)<1)||size&&(!/^\d+$/.test(size)||Number(size)<1||Number(size)>100)){res.status(400).json({error:'Invalid Gamma query parameter'});return;}
