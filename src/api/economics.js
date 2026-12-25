@@ -25,8 +25,6 @@ async function detailedHealth(netuid) {
   const url = new URL(HEALTH_URL);
   url.searchParams.set("netuid", String(netuid));
   url.searchParams.set("detail", "1");
-  url.searchParams.set("burn_activity", "1");
-  url.searchParams.set("burn_days", "7");
   const response = await fetch(url.toString(), {
     headers: { apikey: PUBLIC_KEY, accept: "application/json" },
     cache: "no-store",
