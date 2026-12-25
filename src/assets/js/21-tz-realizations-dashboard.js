@@ -17,7 +17,7 @@ const deliverySummaryCache=new Map();
 window.tzGetRealizationSummary=async function(id,name){
  const netuid=Number(id);if(!Number.isInteger(netuid)||netuid<1||netuid>255)throw Error("Netuid invalide");
  const cached=deliverySummaryCache.get(netuid);
- if(cached&&Date.now()-cached.at<600000)return cached.value;
+ if(cached&&Date.now()-cached.at<(cached.value?.complete===true?600000:60000))return cached.value;
  const params=new URLSearchParams({netuid:String(netuid),name:String(name||((idNow()===netuid)?nameNow():"")),summary:"1"});
  const response=await fetch(endpoint+"?"+params.toString(),{headers:{accept:"application/json"},signal:AbortSignal.timeout(20000)});
  const payload=await response.json();
