@@ -48,6 +48,9 @@ Deno.serve(async (req: Request) => {
     const scheduledDatasets = [
       { dataset: "tao_price", path: "/tao/price/latest", minutes: 15, provider: "tao" },
       { dataset: "taoswap_network_metrics", path: "/network-metrics/", minutes: 15, provider: "taoswap" },
+      // One unpaginated read supplies the complete subnet directory, gamma flags/shares,
+      // emission splits and chain burn counters without any Bittensor.ai key.
+      { dataset: "taoswap_subnets", path: "/v2/subnets/", minutes: 240, provider: "taoswap" },
       { dataset: "subnet_metrics", path: "/subnets/latest", minutes: 240, provider: "tao" },
       { dataset: "subnet_pools", path: "/subnet-pools/latest", minutes: 240, provider: "tao" },
       { dataset: "subnet_emissions", path: "/subnet-emissions/latest", minutes: 240, provider: "tao" },
@@ -84,7 +87,7 @@ Deno.serve(async (req: Request) => {
     let datasets = scheduledDatasets;
     try {
       const latestResponse = await fetch(
-        supabaseUrl + "/rest/v1/taozoom_market_snapshots?dataset=in.(tao_price,taoswap_network_metrics,subnet_metrics,subnet_pools,subnet_emissions,taoswap_network_history_30d)&select=dataset,snapshot_slot&order=snapshot_slot.desc&limit=30",
+        supabaseUrl + "/rest/v1/taozoom_market_snapshots?dataset=in.(tao_price,taoswap_network_metrics,taoswap_subnets,subnet_metrics,subnet_pools,subnet_emissions,taoswap_network_history_30d)&select=dataset,snapshot_slot&order=snapshot_slot.desc&limit=30",
         {
           headers: {
             apikey: serviceKey,
