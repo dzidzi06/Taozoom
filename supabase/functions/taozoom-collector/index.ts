@@ -1364,7 +1364,7 @@ Deno.serve(async (req: Request) => {
         state.burn_bulk_last_error = null;
       } else {
         const message = refreshed.burn_events.error || "TaoSwap event scan incomplete";
-        const retryMatch = message.match(/Retry-After\\s+(\\d+)/i);
+        const retryMatch = message.match(/Retry-After\s+(\d+)/i);
         const retrySeconds = retryMatch ? Math.max(900, Number(retryMatch[1])) : 15 * 60;
         state.burn_bulk_retry_after_at = new Date(Date.now() + retrySeconds * 1000).toISOString();
         state.burn_bulk_last_error = message.slice(0, 180);
@@ -1436,7 +1436,7 @@ Deno.serve(async (req: Request) => {
           state.burn_bulk_last_error = null;
         } else {
           const message = refreshed.burn_events.error || "TaoSwap event scan incomplete";
-          const retryMatch = message.match(/Retry-After\\s+(\\d+)/i);
+          const retryMatch = message.match(/Retry-After\s+(\d+)/i);
           const retrySeconds = retryMatch ? Math.max(900, Number(retryMatch[1])) : 15 * 60;
           state.burn_bulk_retry_after_at = new Date(Date.now() + retrySeconds * 1000).toISOString();
           state.burn_bulk_last_error = message.slice(0, 180);
