@@ -1,5 +1,5 @@
 
-const API='/api/data';let liquidityByNetuid=new Map(),liquidityLoadPromise=null,liquidityLoadedAt=0;const localHealthCache=new Map();const sharedHealth=new Map();let sharedHealthSnapshotLoaded=false,sharedHealthLoading=false,sharedHealthPromise=null,sharedHealthRetryTimer=null;let all=[],pools=[],emissions=[],volumes=new Map(),chart=null,selected=null,selectedOwnerKey=null,ownerEventsCache=new Map(),ownerEventsInFlight=new Map(),repoCache={},analysisCache={};
+const API='/api/data';let liquidityByNetuid=new Map(),liquidityLoadPromise=null,liquidityLoadedAt=0,liquidityFetchedAt=0;const localHealthCache=new Map();const sharedHealth=new Map();let sharedHealthSnapshotLoaded=false,sharedHealthLoading=false,sharedHealthPromise=null,sharedHealthRetryTimer=null;let all=[],pools=[],emissions=[],volumes=new Map(),chart=null,selected=null,selectedOwnerKey=null,ownerEventsCache=new Map(),ownerEventsInFlight=new Map(),repoCache={},analysisCache={};
 const $=id=>document.getElementById(id);
 const currencyMode=(()=>{try{return localStorage.getItem('taozoom:currency')==='usd'?'usd':'tao'}catch(_){return 'tao'}})();
 window.__tzCurrencyMode=currencyMode;window.__tzTaoUsd=null;
@@ -1011,16 +1011,21 @@ function liquidityImpact100Tao(row){
 }
 async function loadLiquiditySnapshot(){
  if(liquidityLoadPromise)return liquidityLoadPromise;
- if(liquidityByNetuid.size&&liquidityLoadedAt>0&&Date.now()-liquidityLoadedAt<30*60*1000)return;
+ if(liquidityByNetuid.size&&liquidityFetchedAt>0&&Date.now()-liquidityFetchedAt<30*60*1000)return;
  liquidityLoadPromise=(async()=>{
   try{
-   const payload=await get('taoswap/v2/subnets/');
+   const response=await fetch(API+'?path='+encodeURIComponent('taoswap/v2/subnets/'),{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)});
+   if(!response.ok)throw Error('TaoSwap liquidité HTTP '+response.status);
+   const payload=await response.json();
    const rows=embedded(payload),next=new Map();
    for(const row of rows){
     const id=Number(row?.netuid??row?.subnet??row?.subnet_id??row?.id);
     if(Number.isInteger(id)&&id>=0)next.set(id,row);
    }
-   liquidityByNetuid=next;liquidityLoadedAt=Date.now();if(next.size)render();
+   liquidityByNetuid=next;
+   const ageHeader=Number(response.headers.get('X-TaoZoom-Snapshot-Age-Seconds'));
+   const ageSeconds=Number.isFinite(ageHeader)&&ageHeader>=0?ageHeader+Math.max(0,Number(response.headers.get('Age'))||0):(()=>{const captured=Date.parse(response.headers.get('X-TaoZoom-Snapshot-At')||'');return Number.isFinite(captured)?Math.max(0,(Date.now()-captured)/1000):0})();
+   liquidityLoadedAt=Date.now()-ageSeconds*1000;liquidityFetchedAt=Date.now();if(next.size)render();
   }catch(error){console.warn('Mesure de liquidité TaoSwap indisponible',error?.message||error)}
  })().finally(()=>{liquidityLoadPromise=null});
  return liquidityLoadPromise;
@@ -1028,7 +1033,7 @@ async function loadLiquiditySnapshot(){
 window.tzGetLiquidityScoreMap=async()=>{
  await loadLiquiditySnapshot();
  const values=new Map();
- if(!liquidityLoadedAt||Date.now()-liquidityLoadedAt>30*60*1000)return values;
+ if(!liquidityLoadedAt||Date.now()-liquidityLoadedAt>5*60*60*1000)return values;
  for(const [id,row] of liquidityByNetuid){
   const m=liquidityImpact100Tao(row);if(!m)continue;
   values.set(Number(id),m.impact<=1?100:m.impact<=3?50:0);
@@ -1036,7 +1041,7 @@ window.tzGetLiquidityScoreMap=async()=>{
  return values;
 };
 window.tzLiquiditySnapshotAt=()=>liquidityLoadedAt;
-function liquidityStatus(id){if(!liquidityLoadedAt||Date.now()-liquidityLoadedAt>30*60*1000)return 'unknown';const m=liquidityImpact100Tao(liquidityByNetuid.get(Number(id)));return !m?'unknown':m.impact<=1?'good':m.impact<=3?'warn':'bad';}
+function liquidityStatus(id){if(!liquidityLoadedAt||Date.now()-liquidityLoadedAt>5*60*60*1000)return 'unknown';const m=liquidityImpact100Tao(liquidityByNetuid.get(Number(id)));return !m?'unknown':m.impact<=1?'good':m.impact<=3?'warn':'bad';}
 function healthLiquidityCell(id){
  const row=liquidityByNetuid.get(Number(id)),m=liquidityImpact100Tao(row),status=liquidityStatus(id);
  if(!m||status==='unknown')return '<td class="tz-health-liquidity"><div class="tz-health-liquidity-card unknown" title="Liquidité non vérifiée · réserves TAO/ALPHA indisponibles, périmées ou pool vide"><strong>—</strong><small>Non vérifiée</small></div></td>';
