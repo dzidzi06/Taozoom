@@ -72,9 +72,12 @@ let deliveryScoreCache={at:0,values:new Map(),promise:null};
 async function getDeliveryScores(){
  const expectedCount=(snapshot?.subnets||[]).filter(x=>Number.isInteger(Number(x.netuid))&&Number(x.netuid)>0).length;
  if(deliveryScoreCache.at&&Date.now()-deliveryScoreCache.at<(deliveryScoreCache.values.size>=expectedCount?600000:60000))return deliveryScoreCache.values;
- if(deliveryScoreCache.promise)return deliveryScoreCache.promise;
+ if(deliveryScoreCache.promise)return deliveryScoreCache.values;
  const subnets=(snapshot?.subnets||[]).filter(x=>Number.isInteger(Number(x.netuid))&&Number(x.netuid)>0);
  const values=new Map(deliveryScoreCache.values);
+ // TAO Daily ne doit jamais bloquer le calcul global : 144 recherches subnet
+ // peuvent prendre plusieurs minutes. On renvoie immédiatement le cache courant,
+ // puis on enrichit les scores en arrière-plan et on relance le classement à la fin.
  deliveryScoreCache.promise=(async()=>{
   let cursor=0;
   const worker=async()=>{
@@ -99,8 +102,11 @@ async function getDeliveryScores(){
   deliveryScoreCache.values=values;
   deliveryScoreCache.at=Date.now();
   return values;
- })().finally(()=>{deliveryScoreCache.promise=null});
- return deliveryScoreCache.promise;
+ })().finally(()=>{
+  deliveryScoreCache.promise=null;
+  if(snapshot){ratingCache.loaded=false;loadRatingLeaderboard(true).catch(error=>console.warn('Recalcul différé de la notation impossible',error));}
+ });
+ return deliveryScoreCache.values;
 }
 async function getRootScores(){
  if(rootScoreCache.values.size&&Date.now()-rootScoreCache.at<300000)return rootScoreCache.values;
