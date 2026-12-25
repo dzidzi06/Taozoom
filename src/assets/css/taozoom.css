@@ -2123,3 +2123,43 @@ body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
     flex:0 0 30px!important;width:30px!important;height:30px!important;
   }
 }
+
+
+/* Final phone override (independent of the optional layout-toggle attribute).
+   Explicitly defeat legacy #rows sticky/190px rules so Subnet never covers Price. */
+@media(max-width:700px){
+  .tablebox{contain:none!important;overflow:visible!important;width:100%!important;max-width:100%!important}
+  .tablebox>.scroll{
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    overflow-x:auto!important;overflow-y:hidden!important;
+    -webkit-overflow-scrolling:touch!important;touch-action:pan-x pan-y!important;
+  }
+  .tablebox>.scroll>.tz-health-explorer{
+    width:1658px!important;min-width:1658px!important;max-width:none!important;
+    table-layout:fixed!important;
+  }
+  .tablebox>.scroll>.tz-health-explorer thead th:first-child,
+  .tablebox>.scroll>.tz-health-explorer #rows td:first-child,
+  .tablebox #rows td:first-child{
+    position:static!important;left:auto!important;right:auto!important;z-index:auto!important;
+    width:150px!important;min-width:150px!important;max-width:150px!important;
+    transform:none!important;
+  }
+  .tablebox>.scroll>.tz-health-explorer thead th:nth-child(2),
+  .tablebox>.scroll>.tz-health-explorer #rows td:nth-child(2),
+  .tablebox #rows td:nth-child(2){
+    position:static!important;left:auto!important;z-index:auto!important;
+    width:116px!important;min-width:116px!important;max-width:116px!important;
+    transform:none!important;
+  }
+  .tablebox>.scroll>.tz-health-explorer thead th:nth-child(n+3),
+  .tablebox>.scroll>.tz-health-explorer #rows td:nth-child(n+3){
+    width:116px!important;min-width:116px!important;max-width:116px!important;
+  }
+  .tablebox #rows td:first-child .subnet-identity{
+    width:100%!important;min-width:0!important;max-width:138px!important;gap:6px!important;
+  }
+  .tablebox #rows td:first-child .subnet-mark{
+    flex:0 0 30px!important;width:30px!important;height:30px!important;min-width:30px!important;
+  }
+}
