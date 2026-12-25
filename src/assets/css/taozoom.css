@@ -2087,3 +2087,39 @@ body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
     box-sizing:border-box!important;padding:4px!important;
   }
 }
+
+
+/* Mobile Explorer v2: the subnet identity column must scroll with the table.
+   Older #rows sticky rules had higher specificity and could cover the price column. */
+@media(max-width:700px){
+  body[data-tz-layout="phone"] .tablebox>.scroll>.tz-health-explorer{
+    width:1658px!important;min-width:1658px!important;max-width:none!important;
+    table-layout:fixed!important;
+  }
+  body[data-tz-layout="phone"] .tablebox>.scroll>.tz-health-explorer thead th:first-child,
+  body[data-tz-layout="phone"] .tablebox>.scroll>.tz-health-explorer tbody#rows td:first-child,
+  body[data-tz-layout="phone"] #rows td:first-child{
+    position:static!important;left:auto!important;right:auto!important;
+    z-index:auto!important;transform:none!important;
+    width:150px!important;min-width:150px!important;max-width:150px!important;
+  }
+  body[data-tz-layout="phone"] .tablebox>.scroll>.tz-health-explorer thead th:nth-child(2),
+  body[data-tz-layout="phone"] .tablebox>.scroll>.tz-health-explorer tbody#rows td:nth-child(2),
+  body[data-tz-layout="phone"] #rows td:nth-child(2){
+    position:static!important;left:auto!important;z-index:auto!important;
+    width:116px!important;min-width:116px!important;max-width:116px!important;
+  }
+  body[data-tz-layout="phone"] .tablebox>.scroll>.tz-health-explorer thead th:nth-child(n+3),
+  body[data-tz-layout="phone"] .tablebox>.scroll>.tz-health-explorer tbody#rows td:nth-child(n+3){
+    width:116px!important;min-width:116px!important;max-width:116px!important;
+  }
+  body[data-tz-layout="phone"] .tablebox>.scroll>.tz-health-explorer tbody#rows td:first-child{
+    overflow:hidden!important;
+  }
+  body[data-tz-layout="phone"] .tablebox>.scroll>.tz-health-explorer .subnet-identity{
+    min-width:0!important;max-width:138px!important;gap:6px!important;
+  }
+  body[data-tz-layout="phone"] .tablebox>.scroll>.tz-health-explorer .subnet-mark{
+    flex:0 0 30px!important;width:30px!important;height:30px!important;
+  }
+}
