@@ -2212,7 +2212,7 @@ function renderHolderPanel(id){
  const visible=filtered.slice(ds.page*HOLDER_DISPLAY_PAGE_SIZE,(ds.page+1)*HOLDER_DISPLAY_PAGE_SIZE),activity=ds.activity;
  const buys=[...activity.values()].reduce((n,x)=>n+x.buyCount,0),sells=[...activity.values()].reduce((n,x)=>n+x.sellCount,0);
  const status=ds.error?'<span class="neg">'+esc(ds.error)+'</span>':(ds.loading||ds.pageFetchLoading)?'Chargement des détenteurs : '+fmt(ds.rows.length,0)+(ds.total!==null?' / '+fmt(ds.total,0):'')+' · pagination en cours.':ds.complete?'Liste complète chargée · '+fmt(ds.rows.length,0)+' détenteurs.':'Liste partielle · '+fmt(ds.rows.length,0)+' détenteurs chargés.';
- const pct=x=>{const direct=holderMetric(x.row,['percentage','supply_percentage','percent_supply']);return direct!==null&&direct>=0?fmt(direct,4)+'%':'—'};
+ const pct=x=>{const direct=holderMetric(x.row,['stake_percent','percentage','supply_percentage','percent_supply']);return direct!==null&&direct>=0?fmt(direct,4)+'%':'—'};
  const rows=visible.map(x=>{
   const a=activity.get(x.address.toLowerCase()),net=a&&a.buyAlphaUnknown===0&&a.sellAlphaUnknown===0?a.buyAlpha-a.sellAlpha:null;
   const rank=chainVal(x.row,['rank','position'])??(x.index+1);
@@ -2220,7 +2220,7 @@ function renderHolderPanel(id){
   const stake=x.balance,realized=holderMetric(x.row,['realized_pnl_tao','realized_pnl','realised_pnl','realizedPnl']),unrealized=holderMetric(x.row,['unrealized_pnl_tao','unrealized_pnl','unrealised_pnl','unrealizedPnl']),spot=alphaToTao(x.balance,id);
   return '<tr><td>'+esc(rank)+'</td><td class="addr" title="'+esc(x.address)+'">'+esc(shortAddr(x.address))+'</td><td>'+(x.balance===null?'—':fmt(x.balance,0)+' α')+'</td><td>'+pct(x)+'</td><td>'+(stake===null?'—':fmt(stake,0)+' α')+'</td><td>'+(spot===null?'—':fmt(spot,0)+' τ')+'</td><td class="'+(realized===null?'':realized>=0?'pos':'neg')+'">'+(realized===null?'—':holderMetricText(realized,3)+' τ')+'</td><td class="'+(unrealized===null?'':unrealized>=0?'pos':'neg')+'">'+(unrealized===null?'—':holderMetricText(unrealized,3)+' τ')+'</td><td class="pos">'+holderRenderActivityCell(a,'buy',ds.activityComplete)+'</td><td class="neg">'+holderRenderActivityCell(a,'sell',ds.activityComplete)+'</td><td class="'+(net===null?'':net>=0?'pos':'neg')+'">'+(net===null?'—':(net>0?'+':'')+fmt(net,0)+' α')+'</td><td>'+(movement|| (ds.activityComplete?'Aucun':'—'))+'</td></tr>';
  }).join('');
- const coveredSupply=valid.reduce((sum,x)=>sum+Math.max(0,holderMetric(x.row,['percentage','supply_percentage','percent_supply'])||0),0);
+ const coveredSupply=valid.reduce((sum,x)=>sum+Math.max(0,holderMetric(x.row,['stake_percent','percentage','supply_percentage','percent_supply'])||0),0);
  const totalText=(measuredBalances.length?fmt(loadedBalance,0)+' α':'Soldes Alpha non publiés')+' · '+(coveredSupply>0?fmt(coveredSupply,2)+' % de supply couverte':'part de supply indisponible')+(ds.complete?' · liste complète':' · couverture partielle');
  const activityText=ds.activityLoading?'Lecture des achats et ventes on-chain · page '+((Number(ds.activityPages)||0)+1)+'…':ds.activityError?'Activité 24 h partielle : '+esc(ds.activityError):ds.activityComplete?ds.activityCount+' opérations · '+buys+' achats · '+sells+' ventes · données complètes sur 24 h':ds.activityLoaded?'Couverture partielle · '+ds.activityCount+' opérations chargées':'Préparation de la lecture des mouvements 24 h…';
  const historyDays=Number(ds.historyDays)||90,historyChart=holderHistoryMarkup(id,historyDays);
