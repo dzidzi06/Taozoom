@@ -11,7 +11,7 @@ const rules={
  health:'La note mesure la disponibilité des interfaces publiques suivies. La présence d’un site officiel est affichée séparément et son absence ne bloque pas la note API si une interface publique est publiée et mesurée. Vert : toutes les interfaces vérifiées sont OK. Jaune : au moins une interface est dégradée. Rouge : toutes les interfaces mesurées sont en échec. Si aucune interface n’est trouvée, l’absence vaut 0 uniquement après 30 jours et trois registres officiels vérifiés ; sinon le critère reste inconnu.',
  market:'Activité de trading sur 30 jours : flux net = achats − ventes. 60 points si le flux est positif ; jusqu’à 20 points selon les acheteurs distincts (score maximal à 10) ; jusqu’à 20 points selon les vendeurs distincts (score maximal à 10). Un volume brut d’au moins 10 TAO et au moins 5 acheteurs et 5 vendeurs sont requis pour le vert. Flux positif mais activité insuffisante = jaune ; flux nul ou négatif avec données complètes = rouge. Données absentes ou incomplètes = gris / non noté.',
  delivery:'Publications TAO Daily sur 90 jours, classées en développements/lancements et partenariats. Le score mesure les preuves publiques trouvées, pas la réalisation certaine d’un contrat.',
- economy:'Activité mesurée sur 30 jours, uniquement si tous les champs sont vérifiés : burn réseau significatif à partir de 1 α ; rachat Owner significatif à partir de 1 α brûlé, 1 τ brûlé ou 1 τ acheté dans le pool. Aucun des deux = 50 (neutre), un des deux = 75, les deux = 100. Les poussières inférieures aux seuils ne comptent pas. Une donnée incomplète ou périmée est exclue.',
+  economy:'Nombre d’opérations on-chain confirmées sur 30 jours (AlphaBurned + AddStakeBurn), dédupliquées par extrinsic : 0 = 0 (rouge) ; 1–2 = 50 (jaune) ; 3 ou plus = 100 (vert). Les volumes Alpha et rachats restent affichés à titre informatif et ne remplacent pas le comptage des opérations. Une collecte incomplète ou périmée reste non notée.',
  miners:'Nombre de coldkeys distinctes ayant reçu une incentive mineure positive : 0 = 0 · 1–4 = 20 · 5–19 = 40 · 20–49 = 60 · 50–99 = 80 · 100 ou plus = 100. Le relevé doit être complet.'
 };
 let navButton=nav.querySelector('[data-tab="notation"]');
@@ -235,16 +235,14 @@ async function load(){
     marketItem.status='unknown';
    }
    
-   const burnRow=row('burn'),burn=value('burn'),coverage=burn?.field_coverage||{};
-   const required=['alpha_burn_30d','buyback_tao_30d','buyback_alpha_30d','owner_pool_buys_tao_30d','owner_pool_buys_alpha_30d'];
-   const dataAt=Date.parse(burn?.data_time||'');
-   const complete=burnRow&&burn?.coverage==='complete'&&burn?.stale!==true&&required.every(k=>coverage[k]===true)&&Number.isFinite(dataAt)&&Date.now()-dataAt<=45*86400000;
-   const alphaBurn=num(burn?.alpha_burn_30d),buyback=num(burn?.buyback_alpha_30d),buybackTaoValue=num(burn?.buyback_tao_30d??burn?.buybacks_30d),buybackTaoRao=num(burn?.buyback_tao_30d_rao),buybackTao=buybackTaoValue!==null?buybackTaoValue:(coverage.buyback_tao_30d===true&&buybackTaoRao!==null?buybackTaoRao/1e9:null),poolBuysTao=num(burn?.owner_pool_buys_tao_30d);
-   if(complete&&alphaBurn!==null&&buyback!==null&&buybackTao!==null&&poolBuysTao!==null){
-    const networkBurnPositive=alphaBurn>=1;
-    const ownerBuybackPositive=buyback>=1||buybackTao>=1||poolBuysTao>=1;
-    const active=(networkBurnPositive?1:0)+(ownerBuybackPositive?1:0),score=active===2?100:active===1?75:0;
-    addMetric(items.find(x=>x.key==='economy'),score,'Burn réseau 30 j : '+fmt(alphaBurn)+' α · burn rachat Owner : '+fmt(buyback)+' α / '+fmt(buybackTao)+' τ · achats pool Owner : '+fmt(poolBuysTao)+' τ · seuils : 1 α / 1 τ',burnRow.source||'Bittensor.ai · données vérifiées',burnRow);
+   const burnRow=row('burn'),burn=value('burn');
+   const eventCount=num(burn?.event_count_30d??burn?.burn_events_30d);
+   const eventsComplete=!!burnRow&&burn?.burn_events_complete===true&&eventCount!==null&&burn?.stale!==true;
+   const alphaBurn=num(burn?.alpha_burn_30d),buyback=num(burn?.buyback_alpha_30d),buybackTao=num(burn?.buyback_tao_30d??burn?.buybacks_30d),poolBuysTao=num(burn?.owner_pool_buys_tao_30d);
+   if(eventsComplete){
+    const score=eventCount>2?100:eventCount>0?50:0;
+    const volumes=' · burn Alpha '+(alphaBurn===null?'non publié':fmt(alphaBurn)+' α')+' · buyback Owner '+(buyback===null?'non publié':fmt(buyback)+' α')+' / '+(buybackTao===null?'non publié':fmt(buybackTao)+' τ')+' · achats pool '+(poolBuysTao===null?'non publié':fmt(poolBuysTao)+' τ');
+    addMetric(items.find(x=>x.key==='economy'),score,'TaoSwap · '+eventCount+' opération(s) de burn confirmée(s) sur 30 jours'+volumes,burnRow.source||'TaoSwap API · /events/',burnRow);
    }
    const minerRow=row('miners'),miners=value('miners');
    const minerCount=num(miners?.coldkeys_with_positive_incentive??miners?.distinct_rewarded_coldkeys??miners?.miners??miners?.rewarded_miners??miners?.miner_count);
