@@ -68,13 +68,48 @@ module.exports = async function handler(req,res){
    const isGammaServices=parts.length===3&&parts[0]==='v1'&&parts[1]==='gamma'&&parts[2]==='services';
     const isSubnetDetails=parts.length===3&&parts[0]==='v2'&&parts[1]==='subnets'&&/^\d+$/.test(parts[2]);
     const isSubnetList=parts.length===2&&parts[0]==='v2'&&parts[1]==='subnets';
-    if(isSubnetDetails){for(const key of parsed.searchParams.keys())if(key!=='omit'){res.status(400).json({error:'Invalid subnet detail query parameter'});return;}const omit=parsed.searchParams.get('omit');if(omit&&omit!=='conviction,hyperparameters'){res.status(400).json({error:'Invalid subnet detail omit parameter'});return;}}
-   if(!isList&&!isSubnets&&!isSwaps&&!isMetrics&&!isMetricsHistory&&!isGamma&&!isGammaServices&&!isSubnetDetails&&!isSubnetList){res.status(404).json({error:'Not found'});return;}
+    const isSubnetRegistrations=parts.length===4&&parts[0]==='v2'&&parts[1]==='subnets'&&/^\d+$/.test(parts[2])&&parts[3]==='registrations';
+    const isSubnetValidators=parts.length===4&&parts[0]==='v2'&&parts[1]==='subnets'&&/^\d+$/.test(parts[2])&&parts[3]==='validators';
+    const isEvents=parts.length===1&&parts[0]==='events';
+    if(isSubnetDetails){
+     const allowed=['account','after','delegators','group_by','mechid','omit','page','page_size','parents','search','sort_by','sort_dir'];
+     for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid subnet detail query parameter'});return;}
+     const page=parsed.searchParams.get('page'),size=parsed.searchParams.get('page_size'),mechid=parsed.searchParams.get('mechid');
+     if(page&&(!/^\d+$/.test(page)||Number(page)<1)||size&&(!/^\d+$/.test(size)||Number(size)<1||Number(size)>500)||mechid&&!/^\d+$/.test(mechid)){res.status(400).json({error:'Invalid subnet pagination or mechanism parameter'});return;}
+     const omit=parsed.searchParams.get('omit');
+     if(omit&&omit.split(',').some(item=>!['neurons','conviction','hyperparameters'].includes(item))){res.status(400).json({error:'Invalid subnet detail omit parameter'});return;}
+    }
+    if(isSubnetRegistrations&&parsed.searchParams.size){res.status(400).json({error:'Invalid subnet registrations query parameter'});return;}
+    if(isSubnetValidators){
+     const allowed=['mechid','page','page_size','parents','sort_by','sort_dir'];
+     for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid subnet validators query parameter'});return;}
+     const page=parsed.searchParams.get('page'),size=parsed.searchParams.get('page_size'),mechid=parsed.searchParams.get('mechid');
+     if(page&&(!/^\d+$/.test(page)||Number(page)<1)||size&&(!/^\d+$/.test(size)||Number(size)<1||Number(size)>500)||mechid&&!/^\d+$/.test(mechid)){res.status(400).json({error:'Invalid subnet validators pagination'});return;}
+     const dir=parsed.searchParams.get('sort_dir');
+     if(dir&&!['asc','desc'].includes(dir)){res.status(400).json({error:'Invalid subnet validators sort direction'});return;}
+    }
+   if(!isList&&!isSubnets&&!isSwaps&&!isMetrics&&!isMetricsHistory&&!isGamma&&!isGammaServices&&!isSubnetDetails&&!isSubnetList&&!isSubnetRegistrations&&!isSubnetValidators&&!isEvents){res.status(404).json({error:'Not found'});return;}
    if(isMetricsHistory){for(const key of parsed.searchParams.keys())if(!['date_from','date_to','resolution'].includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}}
-   if(isGamma){const netuid=parsed.searchParams.get('netuid'),page=parsed.searchParams.get('page'),size=parsed.searchParams.get('page_size');if(!netuid||!/^\d+$/.test(netuid)||Number(netuid)<1||page&&(!/^\d+$/.test(page)||Number(page)<1)||size&&(!/^\d+$/.test(size)||Number(size)<1||Number(size)>100)){res.status(400).json({error:'Invalid Gamma query parameter'});return;}for(const key of parsed.searchParams.keys())if(!['netuid','page','page_size'].includes(key)){res.status(400).json({error:'Invalid query parameter'});return;}}
+   if(isGamma){
+    const allowed=['account','changes','hotkey','netuid','page','page_size','search','service'];
+    for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid Gamma query parameter'});return;}
+    const netuid=parsed.searchParams.get('netuid'),page=parsed.searchParams.get('page'),size=parsed.searchParams.get('page_size');
+    if(!netuid||!/^\d+$/.test(netuid)||Number(netuid)<1||page&&(!/^\d+$/.test(page)||Number(page)<1)||size&&(!/^\d+$/.test(size)||Number(size)<1||Number(size)>100)){res.status(400).json({error:'Invalid Gamma query parameter'});return;}
+    for(const key of ['changes']){const value=parsed.searchParams.get(key);if(value!==null&&value!=='true'&&value!=='false'){res.status(400).json({error:'Invalid Gamma changes parameter'});return;}}
+   }
+   if(isEvents){
+    const allowed=['block','from_block','method','page','page_size','section','to_block'];
+    for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid chain events query parameter'});return;}
+    for(const key of ['block','from_block','page','page_size','to_block']){
+     const value=parsed.searchParams.get(key);
+     if(value!==null&&(!/^\d+$/.test(value)||!Number.isSafeInteger(Number(value))||(key==='page'&&Number(value)<1)||(key==='page_size'&&(Number(value)<1||Number(value)>100)))){res.status(400).json({error:'Invalid chain events '+key+' parameter'});return;}
+    }
+    for(const key of ['method','section']){const value=parsed.searchParams.get(key);if(value!==null&&!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(value)){res.status(400).json({error:'Invalid chain events '+key+' parameter'});return;}}
+   }
    upstream=parsed;
-   if(isGamma||isGammaServices)cacheHeader='s-maxage=14400, stale-while-revalidate=1800, stale-if-error=604800';
-    else if(isSubnetDetails||isSubnetList)cacheHeader='s-maxage=900, stale-while-revalidate=1800, stale-if-error=604800';
+   if(isGamma||isGammaServices)cacheHeader='s-maxage=600, stale-while-revalidate=1800, stale-if-error=604800';
+    else if(isSubnetDetails||isSubnetList||isSubnetValidators||isSubnetRegistrations)cacheHeader='s-maxage=900, stale-while-revalidate=1800, stale-if-error=604800';
+   else if(isEvents)cacheHeader='s-maxage=300, stale-while-revalidate=900, stale-if-error=604800';
    else if(isMetrics||isMetricsHistory)cacheHeader='s-maxage=60, stale-while-revalidate=300, stale-if-error=604800';
   }else{
    const route=raw.startsWith('data/v1/')?raw.slice(8):raw;
