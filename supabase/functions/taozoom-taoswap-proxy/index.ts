@@ -14,7 +14,7 @@ Deno.serve(async (req: Request) => {
 
   const incoming = new URL(req.url);
   const path = incoming.searchParams.get("path") ?? "";
-  const allowed = new Set(["network-metrics/", "network-metrics/history/"]);
+  const allowed = new Set(["network-metrics/", "network-metrics/history/", "events/"]);
   if (!allowed.has(path)) {
     return Response.json({ error: true, message: "Endpoint not allowed" }, { status: 400, headers: cors });
   }
@@ -24,7 +24,7 @@ Deno.serve(async (req: Request) => {
     const from = incoming.searchParams.get("date_from") ?? "";
     const to = incoming.searchParams.get("date_to") ?? "";
     const resolution = incoming.searchParams.get("resolution") ?? "day";
-    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+    const datePattern = /^\\d{4}-\\d{2}-\\d{2}$/;
     if (!datePattern.test(from) || !datePattern.test(to) || !["hour", "4h", "day"].includes(resolution)) {
       return Response.json({ error: true, message: "Invalid history parameters" }, { status: 400, headers: cors });
     }
@@ -40,6 +40,29 @@ Deno.serve(async (req: Request) => {
     upstream.searchParams.set("date_from", from);
     upstream.searchParams.set("date_to", to);
     upstream.searchParams.set("resolution", resolution);
+  } else if (path === "events/") {
+    const section = incoming.searchParams.get("section") ?? "";
+    const method = incoming.searchParams.get("method") ?? "";
+    const page = Number(incoming.searchParams.get("page") ?? "1");
+    const pageSize = Number(incoming.searchParams.get("page_size") ?? "100");
+    const fromBlock = incoming.searchParams.get("from_block");
+    const toBlock = incoming.searchParams.get("to_block");
+    if (section !== "SubtensorModule" || !["AlphaBurned", "AddStakeBurn"].includes(method)) {
+      return Response.json({ error: true, message: "Only verified subnet burn events are allowed" }, { status: 400, headers: cors });
+    }
+    if (!Number.isInteger(page) || page < 1 || page > 10000 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+      return Response.json({ error: true, message: "Invalid event pagination" }, { status: 400, headers: cors });
+    }
+    upstream.searchParams.set("section", section);
+    upstream.searchParams.set("method", method);
+    upstream.searchParams.set("page", String(page));
+    upstream.searchParams.set("page_size", String(pageSize));
+    for (const [name, value] of [["from_block", fromBlock], ["to_block", toBlock]] as const) {
+      if (value !== null) {
+        if (!/^\\d{1,12}$/.test(value)) return Response.json({ error: true, message: "Invalid block range" }, { status: 400, headers: cors });
+        upstream.searchParams.set(name, value);
+      }
+    }
   }
 
   try {
@@ -53,7 +76,7 @@ Deno.serve(async (req: Request) => {
       headers: {
         ...cors,
         "Content-Type": response.headers.get("content-type") ?? "application/json",
-        "Cache-Control": "public, s-maxage=180, stale-while-revalidate=600"
+        "Cache-Control": path === "events/" ? "public, s-maxage=300, stale-while-revalidate=900" : "public, s-maxage=180, stale-while-revalidate=600"
       }
     });
   } catch (error) {
