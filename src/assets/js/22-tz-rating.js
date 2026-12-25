@@ -315,9 +315,8 @@ async function load(){
    }
    if(!aggregate&&!holders.length)return;
    if(capital<=0||count<=0||!amounts.length)return;
-   const sum=amounts.reduce((a,b)=>a+b,0),hhi=amounts.reduce((s,x)=>s+(x/sum)**2,0);
-   const breadth=clamp(count/100*100),dispersion=clamp((1-hhi)*100),score=breadth*.65+dispersion*.35;
-   addMetric(items.find(x=>x.key==='root'),score,count+' validateur(s) Root · '+fmt(capital)+' τ liquidables · concentration mesurée', 'Snapshot on-chain · '+providers+' fournisseurs',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
+   const score=capital>800?100:capital>=300?50:0;
+   addMetric(items.find(x=>x.key==='root'),score,count+' validateur(s) Root · '+fmt(capital)+' τ liquidables · seuils 300 / 800 τ', 'Snapshot on-chain · '+providers+' fournisseurs',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
   }catch(e){}
  })());
  await Promise.allSettled(tasks);
