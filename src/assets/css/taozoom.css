@@ -1843,12 +1843,3 @@ a:hover{color:#e0ceff}
 .tz-health-price-card strong,.tz-health-rating-card strong{font-size:10px!important;line-height:1.1!important;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .tz-health-price-card small,.tz-health-rating-card small{font-size:9px!important;line-height:1.1!important;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:700px){.tz-health-explorer{min-width:1702px!important;width:1702px!important}.tz-health-price-card,.tz-health-rating-card,.tz-health-value{height:48px!important;min-height:48px!important;max-height:48px!important}}
-
-
-/* Comprendre le tableau : légende compacte intégrée à la barre de filtres Santé */
-.toolbar .tz-health-legend{flex:1 1 560px;min-width:280px;display:flex;align-items:center;gap:8px 13px;flex-wrap:wrap;margin:0;padding:7px 10px;border:1px solid var(--line,#26384e);border-radius:8px;background:var(--card,rgba(15,27,42,.72));font-size:10px;line-height:1.35}
-.toolbar .tz-health-legend>strong{color:var(--txt);font-size:10px;white-space:nowrap;margin-right:2px}
-.toolbar .tz-health-legend span{display:inline-flex;align-items:center;gap:4px;white-space:normal}
-.toolbar .tz-health-legend span b{color:var(--txt);font-weight:700}
-.toolbar .tz-health-legend i{width:8px;height:8px;flex:0 0 8px}
-@media(max-width:760px){.toolbar .tz-health-legend{flex-basis:100%;min-width:0;order:2}.toolbar #sort{order:3}}
