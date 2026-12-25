@@ -38,9 +38,26 @@
     let attribution=cache.get(key);
     if(!attribution) {
       const route='bittensor-ai/subnets/'+netuid+'/price-attribution?grain='+range.grain+'&from_time='+encodeURIComponent(range.start)+'&to_time='+encodeURIComponent(range.end);
-      const outer=await fetchJson('/api/data?path='+encodeURIComponent(route));
-      attribution=outer.data||outer;
-      if(!Array.isArray(attribution.buckets)) throw new Error('Format de décomposition non reconnu.');
+      try{
+        const outer=await fetchJson('/api/data?path='+encodeURIComponent(route));
+        attribution=outer.data||outer;
+        if(!Array.isArray(attribution.buckets))throw new Error('Format de décomposition non reconnu.');
+        attribution.source='bittensor_ai_exact';
+      }catch(exactError){
+        const resolution=range.grain==='hour'?'60':'D',limit=period==='24h'?30:period==='7d'?168:period==='30d'?30:90;
+        const params=new URLSearchParams({netuid:String(netuid),resolution,from:range.start,to:range.end,limit:String(limit)});
+        const candles=await fetchJson('/api/data?path='+encodeURIComponent('taoswap/subnet-price-history/?'+params.toString()));
+        const results=Array.isArray(candles.results)?candles.results:[];
+        const buckets=results.map((row,index)=>{
+          const open=Number(row.open),close=Number(row.close),valid=open>0&&close>0;
+          const ret=valid?Math.log(close/open)*10000:0;
+          return {start_time:new Date(Number(row.time)*1000).toISOString(),price_open:valid?open:null,price_close:valid?close:null,log_return_bps:ret,
+            components_bps:{protocol_buy:0,protocol_sell:0,user_buy:0,user_sell:0,cross_subnet:0,residual:ret},
+            coverage:{is_final:index<results.length-1,protocol_basis:'not_available_from_taoswap'}};
+        }).filter(row=>row.price_open!==null&&row.price_close!==null);
+        if(!buckets.length)throw exactError;
+        attribution={grain:range.grain,buckets,source:'taoswap_ohlcv_fallback',source_detail:'TaoSwap OHLCV'};
+      }
       cache.set(key,attribution);
     }
     if(requestId!==activeRequest||Number(window.__tzSelectedSubnet)!==netuid) return;
@@ -109,8 +126,13 @@
       '<div class="tz-pa-stat"><span>Prix début → fin</span><strong>'+fmt(first.price_open,6)+' → '+fmt(last.price_close,6)+' τ</strong></div>'+
       '<div class="tz-pa-stat"><span>Intervalles finalisés</span><strong>'+coverage+' / '+rows.length+'</strong></div>'+
       '<div class="tz-pa-stat"><span>Résiduel absolu cumulé</span><strong>'+fmt(residual,1)+' pb</strong></div>';
-    $('tz-price-attribution-status').textContent='SN '+netuid+' · '+rows.length+' intervalles · '+(grain==='hour'?'granularité horaire':'granularité quotidienne')+'. Les contributions sont exprimées en points de base logarithmiques et se réconcilient avec le rendement de chaque intervalle.';
-    $('tz-price-attribution-method').textContent='Source Bittensor.ai · base protocole exacte par bloc : '+(rows.every(row=>row.coverage?.protocol_basis==='exact_per_block')?'confirmée':'couverture protocole partielle')+'. Les intervalles non finalisés ou résiduels restent visibles ; aucune contribution manquante n’est remplacée par zéro.';
+    if(data.source==='taoswap_ohlcv_fallback'){
+      $('tz-price-attribution-status').textContent='SN '+netuid+' · '+rows.length+' intervalles · prix et rendements observés par TaoSwap. L’attribution par acteur n’est pas publiée par cette source : le rendement reste donc intégralement dans « Résiduel ». ';
+      $('tz-price-attribution-method').textContent='Source principale TaoSwap · bougies OHLCV. Aucune contribution protocole, utilisateur ou inter-subnet n’est inventée. L’attribution exacte Bittensor.ai n’a pas été disponible ; seuls le prix et son rendement vérifiés sont affichés.';
+    }else{
+      $('tz-price-attribution-status').textContent='SN '+netuid+' · '+rows.length+' intervalles · '+(grain==='hour'?'granularité horaire':'granularité quotidienne')+'. Les contributions sont exprimées en points de base logarithmiques et se réconcilient avec le rendement de chaque intervalle.';
+      $('tz-price-attribution-method').textContent='Source Bittensor.ai · base protocole exacte par bloc : '+(rows.every(row=>row.coverage?.protocol_basis==='exact_per_block')?'confirmée':'couverture protocole partielle')+'. Les intervalles non finalisés ou résiduels restent visibles ; aucune contribution manquante n’est remplacée par zéro.';
+    }
   }
   function setOwnerStatus(message) { const el=$('tz-owner-attribution-status'); if(el) el.textContent=message; }
   async function loadOwnerFlows(netuid,period,range,requestId) {
