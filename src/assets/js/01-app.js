@@ -1885,7 +1885,7 @@ function renderEmissionMixSafely(rows,meta){
 
 function chainVal(o,keys){return pick(o,keys)}
 function chainNum(o,keys,scale=1){const v=chainVal(o,keys);if(v===null)return null;const n=Number(v);return Number.isFinite(n)?n/scale:null}
-function chainName(n){return chainVal(n,['name','identity_name','display_name','validator_name'])||'—'}
+function chainName(n){return chainVal(n,['name','identity_name','display_name','validator_name'])||chainVal(n?.identity||{},['name'])||'—'}
 function chainStakeAlpha(n){const direct=chainVal(n,['alpha_stake','stake_weight_alpha','stake']);if(direct!==null){const v=Number(direct);return Number.isFinite(v)?v:null}return chainNum(n,['stake_alpha_rao','stake_alpha','total_alpha_stake_rao','alpha_stake_rao','balance_alpha_rao','total_alpha_rao'],1e9)}
 function chainStakeTao(n){const direct=chainVal(n,['root_stake','stake_weight_tao','stake_spot_tao','stake_tao','tao_stake','total_stake_tao']);if(direct!==null){const v=Number(direct);return Number.isFinite(v)?v:null}return chainNum(n,['stake_spot_tao_rao','stake_tao_rao'],1e9)}
 function chainEmission(n){const direct=chainVal(n,['emission_alpha','daily_alpha','emission']);if(direct!==null){const v=Number(direct);return Number.isFinite(v)?v:null}return chainNum(n,['emission_alpha_rao','emission_rao','daily_emission_rao','miner_emission_rao','miner_emission_alpha_rao'],1e9)}
@@ -1902,7 +1902,7 @@ function renderConviction(conv,econ){
   conv=conv?.conviction||conv?.data?.conviction||conv?.data||conv||{};
   const lockHealth=readSubnetHealth(selected).lock?.value||{};
   const metricNumber=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))?Number(value):null;
-  const totalLockedPct=metricNumber(lockHealth.total_locked_pct_supply);
+  const totalLockedPct=metricNumber(lockHealth.total_locked_pct_supply)??metricNumber(conv.total_locked_pct_supply);
   const locked=alphaAmount(conv,['locked_alpha','total_locked','locked_alpha_rao','total_locked_alpha_rao','alpha_locked_rao','locked'])??metricNumber(lockHealth.total_locked_alpha);
   const unlocked=alphaAmount(conv,['unlocked_alpha','unlocked_alpha_rao','total_unlocked_alpha_rao','alpha_unlocked_rao','unlocked'])??(locked!==null&&metricNumber(conv.total_supply)!==null?Math.max(0,metricNumber(conv.total_supply)-locked):(locked!==null&&totalLockedPct!==null&&totalLockedPct>0&&totalLockedPct<=100?locked*(100-totalLockedPct)/totalLockedPct:null));
   const owner=alphaAmount(conv,['owner_conviction_alpha_rao','owner_conviction_rao','owner_conviction_alpha','owner_conviction'])??(conv.king_is_owner===true&&metricNumber(conv.king_conviction)!==null?metricNumber(conv.king_conviction)/1e9:null);
@@ -1912,7 +1912,7 @@ function renderConviction(conv,econ){
   const leader=leaderDirect!==null?leaderDirect:(leaderAlpha!==null&&totalConvictionAlpha>0?leaderAlpha/totalConvictionAlpha*100:null);
   const lockAuto=typeof lockHealth.owner_cut_auto_lock_enabled==='boolean'?(lockHealth.owner_cut_auto_lock_enabled?'Activé':'Désactivé'):'Non vérifié';
   const lockMode=typeof lockHealth.owner_lock_decaying==='boolean'?(lockHealth.owner_lock_decaying?'Décroissant · sortie':'Perpétuel'):'Non vérifié';
-  const convictionPct=metricNumber(lockHealth.conviction_pct),convictionBlock=metricNumber(lockHealth.as_of_block);
+  const convictionPct=metricNumber(lockHealth.conviction_pct)??metricNumber(conv.owner_conviction_pct),convictionBlock=metricNumber(lockHealth.as_of_block)??metricNumber(conv.as_of_block);
   const convictionSnapshot=lockHealth.locks_known===true&&convictionPct!==null&&convictionPct>=0&&convictionPct<=100&&Number.isSafeInteger(convictionBlock)&&convictionBlock>0
     ?'<section class="owner-conviction-chart"><div class="owner-conviction-chart-head"><strong>Conviction globale du subnet · TaoSwap</strong><span>SN'+esc(String(selected))+'</span></div><div class="detail"><span class="klabel">Part du King dans la conviction totale</span><strong>'+fmt(convictionPct,2)+' %</strong></div><div class="small">'+esc(String(lockHealth.detail||'Mesure TaoSwap vérifiée'))+' · bloc '+fmt(convictionBlock,0)+'</div></section>'
     :'';
@@ -2045,7 +2045,7 @@ function chainTable(rows,type){
     const inc=chainRatio(n,['incentive_ratio','incentive','incentive_ratio_percent']);
     const div=chainRatio(n,['dividends_ratio','dividends','dividends_ratio_percent']);
     const trust=chainRatio(n,['validator_trust_ratio','validator_trust','trust']);
-    const active=chainVal(n,['active','is_active']);
+    const status=String(chainVal(n,['status'])||'').toUpperCase(),active=chainVal(n,['active','is_active'])??(status==='ACTIVE'?true:status==='IMMUNE'?false:null);
     if(holders){const bal=holderAlphaBalance(n),spot=bal===null?null:alphaToTao(bal),kind=chainVal(n,['account_label','account_kind','type'])||'—',block=chainVal(n,['block_number','as_of_block']);return '<tr><td>'+(i+1)+'</td><td class="addr" title="'+esc(cold||hot||'')+'">'+esc(name!=='—'?name:shortAddr(cold||hot))+'</td><td>'+(bal===null?'—':fmt(bal,0)+' α')+'</td><td>'+(spot===null?'—':fmt(spot,0)+' τ')+'</td><td>'+esc(kind)+'</td><td>'+esc(block??'—')+'</td></tr>'}
     const identityUrl=chainVal(n,['url','identity_url']);const displayName=identityUrl?'<a href="'+esc(identityUrl)+'" target="_blank" rel="noopener">'+esc(name)+'</a>':esc(name);const spotAlpha=sa===null?null:alphaToTao(sa),nominators=chainVal(n,['nominator_count']),apy=chainVal(n,['apy_30d','apy_30d_percent','apy_percent']),permit=chainVal(n,['validator_permit','is_validator']);return '<tr><td>'+esc(validators?(chainVal(n,['subnet_stake_rank'])??i+1):uid)+'</td><td>'+displayName+'</td><td>'+(sa===null?'—':fmt(sa,0)+' α')+'</td><td>'+(validators?(spotAlpha===null?'—':fmt(spotAlpha,0)+' τ'):(st===null?'—':fmt(st,0)+' τ'))+'</td>'+
       (validators?'<td>'+(nominators===null?'—':fmt(nominators,0))+'</td><td>'+(apy===null?'—':fmt(apy,2)+'%')+'</td><td>'+(permit===null?(active===null?'—':active?'Oui':'Non'):permit?'Oui':'Non')+'</td><td class="addr" title="'+esc(hot||'')+'">'+esc(shortAddr(hot))+'</td>':
@@ -2290,8 +2290,20 @@ async function loadSubnetHolderActivity(id){
  }catch(error){ds.activity=activity;ds.activityLoaded=true;ds.activityComplete=false;ds.activityError=String(error?.message||error)}
  finally{ds.activityLoading=false;renderHolderPanel(id)}
 }
-async function retryHolderFirstPage(id){const ds=holderDatasetCache.get(Number(id)),state=chainState[id];if(!ds||!state||ds.retrying)return;ds.retrying=true;ds.error=null;renderHolderPanel(id);try{const path='/accounts/subnet-holders/'+encodeURIComponent(id)+'/?limit='+HOLDER_PAGE_SIZE+'&offset=0&order_by=rank&sort=asc',raw=await tmcGet(path,0),rows=holderPageRows(raw),info=holderPageInfo(raw),seen=new Set(),clean=[];for(const row of rows){const address=holderAddress(row).toLowerCase();if(address&&!seen.has(address)){seen.add(address);clean.push(row)}}ds.rows=clean;ds.total=info.count;ds.offset=clean.length;ds.nextOffset=info.nextOffset!==null?info.nextOffset:clean.length;ds.next=info.next;ds.hasNext=info.next!==null||(info.count!==null?ds.nextOffset<info.count:clean.length>=HOLDER_PAGE_SIZE);ds.complete=!ds.hasNext;ds.sourceUnavailable=false;ds.error=clean.length?'':(info.count===0?'Aucun holder publié pour ce subnet.':'Réponse reçue, mais aucun holder exploitable dans les champs retournés.');state.holderRaw=raw;state.holders=clean;chainState[id]=state;chainCache[id]=state;chainCacheAt[id]=Date.now()}catch(error){ds.sourceUnavailable=true;ds.error='Reconnexion impossible : '+String(error?.message||error)}finally{ds.retrying=false;renderHolderPanel(id)}}
-function openHolderTab(id){
+async function retryHolderFirstPage(id){
+  const ds=holderDatasetCache.get(Number(id)),state=chainState[id];if(!ds||!state||ds.retrying)return;
+  ds.retrying=true;ds.error=null;renderHolderPanel(id);
+  try{
+   const path='taoswap/v2/subnets/'+encodeURIComponent(id)+'/?delegators=true&group_by=coldkey&page_size=100&sort_by=alpha_root_tao&sort_dir=desc&omit=neurons,conviction,hyperparameters';
+   const raw=await get(path),rows=holderPageRows(raw),info=holderPageInfo(raw),seen=new Set(),clean=[];
+   for(const row of rows){const address=holderAddress(row).toLowerCase();if(address&&!seen.has(address)){seen.add(address);clean.push(row)}}
+   ds.rows=clean;ds.total=info.count;ds.offset=clean.length;ds.next=info.next;ds.hasNext=info.hasNext;ds.complete=!ds.hasNext;ds.sourceUnavailable=false;
+   ds.error=clean.length?'':(info.count===0?'Aucun holder publié pour ce subnet.':'Réponse reçue, mais aucune coldkey exploitable dans les champs retournés.');
+   state.holderRaw=raw;state.holders=clean;chainState[id]=state;chainCache[id]=state;chainCacheAt[id]=Date.now();
+  }catch(error){ds.sourceUnavailable=true;ds.error='Reconnexion impossible : '+String(error?.message||error)}
+  finally{ds.retrying=false;renderHolderPanel(id)}
+ }
+ function openHolderTab(id){
  const s=chainState[id];if(!s)return;
  const ds=holderDataset(id,s.holderRaw,s.holders||[]);
  renderHolderPanel(id);
@@ -2343,7 +2355,7 @@ async function loadChainDetail(id){
   if(!neurons.length&&validatorRowsFromApi.length)neurons=validatorRowsFromApi.slice();
   let miners=mergedMetagraph.length?mergedMetagraph.filter(n=>classifyEmissionRole(n)==='miner'):[];
   let validatorRows=mergedMetagraph.length?mergedMetagraph.filter(n=>classifyEmissionRole(n)==='validator'):validatorRowsFromApi;
-  if(!miners.length&&neurons.length)miners=neurons.filter(n=>n.validator_permit===false||n.validator_permit===0||n.role==='miner'||n.is_miner===true||n.is_miner===1);
+  if(!miners.length&&neurons.length)miners=neurons.filter(n=>n.validator_permit===false||n.validator_permit===0||n.role==='miner'||n.type==='miner'||n.is_miner===true||n.is_miner===1);
   if(!validatorRows.length&&validatorRowsFromApi.length)validatorRows=validatorRowsFromApi;
   const convictionData=detail.conviction||{};
   const ownerMeta=mergedMetagraph.find(n=>String(n.role||n.type||'').toLowerCase()==='owner'||n.is_owner===true)||null;
