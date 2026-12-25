@@ -2272,7 +2272,7 @@ async function loadChainDetail(id){
   if(!metagraphRows.length||!validatorRows.length||!holders.length){
     const fallback=await Promise.allSettled([
       !metagraphRows.length?get('/subnets/'+id+'/metagraph'):Promise.resolve(null),
-      !validatorRows.length?get('/subnets/'+id+'/validators/latest'):Promise.resolve(null),
+      !validatorRows.length?get('/taoswap/v2/subnets/'+id+'/validators/'):Promise.resolve(null),
       !holders.length?get('/subnets/'+id+'/holders/top'):Promise.resolve(null)
     ]);
     const fv=i=>fallback[i].status==='fulfilled'?fallback[i].value:null;
