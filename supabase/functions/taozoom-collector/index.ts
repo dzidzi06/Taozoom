@@ -964,6 +964,91 @@ async function fetchBurnEventCounts30d(nowIso: string): Promise<{
   };
 }
 
+async function fetchSubnetMarketActivity30d(netuid: number, nowIso: string): Promise<{
+  buy: number; sell: number; total: number; buyers: number; sellers: number; trades: number;
+  complete: true; window_days: 30; source: string;
+}> {
+  const endMs = Date.parse(nowIso);
+  if (!Number.isFinite(endMs) || !Number.isInteger(netuid) || netuid < 1) {
+    throw new Error("TaoSwap market: paramètres de fenêtre ou netuid invalides");
+  }
+  const dateFrom = new Date(endMs - 30 * 86400000).toISOString();
+  const buyColdkeys = new Set<string>();
+  const sellColdkeys = new Set<string>();
+  let buyRao = 0n;
+  let sellRao = 0n;
+  let trades = 0;
+  let pages = 0;
+  let page = 1;
+  let before: string | null = null;
+
+  while (true) {
+    if (pages >= 100) {
+      throw new Error("TaoSwap market: pagination 30 jours incomplète après 100 pages");
+    }
+    const query = new URLSearchParams({
+      netuid: String(netuid),
+      date_from: dateFrom,
+      date_to: nowIso,
+      success: "true",
+      page_size: "200",
+    });
+    if (before) query.set("before", before);
+    else query.set("page", String(page));
+
+    const response = await fetch("https://api.taoswap.org/trades/?" + query.toString(), {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (response.status === 429) {
+      const retry = Number(response.headers.get("retry-after"));
+      throw new Error("TaoSwap market Retry-After " + (Number.isFinite(retry) && retry > 0 ? Math.ceil(retry) : 900));
+    }
+    if (!response.ok) throw new Error("TaoSwap market HTTP " + response.status);
+    const payload = await response.json();
+    if (!Array.isArray(payload?.results)) throw new Error("TaoSwap market: réponse results invalide");
+
+    for (const trade of payload.results) {
+      if (trade?.success === false) continue;
+      const side = String(trade?.side || "").toLowerCase();
+      if (side !== "buy" && side !== "sell") continue;
+      const amountRaw = String(trade?.tao_rao ?? "");
+      if (!/^\d+$/.test(amountRaw)) throw new Error("TaoSwap market: montant TAO invalide");
+      const coldkey = String(trade?.coldkey || "").trim();
+      if (!coldkey) throw new Error("TaoSwap market: coldkey absent, participants non vérifiables");
+      const amount = BigInt(amountRaw);
+      if (side === "buy") {
+        buyRao += amount;
+        buyColdkeys.add(coldkey);
+      } else {
+        sellRao += amount;
+        sellColdkeys.add(coldkey);
+      }
+      trades++;
+    }
+
+    pages++;
+    const nextBefore = payload?.pagination?.next_before ?? payload?.next_before ?? null;
+    if (!nextBefore) {
+      if (payload?.pagination?.has_next === true) {
+        throw new Error("TaoSwap market: pagination annoncée sans curseur next_before");
+      }
+      break;
+    }
+    before = String(nextBefore);
+    page++;
+  }
+
+  const buy = Number(buyRao) / 1e9;
+  const sell = Number(sellRao) / 1e9;
+  if (!Number.isFinite(buy) || !Number.isFinite(sell)) throw new Error("TaoSwap market: conversion TAO hors plage");
+  return {
+    buy, sell, total: buy + sell,
+    buyers: buyColdkeys.size, sellers: sellColdkeys.size, trades,
+    complete: true, window_days: 30, source: "TaoSwap API · /trades/ · fenêtre glissante 30 jours",
+  };
+}
+
 async function refreshAllBurnMetrics(
   db: (path: string, init?: RequestInit) => Promise<any>,
   apiKeys: string[],
@@ -1377,6 +1462,60 @@ Deno.serve(async (req: Request) => {
         body: JSON.stringify({ key: "subnet_cursor", value: state, updated_at: new Date().toISOString() })
       });
       return Response.json({ ok: true, mode: "lock_backfill", ...refreshed, complete: state.lock_bulk_backfill_v2_done, source: "Bittensor.ai coldkey locks + Alpha positions" });
+    }
+
+    if (body?.mode === "market_backfill") {
+      const stateRows = await db("taozoom_collector_state?key=eq.subnet_cursor&select=value&limit=1");
+      const state = stateRows?.[0]?.value && typeof stateRows[0].value === "object" ? stateRows[0].value : {};
+      const subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
+      if (!subnets.length) throw new Error("Liste des subnets absente pour le market backfill");
+      const oldRows = await db("taozoom_health_current?indicator=eq.market&select=netuid,status,value,source,observed_at,verified_at&limit=200");
+      const oldByNetuid = new Map((oldRows || []).map((row: any) => [Number(row.netuid), row]));
+      const currentRows: any[] = [];
+      const failures: string[] = [];
+      for (const subnet of subnets) {
+        const id = Number(subnet.netuid);
+        try {
+          const at = new Date().toISOString();
+          const market = await fetchSubnetMarketActivity30d(id, at);
+          const netFlow = market.buy - market.sell;
+          const participantScore = Math.min(20, market.buyers / 10 * 20) + Math.min(20, market.sellers / 10 * 20);
+          const score = Math.max(0, Math.min(100, Math.min(market.total < 10 ? 79 : 100, (netFlow > 0 ? 60 : 0) + participantScore)));
+          const green = netFlow > 0 && market.total >= 10 && market.buyers >= 5 && market.sellers >= 5;
+          const status = netFlow > 0 ? (green ? "green" : "yellow") : "red";
+          currentRows.push({
+            netuid: id, indicator: "market", status,
+            value: { ...market, score, net: netFlow, complete: true, stale: false,
+              detail: "Flux net " + netFlow.toFixed(2) + " τ · achats " + market.buy.toFixed(2) +
+                " τ · ventes " + market.sell.toFixed(2) + " τ · volume brut " + market.total.toFixed(2) +
+                " τ · " + market.buyers + " acheteurs / " + market.sellers + " vendeurs distincts sur 30 jours" },
+            source: market.source, observed_at: at, verified_at: at, updated_at: at
+          });
+        } catch (error) {
+          failures.push("SN " + id + ": " + String(error).slice(0, 150));
+        }
+      }
+      if (currentRows.length) {
+        const historyRows = currentRows.filter((row: any) => {
+          const old: any = oldByNetuid.get(row.netuid);
+          return !old || old.status !== row.status || JSON.stringify(old.value) !== JSON.stringify(row.value) || old.source !== row.source;
+        }).map((row: any) => ({
+          netuid: row.netuid, indicator: row.indicator, status: row.status,
+          value: row.value, source: row.source, observed_at: row.observed_at
+        }));
+        await db("taozoom_health_current?on_conflict=netuid,indicator", {
+          method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(currentRows)
+        });
+        if (historyRows.length) {
+          await db("taozoom_health_history", {
+            method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(historyRows)
+          });
+        }
+      }
+      return Response.json({
+        ok: true, mode: "market_backfill", count: currentRows.length, expected: subnets.length,
+        failed: failures.length, failure_samples: failures.slice(0, 12)
+      });
     }
 
     if (body?.mode === "burn_backfill") {
@@ -2303,6 +2442,41 @@ Deno.serve(async (req: Request) => {
 
     const oldRows = await db("taozoom_health_current?netuid=eq." + netuid + "&select=indicator,status,value,source,observed_at,verified_at");
     const oldByIndicator = new Map((oldRows || []).map((r: any) => [r.indicator, r]));
+
+    // Central 30-day market measure: one subnet per collector cycle, no Bittensor.ai key.
+    const previousMarket: any = oldByIndicator.get("market");
+    const previousMarketAt = Date.parse(String(previousMarket?.verified_at || previousMarket?.observed_at || ""));
+    const marketDue = !Number.isFinite(previousMarketAt) || now.getTime() - previousMarketAt >= 8 * 60 * 60 * 1000;
+    if (marketDue) {
+      try {
+        const market = await fetchSubnetMarketActivity30d(netuid, nowIso);
+        const netFlow = market.buy - market.sell;
+        const participantScore = Math.min(20, market.buyers / 10 * 20) + Math.min(20, market.sellers / 10 * 20);
+        const score = Math.max(0, Math.min(100, Math.min(market.total < 10 ? 79 : 100, (netFlow > 0 ? 60 : 0) + participantScore)));
+        const green = netFlow > 0 && market.total >= 10 && market.buyers >= 5 && market.sellers >= 5;
+        const status = netFlow > 0 ? (green ? "green" : "yellow") : "red";
+        metrics.push({
+          indicator: "market", status,
+          value: {
+            ...market, score, net: netFlow, complete: true,
+            detail: "Flux net " + netFlow.toFixed(2) + " τ · achats " + market.buy.toFixed(2) +
+              " τ · ventes " + market.sell.toFixed(2) + " τ · volume brut " + market.total.toFixed(2) +
+              " τ · " + market.buyers + " acheteurs / " + market.sellers + " vendeurs distincts sur 30 jours",
+            stale: false
+          },
+          source: market.source, verified_at: nowIso
+        });
+      } catch (marketError) {
+        const detail = "Flux 30 jours temporairement non vérifiable · " + String(marketError).slice(0, 150);
+        metrics.push({
+          indicator: "market", status: "unknown",
+          value: { ...(previousMarket?.value || {}), complete: false, stale: true, detail },
+          source: previousMarket?.source || "TaoSwap API · /trades/",
+          verified_at: previousMarket?.verified_at || null
+        });
+        errors.push("SN " + netuid + " TaoSwap market: " + String(marketError).slice(0, 140));
+      }
+    }
 
     // Keep the last measured Burn/Buyback figures when the live economics endpoint temporarily returns no values.
     // The health status remains unknown (neutral grey), while the preserved figures are explicitly marked stale.
