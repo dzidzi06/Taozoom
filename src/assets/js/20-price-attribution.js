@@ -50,8 +50,8 @@
         const results=Array.isArray(candles.results)?candles.results:[];
         const buckets=results.map((row,index)=>{
           const open=Number(row.open),close=Number(row.close),valid=open>0&&close>0;
-          const ret=valid?Math.log(close/open)*10000:0;
-          return {start_time:new Date(Number(row.time)*1000).toISOString(),price_open:valid?open:null,price_close:valid?close:null,log_return_bps:ret,
+          const ret=valid?Math.log(close/open)*10000:0,firstOpen=Number(results[0]?.open),cumulative=valid&&firstOpen>0?Math.log(close/firstOpen)*10000:ret;
+          return {start_time:new Date(Number(row.time)*1000).toISOString(),price_open:valid?open:null,price_close:valid?close:null,log_return_bps:cumulative,
             components_bps:{protocol_buy:0,protocol_sell:0,user_buy:0,user_sell:0,cross_subnet:0,residual:ret},
             coverage:{is_final:index<results.length-1,protocol_basis:'not_available_from_taoswap'}};
         }).filter(row=>row.price_open!==null&&row.price_close!==null);
