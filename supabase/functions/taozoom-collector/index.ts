@@ -1353,11 +1353,22 @@ Deno.serve(async (req: Request) => {
         ? storedBittensorCooldown : 0;
       const subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
       if (!subnets.length) throw new Error("Liste des subnets absente pour le burn bulk");
-      const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, new Date().toISOString());
-      state.burn_bulk_refresh_at = new Date().toISOString();
+      const burnAttemptAt = new Date().toISOString();
+      const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, burnAttemptAt);
+      state.burn_bulk_last_attempt_at = burnAttemptAt;
       state.burn_bulk_refresh_count = refreshed.count;
       state.burn_bulk_refresh_block = refreshed.dataBlock;
-      state.burn_bulk_retry_after_at = null;
+      if (refreshed.burn_events.complete) {
+        state.burn_bulk_refresh_at = burnAttemptAt;
+        state.burn_bulk_retry_after_at = null;
+        state.burn_bulk_last_error = null;
+      } else {
+        const message = refreshed.burn_events.error || "TaoSwap event scan incomplete";
+        const retryMatch = message.match(/Retry-After\\s+(\\d+)/i);
+        const retrySeconds = retryMatch ? Math.max(900, Number(retryMatch[1])) : 15 * 60;
+        state.burn_bulk_retry_after_at = new Date(Date.now() + retrySeconds * 1000).toISOString();
+        state.burn_bulk_last_error = message.slice(0, 180);
+      }
       await db("taozoom_collector_state?on_conflict=key", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
@@ -1413,12 +1424,24 @@ Deno.serve(async (req: Request) => {
     const burnCacheStale = !Number.isFinite(burnLastAt) || Date.now() - burnLastAt >= 4 * 60 * 60 * 1000;
     if (burnCacheStale && (!Number.isFinite(burnRetryAt) || Date.now() >= burnRetryAt)) {
       try {
-        const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, new Date().toISOString());
-        if (refreshed.identity_error) errors.push("Social account map (indépendant du Burn): " + refreshed.identity_error);
-        state.burn_bulk_refresh_at = new Date().toISOString();
+        const burnAttemptAt = new Date().toISOString();
+        const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, burnAttemptAt);
+        if (refreshed.identity_error) errors.push("Économie complémentaire Bittensor.ai (facultative): " + refreshed.identity_error);
+        state.burn_bulk_last_attempt_at = burnAttemptAt;
         state.burn_bulk_refresh_count = refreshed.count;
         state.burn_bulk_refresh_block = refreshed.dataBlock;
-        state.burn_bulk_retry_after_at = null;
+        if (refreshed.burn_events.complete) {
+          state.burn_bulk_refresh_at = burnAttemptAt;
+          state.burn_bulk_retry_after_at = null;
+          state.burn_bulk_last_error = null;
+        } else {
+          const message = refreshed.burn_events.error || "TaoSwap event scan incomplete";
+          const retryMatch = message.match(/Retry-After\\s+(\\d+)/i);
+          const retrySeconds = retryMatch ? Math.max(900, Number(retryMatch[1])) : 15 * 60;
+          state.burn_bulk_retry_after_at = new Date(Date.now() + retrySeconds * 1000).toISOString();
+          state.burn_bulk_last_error = message.slice(0, 180);
+          errors.push("Burn events TaoSwap: " + message.slice(0, 160));
+        }
       } catch (error) {
         const message = String(error);
         const retryMatch = message.match(/Retry-After\s+(\d+)/i);
