@@ -1085,12 +1085,18 @@ Deno.serve(async (req: Request) => {
       ? bittensorApiKeysCache.value
       : [];
     if (!validBittensorApiKeys.length) {
-      const fetchedKeys = await db("rpc/taozoom_get_bittensor_api_keys", { method: "POST", body: "{}" });
-      validBittensorApiKeys = Array.isArray(fetchedKeys) ? fetchedKeys.filter((key: any) => typeof key === "string" && key.length >= 20) : [];
-      if (validBittensorApiKeys.length) bittensorApiKeysCache = { value: validBittensorApiKeys, expiresAt: Date.now() + 10 * 60 * 1000 };
+      // Bittensor.ai is a last-resort provider, not a prerequisite for the whole
+      // subnet collector. If Vault is unavailable, independent sources and
+      // on-chain collectors must still run; only Bittensor-dependent fallbacks
+      // will remain unknown/preserve their last verified snapshot.
+      try {
+        const fetchedKeys = await db("rpc/taozoom_get_bittensor_api_keys", { method: "POST", body: "{}" });
+        validBittensorApiKeys = Array.isArray(fetchedKeys) ? fetchedKeys.filter((key: any) => typeof key === "string" && key.length >= 20) : [];
+        if (validBittensorApiKeys.length) bittensorApiKeysCache = { value: validBittensorApiKeys, expiresAt: Date.now() + 10 * 60 * 1000 };
+      } catch (_) {
+        validBittensorApiKeys = [];
+      }
     }
-    if (!validBittensorApiKeys.length) throw new Error("Aucune clé Bittensor.ai disponible dans Supabase Vault");
-    const bittensorApiKey = validBittensorApiKeys[0];
 
     if (body?.mode === "lock_test") {
       const testNetuid = Number(body?.netuid);
