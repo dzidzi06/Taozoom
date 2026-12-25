@@ -846,7 +846,14 @@ async function fetchBurnEventCounts30d(nowIso: string): Promise<{
     return value;
   }
 
-  const latestTime = await blockTime(latestBlock);
+  const safeHeadPayload = await getJson("/blocks/" + latestBlock + "/");
+  const safeHead = safeHeadPayload?.data && typeof safeHeadPayload.data === "object" ? safeHeadPayload.data : safeHeadPayload;
+  if (safeHead?.is_final !== true || safeHead?.is_indexed !== true || safeHead?.has_decode_error === true) {
+    throw new Error("TaoSwap safe head is not final, indexed and fully decoded");
+  }
+  const latestTime = Date.parse(String(safeHead.timestamp || ""));
+  if (!Number.isFinite(latestTime)) throw new Error("TaoSwap finalized block timestamp unavailable");
+  blockTimeCache.set(latestBlock, latestTime);
   let low = Math.max(1, latestBlock - 260000);
   let lowTime = await blockTime(low);
   for (let widen = 0; lowTime >= cutoffMs && low > 1 && widen < 6; widen++) {
