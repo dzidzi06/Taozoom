@@ -932,7 +932,8 @@ const TZ_HEALTH_COLUMNS=[
  {key:'market',source:'market',label:'Flux',icon:'market'},
  {key:'delivery',source:'delivery',label:'Réalisation',icon:'works'},
  {key:'economy',source:'burn',label:'Burn',icon:'burn'},
- {key:'miners',source:'miners',label:'Mineurs',icon:'miners'}
+ {key:'miners',source:'miners',label:'Mineurs',icon:'miners'},
+ {key:'liquidity',source:'liquidity',label:'Liquidité · 100 τ',icon:'liquidity'}
 ];
 function healthMetricValue(id,column,item){
  const v=item?.value&&typeof item.value==='object'?item.value:{};
@@ -979,10 +980,11 @@ function healthPriceCell(x){
 }
 function healthRatingCell(id){
  const scores=window.tzGetNotationScores?.(),entry=scores instanceof Map?scores.get(Number(id)):scores?.[Number(id)];
- const score=Number(entry?.score),complete=entry?.count===9&&entry?.coverage===100&&Number.isFinite(score),tone=!complete?'unknown':score>=80?'rating-good':score>=40?'rating-warn':'rating-bad';
- return '<td class="tz-health-rating"><div class="tz-health-rating-card '+tone+'" title="'+(complete?'Note officielle · vert ≥80 · jaune ≥40 · rouge <40 · 9 critères vérifiés':'Note non disponible : les 9 critères ne sont pas tous vérifiés')+'"><strong>'+(complete?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(score)+'/100':'—')+'</strong><small>'+(complete?'9/9 critères':'Non noté')+'</small></div></td>';
+ const score=Number(entry?.score),complete=entry?.count===10&&entry?.coverage===100&&Number.isFinite(score),tone=!complete?'unknown':score>=80?'rating-good':score>=40?'rating-warn':'rating-bad';
+ return '<td class="tz-health-rating"><div class="tz-health-rating-card '+tone+'" title="'+(complete?'Note officielle · vert ≥80 · jaune ≥40 · rouge <40 · 10 critères vérifiés':'Note non disponible : les 10 critères ne sont pas tous vérifiés')+'"><strong>'+(complete?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(score)+'/100':'—')+'</strong><small>'+(complete?'10/10 critères':'Non noté')+'</small></div></td>';
 }
 function healthMetricCell(id,column){
+ if(column.key==='liquidity')return healthLiquidityCell(id);
  const item=column.key==='root'?null:readSubnetHealth(id)[column.source];
  let status,freshness='unverified',detail='';
  if(column.key==='root'){const root=rootBasketHealthStatus(id);status=root.status;detail=root.detail;freshness=status==='unknown'?'unverified':'fresh';}
@@ -1016,6 +1018,7 @@ async function loadLiquiditySnapshot(){
  })().finally(()=>{liquidityLoadPromise=null});
  return liquidityLoadPromise;
 }
+function liquidityStatus(id){const m=liquidityImpact100Tao(liquidityByNetuid.get(Number(id)));return !m?'unknown':m.impact<=1?'good':m.impact<=3?'warn':'bad';}
 function healthLiquidityCell(id){
  const row=liquidityByNetuid.get(Number(id)),m=liquidityImpact100Tao(row);
  if(!m)return '<td class="tz-health-liquidity"><div class="tz-health-liquidity-card unknown" title="Liquidité non vérifiée · réserves TAO/ALPHA indisponibles ou pool vide"><strong>—</strong><small>Non vérifiée</small></div></td>';
@@ -1029,15 +1032,16 @@ function healthCoverageCell(id){
  for(const column of TZ_HEALTH_COLUMNS){
   let status;
   if(column.key==='root')status=rootBasketHealthStatus(id).status;
+  else if(column.key==='liquidity')status=liquidityStatus(id);
   else{const item=readSubnetHealth(id)[column.source];status=healthDisplayStatus(column.source,item,item?.status||'unknown',id);}
   if(['good','warn','bad'].includes(status))count++;
  }
- return '<td class="tz-health-coverage"><strong>'+count+'/9</strong><small>'+Math.round(count/9*100)+' % vérifiés</small></td>';
+ return '<td class="tz-health-coverage"><strong>'+count+'/10</strong><small>'+Math.round(count/10*100)+' % vérifiés</small></td>';
 }
 function healthStatusCounts(id){
  const counts={good:0,warn:0,bad:0,unknown:0,known:0};
  for(const column of TZ_HEALTH_COLUMNS){
-  const status=column.key==='root'?rootBasketHealthStatus(id).status:(()=>{const item=readSubnetHealth(id)[column.source];return healthDisplayStatus(column.source,item,item?.status||'unknown',id)})();
+  const status=column.key==='root'?rootBasketHealthStatus(id).status:column.key==='liquidity'?liquidityStatus(id):(()=>{const item=readSubnetHealth(id)[column.source];return healthDisplayStatus(column.source,item,item?.status||'unknown',id)})();
   if(Object.prototype.hasOwnProperty.call(counts,status))counts[status]++;
  }
  counts.known=counts.good+counts.warn+counts.bad;
@@ -1047,7 +1051,7 @@ window.addEventListener('tz-root-basket-snapshot-updated',()=>render());
 window.addEventListener('tz-rating-scores-updated',()=>render());
 function subnetMark(x){const label=String(x.symbol||x.name||'α').replace(/[^A-Za-z0-9]/g,'').slice(0,2).toUpperCase()||'α';const hue=(Math.abs(Number(x.netuid)||0)*47+193)%360;const fallback='<span class="subnet-mark-fallback" style="background:hsl('+hue+' 48% 27%);color:hsl('+hue+' 90% 92%);border:1px solid hsl('+hue+' 55% 52% / .48)">'+esc(label)+'</span>';const logo=x.logoUrl||readSubnetHealth(x.netuid).logo?.value?.logo_url||subnetLogoUrl(x.raw);return '<span class="subnet-mark" style="--subnet-hue:'+hue+'" aria-label="Logo du subnet '+x.netuid+'" title="SN '+x.netuid+'">'+(logo?'<img class="subnet-logo-img" src="'+esc(logo)+'" alt="Logo SN '+x.netuid+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">':'')+fallback+'</span>'}
 let tzMarketHealthWarmupStarted=false;
-function renderCore(){if(!tzMarketHealthWarmupStarted&&all.length){tzMarketHealthWarmupStarted=true;const startMarketWarmup=()=>{if(document.visibilityState==='visible')fetchGlobalMarket('30d').catch(error=>console.warn('Santé Flux globale indisponible',error))};if(typeof requestIdleCallback==='function')requestIdleCallback(()=>setTimeout(startMarketWarmup,5000),{timeout:10000});else setTimeout(startMarketWarmup,8000)}all.forEach(x=>{const repo=readSubnetHealth(x.netuid).github?.value?.repository;if(repo)x.repo=repo});updateBreadth();window.dispatchEvent(new Event('tz-home-data-updated'));const q=String($('search')?.value||'').toLowerCase(),f=$('filter').value;let list=all.filter(x=>{const v=volumeData(x.netuid);return (String(x.netuid).includes(q)||x.name.toLowerCase().includes(q)||x.symbol.toLowerCase().includes(q))&&(f==='all'||(f==='validated'?healthStatusCounts(x.netuid).good===9:f==='partial'?healthStatusCounts(x.netuid).warn>0:f==='adverse'?healthStatusCounts(x.netuid).bad>0:f==='unknown'?healthStatusCounts(x.netuid).known===0:false))});const order=$('sort')?.value||'netuid';list.sort((a,b)=>{
+function renderCore(){if(!tzMarketHealthWarmupStarted&&all.length){tzMarketHealthWarmupStarted=true;const startMarketWarmup=()=>{if(document.visibilityState==='visible')fetchGlobalMarket('30d').catch(error=>console.warn('Santé Flux globale indisponible',error))};if(typeof requestIdleCallback==='function')requestIdleCallback(()=>setTimeout(startMarketWarmup,5000),{timeout:10000});else setTimeout(startMarketWarmup,8000)}all.forEach(x=>{const repo=readSubnetHealth(x.netuid).github?.value?.repository;if(repo)x.repo=repo});updateBreadth();window.dispatchEvent(new Event('tz-home-data-updated'));const q=String($('search')?.value||'').toLowerCase(),f=$('filter').value;let list=all.filter(x=>{const v=volumeData(x.netuid);return (String(x.netuid).includes(q)||x.name.toLowerCase().includes(q)||x.symbol.toLowerCase().includes(q))&&(f==='all'||(f==='validated'?healthStatusCounts(x.netuid).good===10:f==='partial'?healthStatusCounts(x.netuid).warn>0:f==='adverse'?healthStatusCounts(x.netuid).bad>0:f==='unknown'?healthStatusCounts(x.netuid).known===0:false))});const order=$('sort')?.value||'netuid';list.sort((a,b)=>{
  const metric=(x,key)=>{
   if(key==='rating'){
    const scores=window.tzGetNotationScores?.()||new Map();
@@ -1074,7 +1078,7 @@ function renderCore(){if(!tzMarketHealthWarmupStarted&&all.length){tzMarketHealt
  if(av===null)return 1;
  if(bv===null)return -1;
  return bv-av||a.netuid-b.netuid;
-});;$('count').textContent=list.length+' / '+all.length+' subnets';$('rows').innerHTML=list.map(x=>{return '<tr data-id="'+x.netuid+'"><td><div class="subnet-identity">'+subnetMark(x)+'<span class="subnet-identity-copy"><span class="name">SN '+x.netuid+'</span><span class="ticker">'+esc(x.name)+' · '+esc(x.symbol)+'</span></span></div></td>'+healthPriceCell(x)+healthRatingCell(x.netuid)+TZ_HEALTH_COLUMNS.map(column=>healthMetricCell(x.netuid,column)).join('')+healthLiquidityCell(x.netuid)+healthCoverageCell(x.netuid)+'</tr>'}).join('')||'<tr><td colspan="13" class="muted">Aucun résultat.</td></tr>';$('rows').querySelectorAll('tr[data-id]').forEach(tr=>{tr.setAttribute('role','button');tr.setAttribute('tabindex','0');tr.onclick=()=>openDetail(Number(tr.dataset.id));tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openDetail(Number(tr.dataset.id))}}})}
+});;$('count').textContent=list.length+' / '+all.length+' subnets';$('rows').innerHTML=list.map(x=>{return '<tr data-id="'+x.netuid+'"><td><div class="subnet-identity">'+subnetMark(x)+'<span class="subnet-identity-copy"><span class="name">SN '+x.netuid+'</span><span class="ticker">'+esc(x.name)+' · '+esc(x.symbol)+'</span></span></div></td>'+healthPriceCell(x)+healthRatingCell(x.netuid)+TZ_HEALTH_COLUMNS.map(column=>healthMetricCell(x.netuid,column)).join('')+healthCoverageCell(x.netuid)+'</tr>'}).join('')||'<tr><td colspan="14" class="muted">Aucun résultat.</td></tr>';$('rows').querySelectorAll('tr[data-id]').forEach(tr=>{tr.setAttribute('role','button');tr.setAttribute('tabindex','0');tr.onclick=()=>openDetail(Number(tr.dataset.id));tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openDetail(Number(tr.dataset.id))}}})}
 function render(){
  try{
   renderCore();
