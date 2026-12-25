@@ -188,6 +188,16 @@ async function loadRatingLeaderboard(force=false){
   ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=false;renderRatingLeaderboard();
  }catch(error){ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=true;host.innerHTML='<p>Classement temporairement indisponible : '+esc(error.message||error)+'.</p>';if(tag)tag.textContent='Source de notation indisponible'}finally{ratingCache.loading=false}
 }
+// Le score initial peut être calculé avant le chargement des réserves de pools.
+// Recalculer une fois le snapshot de liquidité partagé disponible.
+window.addEventListener('tz-liquidity-snapshot-updated',()=>{
+ const retry=(remaining=40)=>{
+  if(ratingCache.loading&&remaining>0){setTimeout(()=>retry(remaining-1),250);return;}
+  ratingCache.loaded=false;
+  loadRatingLeaderboard(true).catch(error=>console.warn('Recalcul après chargement de la liquidité impossible',error));
+ };
+ setTimeout(()=>retry(),150);
+});
 let ratingScheduled=false;
 function scheduleRatingLeaderboard(){
  if(ratingScheduled||ratingCache.loaded||ratingCache.loading)return;
