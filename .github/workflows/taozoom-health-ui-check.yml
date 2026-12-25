@@ -6,6 +6,7 @@ on:
       - main
       - health-candidate
       - smart-money-probe
+      - perf/health-cache-first
   pull_request:
     branches:
       - main
