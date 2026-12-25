@@ -6,6 +6,7 @@ export type SurfaceHealthInput = {
   ok: number;
   degraded: number;
   failed: number;
+  failureDays: number;
 };
 
 export function classifySurfaceHealth(input: SurfaceHealthInput): { status: "green" | "yellow" | "red" | "unknown"; detail: string } {
@@ -23,10 +24,12 @@ export function classifySurfaceHealth(input: SurfaceHealthInput): { status: "gre
     status: "unknown",
     detail: surfacesTotal + " interface(s) publiée(s), statut non mesuré" + websiteNote
   };
-  if (failed >= surfacesVerified) return {
-    status: "red",
-    detail: "0 interface(s) OK · " + degraded + " dégradée(s) · " + failed + " en échec" + websiteNote
-  };
+  if (failed >= surfacesVerified) {
+    const days = Number.isFinite(failureDays) ? Math.max(0, failureDays) : 0;
+    return days >= 30
+      ? { status: "red", detail: "Toutes les interfaces vérifiées sont en échec depuis " + Math.floor(days) + " jours · absence persistante confirmée" + websiteNote }
+      : { status: "yellow", detail: "Panne temporaire · 0 interface(s) OK · " + degraded + " dégradée(s) · " + failed + " en échec · " + Math.floor(days) + "/30 jours avant rouge" + websiteNote };
+  }
   return {
     status: degraded > 0 || failed > 0 ? "yellow" : "green",
     detail: ok + " interface(s) OK · " + degraded + " dégradée(s) · " + failed + " en échec" +
