@@ -1662,26 +1662,59 @@ Deno.serve(async (req: Request) => {
     const staleList = !state.subnets_refreshed_at || Date.now() - Date.parse(state.subnets_refreshed_at) > 30 * 60 * 1000;
 
     if (!subnets.length || staleList) {
-      const { data: subnetPayload } = await fetchJson("https://api.tao.com/data/v1/subnets/latest");
+      let subnetPayload: any = null;
+      let subnetProvider = "TaoSwap API · /v2/subnets/";
+      try {
+        const response = await fetchJson("https://api.taoswap.org/v2/subnets/", 15000);
+        subnetPayload = response.data;
+      } catch (taoswapDirectoryError) {
+        // Keep collection resilient if TaoSwap is temporarily unavailable.
+        // The fallback is used only for the subnet directory, not as the preferred data source.
+        const fallback = await fetchJson("https://api.tao.com/data/v1/subnets/latest", 12000);
+        subnetPayload = fallback.data;
+        subnetProvider = "Tao.com fallback · TaoSwap indisponible";
+        errors.push("TaoSwap subnet directory: " + String(taoswapDirectoryError).slice(0, 120));
+      }
       const previousByNetuid = new Map(subnets.map((row: any) => [Number(row.netuid), row]));
       const fresh = rowsFrom(subnetPayload).map((row: any) => {
         const netuid = Number(row.netuid ?? row.subnet_id ?? row.id);
         const previous: any = previousByNetuid.get(netuid) || {};
+        const identity = row.identity && typeof row.identity === "object" ? row.identity : {};
         return {
           netuid,
-          name: String(row.name ?? row.subnet_name ?? previous.name ?? ("Subnet " + (row.netuid ?? row.id))),
-          repo: String(row.repo_url ?? row.github_repo ?? row.github_url ?? previous.repo ?? ""),
-          website: normalizeProjectWebsite(row.website_url ?? row.website ?? row.homepage ?? row.site_url ?? row.project_url ?? "") || previous.website || "",
-          registration_date: String(row.registration_date ?? row.created_at ?? row.creation_date ?? previous.registration_date ?? ""),
+          name: String(row.name ?? row.subnet_name ?? identity.name ?? previous.name ?? ("Subnet " + (row.netuid ?? row.id))),
+          symbol: row.symbol ?? previous.symbol ?? null,
+          repo: String(identity.github ?? row.repo_url ?? row.github_repo ?? row.github_url ?? previous.repo ?? ""),
+          website: normalizeProjectWebsite(identity.url ?? row.website_url ?? row.website ?? row.homepage ?? row.site_url ?? row.project_url ?? "") || previous.website || "",
+          registration_date: String(row.registered_at ?? row.registration_date ?? row.created_at ?? row.creation_date ?? previous.registration_date ?? ""),
+          first_block: row.first_block ?? previous.first_block ?? null,
+          tao_price: row.price ?? previous.tao_price ?? null,
+          market_cap_tao: row.market_cap ?? previous.market_cap_tao ?? null,
+          emission_tao_per_block: row.emission_value ?? previous.emission_tao_per_block ?? null,
+          emission_percent: row.emission_percent ?? previous.emission_percent ?? null,
+          emission_weights: row.emission_weights ?? previous.emission_weights ?? null,
+          root_in_pool: row.root_in_pool ?? previous.root_in_pool ?? null,
+          alpha_in_pool: row.alpha_in_pool ?? previous.alpha_in_pool ?? null,
+          alpha_stake: row.alpha_stake ?? previous.alpha_stake ?? null,
+          alpha_burned_all_time_rao: row.alpha_burned_all_time ?? previous.alpha_burned_all_time_rao ?? null,
+          active_miners: row.active_miners ?? previous.active_miners ?? null,
+          holders_count: row.holders_count ?? previous.holders_count ?? null,
+          conviction: row.conviction ?? previous.conviction ?? null,
+          dereg: row.dereg ?? previous.dereg ?? null,
+          volume_24h_tao: row.volume_24h ?? previous.volume_24h_tao ?? null,
+          data_provider: subnetProvider,
           bittensor_identity_checked_at: previous.bittensor_identity_checked_at || null,
           bittensor_repo_source: previous.bittensor_repo_source || null,
           bittensor_website_source: previous.bittensor_website_source || null
         };
       }).filter((row: any) => Number.isInteger(row.netuid) && row.netuid >= 1 && row.netuid <= 999);
-      if (fresh.length) {
-        subnets = fresh.sort((a: any, b: any) => { const pa = a.netuid === 0 ? 1 : 0; const pb = b.netuid === 0 ? 1 : 0; return pa - pb || a.netuid - b.netuid; });
+      if (fresh.length >= 100) {
+        subnets = fresh.sort((a: any, b: any) => a.netuid - b.netuid);
         state.subnets = subnets;
         state.subnets_refreshed_at = new Date().toISOString();
+        state.subnets_provider = subnetProvider;
+      } else if (!subnets.length) {
+        throw new Error("TaoSwap subnet directory incomplete · " + fresh.length + " subnets");
       }
     }
     if (!subnets.length) throw new Error("Subnet list unavailable");
