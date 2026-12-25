@@ -998,7 +998,7 @@ async function fetchSubnetMarketActivity30d(netuid: number, nowIso: string): Pro
 
     const response = await fetch("https://api.taoswap.org/trades/?" + query.toString(), {
       headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(5000),
     });
     if (response.status === 429) {
       const retry = Number(response.headers.get("retry-after"));
@@ -1469,11 +1469,14 @@ Deno.serve(async (req: Request) => {
       const state = stateRows?.[0]?.value && typeof stateRows[0].value === "object" ? stateRows[0].value : {};
       const subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
       if (!subnets.length) throw new Error("Liste des subnets absente pour le market backfill");
+      const offset = Math.max(0, Math.min(subnets.length, Math.floor(Number(body.offset) || 0)));
+      const limit = Math.max(1, Math.min(20, Math.floor(Number(body.limit) || 20)));
+      const batch = subnets.slice(offset, offset + limit);
       const oldRows = await db("taozoom_health_current?indicator=eq.market&select=netuid,status,value,source,observed_at,verified_at&limit=200");
       const oldByNetuid = new Map((oldRows || []).map((row: any) => [Number(row.netuid), row]));
       const currentRows: any[] = [];
       const failures: string[] = [];
-      for (const subnet of subnets) {
+      for (const subnet of batch) {
         const id = Number(subnet.netuid);
         try {
           const at = new Date().toISOString();
@@ -1513,8 +1516,8 @@ Deno.serve(async (req: Request) => {
         }
       }
       return Response.json({
-        ok: true, mode: "market_backfill", count: currentRows.length, expected: subnets.length,
-        failed: failures.length, failure_samples: failures.slice(0, 12)
+        ok: true, mode: "market_backfill", offset, processed: batch.length, count: currentRows.length,
+        expected: subnets.length, failed: failures.length, failure_samples: failures.slice(0, 12)
       });
     }
 
