@@ -1714,7 +1714,6 @@ Deno.serve(async (req: Request) => {
           king_locked_pct_supply: row.conviction?.king_locked_pct_supply ?? previous.king_locked_pct_supply ?? null,
           total_locked_pct_supply: row.conviction?.total_locked_pct_supply ?? previous.total_locked_pct_supply ?? null,
           conviction_as_of_block: row.conviction?.as_of_block ?? previous.conviction_as_of_block ?? null,
-          conviction: row.conviction ?? previous.conviction ?? null,
           dereg: row.dereg ?? previous.dereg ?? null,
           volume_24h_tao: row.volume_24h ?? previous.volume_24h_tao ?? null,
           data_provider: subnetProvider,
