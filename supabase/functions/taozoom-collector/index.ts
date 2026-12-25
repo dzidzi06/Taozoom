@@ -1579,28 +1579,43 @@ Deno.serve(async (req: Request) => {
     if (body?.mode === "burn_backfill") {
       const stateRows = await db("taozoom_collector_state?key=eq.subnet_cursor&select=value&limit=1");
       const state = stateRows?.[0]?.value && typeof stateRows[0].value === "object" ? stateRows[0].value : {};
-      const storedBittensorCooldown = Date.parse(String(state.bittensor_api_retry_after_at || ""));
-      bittensorApiCooldownUntilMs = Number.isFinite(storedBittensorCooldown) && storedBittensorCooldown > Date.now()
-        ? storedBittensorCooldown : 0;
       const subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
-      if (!subnets.length) throw new Error("Liste des subnets absente pour le burn bulk");
+      if (subnets.length < 100) throw new Error("Liste des subnets absente ou incomplète pour le Burn bulk");
       const burnAttemptAt = new Date().toISOString();
-      const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, burnAttemptAt);
-      state.burn_bulk_last_attempt_at = burnAttemptAt;
-      state.burn_bulk_refresh_count = refreshed.count;
-      state.burn_bulk_refresh_block = refreshed.dataBlock;
-      if (refreshed.burn_events.complete) {
-        state.burn_bulk_refresh_at = burnAttemptAt;
-        state.burn_bulk_retry_after_at = null;
-        state.burn_bulk_last_error = null;
-      } else {
-        const message = refreshed.burn_events.error || "TaoSwap event scan incomplete";
-        const retryAt = new Date(Date.now() + taoswapBackoffMs(message)).toISOString();
-        state.burn_bulk_retry_after_at = retryAt;
-        state.burn_bulk_last_error = message.slice(0, 180);
+      let scan: any = null;
+      try {
+        scan = await fetchBurnEventCounts30d(burnAttemptAt, state.burn_scan_progress || null);
+      } catch (error) {
+        const message = String(error).slice(0, 180);
+        state.burn_bulk_last_error = message;
         if (isTaoSwapTransportError(message)) {
+          const retryAt = new Date(Date.now() + taoswapBackoffMs(message)).toISOString();
+          state.burn_bulk_retry_after_at = retryAt;
           state.taoswap_api_retry_after_at = retryAt;
-          state.taoswap_api_last_error = message.slice(0, 180);
+          state.taoswap_api_last_error = message;
+        }
+        errors.push("Burn TaoSwap: " + message.slice(0, 150));
+      }
+      state.burn_bulk_last_attempt_at = burnAttemptAt;
+      state.burn_scan_progress = scan.progress;
+      state.burn_scan_progress_at = burnAttemptAt;
+      let refreshed: any = null;
+      if (scan.complete) {
+        refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, burnAttemptAt, scan);
+        state.burn_bulk_refresh_at = burnAttemptAt;
+        state.burn_bulk_refresh_count = refreshed.count;
+        state.burn_bulk_refresh_block = refreshed.dataBlock;
+        state.burn_bulk_last_error = null;
+        state.burn_bulk_retry_after_at = null;
+        delete state.burn_scan_progress;
+        delete state.burn_scan_progress_at;
+      } else {
+        state.burn_bulk_last_error = scan.error || ("Scan en cours · " + scan.pages + " pages · " + scan.events + " événements");
+        if (scan.error && isTaoSwapTransportError(scan.error)) {
+          const retryAt = new Date(Date.now() + taoswapBackoffMs(scan.error)).toISOString();
+          state.burn_bulk_retry_after_at = retryAt;
+          state.taoswap_api_retry_after_at = retryAt;
+          state.taoswap_api_last_error = scan.error;
         }
       }
       await db("taozoom_collector_state?on_conflict=key", {
@@ -1608,7 +1623,16 @@ Deno.serve(async (req: Request) => {
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify({ key: "subnet_cursor", value: state, updated_at: new Date().toISOString() })
       });
-      return Response.json({ ok: true, mode: "burn_backfill", ...refreshed, cache_hours: 8 });
+      return Response.json({
+        ok: true, mode: "burn_backfill", complete: scan.complete,
+        pages_total: scan.pages, events_total: scan.events, error: scan.error,
+        progress: scan.progress ? {
+          method_index: scan.progress.method_index, window_from: scan.progress.window_from,
+          page: scan.progress.page, cutoff_block: scan.progress.cutoff_block,
+          latest_block: scan.progress.latest_block
+        } : null,
+        refreshed
+      });
     }
 
     const started = await db("taozoom_collector_runs", {
@@ -1667,6 +1691,7 @@ Deno.serve(async (req: Request) => {
         (!burnRetryIsTaoSwap || !Number.isFinite(burnRetryAt) || Date.now() >= burnRetryAt)) {
       const burnAttemptAt = new Date().toISOString();
       const scan = await fetchBurnEventCounts30d(burnAttemptAt, state.burn_scan_progress || null);
+      if (scan) {
       state.burn_bulk_last_attempt_at = burnAttemptAt;
       state.burn_scan_progress = scan.progress;
       state.burn_scan_progress_at = burnAttemptAt;
@@ -1695,6 +1720,7 @@ Deno.serve(async (req: Request) => {
       } else {
         state.burn_bulk_last_error = "Scan TaoSwap en cours · " + scan.pages + " pages · " + scan.events + " événements";
         state.burn_bulk_retry_after_at = null;
+      }
       }
       await db("taozoom_collector_state?on_conflict=key", {
         method: "POST",
