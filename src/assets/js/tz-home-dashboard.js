@@ -33,18 +33,10 @@ function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
  if(gh&&commits!==null&&(commits>0||n(g.subnet_age_days)>=30))add('commits',commitScore(commits));
  else if(gh&&!repo&&n(g.subnet_age_days)>=30&&g.bittensor_identity_checked===true&&g.bittensor_has_github_link===false&&(g.absence_confirmed===true||/dépôt github introuvable/i.test(String(g.detail||''))))add('commits',0);
  const ownerRow=valid('owner'),owner=ownerRow?.value||{},ownerPct=n(owner.owner_pct);
- const lockRow=valid('lock'),lock=lockRow?.value||{},lockedRatio=n(lock.owner_locked_ratio_pct);
- // Owner concentration is measured only on the owner's Alpha that is not locked in conviction.
- if(ownerRow&&ownerPct!==null&&lockRow&&lock.locks_known===true&&lockedRatio!==null&&lockedRatio>=0&&lockedRatio<=100){
-  const unlockedOwnerPct=ownerPct*(1-lockedRatio/100);
-  add('owner',unlockedOwnerPct<=10?100:unlockedOwnerPct<=20?50:0);
- }
- const ratio=lockedRatio,lockedAlpha=n(lock.owner_locked_alpha),ownerTotalAlpha=n(lock.owner_total_alpha);
- const auto=lock.owner_cut_auto_lock_enabled===true||lock.owner_auto_lock_enabled===true;
- const noOwnerAlphaConfirmed=lock.locks_known===true&&ratio===null&&lockedAlpha===0&&ownerTotalAlpha===0&&lock.owner_lock_decaying==null&&auto===false;
- if(lockRow&&lock.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed)){
-  const decaying=lock.owner_lock_decaying===true||n(lock.owner_decaying_locked_alpha_rao)>0;
-  add('conviction',decaying||noOwnerAlphaConfirmed?0:ratio>=80?100:ratio>=40?50:0);
+ if(ownerRow&&ownerPct!==null&&ownerPct>=0&&ownerPct<=100)add('owner',ownerPct<=10?100:ownerPct<=20?50:0);
+ const lockRow=valid('lock'),lock=lockRow?.value||{},convictionPct=n(lock.conviction_pct),convictionBlock=n(lock.as_of_block);
+ if(lockRow&&lock.locks_known===true&&convictionPct!==null&&convictionPct>=0&&convictionPct<=100&&Number.isSafeInteger(convictionBlock)&&convictionBlock>0){
+  add('conviction',convictionPct>=80?100:convictionPct>=40?50:0);
  }
  const apiRow=valid('api'),api=apiRow?.value||{},total=n(api.surfaces_total),ok=n(api.surfaces_ok),verified=n(api.surfaces_verified);
  const apiAbsence=api.absence_confirmed===true&&n(api.subnet_age_days)>=30&&n(api.identity_registry_checks)>=3&&api.bittensor_identity_checked===true;
@@ -66,15 +58,48 @@ function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
  const minerRow=valid('miners'),miners=minerRow?.value||{},count=n(miners.coldkeys_with_positive_incentive??miners.distinct_rewarded_coldkeys??miners.miners??miners.rewarded_miners??miners.miner_count);
  if(minerRow&&miners.complete===true&&count!==null)add('miners',minerScore(count));
  const rootScore=rootScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(rootScore))add('root',rootScore);
+ const subnetId=Number(rows[0]?.netuid);
+ const deliveryScore=deliveryScores?.get(subnetId);
  const deliveryRow=valid('delivery'),delivery=deliveryRow?.value||{};
- if(deliveryRow&&delivery.complete===true&&n(delivery.score)!==null)add('delivery',clamp(n(delivery.score)));
+ if(Number.isFinite(deliveryScore))add('delivery',clamp(deliveryScore));
+ else if(deliveryRow&&delivery.complete===true&&n(delivery.score)!==null)add('delivery',clamp(n(delivery.score)));
  const liquidityScore=liquidityScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(liquidityScore))add('liquidity',liquidityScore);
  const weight=items.reduce((s,x)=>s+x.weight,0),missing=Object.keys(ratingWeights).filter(key=>!items.some(item=>item.key===key));
  return {score:items.length===10&&weight===100?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,complete:items.length===10&&weight===100,missing,criteria:Object.fromEntries(items.map(x=>[x.key,x.score]))};
 }
 let rootScoreCache={at:0,values:new Map()};
-let deliveryScoreCache={at:0,values:new Map()};
-function getDeliveryScores(){return Promise.resolve(new Map());}
+let deliveryScoreCache={at:0,values:new Map(),promise:null};
+async function getDeliveryScores(){
+ if(deliveryScoreCache.at&&Date.now()-deliveryScoreCache.at<600000)return deliveryScoreCache.values;
+ if(deliveryScoreCache.promise)return deliveryScoreCache.promise;
+ const subnets=(snapshot?.subnets||[]).filter(x=>Number.isInteger(Number(x.netuid))&&Number(x.netuid)>0);
+ const values=new Map();
+ deliveryScoreCache.promise=(async()=>{
+  let cursor=0;
+  const worker=async()=>{
+   while(cursor<subnets.length){
+    const subnet=subnets[cursor++],id=Number(subnet.netuid),name=String(subnet.name||'').trim();
+    try{
+     let summary;
+     if(typeof window.tzGetRealizationSummary==='function')summary=await window.tzGetRealizationSummary(id,name);
+     else{
+      const params=new URLSearchParams({netuid:String(id),name,summary:'1'});
+      const response=await fetch('/api/taodaily?'+params.toString(),{headers:{accept:'application/json'},signal:AbortSignal.timeout(20000)});
+      if(!response.ok)throw Error('TAO Daily HTTP '+response.status);
+      summary=(await response.json())?.delivery;
+     }
+     const score=n(summary?.score),verifiedAt=Date.parse(summary?.verified_at||summary?.at||'');
+     if(summary?.complete===true&&score!==null&&score>=0&&score<=100&&Number.isFinite(verifiedAt)&&verifiedAt<=Date.now()+5*60000&&Date.now()-verifiedAt<=8*3600000)values.set(id,score);
+    }catch(error){console.warn('Notation TAO Daily indisponible pour SN'+id,error?.message||error)}
+   }
+  };
+  await Promise.all(Array.from({length:3},worker));
+  deliveryScoreCache.values=values;
+  deliveryScoreCache.at=Date.now();
+  return values;
+ })().finally(()=>{deliveryScoreCache.promise=null});
+ return deliveryScoreCache.promise;
+}
 async function getRootScores(){
  if(rootScoreCache.values.size&&Date.now()-rootScoreCache.at<300000)return rootScoreCache.values;
  try{
