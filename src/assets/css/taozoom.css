@@ -2046,3 +2046,44 @@ body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
     width:104px!important;min-width:104px!important;max-width:104px!important;
   }
 }
+
+
+/* Mobile Explorer: restore a real horizontal scroll viewport without clipping the table. */
+@media(max-width:700px){
+  .tablebox{
+    width:100%!important;max-width:100%!important;
+    overflow:visible!important;contain:none!important;
+  }
+  .tablebox>.scroll{
+    display:block!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    height:auto!important;max-height:none!important;
+    overflow-x:auto!important;overflow-y:hidden!important;
+    -webkit-overflow-scrolling:touch!important;
+    overscroll-behavior-x:contain!important;
+    touch-action:pan-x pan-y!important;
+    scrollbar-width:thin;
+  }
+  .tablebox>.scroll>.tz-health-explorer{
+    display:table!important;
+    table-layout:fixed!important;
+    width:1700px!important;min-width:1700px!important;max-width:none!important;
+    margin:0!important;
+  }
+  .tablebox>.scroll>.tz-health-explorer thead th:first-child,
+  .tablebox>.scroll>.tz-health-explorer tbody td:first-child{
+    position:static!important;left:auto!important;
+    width:192px!important;min-width:192px!important;max-width:192px!important;
+  }
+  .tablebox>.scroll>.tz-health-explorer thead th:nth-child(n+2),
+  .tablebox>.scroll>.tz-health-explorer tbody td:nth-child(n+2){
+    width:116px!important;min-width:116px!important;max-width:116px!important;
+  }
+  .tablebox>.scroll>.tz-health-explorer tbody td.tz-health-price,
+  .tablebox>.scroll>.tz-health-explorer tbody td.tz-health-rating,
+  .tablebox>.scroll>.tz-health-explorer tbody td.tz-health-cell,
+  .tablebox>.scroll>.tz-health-explorer tbody td.tz-health-liquidity,
+  .tablebox>.scroll>.tz-health-explorer tbody td.tz-health-coverage{
+    box-sizing:border-box!important;padding:4px!important;
+  }
+}
