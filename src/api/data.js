@@ -81,7 +81,7 @@ module.exports = async function handler(req,res){
       if(after&&after.length>400){res.status(400).json({error:'Invalid subnet cursor'});return;}
       if(delegators!==null&&delegators!=='true'&&delegators!=='false'){res.status(400).json({error:'Invalid subnet delegators parameter'});return;}
       if(groupBy&&groupBy!=='coldkey'){res.status(400).json({error:'Invalid subnet group_by parameter'});return;}
-      if(page&&(!/^\d+$/.test(page)||Number(page)<1)||pageSize&&(!/^\\d+$/.test(pageSize)||Number(pageSize)<1||Number(pageSize)>500)||mechid&&(!/^\\d+$/.test(mechid))){res.status(400).json({error:'Invalid subnet pagination or mechanism parameter'});return;}
+      if(page&&(!/^\d+$/.test(page)||Number(page)<1)||pageSize&&(!/^\d+$/.test(pageSize)||Number(pageSize)<1||Number(pageSize)>500)||mechid&&(!/^\d+$/.test(mechid))){res.status(400).json({error:'Invalid subnet pagination or mechanism parameter'});return;}
       if(sortDir&&!['asc','desc'].includes(sortDir)){res.status(400).json({error:'Invalid subnet sort direction'});return;}
       if(sortBy&&!['account','alpha_raw_tao','alpha_root_tao','net_flow_24h','net_flow_30d','net_flow_7d','net_flow_90d','realized_pnl_tao','stake_percent','unrealized_pnl_tao','validator_hotkey'].includes(sortBy)){res.status(400).json({error:'Invalid subnet sort column'});return;}
       const omit=parsed.searchParams.get('omit');
