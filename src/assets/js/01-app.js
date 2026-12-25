@@ -686,17 +686,28 @@ async function performLoadSharedHealth(){
    const id=Number(logo.netuid);if(!Number.isInteger(id)||typeof logo.logo_url!=='string')continue;
    const items=next.get(id)||{};items.logo={status:'unknown',detail:'Logo officiel enregistré dans les métadonnées du subnet',value:{logo_url:logo.logo_url,name:logo.name||null,symbol:logo.symbol||null},source:'Métadonnées publiques du subnet'};next.set(id,items);
   }
-  // Preserve a fresh live market measurement when the shared health payload omits
-  // the market indicator or replaces it with an unverified placeholder.
+  // Préserver le dernier relevé vérifié lorsqu'un rafraîchissement central
+  // renvoie temporairement un indicateur absent / inconnu / non vérifié.
+  // Une nouvelle mesure vérifiée gagne toujours ; une ancienne mesure périmée
+  // n'est jamais conservée. Cette règle s'applique aux 10 critères, pas seulement
+  // au marché et aux réalisations, afin d'éviter la disparition transitoire des notes.
+  const verifiedStatuses=new Set(['good','warn','bad']);
   for(const [id,currentItems] of sharedHealth){
-   const live=currentItems?.market, incoming=next.get(id)?.market;
-   const liveAt=Number(live?.at||0),liveFresh=live?.freshness==='fresh'&&Number.isFinite(liveAt)&&Date.now()-liveAt<4*3600000;
-   const incomingVerified=incoming&&['fresh','aging'].includes(incoming.freshness)&&['good','warn','bad'].includes(incoming.status);
-   if(liveFresh&&!incomingVerified){const items=next.get(id)||{};items.market=live;next.set(id,items)}
-   const liveDelivery=currentItems?.delivery,incomingDelivery=next.get(id)?.delivery;
-   const deliveryAt=Number(liveDelivery?.at||Date.parse(liveDelivery?.verified_at||'')),deliveryFresh=liveDelivery?.freshness==='fresh'&&Number.isFinite(deliveryAt)&&Date.now()-deliveryAt<8*3600000&&liveDelivery.status!=='unknown';
-   const incomingDeliveryVerified=incomingDelivery&&['fresh','aging'].includes(incomingDelivery.freshness)&&['good','warn','bad'].includes(incomingDelivery.status);
-   if(deliveryFresh&&!incomingDeliveryVerified){const items=next.get(id)||{};items.delivery=liveDelivery;next.set(id,items)}
+   const incomingItems=next.get(id)||{};
+   let changed=false;
+   for(const [indicator,live] of Object.entries(currentItems||{})){
+    if(indicator==='logo'||!live||!verifiedStatuses.has(live.status)||!['fresh','aging'].includes(String(live.freshness||'')))continue;
+    const liveAt=Number(live.at||Date.parse(live.verified_at||live.observed_at||''));
+    const ageMs=Number.isFinite(liveAt)?Date.now()-liveAt:Infinity;
+    if(ageMs<0||ageMs>48*3600000)continue;
+    const incoming=incomingItems[indicator];
+    const incomingVerified=incoming&&verifiedStatuses.has(incoming.status)&&['fresh','aging'].includes(String(incoming.freshness||''));
+    if(!incomingVerified){
+     incomingItems[indicator]=live;
+     changed=true;
+    }
+   }
+   if(changed)next.set(id,incomingItems);
   }
   // Keep the live map update small; localStorage parsing/writes are deferred
   // until the browser is idle so the health refresh cannot freeze table scrolling.
