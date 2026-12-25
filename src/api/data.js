@@ -107,7 +107,8 @@ module.exports = async function handler(req,res){
     for(const key of ['method','section']){const value=parsed.searchParams.get(key);if(value!==null&&!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(value)){res.status(400).json({error:'Invalid chain events '+key+' parameter'});return;}}
    }
    upstream=parsed;
-   if(isGamma||isGammaServices)cacheHeader='s-maxage=600, stale-while-revalidate=1800, stale-if-error=604800';
+   if(isList||isSubnets)cacheHeader='s-maxage=900, stale-while-revalidate=1800, stale-if-error=604800';
+   else if(isGamma||isGammaServices)cacheHeader='s-maxage=600, stale-while-revalidate=1800, stale-if-error=604800';
     else if(isSubnetDetails||isSubnetList||isSubnetValidators||isSubnetRegistrations)cacheHeader='s-maxage=900, stale-while-revalidate=1800, stale-if-error=604800';
    else if(isEvents)cacheHeader='s-maxage=300, stale-while-revalidate=900, stale-if-error=604800';
    else if(isMetrics||isMetricsHistory)cacheHeader='s-maxage=60, stale-while-revalidate=300, stale-if-error=604800';
