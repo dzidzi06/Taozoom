@@ -1136,7 +1136,6 @@ async function loadEconomics(id){
    '.tz-burn-subsection{margin-top:14px}.tz-burn-subsection h4{font-size:13px;margin:0 0 8px}'+
    '@media(max-width:760px){.tz-burn-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.tz-burn-chart-grid,.tz-burn-bottom-grid{grid-template-columns:1fr}.tz-burn-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}'+
    '@media(max-width:390px){.tz-burn-detail-grid{grid-template-columns:1fr}.tz-burn-kpi{padding:11px}}'+
-   '@media(max-width:600px){.tz-burn-gamma-head{display:block}.tz-burn-gamma-head>.tz-burn-period{display:inline-flex;margin-top:8px}.tz-burn-gamma-kpis{grid-template-columns:1fr 1fr}.tz-burn-gamma-events{grid-template-columns:1fr}}'+
    '</style><div class="tz-burn-dashboard">'+
    '<div class="tz-burn-hero"><div><span class="tz-burn-eyebrow">ON-CHAIN ANALYTICS</span><h3>Burn & Buyback</h3><p>Suivi des destructions d’Alpha et des opérations de recyclage.</p></div><span class="tz-burn-status">'+esc(coverage)+'</span></div>'+
    '<div class="tz-burn-kpis">'+
