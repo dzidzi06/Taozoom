@@ -1018,6 +1018,15 @@ async function loadLiquiditySnapshot(){
  })().finally(()=>{liquidityLoadPromise=null});
  return liquidityLoadPromise;
 }
+window.tzGetLiquidityScoreMap=async()=>{
+ await loadLiquiditySnapshot();
+ const values=new Map();
+ for(const [id,row] of liquidityByNetuid){
+  const m=liquidityImpact100Tao(row);if(!m)continue;
+  values.set(Number(id),m.impact<=1?100:m.impact<=3?50:0);
+ }
+ return values;
+};
 function liquidityStatus(id){const m=liquidityImpact100Tao(liquidityByNetuid.get(Number(id)));return !m?'unknown':m.impact<=1?'good':m.impact<=3?'warn':'bad';}
 function healthLiquidityCell(id){
  const row=liquidityByNetuid.get(Number(id)),m=liquidityImpact100Tao(row);
