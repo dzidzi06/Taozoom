@@ -123,7 +123,7 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
         return await response.json();
       } catch (error) {
         lastError = error;
-        if (error?.name === "TimeoutError" || error instanceof TypeError) continue;
+        if ((error as any)?.name === "TimeoutError" || error instanceof TypeError) continue;
         throw error;
       }
     }
@@ -196,9 +196,9 @@ async function fetchBurnGammaActivity(supabase: any, netuid: number, days: numbe
         recycled_alpha: complete ? units(window?.recycled_alpha_rao) : null,
         miner_incentive_credited_alpha: complete ? minerIncentive : null,
         miner_withheld_alpha: withheld,
-        miner_withheld_ratio: minerWithheldBase !== null && minerWithheldBase > 0 ? withheld / minerWithheldBase : null,
-        auto_burn_estimate_alpha: complete && emitted !== null && split?.burn_ratio !== null ? emitted * split.burn_ratio : null,
-        auto_recycle_estimate_alpha: complete && emitted !== null && split?.recycle_ratio !== null ? emitted * split.recycle_ratio : null,
+        miner_withheld_ratio: withheld !== null && minerWithheldBase !== null && minerWithheldBase > 0 ? withheld / minerWithheldBase : null,
+        auto_burn_estimate_alpha: complete && emitted !== null && split !== null && split.burn_ratio !== null ? emitted * split.burn_ratio : null,
+        auto_recycle_estimate_alpha: complete && emitted !== null && split !== null && split.recycle_ratio !== null ? emitted * split.recycle_ratio : null,
         floored_at_life: window?.floored_at_life === true,
       };
     }).filter((window: any) => Number.isInteger(window.window_days)) : [];
