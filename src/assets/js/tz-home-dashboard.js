@@ -94,18 +94,36 @@ async function getRootScores(){
   const validators=Array.isArray(p.validators)?p.validators:[];
   const validatorSnapshotComplete=validators.length>0&&validators.every(v=>Array.isArray(v?.holdings));
   const values=new Map();
+  const aggregateIds=new Set();
   for(const agg of p.subnet_aggregates){
    const id=Number(agg.netuid),count=n(agg.validators_count);
    if(!Number.isInteger(id)||count===null||count<0)continue;
+   aggregateIds.add(id);
    if(count===0){values.set(id,0);continue;}
    let total=n(agg.realizable_tao??agg.spot_tao);
    if(total===null&&validatorSnapshotComplete){
     const holdings=validators.map(v=>(v.holdings||[]).find(h=>Number(h.netuid)===id)).filter(Boolean);
-    const amounts=holdings.map(h=>n(h.realizable_tao??h.spot_tao)).filter(v=>v!==null&&v>0);
-    if(amounts.length)total=amounts.reduce((x,y)=>x+y,0);
+    const amounts=holdings.map(h=>n(h.realizable_tao??h.spot_tao)).filter(v=>v!==null&&v>=0);
+    if(amounts.length===holdings.length&&amounts.length>0)total=amounts.reduce((x,y)=>x+y,0);
    }
    if(total===null||total<0)continue;
    values.set(id,total>800?100:total>=300?50:0);
+  }
+  // Some complete Root snapshots omit subnets with no Root positions from
+  // subnet_aggregates. When every validator has a holdings array, absence from
+  // every holdings list is a measured zero, not a missing data point.
+  if(validatorSnapshotComplete){
+   const subnetIds=new Set((window.tzGetHomeData?.().subnets||[]).map(x=>Number(x.netuid)).filter(id=>Number.isInteger(id)&&id>0));
+   for(const id of subnetIds){
+    if(aggregateIds.has(id))continue;
+    const holdings=validators.map(v=>(v.holdings||[]).find(h=>Number(h.netuid)===id)).filter(Boolean);
+    if(!holdings.length){values.set(id,0);continue;}
+    const amounts=holdings.map(h=>n(h.realizable_tao??h.spot_tao));
+    if(amounts.every(v=>v!==null&&v>=0)){
+     const total=amounts.reduce((x,y)=>x+y,0);
+     values.set(id,total>800?100:total>=300?50:0);
+    }
+   }
   }
   rootScoreCache={at:Date.now(),values};return values;
  }catch(_){return new Map();}
