@@ -2013,3 +2013,36 @@ body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
   .health-icons{gap:2px!important}
   .health-icons .health-dot{flex-basis:20px!important;width:20px!important;height:20px!important;min-width:20px!important}
 }
+
+
+/* Correctif final Explorer : largeur identique des cartes, y compris le prix. */
+.tz-health-explorer tbody td.tz-health-price,
+.tz-health-explorer tbody td.tz-health-rating,
+.tz-health-explorer tbody td.tz-health-cell,
+.tz-health-explorer tbody td.tz-health-liquidity,
+.tz-health-explorer tbody td.tz-health-coverage {
+  box-sizing:border-box!important;
+  width:116px!important;min-width:116px!important;max-width:116px!important;
+  padding:5px!important;
+}
+.tz-health-explorer tbody td.tz-health-price .tz-health-price-card,
+.tz-health-explorer tbody td.tz-health-rating .tz-health-rating-card,
+.tz-health-explorer tbody td.tz-health-cell .tz-health-value,
+.tz-health-explorer tbody td.tz-health-liquidity .tz-health-liquidity-card {
+  box-sizing:border-box!important;
+  width:104px!important;min-width:104px!important;max-width:104px!important;
+  margin-left:auto!important;margin-right:auto!important;
+}
+.tz-health-explorer thead th:nth-child(2),
+.tz-health-explorer thead th:nth-child(3),
+.tz-health-explorer thead th:nth-child(n+4):nth-child(-n+14) {
+  box-sizing:border-box!important;width:116px!important;min-width:116px!important;max-width:116px!important;
+}
+@media(max-width:700px){
+  .tz-health-explorer tbody td.tz-health-price .tz-health-price-card,
+  .tz-health-explorer tbody td.tz-health-rating .tz-health-rating-card,
+  .tz-health-explorer tbody td.tz-health-cell .tz-health-value,
+  .tz-health-explorer tbody td.tz-health-liquidity .tz-health-liquidity-card {
+    width:104px!important;min-width:104px!important;max-width:104px!important;
+  }
+}
