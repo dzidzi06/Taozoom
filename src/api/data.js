@@ -136,6 +136,7 @@ module.exports = async function handler(req,res){
   if(raw==='subnet-emissions/latest') return {dataset:'subnet_emissions',freshSeconds:5*60*60,cacheSeconds:1800};
   if(raw==='tao/price/latest') return {dataset:'tao_price',freshSeconds:30*60,cacheSeconds:600};
   if(raw==='taoswap/network-metrics'||raw==='taoswap/network-metrics/') return {dataset:'taoswap_network_metrics',freshSeconds:30*60,cacheSeconds:300};
+  if(raw==='taoswap/v2/subnets/'||raw==='taoswap/v2/subnets') return {dataset:'taoswap_subnets',freshSeconds:5*60*60,cacheSeconds:1800};
   // This 30-day history is refreshed daily and is about 815 KB. A six-hour
   // shared cache avoids repeatedly transferring the same large payload.
   if(raw.startsWith('taoswap/network-metrics/history/')){
