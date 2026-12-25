@@ -45,25 +45,18 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  const apiAbsence=api.absence_confirmed===true&&n(api.subnet_age_days)>=30&&n(api.identity_registry_checks)>=3&&api.bittensor_identity_checked===true;
  if(apiRow&&total===0&&apiAbsence)add('health',0);
  else if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total)add('health',clamp(ok/total*100));
- const market=typeof window.tzGetMarketActivitySnapshot==='function'?window.tzGetMarketActivitySnapshot(Number(rows[0]?.netuid),'30d'):null;
- if(market&&['fresh','aging'].includes(String(market.freshness||''))&&[market.buy,market.sell,market.total,market.buyers,market.sellers].every(v=>n(v)!==null)){
+ const marketRow=valid('market'),market=marketRow?.value||{};
+ if(marketRow&&market.complete===true&&market.stale!==true&&[market.buy,market.sell,market.total,market.buyers,market.sellers].every(v=>n(v)!==null)){
   const buy=n(market.buy),sell=n(market.sell),volume=n(market.total),buyers=n(market.buyers),sellers=n(market.sellers),net=buy-sell;
   const participants=marketParticipantScore(buyers)+marketParticipantScore(sellers);
   add('market',clamp(Math.min(volume<10?79:100,(net>0?60:0)+participants)));
  }
- const burnRow=valid('burn'),burn=burnRow?.value||{},coverage=burn.field_coverage||{},required=['alpha_burn_30d','buyback_tao_30d','buyback_alpha_30d','owner_pool_buys_tao_30d','owner_pool_buys_alpha_30d'];
- const dataAt=Date.parse(burn.data_time||''),complete=!!burnRow&&burn.coverage==='complete'&&burn.stale!==true&&required.every(k=>coverage[k]===true)&&Number.isFinite(dataAt)&&Date.now()-dataAt<=30*86400000;
- const alphaBurn=n(burn.alpha_burn_30d),buyback=n(burn.buyback_alpha_30d),buybackTao=n(burn.buyback_tao_30d??burn.buybacks_30d),buybackTaoRao=n(burn.buyback_tao_30d_rao),poolBuysTao=n(burn.owner_pool_buys_tao_30d);
- const measuredBuybackTao=buybackTao!==null?buybackTao:(coverage.buyback_tao_30d===true&&buybackTaoRao!==null?buybackTaoRao/1e9:null);
- if(complete&&alphaBurn!==null&&buyback!==null&&measuredBuybackTao!==null&&poolBuysTao!==null){
-  const homeSubnet=typeof window.tzGetHomeData==='function'?(window.tzGetHomeData().subnets||[]).find(x=>Number(x.netuid)===Number(rows[0]?.netuid)):null;
-  const alphaPrice=n(burn.alpha_price_tao??burn.alpha_tao_price??burn.price_tao??homeSubnet?.price);
-  const burnValue=n(burn.burn_tao_equivalent_30d??burn.alpha_burn_tao_30d??burn.burn_value_tao_30d)??(alphaPrice!==null?alphaBurn*alphaPrice:null);
-  const buybackValue=measuredBuybackTao??(alphaPrice!==null?buyback*alphaPrice:null);
-  if(burnValue!==null&&buybackValue!==null){
-   const equivalentTao=Math.max(0,burnValue)+Math.max(0,buybackValue)+Math.max(0,poolBuysTao);
-   add('economy',equivalentTao>=10?100:equivalentTao>=1?50:0);
-  }
+ // Burn score is the same verified 30-day on-chain operation count used by
+ // the subnet detail rating and Explorer. Economic volumes remain supplemental.
+ const burnRow=valid('burn'),burn=burnRow?.value||{};
+ const eventCount=n(burn.event_count_30d??burn.burn_events_30d);
+ if(burnRow&&burn.burn_events_complete===true&&burn.stale!==true&&eventCount!==null){
+  add('economy',eventCount>2?100:eventCount>0?50:0);
  }
  const minerRow=valid('miners'),miners=minerRow?.value||{},count=n(miners.coldkeys_with_positive_incentive??miners.distinct_rewarded_coldkeys??miners.miners??miners.rewarded_miners??miners.miner_count);
  if(minerRow&&miners.complete===true&&count!==null)add('miners',minerScore(count));
