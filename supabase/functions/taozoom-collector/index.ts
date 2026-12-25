@@ -1658,6 +1658,7 @@ Deno.serve(async (req: Request) => {
     const deliveryByNetuid = state.delivery_by_netuid && typeof state.delivery_by_netuid === "object"
       ? state.delivery_by_netuid : {};
     try {
+      if (netuid === null) throw new Error("Netuid non résolu pour TAO Daily");
       const delivery = await collectTaoDailyEvidence(netuid, String(subnet.name || ""));
       const previous = deliveryByNetuid[String(netuid)] || {};
       if (delivery.complete === true) {
