@@ -6,6 +6,8 @@ const jsonHeaders = { "Content-Type": "application/json" };
 let collectorTokenCache: { value: string; expiresAt: number } | null = null;
 let bittensorApiKeysCache: { value: string[]; expiresAt: number } | null = null;
 let bittensorApiCooldownUntilMs = 0;
+let bittensorApiKeyCursor = 0;
+const bittensorApiKeyCooldowns = new Map<number, number>();
 
 function rowsFrom(payload: any): any[] {
   if (Array.isArray(payload)) return payload;
@@ -1383,41 +1385,63 @@ async function fetchBittensorWithKeyRotation(
   apiKeys: string[],
   timeout = 15000
 ): Promise<{data:any,response:Response}> {
-  if (bittensorApiCooldownUntilMs > Date.now()) {
-    throw new Error("Bittensor API global cooldown until " + new Date(bittensorApiCooldownUntilMs).toISOString());
-  }
   const validKeys = apiKeys.filter((key) => typeof key === "string" && key.length >= 20);
   if (!validKeys.length) throw new Error("Aucune clé Bittensor.ai disponible");
+
+  const now = Date.now();
+  if (bittensorApiCooldownUntilMs > now) {
+    throw new Error("Bittensor API global cooldown until " + new Date(bittensorApiCooldownUntilMs).toISOString());
+  }
+
+  // Start at the next key after the last successful request. A key that returns
+  // 429 is cooled down individually; the other owner-provided keys are tried
+  // before the whole provider is paused.
+  const startIndex = bittensorApiKeyCursor % validKeys.length;
   let lastError: any = null;
-  let retryAfterMs = 0;
-  for (const key of validKeys) {
+  let earliestRetryAt = Number.POSITIVE_INFINITY;
+  let attempted = 0;
+
+  for (let offset = 0; offset < validKeys.length; offset++) {
+    const keyIndex = (startIndex + offset) % validKeys.length;
+    const retryAt = bittensorApiKeyCooldowns.get(keyIndex) || 0;
+    if (retryAt > Date.now()) {
+      earliestRetryAt = Math.min(earliestRetryAt, retryAt);
+      continue;
+    }
+    attempted++;
     try {
-      // Bittensor.ai documents one credential header per request. Keep only
-      // Authorization; sending the same key twice is unnecessary and can be
-      // rejected by stricter gateways.
-      return await fetchJson(target, timeout, {
-        Authorization: "Bearer " + key
+      const result = await fetchJson(target, timeout, {
+        Authorization: "Bearer " + validKeys[keyIndex]
       });
+      bittensorApiKeyCursor = (keyIndex + 1) % validKeys.length;
+      bittensorApiKeyCooldowns.delete(keyIndex);
+      bittensorApiCooldownUntilMs = 0;
+      return result;
     } catch (error) {
       lastError = error;
       const message = String(error);
       if (!message.includes("HTTP 429")) throw error;
+
       const cooldown = getBittensorApiCooldown(message);
-      if (cooldown) retryAfterMs = Math.max(retryAfterMs, Date.parse(cooldown.retryAfter));
-      // Keys on one Bittensor.ai account share its plan quota. Rotate only
-      // for per-key concurrency limits; an account/IP rate limit is shared
-      // and retrying the other keys only multiplies requests without helping.
-      if (!/CONCURRENCY_LIMIT/i.test(message)) break;
+      const keyRetryAt = cooldown ? Date.parse(cooldown.retryAfter) : Date.now() + 60 * 1000;
+      bittensorApiKeyCooldowns.set(keyIndex, keyRetryAt);
+      earliestRetryAt = Math.min(earliestRetryAt, keyRetryAt);
     }
   }
-  if (lastError && String(lastError).includes("HTTP 429")) {
-    bittensorApiCooldownUntilMs = Math.max(
-      bittensorApiCooldownUntilMs,
-      retryAfterMs || Date.now() + 60 * 1000
-    );
-    throw new Error(String(lastError) + " · shared Bittensor.ai quota cooldown until " + new Date(bittensorApiCooldownUntilMs).toISOString());
+
+  if (attempted === 0 && Number.isFinite(earliestRetryAt)) {
+    bittensorApiCooldownUntilMs = earliestRetryAt;
+    throw new Error("Toutes les clés Bittensor.ai sont temporairement en cooldown jusqu’au " +
+      new Date(earliestRetryAt).toISOString());
   }
-  throw lastError || new Error("Toutes les clés Bittensor.ai sont limitées");
+  if (lastError && String(lastError).includes("HTTP 429")) {
+    bittensorApiCooldownUntilMs = Number.isFinite(earliestRetryAt)
+      ? earliestRetryAt
+      : Date.now() + 60 * 1000;
+    throw new Error("Toutes les clés Bittensor.ai ont été limitées · prochain essai après " +
+      new Date(bittensorApiCooldownUntilMs).toISOString() + " · " + String(lastError));
+  }
+  throw lastError || new Error("Aucune clé Bittensor.ai disponible pour cette requête");
 }
 
 Deno.serve(async (req: Request) => {
