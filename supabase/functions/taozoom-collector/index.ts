@@ -1683,7 +1683,12 @@ Deno.serve(async (req: Request) => {
     const taoswapRetryAt = Date.parse(String(state.taoswap_api_retry_after_at || ""));
     const taoswapCoolingDown = Number.isFinite(taoswapRetryAt) && Date.now() < taoswapRetryAt;
     const burnCacheStale = !Number.isFinite(burnLastAt) || Date.now() - burnLastAt >= 8 * 60 * 60 * 1000;
-    if (burnCacheStale && !taoswapCoolingDown && (!burnRetryIsTaoSwap || !Number.isFinite(burnRetryAt) || Date.now() >= burnRetryAt)) {
+    // The full 30-day TaoSwap event history can exceed the Edge Function wall-clock limit.
+    // Keep the 3-minute subnet collector responsive; Burn is refreshed only by the
+    // dedicated resumable backfill worker, which checkpoints each bounded batch.
+    const allowInlineBurnBackfill = false;
+    if (allowInlineBurnBackfill && burnCacheStale && !taoswapCoolingDown &&
+        (!burnRetryIsTaoSwap || !Number.isFinite(burnRetryAt) || Date.now() >= burnRetryAt)) {
       try {
         const burnAttemptAt = new Date().toISOString();
         const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, burnAttemptAt);
