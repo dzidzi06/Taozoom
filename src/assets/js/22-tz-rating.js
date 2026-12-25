@@ -267,20 +267,11 @@ async function load(){
  })());
  tasks.push((async()=>{
   try{
-   const response=await fetch('/api/data?path='+encodeURIComponent('taoswap/v2/subnets/'),{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
-   if(!response.ok)throw Error('TaoSwap liquidité HTTP '+response.status);
-   const payload=await response.json(),containers=[payload?._embedded,payload?.data,payload?.result,payload?.payload,payload],rows=[];
-   for(const container of containers){if(Array.isArray(container)){rows.push(...container);break;}if(container&&typeof container==='object'){for(const key of ['subnets','items','results','records'])if(Array.isArray(container[key])){rows.push(...container[key]);break;}if(!rows.length){const nested=Object.values(container).find(Array.isArray);if(nested)rows.push(...nested);}if(rows.length)break;}}
-   const pool=rows.find(x=>Number(x?.netuid??x?.subnet??x?.subnet_id??x?.id)===id);
-   const tao=num(pool?.root_in_pool),alpha=num(pool?.alpha_in_pool);
-   if(!pool||tao===null||alpha===null||tao<=0||alpha<=0)throw Error('Réserves du pool non vérifiées');
-   const netInput=100*(1-33/65535),alphaOut=alpha*netInput/(tao+netInput),spotAlpha=100*alpha/tao;
-   if(!(alphaOut>0)||!(spotAlpha>0))throw Error('Simulation de liquidité invalide');
-   const impact=Math.max(0,Math.min(100,(1-alphaOut/spotAlpha)*100));
-   const score=impact<=1?100:impact<=3?50:0;
-   const state=score===100?'vert':score===50?'jaune':'rouge';
+   if(typeof window.tzGetLiquidityScoreMap!=='function')throw Error('Cache partagé de liquidité indisponible');
+   const scores=await window.tzGetLiquidityScoreMap(),score=scores.get(id);
+   if(!Number.isFinite(score))throw Error('Réserves du pool non vérifiées');
    const rowData={verified_at:new Date().toISOString(),freshness:'fresh',age_seconds:0,status:score===100?'green':score===50?'yellow':'red'};
-   addMetric(items.find(x=>x.key==='liquidity'),score,'TaoSwap · impact estimé '+fmt(impact,2)+' % pour un achat de 100 TAO · '+fmt(tao,2)+' τ et '+fmt(alpha,2)+' α en réserve · signal '+state,'TaoSwap API · /v2/subnets/',rowData);
+   addMetric(items.find(x=>x.key==='liquidity'),score,'TaoSwap · score issu de la simulation partagée de l’impact d’un achat de 100 TAO','TaoSwap API · cache commun Explorer / Notation',rowData);
   }catch(error){
    const item=items.find(x=>x.key==='liquidity');item.detail='Liquidité non vérifiée : '+String(error?.message||error).slice(0,140);item.status='unknown';
   }
