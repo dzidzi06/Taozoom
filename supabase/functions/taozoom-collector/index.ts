@@ -824,7 +824,7 @@ async function fetchBurnEventCounts30d(nowIso: string): Promise<{
     }
     firstBlockByNetuid.set(netuid, firstBlock);
     const lifetimeRaw = row?.alpha_burned_all_time;
-    if (lifetimeRaw !== null && lifetimeRaw !== undefined && /^\\d+$/.test(String(lifetimeRaw))) {
+    if (lifetimeRaw !== null && lifetimeRaw !== undefined && /^\d+$/.test(String(lifetimeRaw))) {
       lifetimeAlpha.set(netuid, Number(BigInt(String(lifetimeRaw))) / 1e9);
     }
   }
