@@ -950,33 +950,56 @@ async function refreshAllBurnMetrics(
   apiKeys: string[],
   subnets: any[],
   nowIso: string
-): Promise<{ count: number; complete: number; partial: number; identity_enriched: number; identity_error: string | null; dataBlock: string | null; dataTime: string | null; burn_events?: { complete: boolean; events: number; pages: number; by_subnet: number; cutoff_block: number; latest_block: number } }> {
-  const { data: payload } = await fetchBittensorWithKeyRotation(
-    "https://api.bittensor.ai/api/v2/subnets?include=buyback,meta",
-    apiKeys,
-    25000
-  );
+): Promise<{
+  count: number; complete: number; partial: number; identity_enriched: number;
+  identity_error: string | null; dataBlock: string | null; dataTime: string | null;
+  burn_events: { complete: boolean; events: number; pages: number; by_subnet: number; cutoff_block: number | null; latest_block: number | null; error: string | null };
+}> {
+  // The on-chain operation count is the primary Burn health signal. It must
+  // still update if Bittensor.ai's optional economic bulk snapshot is down.
+  const [bulkResult, eventResult] = await Promise.allSettled([
+    fetchBittensorWithKeyRotation(
+      "https://api.bittensor.ai/api/v2/subnets?include=buyback,meta",
+      apiKeys,
+      25000
+    ),
+    fetchBurnEventCounts30d(nowIso),
+  ]);
+
+  const payload = bulkResult.status === "fulfilled" ? bulkResult.value?.data : null;
+  let bulkError = bulkResult.status === "rejected" ? String(bulkResult.reason).slice(0, 180) : null;
+  const burnEvents = eventResult.status === "fulfilled" ? eventResult.value : null;
+  const burnEventError = eventResult.status === "rejected" ? String(eventResult.reason).slice(0, 180) : null;
   const dataRows = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : [];
-  const burnEvents = await fetchBurnEventCounts30d(nowIso);
   const allowed = new Set(subnets.map((row: any) => Number(row.netuid)).filter((n: number) => Number.isInteger(n) && n > 0));
-  const liveRows = dataRows.filter((row: any) => Number.isInteger(Number(row?.netuid)) && allowed.has(Number(row.netuid)));
-  if (liveRows.length < Math.min(allowed.size, 100)) {
-    throw new Error("Réponse Bittensor.ai bulk incomplète : " + liveRows.length + "/" + allowed.size + " subnets");
+  if (allowed.size < 100) throw new Error("Liste active des subnets incomplète pour le Burn : " + allowed.size);
+
+  const bulkByNetuid = new Map<number, any>();
+  for (const row of dataRows) {
+    const netuid = Number(row?.netuid);
+    if (Number.isInteger(netuid) && allowed.has(netuid)) bulkByNetuid.set(netuid, row);
+  }
+  if (bulkByNetuid.size < Math.min(allowed.size, 100)) {
+    bulkError = bulkError || "Réponse Bittensor.ai bulk incomplète : " + bulkByNetuid.size + "/" + allowed.size + " subnets";
   }
 
-  // Reuse the existing 4-hour Bittensor.ai bulk request as a fourth identity registry.
-  // This enriches the in-memory subnet list without adding any provider request.
+  // The collector's shared subnet directory remains the source of truth for
+  // the rows to publish. Optional Bittensor fields enrich it when available.
   const subnetByNetuid = new Map(subnets.map((item: any) => [Number(item.netuid), item]));
+  const activeRows = [...allowed].map((netuid) => ({
+    ...(subnetByNetuid.get(netuid) || {}),
+    ...(bulkByNetuid.get(netuid) || {}),
+    netuid,
+  }));
+
   let identityEnriched = 0;
-  for (const row of liveRows) {
+  for (const row of bulkByNetuid.values()) {
     const target: any = subnetByNetuid.get(Number(row.netuid));
     if (!target) continue;
     const subnetMeta = row?.meta && typeof row.meta === "object" ? row.meta : {};
     const links = subnetMeta?.links && typeof subnetMeta.links === "object" ? subnetMeta.links : {};
     const identity = row?.identity && typeof row.identity === "object" ? row.identity : {};
-
-    const repoCandidate = subnetMeta.repo_url || row?.repo_url ||
-      identity.github || identity.github_repo || "";
+    const repoCandidate = subnetMeta.repo_url || row?.repo_url || identity.github || identity.github_repo || "";
     const repoSource = String(subnetMeta.repo_source || (identity.github || identity.github_repo ? "chain_identity" : "")).toLowerCase();
     const repoUrl = typeof repoCandidate === "string" ? repoCandidate :
       String(repoCandidate?.url || repoCandidate?.html_url || repoCandidate?.href || "");
@@ -985,7 +1008,6 @@ async function refreshAllBurnMetrics(
       target.repo = repoUrl;
       target.bittensor_repo_source = repoSource;
     }
-
     const websiteCandidate = links.website || row?.website || identity.url || "";
     const websiteSource = String(links.website_source || (identity.url ? "chain" : "")).toLowerCase();
     const websiteUrl = normalizeProjectWebsite(websiteCandidate);
@@ -993,9 +1015,6 @@ async function refreshAllBurnMetrics(
       target.website = websiteUrl;
       target.bittensor_website_source = websiteSource;
     }
-
-    // The row was returned by the authenticated bulk directory, even when it
-    // explicitly contains no website/repository. Record when that check occurred.
     target.bittensor_identity_checked_at = nowIso;
     identityEnriched++;
   }
@@ -1006,28 +1025,34 @@ async function refreshAllBurnMetrics(
     return Number.isFinite(value) ? value / 1e9 : null;
   };
   const meta = payload?.meta || {};
-  const dataBlock = meta?.at?.height == null ? null : String(meta.at.height);
-  const dataTime = typeof meta?.at?.time === "string" ? meta.at.time : null;
+  const dataBlock = meta?.at?.height == null
+    ? (burnEvents?.latestBlock == null ? null : String(burnEvents.latestBlock))
+    : String(meta.at.height);
+  const dataTime = typeof meta?.at?.time === "string" ? meta.at.time : burnEvents?.at || null;
   const dataVersion = typeof meta?.data_version === "string" ? meta.data_version : null;
-  const currentRows = liveRows.map((row: any) => {
+
+  const currentRows = activeRows.map((row: any) => {
     const burnAlpha = toUnits(row.alpha_burned_30d_rao);
     const buybackTao = toUnits(row.owner_buyback_burn_30d_tao_rao);
     const buybackAlpha = toUnits(row.owner_buyback_burn_30d_alpha_rao);
     const ownerPoolBuysTao = toUnits(row.owner_pool_buys_30d_tao_rao);
     const ownerPoolBuysAlpha = toUnits(row.owner_pool_buys_30d_alpha_rao);
-    const burnEvents30d = burnEvents.complete ? (burnEvents.counts.get(Number(row.netuid)) || 0) : null;
+    const burnEvents30d = burnEvents?.complete ? (burnEvents.counts.get(Number(row.netuid)) || 0) : null;
     const fieldCoverage = {
       alpha_burn_30d: burnAlpha !== null,
       buyback_tao_30d: buybackTao !== null,
       buyback_alpha_30d: buybackAlpha !== null,
       owner_pool_buys_tao_30d: ownerPoolBuysTao !== null,
       owner_pool_buys_alpha_30d: ownerPoolBuysAlpha !== null,
-      burn_events_30d: burnEvents30d !== null
+      burn_events_30d: burnEvents30d !== null,
     };
     const missingFields = Object.entries(fieldCoverage).filter(([, available]) => !available).map(([field]) => field);
-    const complete = burnEvents30d !== null;
-    const status = !complete ? "unknown" :
+    const eventsVerified = burnEvents30d !== null;
+    const status = !eventsVerified ? "unknown" :
       burnEvents30d > 2 ? "green" : burnEvents30d > 0 ? "yellow" : "red";
+    const source = eventsVerified
+      ? "TaoSwap API /events/ · Bittensor.ai bulk economics"
+      : "TaoSwap event scan incomplete · economics Bittensor.ai";
     return {
       netuid: Number(row.netuid),
       indicator: "burn",
@@ -1040,10 +1065,12 @@ async function refreshAllBurnMetrics(
         event_count_30d: burnEvents30d,
         burn_events_source: "TaoSwap API · /events/ · SubtensorModule.AlphaBurned + AddStakeBurn",
         burn_events_window_start: new Date(Date.parse(nowIso) - 30 * 86400000).toISOString(),
-        burn_events_cutoff_block: burnEvents.cutoffBlock,
-        burn_events_latest_block: burnEvents.latestBlock,
-        burn_events_complete: burnEvents.complete,
-        burn_events_pages: burnEvents.pages,
+        burn_events_cutoff_block: burnEvents?.cutoffBlock ?? null,
+        burn_events_latest_block: burnEvents?.latestBlock ?? null,
+        burn_events_complete: eventsVerified,
+        burn_events_verified_at: eventsVerified ? nowIso : null,
+        burn_events_pages: burnEvents?.pages ?? 0,
+        burn_events_error: burnEventError,
         alpha_burn_30d: burnAlpha,
         buybacks_30d: buybackTao,
         buyback_alpha_30d: buybackAlpha,
@@ -1054,12 +1081,13 @@ async function refreshAllBurnMetrics(
         buyback_alpha_30d_rao: row.owner_buyback_burn_30d_alpha_rao ?? null,
         owner_pool_buys_tao_30d_rao: row.owner_pool_buys_30d_tao_rao ?? null,
         owner_pool_buys_alpha_30d_rao: row.owner_pool_buys_30d_alpha_rao ?? null,
-        coverage: complete ? "complete" : "partial",
+        coverage: eventsVerified ? "complete" : "partial",
         economic_coverage: missingFields.length === 0 ? "complete" : "partial",
         field_coverage: fieldCoverage,
         missing_fields: missingFields,
-        zero_is_measured: complete,
-        stale: false,
+        zero_is_measured: eventsVerified,
+        stale: !eventsVerified,
+        economic_error: bulkError,
         generation: row.generation ?? null,
         is_current_life: row.is_current_life ?? null,
         data_block: dataBlock,
@@ -1072,13 +1100,13 @@ async function refreshAllBurnMetrics(
           "owner_buyback_burn_30d_tao_rao",
           "owner_buyback_burn_30d_alpha_rao",
           "owner_pool_buys_30d_tao_rao",
-          "owner_pool_buys_30d_alpha_rao"
-        ]
+          "owner_pool_buys_30d_alpha_rao",
+        ],
       },
-      source: "TaoSwap on-chain events + Bittensor.ai bulk economics",
+      source,
       observed_at: nowIso,
-      verified_at: nowIso,
-      updated_at: nowIso
+      verified_at: eventsVerified ? nowIso : null,
+      updated_at: nowIso,
     };
   });
 
@@ -1089,30 +1117,38 @@ async function refreshAllBurnMetrics(
     return !old || old.status !== row.status || JSON.stringify(old.value) !== JSON.stringify(row.value) || old.source !== row.source;
   }).map((row: any) => ({
     netuid: row.netuid, indicator: row.indicator, status: row.status,
-    value: row.value, source: row.source, observed_at: nowIso
+    value: row.value, source: row.source, observed_at: nowIso,
   }));
 
   await db("taozoom_health_current?on_conflict=netuid,indicator", {
     method: "POST",
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify(currentRows)
+    body: JSON.stringify(currentRows),
   });
   if (historyRows.length) {
     await db("taozoom_health_history", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify(historyRows)
+      body: JSON.stringify(historyRows),
     });
   }
   return {
     count: currentRows.length,
-    complete: currentRows.filter((row: any) => row.value.coverage === "complete").length,
-    partial: currentRows.filter((row: any) => row.value.coverage !== "complete").length,
-    burn_events: { complete: burnEvents.complete, events: burnEvents.events, pages: burnEvents.pages, by_subnet: burnEvents.counts.size, cutoff_block: burnEvents.cutoffBlock, latest_block: burnEvents.latestBlock },
+    complete: currentRows.filter((row: any) => row.value.burn_events_complete === true).length,
+    partial: currentRows.filter((row: any) => row.value.burn_events_complete !== true).length,
+    burn_events: {
+      complete: burnEvents?.complete === true,
+      events: burnEvents?.events ?? 0,
+      pages: burnEvents?.pages ?? 0,
+      by_subnet: burnEvents?.counts.size ?? 0,
+      cutoff_block: burnEvents?.cutoffBlock ?? null,
+      latest_block: burnEvents?.latestBlock ?? null,
+      error: burnEventError,
+    },
     identity_enriched: identityEnriched,
-    identity_error: null,
+    identity_error: bulkError,
     dataBlock,
-    dataTime
+    dataTime,
   };
 }
 
