@@ -852,12 +852,9 @@ function healthDisplayStatus(key,item,raw,netuid){
  }
  if(key==="owner"){
   const pct=toNum(value.owner_pct);
-  const lock=Number.isFinite(Number(netuid))?readSubnetHealth(Number(netuid)).lock?.value||{}:{};
-  const lockedPct=toNum(lock.owner_locked_ratio_pct);
-  if(Number.isFinite(pct)&&pct>=0&&Number.isFinite(lockedPct)&&lockedPct>=0&&lockedPct<=100&&lock.locks_known===true){
-   const unlockedOwnerPct=pct*(1-lockedPct/100);
-   return unlockedOwnerPct<=10?"good":unlockedOwnerPct<=20?"warn":"bad";
-  }
+  // L'indicateur Owner doit rester autonome : l'absence du snapshot Conviction
+  // ne doit pas neutraliser une concentration Owner déjà vérifiée.
+  if(Number.isFinite(pct)&&pct>=0)return pct<=10?"good":pct<=20?"warn":"bad";
   return "unknown";
  }
  if(key==="lock"){
