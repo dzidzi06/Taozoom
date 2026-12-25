@@ -567,10 +567,53 @@ Deno.serve(async (req: Request) => {
         const baskets = parseBasketSummaries(basketWinner.value.basketsHex);
         const totalNav = parseBlockEmission(basketWinner.value.totalNavHex);
         const source = { source_block_hash: blockHash, source_block_number: blockNumber };
+        let taoswapReference: any = { status: "unavailable", source: "TaoSwap API · /v1/beta-baskets/subnets/" };
+        try {
+          // TaoSwap publishes the same network-wide beta-basket composition,
+          // synced independently. Keep the 2-of-5 runtime consensus as source
+          // of truth and record this as an independent cross-check only.
+          const response = await fetch("https://api.taoswap.org/v1/beta-baskets/subnets/", {
+            headers: { Accept: "application/json" },
+            signal: AbortSignal.timeout(12000),
+          });
+          if (!response.ok) throw new Error("HTTP " + response.status +
+            (response.headers.get("Retry-After") ? " Retry-After " + response.headers.get("Retry-After") : ""));
+          const reference = await response.json();
+          const referenceRows = Array.isArray(reference?.results) ? reference.results : [];
+          if (!referenceRows.length) throw new Error("Réponse sans composition par subnet");
+          const localByNetuid = new Map(baskets.subnet_aggregates.map((row: any) => [Number(row.netuid), Number(row.realizable_tao)]));
+          const diffs: number[] = [];
+          let matched = 0;
+          for (const row of referenceRows) {
+            const id = Number(row?.netuid);
+            const value = Number(row?.realizable_tao);
+            if (!Number.isInteger(id) || !Number.isFinite(value) || !localByNetuid.has(id)) continue;
+            matched++;
+            diffs.push(Math.abs(Number(localByNetuid.get(id)) - value));
+          }
+          taoswapReference = {
+            status: "checked",
+            source: "TaoSwap API · /v1/beta-baskets/subnets/",
+            checked_at: new Date().toISOString(),
+            as_of_block: reference?.meta?.as_of_block ?? null,
+            total_nav_tao: reference?.meta?.total_nav_tao ?? null,
+            reference_subnets: referenceRows.length,
+            matched_subnets: matched,
+            max_abs_difference_tao: diffs.length ? Math.max(...diffs) : null,
+            comparison: "independent delayed index; informational, not used to overwrite 2-of-5 runtime values"
+          };
+        } catch (referenceError) {
+          taoswapReference = {
+            status: "unavailable",
+            source: "TaoSwap API · /v1/beta-baskets/subnets/",
+            error: String(referenceError).slice(0, 160)
+          };
+        }
         const rootPayload = {
           ...baskets, ...source, runtime_total_nav_rao: totalNav.toString(),
           runtime_total_nav_tao: Number(totalNav) / 1e9,
           nav_difference_tao: Number(totalNav) / 1e9 - baskets.total_realizable_nav_tao,
+          taoswap_reference: taoswapReference,
         };
         await saveSnapshot(supabaseUrl, serviceKey, {
           dataset: "root_baskets", netuid: -1, block_number: blockNumber, block_hash: "latest",
