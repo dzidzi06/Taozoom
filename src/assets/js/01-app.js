@@ -755,7 +755,7 @@ function setSubnetHealth(id,key,status,detail,value=null){
 }
 window.tzSetSubnetHealth=setSubnetHealth;
 function healthTitle(key,item){
- const labels={github:'GitHub · activité du code',market:'Flux net & participants du marché',api:'Site officiel & disponibilité API',owner:'Concentration du coldkey Owner',lock:'Conviction · Alpha verrouillée',root:'Présence dans le Root Basket',miners:'Mineurs réellement rémunérés',economy:'Burn & rachats mesurés',works:'Réalisations documentées'};
+ const labels={github:'GitHub · activité du code',market:'Flux net & participants du marché',api:'Site officiel & disponibilité API',owner:'Concentration du coldkey Owner',lock:'Conviction · Alpha verrouillée',root:'Présence dans le Root Basket',miners:'Mineurs réellement rémunérés',economy:'Burn & rachats mesurés',works:'Réalisations documentées',liquidity:'Liquidité · impact simulé pour un achat de 100 TAO'};
  if(!item)return labels[key]+': non vérifié · aucune donnée exploitable';
  const when=new Date(item.at||Date.now()).toLocaleString('fr-FR');
  const states={green:'VERT · signal confirmé / seuil atteint',good:'VERT · signal confirmé / seuil atteint',yellow:'JAUNE · signal intermédiaire',warn:'JAUNE · signal intermédiaire',red:'ROUGE · signal défavorable confirmé',bad:'ROUGE · signal défavorable confirmé',unknown:'GRIS · donnée non vérifiée'};
@@ -882,6 +882,7 @@ function healthLogo(key){
  miners:'<path d="m3 5 18 5-1 3L2 8l1-3Zm5 5 2 1-4 9-2-1 4-9Zm7 2 2 1-4 8-2-1 4-8Z"/>',
  root:'<path d="M12 2 3 7v10l9 5 9-5V7l-9-5Zm0 2.3 6.7 3.7L12 11.7 5.3 8 12 4.3ZM5 9.7l6 3.3v6.1l-6-3.3V9.7Zm8 9.4V13l6-3.3v6.1l-6 3.3Z"/>',
  burn:'<path d="M13.2 2.2c.5 3.4-1.3 4.8-2.8 6.5-1.4 1.6-2.3 3-2.3 5.2a4 4 0 0 0 8 0c0-1.3-.5-2.4-1.5-3.5.1 2-1 2.9-2 3.3.8-3.6-.4-7.7-3.1-11.5 1.6.4 2.7.4 3.7 0ZM12 22a7 7 0 0 1-7-7c0-2.5 1.1-4.6 3.2-7.1C7.8 13 9.3 15 11 16c.4-2.5 2.1-4 3.4-5.2C18 14 19 16 19 17a7 7 0 0 1-7 5Z"/>',
+ liquidity:'<path d="M12 2 4 11a8 8 0 1 0 16 0L12 2Zm0 3.1 5.9 6.7a5.9 5.9 0 1 1-11.8 0L12 5.1Zm-3.5 7.1a3.5 3.5 0 0 0 3.5 3.5v-2a1.5 1.5 0 0 1-1.5-1.5h-2Z"/>',
  works:'<path d="m22.7 19.3-9.1-9.1a6 6 0 0 1-7.8-7.8l3.5 3.5 2.8-2.8-3.5-3.5a6 6 0 0 1 7.8 7.8l9.1 9.1a2 2 0 0 1-2.8 2.8ZM2 20.5 10.5 12l2.8 2.8-8.5 8.5a2 2 0 0 1-2.8-2.8Z"/>'
  };
  return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="currentColor"></g></svg>'.replace('<g fill="currentColor"></g>','<g fill="currentColor">'+(paths[key]||paths.api)+'</g>');
@@ -907,6 +908,12 @@ function rootBasketHealthStatus(id){
  
 }
 function healthDot(id,key,glyph){
+ if(key==="liquidity"){
+  const row=liquidityByNetuid.get(Number(id)),m=liquidityImpact100Tao(row),status=liquidityStatus(id);
+  const freshness=status==='unknown'?'unverified':'fresh';
+  const detail=m?'Achat de référence 100 TAO · impact '+m.impact.toFixed(2)+' % · réserves '+m.tao.toFixed(2)+' τ / '+m.alpha.toFixed(2)+' α':'Réserves TaoSwap absentes, périmées ou non vérifiables';
+  return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-liquidity" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc('Liquidité : '+detail)+'">'+healthLogo('liquidity')+'</span>';
+ }
  if(key==="root"){
   const item=rootBasketHealthStatus(id),status=item.status;
   return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-root" data-status="'+status+'" data-freshness="'+(status==='unknown'?'unverified':'fresh')+'" title="'+esc('Root Basket : '+item.detail)+'">'+healthLogo("root")+'</span>';
@@ -922,7 +929,7 @@ function healthDot(id,key,glyph){
  const status=healthDisplayStatus(sourceKey,item,raw,id);
  return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-'+key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc(healthTitle(key,item))+'">'+healthLogo(key)+'</span>';
 }
-function healthCell(id){return '<div class="health-icons">'+healthDot(id,"github","GH")+healthDot(id,"owner","👑")+healthDot(id,"lock","🔒")+healthDot(id,"root","RB")+healthDot(id,"api","API")+healthDot(id,"market","↔")+healthDot(id,"works","🛠")+healthDot(id,"economy","💣")+healthDot(id,"miners","⛏")+'</div>';}
+function healthCell(id){return '<div class="health-icons">'+healthDot(id,"github","GH")+healthDot(id,"owner","👑")+healthDot(id,"lock","🔒")+healthDot(id,"root","RB")+healthDot(id,"api","API")+healthDot(id,"market","↔")+healthDot(id,"works","🛠")+healthDot(id,"economy","💣")+healthDot(id,"miners","⛏")+healthDot(id,"liquidity","100 τ")+'</div>';}
 const TZ_HEALTH_COLUMNS=[
  {key:'commits',source:'github',label:'GitHub',icon:'github'},
  {key:'owner',source:'owner',label:'Owner',icon:'owner'},
@@ -1004,7 +1011,7 @@ function liquidityImpact100Tao(row){
 }
 async function loadLiquiditySnapshot(){
  if(liquidityLoadPromise)return liquidityLoadPromise;
- if(liquidityByNetuid.size&&Date.now()-liquidityLoadedAt<30*60*1000)return;
+ if(liquidityByNetuid.size&&liquidityLoadedAt>0&&Date.now()-liquidityLoadedAt<30*60*1000)return;
  liquidityLoadPromise=(async()=>{
   try{
    const payload=await get('taoswap/v2/subnets/');
@@ -1021,6 +1028,7 @@ async function loadLiquiditySnapshot(){
 window.tzGetLiquidityScoreMap=async()=>{
  await loadLiquiditySnapshot();
  const values=new Map();
+ if(!liquidityLoadedAt||Date.now()-liquidityLoadedAt>30*60*1000)return values;
  for(const [id,row] of liquidityByNetuid){
   const m=liquidityImpact100Tao(row);if(!m)continue;
   values.set(Number(id),m.impact<=1?100:m.impact<=3?50:0);
@@ -1028,11 +1036,11 @@ window.tzGetLiquidityScoreMap=async()=>{
  return values;
 };
 window.tzLiquiditySnapshotAt=()=>liquidityLoadedAt;
-function liquidityStatus(id){const m=liquidityImpact100Tao(liquidityByNetuid.get(Number(id)));return !m?'unknown':m.impact<=1?'good':m.impact<=3?'warn':'bad';}
+function liquidityStatus(id){if(!liquidityLoadedAt||Date.now()-liquidityLoadedAt>30*60*1000)return 'unknown';const m=liquidityImpact100Tao(liquidityByNetuid.get(Number(id)));return !m?'unknown':m.impact<=1?'good':m.impact<=3?'warn':'bad';}
 function healthLiquidityCell(id){
- const row=liquidityByNetuid.get(Number(id)),m=liquidityImpact100Tao(row);
- if(!m)return '<td class="tz-health-liquidity"><div class="tz-health-liquidity-card unknown" title="Liquidité non vérifiée · réserves TAO/ALPHA indisponibles ou pool vide"><strong>—</strong><small>Non vérifiée</small></div></td>';
- const status=m.impact<=1?'good':m.impact<=3?'warn':'bad';
+ const row=liquidityByNetuid.get(Number(id)),m=liquidityImpact100Tao(row),status=liquidityStatus(id);
+ if(!m||status==='unknown')return '<td class="tz-health-liquidity"><div class="tz-health-liquidity-card unknown" title="Liquidité non vérifiée · réserves TAO/ALPHA indisponibles, périmées ou pool vide"><strong>—</strong><small>Non vérifiée</small></div></td>';
+
  const fmt=(n,d=2)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:d}).format(n);
  const title='Simulation indicative achat 100 TAO · impact '+fmt(m.impact,2)+' % · sortie estimée '+fmt(m.alphaOut,4)+' α · réserve '+fmt(m.tao,2)+' τ et '+fmt(m.alpha,2)+' α. Frais théoriques 33/65535 ; le frais propre au subnet et les poids live peuvent différer.';
  return '<td class="tz-health-liquidity"><div class="tz-health-liquidity-card '+status+'" title="'+esc(title)+'"><strong>'+fmt(m.impact,2)+' %</strong><small>'+fmt(m.tao,0)+' τ dans le pool</small></div></td>';
