@@ -151,16 +151,39 @@ async function fetchBurnGammaActivity(_supabase: any, netuid: number, days: numb
         ...event,
         event_id: id,
         block_time: new Date(timestamp).toISOString(),
-        is_current_life: true,
       });
     }
     hasNext = payload?.pagination?.has_next === true;
     if (reachedWindowStart || !hasNext) break;
   }
 
-  const complete = (reachedWindowStart || !hasNext) && !unknownTimestamp;
-  const manualEvents = allRows.filter((event) => event.kind === "mint" || event.kind === "mint_with_stake");
-  const emissionEvents = allRows.filter((event) => event.kind === "emission_mint");
+  // A netuid can be recycled. Use its latest registered block to exclude
+  // Gamma rows from a predecessor; if the history cannot be verified, keep
+  // the rows visible but mark the result incomplete instead of assuming.
+  let registrationBlock: number | null = null;
+  let unknownLife = false;
+  try {
+    const registrationResponse = await fetch(base + "/v2/subnets/" + netuid + "/registrations/", {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!registrationResponse.ok) throw new Error("TaoSwap registrations HTTP " + registrationResponse.status);
+    const registrationPayload = await registrationResponse.json();
+    const registrations = Array.isArray(registrationPayload?.results) ? registrationPayload.results : null;
+    if (!registrations) throw new Error("TaoSwap registration history missing results");
+    const currentRegistration = registrations.find((item: any) => item?.kind === "registered");
+    const candidateBlock = Number(currentRegistration?.block);
+    if (Number.isSafeInteger(candidateBlock) && candidateBlock >= 0) registrationBlock = candidateBlock;
+    else unknownLife = true;
+  } catch (_) {
+    unknownLife = true;
+  }
+  const currentLifeRows = registrationBlock === null
+    ? allRows
+    : allRows.filter((event) => Number(event.block) >= registrationBlock);
+  const complete = (reachedWindowStart || !hasNext) && !unknownTimestamp && !unknownLife;
+  const manualEvents = currentLifeRows.filter((event) => event.kind === "mint" || event.kind === "mint_with_stake");
+  const emissionEvents = currentLifeRows.filter((event) => event.kind === "emission_mint");
   const summarize = (events: any[]) => ({
     ok: true,
     events,
@@ -169,7 +192,7 @@ async function fetchBurnGammaActivity(_supabase: any, netuid: number, days: numb
     complete,
     truncated: hasNext && !reachedWindowStart,
     unknown_timestamps: unknownTimestamp,
-    unknown_life: false,
+    unknown_life: unknownLife,
   });
 
   async function readSubnetMetrics() {
@@ -249,7 +272,8 @@ async function fetchBurnGammaActivity(_supabase: any, netuid: number, days: numb
     subnet_error: metricsResult.status === "rejected" ? String(metricsResult.reason).slice(0, 180) : null,
     manual,
     emission,
-    source: "TaoSwap API · /v1/gamma/ + /v2/subnets/{netuid}/",
+    source: "TaoSwap API · /v1/gamma/ + /v2/subnets/{netuid}/ + registrations",
+    current_life_registration_block: registrationBlock,
   };
 }
 
