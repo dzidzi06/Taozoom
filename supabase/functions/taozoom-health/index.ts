@@ -216,7 +216,7 @@ async function fetchBurnGammaActivity(_supabase: any, netuid: number, days: numb
       target_netuid: Number.isInteger(Number(share?.netuid)) ? Number(share.netuid) : null,
       share_ratio: share?.share === null || share?.share === undefined ? null : Number(share.share),
     })) : [];
-    const lifetimeBurn = units(row.alpha_burned_all_time ?? row.total_alpha_burned);
+    const lifetimeBurn = units(row.alpha_burned_all_time);
     return {
       alpha_burn_24h: null,
       alpha_burn_7d: null,
@@ -237,7 +237,7 @@ async function fetchBurnGammaActivity(_supabase: any, netuid: number, days: numb
         set_height: null,
         gamma_shares: shares,
       } : null,
-      emission_split_verified: !!weights,
+      emission_split_verified: false,
       gamma_enabled: typeof row.gamma_enabled === "boolean" ? row.gamma_enabled : null,
       is_gamma_emission_target: typeof row.gamma_emission_whitelisted === "boolean" ? row.gamma_emission_whitelisted : null,
       net_emission_windows: [],
