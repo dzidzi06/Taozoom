@@ -1,5 +1,5 @@
 
-const API='/api/data';const localHealthCache=new Map();const sharedHealth=new Map();let sharedHealthSnapshotLoaded=false,sharedHealthLoading=false,sharedHealthPromise=null,sharedHealthRetryTimer=null;let all=[],pools=[],emissions=[],volumes=new Map(),chart=null,selected=null,selectedOwnerKey=null,ownerEventsCache=new Map(),ownerEventsInFlight=new Map(),repoCache={},analysisCache={};
+const API='/api/data';const localHealthCache=new Map();const sharedHealth=new Map();let sharedHealthSnapshotLoaded=false,sharedHealthLoading=false,sharedHealthPromise=null,sharedHealthRetryTimer=null,sharedHealthLastRefreshAt=0,sharedHealthCacheHydrated=false;let all=[],pools=[],emissions=[],volumes=new Map(),chart=null,selected=null,selectedOwnerKey=null,ownerEventsCache=new Map(),ownerEventsInFlight=new Map(),repoCache={},analysisCache={};
 const $=id=>document.getElementById(id);
 const currencyMode=(()=>{try{return localStorage.getItem('taozoom:currency')==='usd'?'usd':'tao'}catch(_){return 'tao'}})();
 window.__tzCurrencyMode=currencyMode;window.__tzTaoUsd=null;
@@ -638,6 +638,27 @@ function normalizeLegacyEmissionSplitRow(row){
  if(hasPositiveAmount)return row;
  return {...row,status:"unknown",verified_at:null,value:{...row.value,revalidation_required:true,detail:"Ancienne source Metagraphed : aucun montant d'émission positif confirmé sur la fenêtre · mesure en attente"}};
 }
+function hydrateSharedHealthCache(){
+ if(sharedHealthCacheHydrated)return false;
+ sharedHealthCacheHydrated=true;
+ try{
+  const saved=JSON.parse(localStorage.getItem('taozoom:health:all')||'null');
+  const age=Date.now()-Number(saved?.savedAt||0);
+  if(!saved||!Array.isArray(saved.entries)||!Number.isFinite(age)||age<0||age>7*86400000)return false;
+  const restored=new Map();
+  for(const entry of saved.entries){
+   if(!Array.isArray(entry)||entry.length!==2)continue;
+   const id=Number(entry[0]),items=entry[1];
+   if(!Number.isInteger(id)||!items||typeof items!=='object'||Array.isArray(items))continue;
+   restored.set(id,items);
+  }
+  if(!restored.size)return false;
+  sharedHealth.clear();localHealthCache.clear();
+  for(const [id,items] of restored){sharedHealth.set(id,items);localHealthCache.set(id,items)}
+  sharedHealthSnapshotLoaded=true;
+  return true;
+ }catch(error){console.warn('Cache Santé local illisible',error);return false}
+}
 async function performLoadSharedHealth(){
  try{
   // Le snapshot rapide est la source commune. Éviter de relancer la même lecture
@@ -698,7 +719,7 @@ async function performLoadSharedHealth(){
   // Publier la santé de tous les subnets en une seule mise à jour.
   sharedHealth.clear();localHealthCache.clear();
   for(const [id,items] of next){sharedHealth.set(id,items);localHealthCache.set(id,items)}
-  sharedHealthSnapshotLoaded=true;
+  sharedHealthSnapshotLoaded=true;sharedHealthCacheHydrated=true;sharedHealthLastRefreshAt=Date.now();
   const persistHealthCache=()=>{try{localStorage.setItem('taozoom:health:all',JSON.stringify({savedAt:Date.now(),entries:[...next.entries()]}))}catch(error){console.warn('Cache santé groupé non enregistré',error)}};
   if(typeof requestIdleCallback==='function')requestIdleCallback(persistHealthCache,{timeout:2500});else setTimeout(persistHealthCache,1200);
   if(next.size)render();
@@ -712,7 +733,19 @@ async function performLoadSharedHealth(){
  }catch(e){console.warn('Registre Santé partagé indisponible ; nouvelle tentative automatique',e?.message||e);if(!sharedHealthRetryTimer)sharedHealthRetryTimer=setTimeout(()=>{sharedHealthRetryTimer=null;if(document.visibilityState==='visible')loadSharedHealth()},15000)}finally{sharedHealthLoading=false}
 }
 async function loadSharedHealth(){
+ const restored=hydrateSharedHealthCache();
+ if(restored){
+  if(typeof render==='function'&&sharedHealth.size)render();
+  // Afficher le dernier registre immédiatement ; actualiser en arrière-plan au plus une fois par minute.
+  if(!sharedHealthPromise&&Date.now()-sharedHealthLastRefreshAt>=60000){
+   sharedHealthLastRefreshAt=Date.now();
+   sharedHealthLoading=true;
+   sharedHealthPromise=performLoadSharedHealth().finally(()=>{sharedHealthLoading=false;sharedHealthPromise=null});
+  }
+  return sharedHealthPromise||Promise.resolve();
+ }
  if(sharedHealthPromise)return sharedHealthPromise;
+ sharedHealthLastRefreshAt=Date.now();
  sharedHealthLoading=true;
  sharedHealthPromise=performLoadSharedHealth().finally(()=>{sharedHealthLoading=false;sharedHealthPromise=null});
  return sharedHealthPromise;
