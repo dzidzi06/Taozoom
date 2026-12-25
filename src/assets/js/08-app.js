@@ -60,7 +60,7 @@ async function load(){
   .then(value=>({status:'fulfilled',value}),reason=>({status:'rejected',reason}));
  let v=null,rootSnapshotFallback=false,rootTaoSwapFallback=false;
  try{v=await loadTaoSwapRootValidators()}catch(taoSwapError){
-  try{v=await get('subnets/0/validators/latest');rootTaoSwapFallback=true}catch(_){v=null}
+  try{const fallback=await get('subnets/0/validators/latest');if(Array.isArray(fallback?._embedded?.validators)){v=fallback;rootTaoSwapFallback=true}else v=null}catch(_){v=null}
  }
  if(!v){
   try{
