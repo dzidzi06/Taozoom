@@ -1108,7 +1108,7 @@ function renderCore(){if(!tzMarketHealthWarmupStarted&&all.length){tzMarketHealt
   }
   if(key==='github')return finiteMetric(readSubnetHealth(x.netuid).github?.value?.commits_30d);
   if(key==='owner')return finiteMetric(readSubnetHealth(x.netuid).owner?.value?.owner_pct);
-  if(key==='conviction')return finiteMetric(readSubnetHealth(x.netuid).lock?.value?.owner_locked_ratio_pct);
+  if(key==='conviction')return finiteMetric(readSubnetHealth(x.netuid).lock?.value?.conviction_pct);
   if(key==='root_validators'||key==='root_tao'){
    const payload=rootBasketSnapshotCache?.rootBasket?.payload;
    if(!payload||!Array.isArray(payload.validators))return null;
@@ -1861,6 +1861,10 @@ function renderConviction(conv,econ){
   const lockAuto=typeof lockHealth.owner_cut_auto_lock_enabled==='boolean'?(lockHealth.owner_cut_auto_lock_enabled?'Activé':'Désactivé'):'Non vérifié';
   const lockMode=typeof lockHealth.owner_lock_decaying==='boolean'?(lockHealth.owner_lock_decaying?'Décroissant · sortie':'Perpétuel'):'Non vérifié';
   const metricNumber=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))?Number(value):null;
+  const convictionPct=metricNumber(lockHealth.conviction_pct),convictionBlock=metricNumber(lockHealth.as_of_block);
+  const convictionSnapshot=lockHealth.locks_known===true&&convictionPct!==null&&convictionPct>=0&&convictionPct<=100&&Number.isSafeInteger(convictionBlock)&&convictionBlock>0
+    ?'<section class="owner-conviction-chart"><div class="owner-conviction-chart-head"><strong>Conviction globale du subnet · TaoSwap</strong><span>SN'+esc(String(selected))+'</span></div><div class="detail"><span class="klabel">Part du King dans la conviction totale</span><strong>'+fmt(convictionPct,2)+' %</strong></div><div class="small">'+esc(String(lockHealth.detail||'Mesure TaoSwap vérifiée'))+' · bloc '+fmt(convictionBlock,0)+'</div></section>'
+    :'';
   const ownerLocked=metricNumber(lockHealth.owner_locked_alpha);
   const ownerTotal=metricNumber(lockHealth.owner_total_alpha);
   const lockAmount=ownerLocked!==null?fmt(ownerLocked,0)+' α':'—';
@@ -1926,7 +1930,7 @@ function renderConviction(conv,econ){
   }else{
     convictionChart='<section class="owner-conviction-chart"><strong>Répartition des tokens du propriétaire</strong><div class="notice">Graphique indisponible : les soldes Alpha verrouillé et total du coldkey owner ne sont pas tous deux disponibles. Aucune donnée des autres participants n’est utilisée en remplacement.</div></section>';
   }
-  $('convictionstats').innerHTML=convictionChart+'<div class="sectionhead"><h3>Informations complémentaires sur le propriétaire</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
+  $('convictionstats').innerHTML=convictionSnapshot+convictionChart+'<div class="sectionhead"><h3>Informations complémentaires sur le propriétaire</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
 }
 function ownerTradeCards(trades,ownerKey){
   const own=(trades||[]).filter(t=>{const w=chainVal(t,['wallet','coldkey','source_coldkey','actor_coldkey']);return ownerKey&&w&&String(w).toLowerCase()===String(ownerKey).toLowerCase()});
