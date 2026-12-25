@@ -1952,14 +1952,14 @@ function renderConviction(conv,econ){
   $('convictionstats').innerHTML=convictionSnapshot+convictionChart+'<div class="sectionhead"><h3>Informations complémentaires sur le propriétaire</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
 }
 function ownerTradeCards(trades,ownerKey){
-  const own=(trades||[]).filter(t=>{const w=chainVal(t,['wallet','coldkey','source_coldkey','actor_coldkey']);return ownerKey&&w&&String(w).toLowerCase()===String(ownerKey).toLowerCase()});
+  const own=(trades||[]).filter(t=>{const w=chainVal(t,['wallet','coldkey','source_coldkey','actor_coldkey']);return ownerKey&&w&&String(w).toLowerCase()===String(ownerKey).toLowerCase()&&t.success!==false});
   const rows=own.slice(0,8);
   if(!rows.length){$('ownerbubbles').innerHTML='<div class="bubble-empty">Aucun achat ou vente de l’owner identifié dans les derniers événements indexés. Cela ne signifie pas qu’il n’a effectué aucun mouvement.</div>';return}
   $('ownerbubbles').innerHTML='<div class="owner-bubbles">'+rows.map(t=>{
-    const dir=String(chainVal(t,['direction','type','action','operation'])||'').toLowerCase();
-    const isBuy=['buy','stake','stakeadded'].some(x=>dir.includes(x)),isSell=['sell','unstake','stakeremoved'].some(x=>dir.includes(x));
+    const dir=String(chainVal(t,['side','direction','type','action','operation'])||'').toLowerCase();
+    const isBuy=['buy','stake','stakeadded','add'].some(x=>dir.includes(x)),isSell=['sell','unstake','stakeremoved','remove'].some(x=>dir.includes(x));
     const cls=isBuy?'buy':isSell?'sell':'',label=isBuy?'ACHAT OWNER':isSell?'VENTE OWNER':'TRANSFERT OWNER';
-    const amount=chainNum(t,['amount_tao','tao_amount'],1)??chainNum(t,['amount_rao','amount'],1e9);
+    const amount=chainNum(t,['tao_rao'],1e9)??chainNum(t,['amount_tao','tao_amount'],1)??chainNum(t,['amount_rao','amount'],1e9);
     const stamp=chainVal(t,['timestamp','created_at','time'])||'Date non fournie';
     const block=chainVal(t,['block_number','block']),tx=chainVal(t,['extrinsic_id','extrinsic_hash','event_id']);
     return '<div class="owner-bubble '+cls+'"><div class="bubble-type">'+label+'</div><strong>'+(amount===null?'Montant indisponible':fmt(amount,0)+' τ')+'</strong><div class="bubble-meta">'+esc(stamp)+'<br>Bloc '+esc(block??'—')+(tx?'<br>'+esc(String(tx).slice(0,24)):'')+'</div></div>';
