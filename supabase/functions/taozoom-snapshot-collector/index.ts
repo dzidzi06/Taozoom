@@ -143,6 +143,10 @@ Deno.serve(async (req: Request) => {
     if (taoswapPaused) datasets = datasets.filter((item) => item.provider !== "taoswap");
     const wideSnapshot = datasets.some((item) => item.minutes >= 240);
     for (const item of datasets) {
+      if (taoswapPaused && item.provider === "taoswap") {
+        errors.push(item.dataset + ": skipped during TaoSwap provider cooldown");
+        continue;
+      }
       try {
         const directBase = item.provider === "taoswap" ? "https://api.taoswap.org" : "https://api.tao.com/data/v1";
         const proxyPath = item.provider === "taoswap" ? "taoswap" + item.path : item.path;
@@ -292,9 +296,6 @@ Deno.serve(async (req: Request) => {
 
       async function refreshOneSubnet(netuid: number) {
         const directUrl = "https://api.taoswap.org/v2/subnets/" + netuid + "/?omit=conviction,hyperparameters";
-        const proxyUrl = "https://taozoom.vercel.app/api/data?path=" + encodeURIComponent(
-          "taoswap/v2/subnets/" + netuid + "/?omit=conviction,hyperparameters",
-        );
         let lastError = "";
         let selected: any = null;
 
@@ -310,11 +311,16 @@ Deno.serve(async (req: Request) => {
               });
               if (!response.ok) {
                 lastError = origin.label + " HTTP " + response.status;
-                if (![429, 500, 502, 503, 504].includes(response.status) || attempt === 1) break;
-                const retryAfter = Number(response.headers.get("retry-after"));
-                await new Promise((resolve) => setTimeout(resolve,
-                  Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(1500, retryAfter * 1000) : 350 * (attempt + 1)));
-                continue;
+                if ([429, 500, 502, 503, 504].includes(response.status)) {
+                  const retryAfter = response.headers.get("retry-after");
+                  const retryMessage = lastError + (retryAfter ? " Retry-After " + retryAfter : "");
+                  sharedCollectorState.taoswap_api_retry_after_at = new Date(Date.now() + taoswapBackoffMs(retryMessage)).toISOString();
+                  sharedCollectorState.taoswap_api_last_error = retryMessage.slice(0, 180);
+                  taoswapPaused = true;
+                  subnetDetailErrors.push("SN " + netuid + ": " + retryMessage);
+                  return;
+                }
+                break;
               }
 
               const ageHeaderRaw = response.headers.get("age");
@@ -391,6 +397,7 @@ Deno.serve(async (req: Request) => {
                 sharedCollectorState.taoswap_api_retry_after_at = new Date(Date.now() + taoswapBackoffMs(error)).toISOString();
                 sharedCollectorState.taoswap_api_last_error = lastError.slice(0, 180);
                 taoswapPaused = true;
+                subnetDetailErrors.push("SN " + netuid + ": " + lastError);
                 return;
               }
               if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 300));
@@ -474,6 +481,15 @@ Deno.serve(async (req: Request) => {
       if (!cursorWrite.ok) throw new Error("Cursor state write HTTP " + cursorWrite.status);
     } catch (error) {
       subnetDetailErrors.push("Taoswap detail batch: " + String(error).slice(0, 180));
+    }
+    if (sharedCollectorState.taoswap_api_retry_after_at) {
+      const cooldownWrite = await fetch(supabaseUrl + "/rest/v1/taozoom_collector_state?on_conflict=key", {
+        method: "POST",
+        headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...jsonHeaders, Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ key: "subnet_cursor", value: sharedCollectorState, updated_at: now.toISOString() }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!cooldownWrite.ok) errors.push("TaoSwap cooldown state write HTTP " + cooldownWrite.status);
     }
     errors.push(...subnetDetailErrors.slice(0, 20));
 
