@@ -105,8 +105,10 @@ Deno.serve(async (req: Request) => {
           // This sweep measures interface availability only. Preserve the identity
           // registry fields written by taozoom-collector instead of erasing them.
           const ageDays = Number(previousValue.subnet_age_days);
+          const registryChecks = Number(previousValue.identity_registry_checks);
           const absenceConfirmed = previousValue.absence_confirmed === true &&
-            Number.isFinite(ageDays) && ageDays >= 31 &&
+            Number.isFinite(ageDays) && ageDays >= 30 &&
+            Number.isFinite(registryChecks) && registryChecks >= 3 &&
             previousValue.bittensor_identity_checked === true;
           const websiteDeclared = previousValue.website_declared === true;
           const allSurfacesFailed = known.length > 0 && failed >= known.length;
