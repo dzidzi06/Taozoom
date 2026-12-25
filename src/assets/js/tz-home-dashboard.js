@@ -88,13 +88,23 @@ async function getRootScores(){
   let chain=typeof window.tzReadRootBasketSnapshotData==='function'?await window.tzReadRootBasketSnapshotData():null;
   if(!chain){const response=await fetch('/api/root-basket',{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error('Root Basket indisponible');const bundle=await response.json();chain={rootBasket:bundle.rootBasket,rootBasketFlows:bundle.rootBasketFlows};}
   const snap=chain?.rootBasket,p=snap?.payload,captured=Date.parse(snap?.captured_at||''),providers=n(snap?.provider_count);
-  if(!p||!Array.isArray(p.validators)||!Array.isArray(p.subnet_aggregates)||!Number.isFinite(captured)||Date.now()-captured>2*3600000||providers===null||providers<2)return new Map();
-  const expected=n(p.validator_count),complete=expected!==null&&p.validators.length===expected&&p.validators.every(v=>Array.isArray(v?.holdings));if(!complete)return new Map();
+  // Les agrégats par subnet sont la source prioritaire du score Root.
+  // Une seule ligne validator incomplète ne doit plus invalider tous les subnets.
+  if(!p||!Array.isArray(p.subnet_aggregates)||!Number.isFinite(captured)||Date.now()-captured>2*3600000||providers===null||providers<2)return new Map();
+  const validators=Array.isArray(p.validators)?p.validators:[];
+  const validatorSnapshotComplete=validators.length>0&&validators.every(v=>Array.isArray(v?.holdings));
   const values=new Map();
-  for(const agg of p.subnet_aggregates){const id=Number(agg.netuid),count=n(agg.validators_count);if(!Number.isInteger(id)||count===null)continue;if(count===0){values.set(id,0);continue;}
-   const holdings=p.validators.map(v=>(v.holdings||[]).find(h=>Number(h.netuid)===id)).filter(Boolean);
-   const amounts=holdings.map(h=>n(h.realizable_tao??h.spot_tao)).filter(v=>v!==null&&v>0);if(!amounts.length)continue;
-   const observedCapital=n(agg.realizable_tao??agg.spot_tao),total=observedCapital!==null?observedCapital:amounts.reduce((x,y)=>x+y,0);
+  for(const agg of p.subnet_aggregates){
+   const id=Number(agg.netuid),count=n(agg.validators_count);
+   if(!Number.isInteger(id)||count===null||count<0)continue;
+   if(count===0){values.set(id,0);continue;}
+   let total=n(agg.realizable_tao??agg.spot_tao);
+   if(total===null&&validatorSnapshotComplete){
+    const holdings=validators.map(v=>(v.holdings||[]).find(h=>Number(h.netuid)===id)).filter(Boolean);
+    const amounts=holdings.map(h=>n(h.realizable_tao??h.spot_tao)).filter(v=>v!==null&&v>0);
+    if(amounts.length)total=amounts.reduce((x,y)=>x+y,0);
+   }
+   if(total===null||total<0)continue;
    values.set(id,total>800?100:total>=300?50:0);
   }
   rootScoreCache={at:Date.now(),values};return values;
