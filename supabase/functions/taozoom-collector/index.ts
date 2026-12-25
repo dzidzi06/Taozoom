@@ -2106,7 +2106,7 @@ Deno.serve(async (req: Request) => {
       const rewardRow = dailyPayload.subnets.find((row: any) => Number(row?.netuid) === netuid);
       const countRaw = rewardRow?.accounts_paid;
       const count = countRaw === null || countRaw === undefined ? null : Number(countRaw);
-      if (!Number.isInteger(count) || count < 0) {
+      if (count === null || !Number.isInteger(count) || count < 0) {
         throw new Error("TaoSwap miner rewards: accounts_paid absent pour SN " + netuid);
       }
       const status = count > 100 ? "green" : count >= 20 ? "yellow" : "red";
