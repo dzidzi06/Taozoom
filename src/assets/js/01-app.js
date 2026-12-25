@@ -1023,7 +1023,7 @@ async function loadLiquiditySnapshot(){
     if(Number.isInteger(id)&&id>=0)next.set(id,row);
    }
    liquidityByNetuid=next;
-   const ageHeader=Number(response.headers.get('X-TaoZoom-Snapshot-Age-Seconds'));
+   const ageRaw=response.headers.get('X-TaoZoom-Snapshot-Age-Seconds'),ageHeader=ageRaw===null?Number.NaN:Number(ageRaw);
    const ageSeconds=Number.isFinite(ageHeader)&&ageHeader>=0?ageHeader+Math.max(0,Number(response.headers.get('Age'))||0):(()=>{const captured=Date.parse(response.headers.get('X-TaoZoom-Snapshot-At')||'');return Number.isFinite(captured)?Math.max(0,(Date.now()-captured)/1000):0})();
    liquidityLoadedAt=Date.now()-ageSeconds*1000;liquidityFetchedAt=Date.now();if(next.size)render();
   }catch(error){console.warn('Mesure de liquidité TaoSwap indisponible',error?.message||error)}
