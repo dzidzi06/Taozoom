@@ -1843,3 +1843,59 @@ a:hover{color:#e0ceff}
 .tz-health-price-card strong,.tz-health-rating-card strong{font-size:10px!important;line-height:1.1!important;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .tz-health-price-card small,.tz-health-rating-card small{font-size:9px!important;line-height:1.1!important;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:700px){.tz-health-explorer{min-width:1702px!important;width:1702px!important}.tz-health-price-card,.tz-health-rating-card,.tz-health-value{height:48px!important;min-height:48px!important;max-height:48px!important}}
+
+
+/* TaoZoom — choix manuel du format téléphone / ordinateur */
+.tz-layout-toggle{display:inline-flex;align-items:center;gap:3px;padding:3px;border:1px solid var(--line);border-radius:8px;background:#101a29;flex:0 0 auto}
+.tz-layout-toggle button{display:inline-flex;align-items:center;justify-content:center;width:29px;height:27px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--muted);font-size:17px;line-height:1;cursor:pointer}
+.tz-layout-toggle button:hover{border-color:#59407e;color:var(--txt)}
+.tz-layout-toggle button[aria-pressed="true"]{background:#34205b;border-color:#8b5bd4;color:#fff}
+body[data-theme="light"] .tz-layout-toggle{background:#fff;border-color:#cbd5e1}
+body[data-theme="light"] .tz-layout-toggle button{color:#64748b}
+body[data-theme="light"] .tz-layout-toggle button[aria-pressed="true"]{background:#eee7fa;border-color:#8b5bd4;color:#40236c}
+@media(max-width:620px){.header-actions{gap:5px}.tz-layout-toggle button{width:26px;height:26px}}
+/* Le mode téléphone privilégie les colonnes empilées et les commandes compactes. */
+body[data-tz-layout="phone"] header{height:auto;min-height:0;flex-wrap:wrap;gap:7px;padding:9px 10px}
+body[data-tz-layout="phone"] .tz-primary-nav{order:3;width:100%;justify-content:flex-start;overflow-x:auto}
+body[data-tz-layout="phone"] .tz-primary-nav .tz-tab{padding:8px 9px;font-size:11px}
+body[data-tz-layout="phone"] .tz-header-search{order:4;flex:1 0 100%;max-width:none;min-width:0}
+body[data-tz-layout="phone"] .header-actions{gap:5px;flex-wrap:nowrap}
+body[data-tz-layout="phone"] .header-actions .status{display:none}
+body[data-tz-layout="phone"] .wrap{padding:12px 9px}
+body[data-tz-layout="phone"] .tz-home-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+body[data-tz-layout="phone"] .tz-home-rankings,
+body[data-tz-layout="phone"] .tz-home-treasury,
+body[data-tz-layout="phone"] .tz-layout{grid-template-columns:1fr}
+body[data-tz-layout="phone"] .tz-home-hero{align-items:flex-start;flex-direction:column;padding:17px}
+body[data-tz-layout="phone"] .tz-home-market{width:100%;min-width:0}
+body[data-tz-layout="phone"] .tz-metrics-grid{grid-template-columns:1fr}
+body[data-tz-layout="phone"] .tz-metrics-card.wide{grid-column:auto}
+body[data-tz-layout="phone"] .tz-revenue-grid{grid-template-columns:1fr}
+body[data-tz-layout="phone"] .tz-revenue-wide{grid-column:auto}
+body[data-tz-layout="phone"] .tz-health-explorer{width:1702px!important;min-width:1702px!important}
+body[data-tz-layout="phone"] .tablebox,
+body[data-tz-layout="phone"] .tz-scroll,
+body[data-tz-layout="phone"] .tz-rb-scroll{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+body[data-tz-layout="phone"] .tz-metrics-toolbar{position:static;align-items:stretch}
+body[data-tz-layout="phone"] .tz-metrics-periods{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+body[data-tz-layout="phone"] .tz-metrics-periods button{min-width:0;padding:9px 3px}
+body[data-tz-layout="phone"] .detailgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+body[data-tz-layout="phone"] #modal{padding:0}
+body[data-tz-layout="phone"] #modal .dialog{width:100%;height:100%;max-height:100dvh;border-radius:0}
+body[data-tz-layout="phone"] #tz-detail-tabs{overflow-x:auto}
+body[data-tz-layout="phone"] #tz-detail-tabs button{min-width:84px;padding:9px 11px}
+/* Le mode ordinateur conserve la grille large même sur un écran étroit. */
+body[data-tz-layout="desktop"]{min-width:980px}
+body[data-tz-layout="desktop"] header{min-width:980px;flex-wrap:nowrap;padding-left:18px;padding-right:18px}
+body[data-tz-layout="desktop"] .tz-primary-nav{order:initial;width:auto;overflow:visible}
+body[data-tz-layout="desktop"] .tz-header-search{order:initial;flex:1;max-width:300px;min-width:150px}
+body[data-tz-layout="desktop"] .header-actions .status{display:flex}
+body[data-tz-layout="desktop"] .wrap{min-width:980px;padding:22px}
+body[data-tz-layout="desktop"] .tz-home-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
+body[data-tz-layout="desktop"] .tz-home-rankings{grid-template-columns:repeat(3,minmax(0,1fr))}
+body[data-tz-layout="desktop"] .tz-home-treasury{grid-template-columns:repeat(2,minmax(0,1fr))}
+body[data-tz-layout="desktop"] .tz-layout{grid-template-columns:1.1fr 1fr}
+body[data-tz-layout="desktop"] .tz-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+body[data-tz-layout="desktop"] .tz-metrics-card.wide{grid-column:1/-1}
+body[data-tz-layout="desktop"] .tz-revenue-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
