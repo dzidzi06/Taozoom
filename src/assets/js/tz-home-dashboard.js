@@ -80,6 +80,7 @@ async function getDeliveryScores(){
   const worker=async()=>{
    while(cursor<subnets.length){
     const subnet=subnets[cursor++],id=Number(subnet.netuid),name=String(subnet.name||'').trim();
+    if(values.has(id))continue;
     try{
      let summary;
      if(typeof window.tzGetRealizationSummary==='function')summary=await window.tzGetRealizationSummary(id,name);
