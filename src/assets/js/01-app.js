@@ -2302,7 +2302,7 @@ async function loadChainDetail(id){
   const q=encodeURIComponent(id);
   // TaoSwap fournit le metagraph, la conviction, les validateurs et les trades.
   // TaoMarketCap reste uniquement le complément pour la liste des holders Alpha.
-  const [detailResult,validatorResult,tradeResult,holderResult]=await Promise.all([
+  const [detailResult,holderResult]=await Promise.all([
     Promise.allSettled([
       get('taoswap/v2/subnets/'+q+'/?omit=hyperparameters'),
       get('taoswap/v2/subnets/'+q+'/validators/?page_size=500'),
