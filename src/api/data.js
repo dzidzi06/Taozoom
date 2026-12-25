@@ -77,7 +77,7 @@ module.exports = async function handler(req,res){
       for(const key of parsed.searchParams.keys())if(!allowed.includes(key)){res.status(400).json({error:'Invalid event query parameter'});return;}
       for(const key of ['block','from_block','to_block','page','page_size']){
         const value=parsed.searchParams.get(key);
-        if(value!==null&&(!/^\\d+$/.test(value)||!Number.isSafeInteger(Number(value))||(key==='page'&&Number(value)<1)||(key==='page_size'&&(Number(value)<1||Number(value)>100)))){
+        if(value!==null&&(!/^\d+$/.test(value)||!Number.isSafeInteger(Number(value))||(key==='page'&&Number(value)<1)||(key==='page_size'&&(Number(value)<1||Number(value)>100)))){
           res.status(400).json({error:'Invalid event '+key+' parameter'});return;
         }
       }
