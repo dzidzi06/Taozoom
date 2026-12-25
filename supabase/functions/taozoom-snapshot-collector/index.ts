@@ -48,8 +48,6 @@ Deno.serve(async (req: Request) => {
     const scheduledDatasets = [
       { dataset: "tao_price", path: "/tao/price/latest", minutes: 15, provider: "tao" },
       { dataset: "taoswap_network_metrics", path: "/network-metrics/", minutes: 15, provider: "taoswap" },
-      // One unpaginated read supplies the complete subnet directory, gamma flags/shares,
-      // emission splits and chain burn counters without any Bittensor.ai key.
       { dataset: "taoswap_subnets", path: "/v2/subnets/", minutes: 240, provider: "taoswap" },
       { dataset: "subnet_metrics", path: "/subnets/latest", minutes: 240, provider: "tao" },
       { dataset: "subnet_pools", path: "/subnet-pools/latest", minutes: 240, provider: "tao" },
