@@ -5,6 +5,7 @@ Deno.test("TaoSwap Retry-After seconds are parsed and rounded up", () => {
   assertEquals(parseTaoSwapRetryAfterSeconds("1"), 1);
   assertEquals(parseTaoSwapRetryAfterSeconds("0.2"), 1);
   assertEquals(parseTaoSwapRetryAfterSeconds("12"), 12);
+  assertEquals(parseTaoSwapRetryAfterSeconds("7200"), 7200);
 });
 
 Deno.test("invalid or absent Retry-After uses a safe fallback", () => {
