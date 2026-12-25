@@ -2394,7 +2394,7 @@ Deno.serve(async (req: Request) => {
           // Bittensor.ai resolves the protocol owner at the same closed block as the
           // daily Alpha supply, so it can safely provide owner share without a profile.
           const concentration = await readOwnerConcentrationBittensor(netuid, validBittensorApiKeys);
-          const ownerStatus = concentration.ownerPct > 30 ? "red" : concentration.ownerPct > 11 ? "yellow" : "green";
+          const ownerStatus = concentration.ownerPct > 20 ? "red" : concentration.ownerPct > 10 ? "yellow" : "green";
           metrics.push({
             indicator: "owner",
             status: ownerStatus,
@@ -2412,7 +2412,7 @@ Deno.serve(async (req: Request) => {
               snapshot_day: concentration.day,
               as_of_block: concentration.height,
               percentage_basis: "Alpha owner / total_alpha_rao Bittensor.ai au même bloc",
-              thresholds: { green_max_inclusive: 11, yellow_min_exclusive: 11, yellow_max_inclusive: 30, red_min_exclusive: 30 },
+              thresholds: { green_max_inclusive: 10, yellow_min_exclusive: 10, yellow_max_inclusive: 20, red_min_exclusive: 20 },
               threshold_defined: true
             },
             source: "Bittensor.ai · holders daily + owner positions",
@@ -2436,7 +2436,7 @@ Deno.serve(async (req: Request) => {
         if (holdersCount === 0) {
           if (netuid === null) throw new Error("Netuid non résolu pour le fallback owner concentration");
           const concentration = await readOwnerConcentrationBittensor(netuid, validBittensorApiKeys);
-          const ownerStatus = concentration.ownerPct > 30 ? "red" : concentration.ownerPct > 11 ? "yellow" : "green";
+          const ownerStatus = concentration.ownerPct > 20 ? "red" : concentration.ownerPct > 10 ? "yellow" : "green";
           metrics.push({
             indicator: "owner",
             status: ownerStatus,
@@ -2494,7 +2494,7 @@ Deno.serve(async (req: Request) => {
           throw new Error("Part ou rang owner invalide");
         }
         const top5 = pctAt(5), top10 = pctAt(10), top20 = pctAt(20);
-        const ownerStatus = ownerPct > 30 ? "red" : ownerPct > 11 ? "yellow" : "green";
+        const ownerStatus = ownerPct > 20 ? "red" : ownerPct > 10 ? "yellow" : "green";
         const detailText = "Owner " + ownerPct.toFixed(2) + "% de la supply · rang " + ownerRank + "/" + holdersCount +
           " · Top 5 " + top5.toFixed(2) + "% · Top 10 " + top10.toFixed(2) + "% · Top 20 " + top20.toFixed(2) + "%";
         metrics.push({
@@ -2510,7 +2510,7 @@ Deno.serve(async (req: Request) => {
             top10_pct: top10,
             top20_pct: top20,
             percentage_basis: "Pourcentage déclaré par TaoMarketCap sur la distribution des détenteurs",
-            thresholds: { green_max_inclusive: 11, yellow_min_exclusive: 11, yellow_max_inclusive: 30, red_min_exclusive: 30 },
+            thresholds: { green_max_inclusive: 10, yellow_min_exclusive: 10, yellow_max_inclusive: 20, red_min_exclusive: 20 },
             threshold_defined: true
           },
           source: "TaoMarketCap · subnet holders",
@@ -2521,7 +2521,7 @@ Deno.serve(async (req: Request) => {
           if (netuid === null) throw new Error("Netuid non résolu pour le fallback owner concentration");
           try {
             const concentration = await readOwnerConcentrationMetagraphed(netuid, ownerColdkey);
-            const ownerStatus = concentration.ownerPct > 30 ? "red" : concentration.ownerPct > 11 ? "yellow" : "green";
+            const ownerStatus = concentration.ownerPct > 20 ? "red" : concentration.ownerPct > 10 ? "yellow" : "green";
             metrics.push({
               indicator: "owner",
               status: ownerStatus,
@@ -2540,7 +2540,7 @@ Deno.serve(async (req: Request) => {
                 top10_pct: concentration.top10,
                 top20_pct: concentration.top20,
                 percentage_basis: "Part Alpha du coldkey owner / total_alpha · classement chain-direct Metagraphed",
-                thresholds: { green_max_inclusive: 11, yellow_min_exclusive: 11, yellow_max_inclusive: 30, red_min_exclusive: 30 },
+                thresholds: { green_max_inclusive: 10, yellow_min_exclusive: 10, yellow_max_inclusive: 20, red_min_exclusive: 20 },
                 threshold_defined: true
               },
               source: concentration.provider,
@@ -2550,7 +2550,7 @@ Deno.serve(async (req: Request) => {
             // Last-resort daily snapshot: three Bittensor.ai reads aligned to one closed block.
             // This path is used only when both TaoMarketCap and Metagraphed cannot verify the owner share.
             const concentration = await readOwnerConcentrationBittensor(netuid, validBittensorApiKeys);
-            const ownerStatus = concentration.ownerPct > 30 ? "red" : concentration.ownerPct > 11 ? "yellow" : "green";
+            const ownerStatus = concentration.ownerPct > 20 ? "red" : concentration.ownerPct > 10 ? "yellow" : "green";
             metrics.push({
               indicator: "owner",
               status: ownerStatus,
@@ -2568,7 +2568,7 @@ Deno.serve(async (req: Request) => {
                 snapshot_day: concentration.day,
                 as_of_block: concentration.height,
                 percentage_basis: "Alpha owner / total_alpha_rao Bittensor.ai au même bloc",
-                thresholds: { green_max_inclusive: 11, yellow_min_exclusive: 11, yellow_max_inclusive: 30, red_min_exclusive: 30 },
+                thresholds: { green_max_inclusive: 10, yellow_min_exclusive: 10, yellow_max_inclusive: 20, red_min_exclusive: 20 },
                 threshold_defined: true
               },
               source: "Bittensor.ai · holders daily + owner positions",
