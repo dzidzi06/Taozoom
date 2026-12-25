@@ -2449,7 +2449,7 @@ Deno.serve(async (req: Request) => {
     const marketDue = !Number.isFinite(previousMarketAt) || now.getTime() - previousMarketAt >= 8 * 60 * 60 * 1000;
     if (marketDue) {
       try {
-        const market = await fetchSubnetMarketActivity30d(netuid, nowIso);
+        const market = await fetchSubnetMarketActivity30d(Number(netuid), nowIso);
         const netFlow = market.buy - market.sell;
         const participantScore = Math.min(20, market.buyers / 10 * 20) + Math.min(20, market.sellers / 10 * 20);
         const score = Math.max(0, Math.min(100, Math.min(market.total < 10 ? 79 : 100, (netFlow > 0 ? 60 : 0) + participantScore)));
