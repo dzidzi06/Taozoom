@@ -1104,7 +1104,7 @@ function renderCore(){if(!tzMarketHealthWarmupStarted&&all.length){tzMarketHealt
   if(key==='rating'){
    const scores=window.tzGetNotationScores?.()||new Map();
    const z=scores instanceof Map?scores.get(Number(x.netuid)):scores[Number(x.netuid)];
-   return z&&Number(z.count)===9&&Number(z.coverage)===100&&Number.isFinite(Number(z.score))?Number(z.score):null;
+   return z&&Number(z.count)===10&&Number(z.coverage)===100&&Number.isFinite(Number(z.score))?Number(z.score):null;
   }
   if(key==='github')return finiteMetric(readSubnetHealth(x.netuid).github?.value?.commits_30d);
   if(key==='owner')return finiteMetric(readSubnetHealth(x.netuid).owner?.value?.owner_pct);
