@@ -2253,6 +2253,71 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    // TaoSwap validator roster and yield snapshot: one subnet per collector tick.
+    // The endpoint is paginated; request up to 500 validators and preserve the
+    // provider's total_count so the UI can distinguish a full roster from a page.
+    try {
+      const validatorUrl = "https://api.taoswap.org/v2/subnets/" + netuid + "/validators/?page=1&page_size=500&sort_by=stake&sort_dir=desc";
+      const { data: validatorPayload } = await fetchJson(validatorUrl, 15000);
+      const validatorRows = Array.isArray(validatorPayload?.results) ? validatorPayload.results : [];
+      const pagination = validatorPayload?.pagination || {};
+      const totalCount = Number(pagination.total_count ?? validatorRows.length);
+      const yieldsAsOf = validatorPayload?.yields_as_of || null;
+      if (!Number.isFinite(totalCount) || totalCount < validatorRows.length || !validatorRows.length && totalCount > 0) {
+        throw new Error("TaoSwap validators: pagination ou liste incohérente");
+      }
+      const topValidators = validatorRows.slice(0, 10).map((validator: any) => ({
+        hotkey: validator.hotkey || null,
+        coldkey: validator.coldkey || null,
+        uid: validator.uid ?? null,
+        name: validator.identity?.name || null,
+        url: validator.identity?.url || null,
+        image: validator.identity?.image_thumb || validator.identity?.image || null,
+        stake: validator.stake ?? null,
+        stake_weight_tao: validator.stake_weight_tao ?? null,
+        apy_7d: validator.apy_7d ?? null,
+        apy_30d: validator.apy_30d ?? null,
+        apy_90d: validator.apy_90d ?? null,
+        nominator_return_7d_tao: validator.nominator_return_7d_tao ?? null,
+        validator_return_7d_tao: validator.validator_return_7d_tao ?? null,
+        take: validator.take ?? null,
+        vtrust: validator.vtrust ?? null,
+        dividends: validator.dividends ?? null,
+        last_update_block: validator.last_update_block ?? null,
+      }));
+      const totalStake = validatorRows.reduce((sum: number, row: any) => {
+        const value = Number(row?.stake_weight_tao ?? row?.stake);
+        return sum + (Number.isFinite(value) ? value : 0);
+      }, 0);
+      const complete = pagination.has_next !== true && validatorRows.length >= totalCount;
+      metrics.push({
+        indicator: "validators",
+        status: "unknown",
+        value: {
+          validator_count: totalCount,
+          returned_count: validatorRows.length,
+          complete,
+          has_next: pagination.has_next === true,
+          yields_as_of: yieldsAsOf,
+          total_stake_tao: totalStake,
+          top_validators: topValidators,
+          detail: totalCount + " validateurs recensés · " + topValidators.length + " principaux affichés" +
+            (yieldsAsOf ? " · rendements au " + yieldsAsOf : " · rendements non datés"),
+        },
+        source: "TaoSwap API · /v2/subnets/{netuid}/validators/",
+        verified_at: nowIso
+      });
+    } catch (validatorError) {
+      errors.push("SN " + netuid + " validators TaoSwap: " + String(validatorError).slice(0, 140));
+      metrics.push({
+        indicator: "validators",
+        status: "unknown",
+        value: { detail: "Données validateurs TaoSwap indisponibles; dernière mesure vérifiée conservée." },
+        source: "TaoSwap API · /v2/subnets/{netuid}/validators/",
+        verified_at: null
+      });
+    }
+
     // Owner lock health: read the actual Subtensor storage, never infer lock mode from conviction alone.
     try {
       if (netuid === null) throw new Error("Netuid non résolu");
