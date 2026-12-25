@@ -1935,7 +1935,7 @@ Deno.serve(async (req: Request) => {
       errors.push("SN " + netuid + " TAO Daily: " + String(deliveryError).slice(0, 140));
     }
 
-    const bittensorIdentityAbsenceEligible = subnetOver30Days && bittensorIdentityLinksChecked;
+    const bittensorIdentityAbsenceEligible = subnetOver30Days && bittensorIdentityLinksChecked && identityRegistryChecks >= 3;
 
     // Reuse the official repository README already fetched for project metadata.
     // An explicitly labelled Website link is an additional verified website source.
