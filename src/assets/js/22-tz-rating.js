@@ -1,12 +1,12 @@
 (()=>{
 const modal=document.getElementById('modal'),dialog=modal?.querySelector('.dialog'),nav=document.getElementById('tz-detail-tabs'),panels=document.getElementById('tz-detail-panels');
 if(!dialog||!nav||!panels)return;
-const labels={commits:'Activité du code · GitHub',owner:'Concentration du coldkey Owner',conviction:'Verrouillage des Alpha de l’Owner',root:'Présence dans le Root Basket',health:'Site officiel & disponibilité API',market:'Flux net & participants du marché',delivery:'Réalisations documentées',economy:'Burn et rachats mesurés',miners:'Mineurs réellement rémunérés',liquidity:'Liquidité du pool · impact d’un achat de 100 TAO'};
+const labels={commits:'Activité du code · GitHub',owner:'Concentration du coldkey Owner',conviction:'Part du King dans la conviction totale',root:'Présence dans le Root Basket',health:'Site officiel & disponibilité API',market:'Flux net & participants du marché',delivery:'Réalisations documentées',economy:'Burn et rachats mesurés',miners:'Mineurs réellement rémunérés',liquidity:'Liquidité du pool · impact d’un achat de 100 TAO'};
 const weights={commits:10,owner:10,conviction:10,root:10,health:10,market:10,delivery:10,economy:10,miners:10,liquidity:10};
 const rules={
  commits:'Nombre de commits du dépôt officiel sur 30 jours : 0 = 0 · 1–4 = 20 · 5–9 = 40 · 10–14 = 60 · 15–19 = 80 · 20 ou plus = 100. Aucun dépôt GitHub communiqué après 30 jours et trois répertoires officiels vérifiés = 0 ; lien absent confirmé = rouge dans l’Explorateur.',
  owner:'Part de l’offre détenue par le coldkey Owner : score = 100 − (2 × pourcentage Owner), limité entre 0 et 100. Le signal d’émission L2 vers des UID détenus par l’Owner reste affiché à titre informatif et n’influence pas la note : il ne permet pas de mesurer la part réellement conservée par l’équipe, car le stake des tiers derrière ces UID (L3), les retenues applicatives (L4) et la délégation Root (L5) ne sont pas mesurés.',
- conviction:'Part d’Alpha du coldkey Owner réellement verrouillée : 80 % du score dépend du pourcentage verrouillé et 20 % de l’activation de l’auto-lock. Un verrouillage décroissant est traité comme un signal de sortie. Il s’agit du verrouillage de l’Owner, pas de la conviction de tous les détenteurs.',
+ conviction:'Part du King dans la conviction totale du subnet, mesurée par TaoSwap. Le score reprend le pourcentage vérifié (0 à 100). Vert : 80 à 100 % ; jaune : 40 à 79,9 % ; rouge : moins de 40 %. Le snapshot doit contenir un pourcentage valide, locks_known=true et un bloc de mesure.',
  root:'Score combinant le nombre de validateurs Root détenteurs (65 %, progression jusqu’à 100 validateurs) et la dispersion de leurs positions (35 %, indice HHI). Calcul uniquement avec un snapshot récent confirmé par au moins deux fournisseurs. Aucune position constatée dans un snapshot complet = 0.',
  health:'La note mesure la disponibilité des interfaces publiques suivies. La présence d’un site officiel est affichée séparément et son absence ne bloque pas la note API si une interface publique est publiée et mesurée. Vert : toutes les interfaces vérifiées sont OK. Jaune : au moins une interface est dégradée. Rouge : toutes les interfaces mesurées sont en échec. Si aucune interface n’est trouvée, l’absence vaut 0 uniquement après 30 jours et trois registres officiels vérifiés ; sinon le critère reste inconnu.',
  market:'Activité de trading sur 30 jours : flux net = achats − ventes. 60 points si le flux est positif ; jusqu’à 20 points selon les acheteurs distincts (score maximal à 10) ; jusqu’à 20 points selon les vendeurs distincts (score maximal à 10). Un volume brut d’au moins 10 TAO et au moins 5 acheteurs et 5 vendeurs sont requis pour le vert. Flux positif mais activité insuffisante = jaune ; flux nul ou négatif avec données complètes = rouge. Données absentes ou incomplètes = gris / non noté.',
@@ -192,20 +192,26 @@ async function load(){
     // Keep this signal informational until L3/L4 attribution is measurable; score only verified owner concentration.
     addMetric(items.find(x=>x.key==='owner'),concentration,'Owner : '+fmt(ownerPct)+' % de l’offre'+extraText,ownerRow.source||'TaoMarketCap + données on-chain',ownerRow);
    }
-   const lockRow=row('lock'),lock=value('lock'),ratio=num(lock?.owner_locked_ratio_pct);
-   const lockedAlpha=num(lock?.owner_locked_alpha),ownerTotalAlpha=num(lock?.owner_total_alpha);
-   const auto=lock?.owner_cut_auto_lock_enabled===true||lock?.owner_auto_lock_enabled===true;
-   // A complete provider snapshot can confirm that the owner has no Alpha and no lock.
-   // In that case the denominator is zero, so the ratio is undefined but the verified score is zero.
-   const noOwnerAlphaConfirmed=lock?.locks_known===true&&ratio===null&&lockedAlpha===0&&ownerTotalAlpha===0&&
-    lock?.owner_lock_decaying==null&&auto===false;
-   if(lockRow&&lock?.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed)){
-    const decaying=lock.owner_lock_decaying===true||num(lock.owner_decaying_locked_alpha_rao)>0;
-    const score=decaying?0:noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0));
-    const lockDetail=noOwnerAlphaConfirmed
-     ?'Aucun Alpha détenu par le coldkey Owner sur ce subnet · absence de lock confirmée'
-     :'Alpha verrouillée : '+fmt(ratio)+' % · auto-lock '+(auto?'activé':'désactivé')+(decaying?' · mode décroissant':'');
-    addMetric(items.find(x=>x.key==='conviction'),score,lockDetail,lockRow.source||'Données de verrouillage on-chain',lockRow);
+   const lockRow=row('lock'),lock=value('lock');
+   const taoSwapConviction=num(lock?.conviction_pct),convictionBlock=num(lock?.as_of_block);
+   const taoSwapLock=String(lockRow?.source||'').includes('TaoSwap');
+   if(lockRow&&taoSwapLock&&lock?.locks_known===true&&taoSwapConviction!==null&&taoSwapConviction>=0&&taoSwapConviction<=100&&Number.isSafeInteger(convictionBlock)&&convictionBlock>0){
+    const detail='Part du King dans la conviction totale : '+fmt(taoSwapConviction,2)+' % · bloc '+fmt(convictionBlock,0);
+    addMetric(items.find(x=>x.key==='conviction'),clamp(taoSwapConviction),detail,lockRow.source||'TaoSwap · conviction',lockRow);
+   }else{
+    const ratio=num(lock?.owner_locked_ratio_pct);
+    const lockedAlpha=num(lock?.owner_locked_alpha),ownerTotalAlpha=num(lock?.owner_total_alpha);
+    const auto=lock?.owner_cut_auto_lock_enabled===true||lock?.owner_auto_lock_enabled===true;
+    const noOwnerAlphaConfirmed=lock?.locks_known===true&&ratio===null&&lockedAlpha===0&&ownerTotalAlpha===0&&
+     lock?.owner_lock_decaying==null&&auto===false;
+    if(lockRow&&!taoSwapLock&&lock?.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed)){
+     const decaying=lock.owner_lock_decaying===true||num(lock.owner_decaying_locked_alpha_rao)>0;
+     const score=decaying?0:noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0));
+     const lockDetail=noOwnerAlphaConfirmed
+      ?'Aucun Alpha détenu par le coldkey Owner sur ce subnet · absence de lock confirmée'
+      :'Alpha verrouillée : '+fmt(ratio)+' % · auto-lock '+(auto?'activé':'désactivé')+(decaying?' · mode décroissant':'');
+     addMetric(items.find(x=>x.key==='conviction'),score,lockDetail,lockRow.source||'Données de verrouillage on-chain',lockRow);
+    }
    }
    const apiRow=row('api'),api=value('api'),total=num(api?.surfaces_total),ok=num(api?.surfaces_ok),verified=num(api?.surfaces_verified);
    const apiAbsenceConfirmed=api?.absence_confirmed===true&&Number(api?.subnet_age_days)>=30&&Number(api?.identity_registry_checks)>=3&&api?.bittensor_identity_checked===true;
