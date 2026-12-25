@@ -1150,18 +1150,6 @@ async function loadEconomics(id){
   const revenues=(d.revenues||[]).map(x=>'<div class="tz-econ-detail"><span>Revenu externe · '+esc(String(x.status||'').toUpperCase())+'</span><strong>'+esc(x.display)+'</strong><small>Revenu externe déclaré</small></div>').join('');
   const gammaActivityHtml='<div class="tz-econ-section"><h4>Burns déclenchés par des wallets · 7 jours</h4><div class="tz-econ-kpis">'+card('burn','Opérations Gamma',manualActivityOk?fmt(manualEvents.length,0):'Non publié','Événements GammaMinted recensés')+card('burn','Alpha brûlés · 24 h',manualActivityOk?fmt(manual24hAlpha,2)+' α':'Non publié','Somme des mints wallets sur 24 heures')+card('burn','Alpha brûlés · 7 jours',manualActivityOk?fmt(manualAlpha,2)+' α':'Non publié','Somme des mints wallets sur 7 jours')+card('buyback','TAO dépensés',manualActivityOk?(manualTaoKnown?window.tzFormatTao(manualTao,3):'Non publié'):'Non publié','TAO réellement prélevés pour les mints')+'</div><p class="tz-econ-note">'+esc(manualCoverage)+' · '+(burnActivity?.manual?.pages??0)+' page(s) lue(s). Ces opérations sont déjà incluses dans le compteur global de burn : ne pas les additionner une seconde fois.</p>'+(manualRows?'<div class="tz-econ-detail-grid">'+manualRows+'</div>':'<p class="tz-econ-note">'+(manualActivityOk?'Aucun mint Gamma wallet trouvé sur la fenêtre vérifiée.':'Historique wallet indisponible pour le moment.')+'</p>')+'</div>';
   const gammaEmissionHtml='<div class="tz-econ-section"><h4>Burns Gamma automatiques · émissions croisées</h4><div class="tz-econ-kpis">'+card('gamma','Alpha brûlés par Gamma émission',emissionActivityOk?fmt(emissionGammaAlpha,2)+' α':'Non publié','Événements GammaEmissionMinted observés')+'</div>'+(emissionRows?'<div class="tz-econ-detail-grid">'+emissionRows+'</div>':'<p class="tz-econ-note">'+(emissionActivityOk?'Aucun événement GammaEmissionMinted trouvé sur la fenêtre vérifiée.':'Historique Gamma automatique indisponible pour le moment.')+'</p>')+'<p class="tz-econ-note">Ces destructions sont déjà comprises dans le compteur global du subnet cible ; elles ne doivent pas être ajoutées une seconde fois.</p></div>';
-  const splitItems=[
-   {label:'Burn automatique',value:emissionSplit?.burn_ratio,color:'#ff8b38'},
-   {label:'Recyclage',value:emissionSplit?.recycle_ratio,color:'#a78bfa'},
-   {label:'Validators',value:emissionSplit?.validator_ratio,color:'#35a7f2'},
-   {label:'Miners',value:emissionSplit?.miner_ratio,color:'#36c879'},
-   {label:'Owner',value:emissionSplit?.owner_ratio,color:'#e6b84c'}
-  ].filter(x=>x.value!==null&&x.value!==undefined&&Number.isFinite(Number(x.value))&&Number(x.value)>=0).map(x=>({...x,value:Number(x.value)}));
-  const splitTotal=splitItems.reduce((sum,x)=>sum+x.value,0);
-  let splitCursor=0;
-  const splitGradient=splitTotal>0?'conic-gradient('+splitItems.map(x=>{const from=splitCursor/splitTotal*100;splitCursor+=x.value;return x.color+' '+from.toFixed(2)+'% '+(splitCursor/splitTotal*100).toFixed(2)+'%'}).join(',')+')':'conic-gradient(var(--border) 0 100%)';
-  const splitLegend=splitItems.length?splitItems.map(x=>'<div class="tz-burn-legend-row"><i style="background:'+x.color+'"></i><span>'+x.label+'</span><strong>'+sharePct(x.value)+'</strong></div>').join(''):'<p class="tz-burn-muted">Répartition non publiée par la source.</p>';
-  const splitBars=splitItems.length?splitItems.map(x=>'<div class="tz-burn-split-row"><div><span>'+x.label+'</span><strong>'+sharePct(x.value)+'</strong></div><div class="tz-burn-track"><i style="width:'+Math.min(100,x.value*100)+'%;background:'+x.color+'"></i></div></div>').join(''):'<p class="tz-burn-muted">Aucun taux vérifié à représenter.</p>';
   const burnRecycleMax=Math.max(Number(burn)||0,Number(recycle)||0,1);
   const volumeRows=[
    {label:'Burn confirmé',value:burn,color:'#ff8b38',note:'Alpha détruits sur 30 jours'},
@@ -1172,30 +1160,8 @@ async function loadEconomics(id){
   const summaryCard=(label,value,note,tone)=>'<article class="tz-burn-kpi '+(tone||'')+'"><span>'+label+'</span><strong>'+value+'</strong><small>'+note+'</small></article>';
   const statusText=coverage+' · vérifié '+verified;
   const walletDetail='<details class="tz-burn-details"><summary>Voir les opérations Gamma déclenchées par des wallets · 7 jours</summary>'+gammaActivityHtml+'</details>';
-  const automaticDetail='<details class="tz-burn-details"><summary>Comprendre le burn automatique et les incentives mineurs</summary><div class="tz-burn-detail-grid">'+
-   summaryCard('Burn automatique estimé / jour',pairedMetric(autoBurnPerDay,' α'),'Émission 24 h × taux burn actuel','orange')+
-   summaryCard('Recyclage estimé / jour',pairedMetric(autoRecyclePerDay,' α'),'Émission 24 h × taux recycle actuel','purple')+
-   summaryCard('Incentives mineurs retenus · 24 h',pairedMetric(minerWithheld1d,' α'),'UID owner / UID immunisés','blue')+
-   summaryCard('Part retenue des incentives',sharePct(minerWithheldRatio),'Retenu ÷ incentive mineur total','blue')+
-   summaryCard('Mineurs retenus · 7 jours',pairedMetric(minerWithheld7d,' α'),'Fenêtre complète uniquement','blue')+
-   summaryCard('Mineurs retenus · 30 jours',pairedMetric(minerWithheld30d,' α'),'Fenêtre complète uniquement','blue')+
-   '</div><p class="tz-burn-muted">Le burn automatique est une estimation au taux actuel, pas un compteur de transactions. Les incentives retenus ne sont pas automatiquement assimilés à du burn : leur destination n’est pas confirmée séparément ici.</p></details>';
-  const configurationDetail='<details class="tz-burn-details"><summary>Paramètres avancés, Gamma, Owner et sources</summary><div class="tz-burn-detail-grid">'+
-   summaryCard('Part Gamma routée',sharePct(gammaShareTotal),'Émission dirigée vers des subnets cibles','purple')+
-   summaryCard('Gamma activé',gammaEnabledLabel,'État publié par la chaîne','blue')+
-   summaryCard('Cible d’émissions Gamma',gammaTargetLabel,'Peut recevoir des émissions croisées','blue')+
-   summaryCard('Supply Alpha brûlée',sharePct(chain.alpha_burned_supply_ratio),'Part de l’issuance cumulée détruite','orange')+
-   summaryCard('TAO engagés par Owner',pairedMetric(chain.owner_buyback_burn_30d_tao??buyTao,' τ'),'TAO dépensés dans add_stake_burn','blue')+
-   summaryCard('Alpha brûlés par Owner',pairedMetric(chain.owner_buyback_burn_30d_alpha??buyAlpha,' α'),'Sous-ensemble du burn total','blue')+
-   summaryCard('Achats bruts du pool',pairedMetric(poolTao,' τ'),'Achats du pool · pas une destruction','')+
-   summaryCard('Alpha achetés dans le pool',pairedMetric(poolAlpha,' α'),'Volume brut · non assimilé à un burn','')+
-   '</div>'+(gammaShareRows?'<div class="tz-burn-subsection"><h4>Routage Gamma</h4><div class="tz-econ-detail-grid">'+gammaShareRows+'</div></div>':'')+
-   '<div class="tz-burn-subsection"><h4>Économie du propriétaire</h4>'+grid(ownerCards)+'<p class="tz-burn-muted">'+esc(owner?.interpretation||'Données owner non disponibles ou attribution incomplète')+' · '+esc(owner?.point_count??0)+' point(s) historique(s) · '+esc(owner?.updated_at||'horodatage non communiqué')+'</p></div>'+
-   (emissionRows?'<div class="tz-burn-subsection"><h4>Burns Gamma automatiques · émissions croisées</h4>'+gammaEmissionHtml+'</div>':'')+
-   (revenues?'<div class="tz-burn-subsection"><h4>Revenus externes publiés</h4><div class="tz-econ-detail-grid">'+revenues+'</div></div>':'')+
-   '<p class="tz-burn-muted">Split '+(emissionSplit?(emissionSplit.is_default?'par défaut':'personnalisé')+(emissionSplit.set_height?' · bloc '+esc(emissionSplit.set_height):''):'non publié')+'. '+fallbackNote+'</p></details>';
   box.innerHTML='<style>'+
-   '.tz-burn-dashboard{display:grid;gap:14px;color:var(--text)}'+
+   '.tz-burn-dashboard{display:grid;gap:16px;color:var(--text)}.tz-burn-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;padding:8px 2px 4px}.tz-burn-hero h3{margin:5px 0 4px;font-size:clamp(22px,3vw,29px);letter-spacing:-.04em}.tz-burn-hero p{margin:0;color:var(--muted);font-size:12px}.tz-burn-eyebrow{display:block;color:var(--muted);font-size:9px;font-weight:750;letter-spacing:.13em}.tz-burn-status,.tz-burn-period{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:999px;padding:6px 10px;color:var(--muted);background:var(--card);font-size:10px;white-space:nowrap}.tz-burn-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.tz-burn-kpi{min-width:0;padding:15px;border:1px solid var(--border);border-radius:13px;background:var(--card);box-shadow:0 2px 8px #00000008}.tz-burn-kpi>span,.tz-burn-kpi>small{display:block;color:var(--muted);font-size:11px;line-height:1.45}.tz-burn-kpi>strong{display:block;margin:9px 0 7px;font-size:clamp(17px,2.1vw,25px);line-height:1.15;letter-spacing:-.025em;overflow-wrap:anywhere}.tz-burn-kpi.orange{border-top:2px solid #f07845}.tz-burn-kpi.purple{border-top:2px solid #9276cf}.tz-burn-kpi.blue{border-top:2px solid #4d94c8}.tz-burn-panel{padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--card);min-width:0}.tz-burn-panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.tz-burn-panel h4{margin:4px 0 6px;font-size:15px;letter-spacing:-.01em}.tz-burn-muted{color:var(--muted);font-size:11px;line-height:1.55;margin:7px 0 0}.tz-burn-volume-list{display:grid;gap:17px;margin-top:16px}.tz-burn-volume-label{display:flex;justify-content:space-between;gap:10px;font-size:12px;margin-bottom:7px}.tz-burn-volume-label strong{white-space:nowrap}.tz-burn-volume-row small{display:block;color:var(--muted);font-size:10px;margin-top:6px}.tz-burn-track{height:8px;border-radius:20px;background:var(--surface);overflow:hidden}.tz-burn-track i{height:100%;display:block;border-radius:20px;min-width:0}.tz-burn-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:14px}.tz-burn-details{border:1px solid var(--border);border-radius:13px;background:var(--card);padding:14px}.tz-burn-details summary{cursor:pointer;font-size:13px;font-weight:650;list-style:none}.tz-burn-details summary::-webkit-details-marker{display:none}.tz-burn-details summary:after{content:"＋";float:right;color:var(--muted)}.tz-burn-details[open] summary:after{content:"−"}.tz-burn-details[open] summary{padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:12px}.tz-burn-subsection{margin-top:14px}.tz-burn-subsection h4{font-size:13px;margin:0 0 8px}'+
    '.tz-burn-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}'+
    '.tz-burn-kpi{min-width:0;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--card)}'+
    '.tz-burn-kpi>span,.tz-burn-kpi>small{display:block;color:var(--muted);font-size:11px;line-height:1.4}'+
@@ -1203,39 +1169,30 @@ async function loadEconomics(id){
    '.tz-burn-kpi.orange{border-top:2px solid #ff8b38}.tz-burn-kpi.purple{border-top:2px solid #a78bfa}.tz-burn-kpi.blue{border-top:2px solid #35a7f2}'+
    '.tz-burn-panel{padding:15px;border:1px solid var(--border);border-radius:15px;background:var(--card);min-width:0}'+
    '.tz-burn-panel h4{margin:0 0 5px;font-size:15px}.tz-burn-muted{color:var(--muted);font-size:11px;line-height:1.5;margin:8px 0 0}'+
-   '.tz-burn-chart-grid{display:grid;grid-template-columns:minmax(210px,.85fr) minmax(0,1.3fr);gap:14px}'+
-   '.tz-burn-donut-wrap{display:flex;align-items:center;gap:18px;min-height:190px}'+
-   '.tz-burn-donut{width:156px;max-width:42%;aspect-ratio:1;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;position:relative;background:'+splitGradient+'}'+
-   '.tz-burn-donut:after{content:"";position:absolute;inset:24%;border-radius:50%;background:var(--card)}'+
-   '.tz-burn-donut>div{z-index:1;text-align:center}.tz-burn-donut strong,.tz-burn-donut small{display:block}.tz-burn-donut strong{font-size:19px}.tz-burn-donut small{font-size:10px;color:var(--muted)}'+
-   '.tz-burn-legend{display:grid;gap:9px;min-width:0;flex:1}.tz-burn-legend-row{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:11px}.tz-burn-legend-row i{width:9px;height:9px;border-radius:50%}.tz-burn-legend-row strong{font-size:11px;white-space:nowrap}'+
-   '.tz-burn-split-list{display:grid;gap:14px;margin-top:14px}.tz-burn-split-row>div:first-child,.tz-burn-volume-label{display:flex;justify-content:space-between;gap:10px;font-size:12px;margin-bottom:6px}.tz-burn-track{height:11px;border-radius:20px;background:var(--surface);overflow:hidden}.tz-burn-track i{height:100%;display:block;border-radius:20px;min-width:0}.tz-burn-volume-list{display:grid;gap:17px;margin-top:14px}.tz-burn-volume-label strong{white-space:nowrap}.tz-burn-volume-row small{display:block;color:var(--muted);font-size:10px;margin-top:5px}'+
+   '.tz-burn-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}'+
+
    '.tz-burn-bottom-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}'+
    '.tz-burn-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:12px}'+
    '.tz-burn-details{border:1px solid var(--border);border-radius:13px;background:var(--card);padding:13px}.tz-burn-details summary{cursor:pointer;font-size:13px;font-weight:650;list-style:none}.tz-burn-details summary::-webkit-details-marker{display:none}.tz-burn-details summary:after{content:"＋";float:right;color:var(--muted)}.tz-burn-details[open] summary:after{content:"−"}.tz-burn-details[open] summary{padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:12px}'+
    '.tz-burn-subsection{margin-top:14px}.tz-burn-subsection h4{font-size:13px;margin:0 0 8px}'+
-   '@media(max-width:760px){.tz-burn-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.tz-burn-chart-grid,.tz-burn-bottom-grid{grid-template-columns:1fr}.tz-burn-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tz-burn-donut-wrap{min-height:150px}}'+
-   '@media(max-width:390px){.tz-burn-donut-wrap{gap:10px}.tz-burn-donut{width:118px}.tz-burn-detail-grid{grid-template-columns:1fr}.tz-burn-kpi{padding:11px}}'+
+   '@media(max-width:760px){.tz-burn-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.tz-burn-chart-grid,.tz-burn-bottom-grid{grid-template-columns:1fr}.tz-burn-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}'+
+   '@media(max-width:390px){.tz-burn-detail-grid{grid-template-columns:1fr}.tz-burn-kpi{padding:11px}}'+
    '</style><div class="tz-burn-dashboard">'+
-   '<div class="tz-econ-head"><div><h4>Burn · Vue synthétique</h4><p>Les indicateurs essentiels d’abord. Les paramètres techniques sont repliés plus bas.</p></div><span class="tag">'+esc(coverage)+'</span></div>'+
+   '<div class="tz-burn-hero"><div><span class="tz-burn-eyebrow">ON-CHAIN ANALYTICS</span><h3>Burn & Buyback</h3><p>Suivi des destructions d’Alpha et des opérations de recyclage.</p></div><span class="tz-burn-status">'+esc(coverage)+'</span></div>'+
    '<div class="tz-burn-kpis">'+
-   summaryCard('Burn confirmé · 24 h',pairedMetric(burn24h,' α'),'Alpha effectivement détruits','orange')+
-   summaryCard('Burn confirmé · 30 jours',pairedMetric(burn,' α'),'Volume on-chain observé','orange')+
-   summaryCard('Burn cumulé · génération actuelle',pairedMetric(burnLifetime,' α'),'Compteur depuis la génération v446+','orange')+
-   summaryCard('Recyclage · 24 h',pairedMetric(recycle24h,' α'),'Alpha recyclés, non détruits','purple')+
+   summaryCard('Burn · 24 h',pairedMetric(burn24h,' α'),'Alpha détruits sur la dernière journée','orange')+
+   summaryCard('Burn · 7 jours',pairedMetric(burn7d,' α'),'Volume on-chain confirmé','orange')+
+   summaryCard('Burn · 30 jours',pairedMetric(burn,' α'),'Volume on-chain confirmé','orange')+
+   summaryCard('Burn cumulé',pairedMetric(burnLifetime,' α'),'Génération actuelle du subnet','orange')+
    '</div>'+
    '<div class="tz-burn-chart-grid">'+
-   '<section class="tz-burn-panel"><h4>Répartition de l’émission</h4><p class="tz-burn-muted">Paramètres actuels du subnet · les parts publiées par la chaîne.</p><div class="tz-burn-donut-wrap"><div class="tz-burn-donut"><div><strong>'+(splitTotal?fmt(splitTotal*100,1)+' %':'—')+'</strong><small>réparti</small></div></div><div class="tz-burn-legend">'+splitLegend+'</div></div><p class="tz-burn-muted">Gamma routé est affiché séparément dans les paramètres avancés pour éviter tout double comptage.</p></section>'+
-   '<section class="tz-burn-panel"><h4>Burn et recyclage · 30 jours</h4><p class="tz-burn-muted">Volumes réellement observés, exprimés en Alpha.</p><div class="tz-burn-volume-list">'+(volumeBars||'<p class="tz-burn-muted">Aucun volume vérifié disponible.</p>')+'</div><p class="tz-burn-muted">Le buyback Owner est inclus dans le burn confirmé : il ne faut pas l’ajouter une seconde fois.</p></section>'+
-   '</div>'+
-   '<div class="tz-burn-bottom-grid">'+
-   '<section class="tz-burn-panel"><h4>Répartition détaillée des émissions</h4><p class="tz-burn-muted">Comparaison des taux configurés.</p><div class="tz-burn-split-list">'+splitBars+'</div></section>'+
-   '<section class="tz-burn-panel"><h4>Recyclage · autres fenêtres</h4><div class="tz-burn-detail-grid">'+
+   '<section class="tz-burn-panel"><div class="tz-burn-panel-head"><div><span class="tz-burn-eyebrow">ACTIVITÉ ON-CHAIN</span><h4>Burn & recyclage</h4></div><span class="tz-burn-period">30 JOURS</span></div><p class="tz-burn-muted">Volumes réellement observés. Le recyclage est présenté séparément des tokens détruits.</p><div class="tz-burn-volume-list">'+(volumeBars||'<p class="tz-burn-muted">Aucun volume vérifié disponible.</p>')+'</div><p class="tz-burn-muted">Le buyback Owner est inclus dans le burn confirmé : il ne faut pas l’ajouter une seconde fois.</p></section>'+
+   '<section class="tz-burn-panel"><div class="tz-burn-panel-head"><div><span class="tz-burn-eyebrow">RECYCLAGE</span><h4>Historique des volumes</h4></div><span class="tz-burn-period">24 H / 7 J / 30 J</span></div><div class="tz-burn-detail-grid">'+
+   summaryCard('Recyclage · 24 h',pairedMetric(recycle24h,' α'),'Alpha recyclés','purple')+
    summaryCard('Recyclage · 7 jours',pairedMetric(recycle7d,' α'),'Alpha recyclés','purple')+
    summaryCard('Recyclage · 30 jours',pairedMetric(recycle30d,' α'),'Alpha recyclés','purple')+
-   summaryCard('Burn · 7 jours',pairedMetric(burn7d,' α'),'Alpha détruits','orange')+
    '</div></section></div>'+
-   walletDetail+automaticDetail+configurationDetail+
+   walletDetail+
    '<div class="tz-burn-panel"><h4>Qualité et fraîcheur des données</h4><p class="tz-burn-muted">'+esc(statusText)+(Array.isArray(chain.missing_fields)&&chain.missing_fields.length?' · Champs absents : '+esc(chain.missing_fields.join(', ')):'')+'. Une valeur nulle explicitement publiée est affichée comme 0 ; un champ absent reste « Non publié ».</p><p class="tz-burn-muted">Sources économiques · '+esc(d.updated||'Horodatage non communiqué')+'. Aucune donnée manquante n’est remplacée par zéro.</p></div>'+
    '</div>';
  }catch(error){if(selected!==id)return;box.innerHTML='<div class="small">Les données économiques on-chain sont temporairement indisponibles. Aucun chiffre n’est remplacé par zéro.</div>'}
