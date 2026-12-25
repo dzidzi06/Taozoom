@@ -1049,27 +1049,6 @@ function liquidityImpact100Tao(row){
   return {tao,alpha,alphaOut,impact};
  }
 async function loadLiquiditySnapshot(){
- if(liquidityLoadPromise)return liquidityLoadPromise;
- if(liquidityByNetuid.size&&liquidityFetchedAt>0&&Date.now()-liquidityFetchedAt<30*60*1000)return;
- liquidityLoadPromise=(async()=>{
-  try{
-   const response=await fetch(API+'?path='+encodeURIComponent('taoswap/v2/subnets/'),{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)});
-   if(!response.ok)throw Error('TaoSwap liquidité HTTP '+response.status);
-   const payload=await response.json();
-   const rows=embedded(payload),next=new Map();
-   for(const row of rows){
-    const id=Number(row?.netuid??row?.subnet??row?.subnet_id??row?.id);
-    if(Number.isInteger(id)&&id>=0)next.set(id,row);
-   }
-   liquidityByNetuid=next;
-   const ageRaw=response.headers.get('X-TaoZoom-Snapshot-Age-Seconds'),ageHeader=ageRaw===null?Number.NaN:Number(ageRaw);
-   const ageSeconds=Number.isFinite(ageHeader)&&ageHeader>=0?ageHeader+Math.max(0,Number(response.headers.get('Age'))||0):(()=>{const captured=Date.parse(response.headers.get('X-TaoZoom-Snapshot-At')||'');return Number.isFinite(captured)?Math.max(0,(Date.now()-captured)/1000):0})();
-   liquidityLoadedAt=Date.now()-ageSeconds*1000;liquidityFetchedAt=Date.now();if(next.size)render();
-  }catch(error){console.warn('Mesure de liquidité TaoSwap indisponible',error?.message||error)}
- })().finally(()=>{liquidityLoadPromise=null});
- return liquidityLoadPromise;
-}
-async function loadLiquiditySnapshot(){
   if(liquidityLoadPromise)return liquidityLoadPromise;
   if(liquidityByNetuid.size&&liquidityFetchedAt>0&&Date.now()-liquidityFetchedAt<30*60*1000)return;
   liquidityLoadPromise=(async()=>{
@@ -1088,7 +1067,7 @@ async function loadLiquiditySnapshot(){
     liquidityByNetuid=next;
     liquidityLoadedAt=capturedTimes.length?Math.min(...capturedTimes):0;
     liquidityFetchedAt=Date.now();
-    if(next.size)render();
+    if(next.size){render();window.dispatchEvent(new Event('tz-liquidity-snapshot-updated'));}
     else console.warn('Mesure de liquidité indisponible : aucun snapshot de pools frais avec réserves vérifiables');
    }catch(error){console.warn('Mesure de liquidité indisponible',error?.message||error)}
   })().finally(()=>{liquidityLoadPromise=null});
