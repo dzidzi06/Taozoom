@@ -28,7 +28,7 @@ function deepValue(obj,keys,depth=0){if(!obj||typeof obj!=='object'||depth>5)ret
 const shortNames={commits:'GitHub',owner:'Owner',conviction:'Lock',root:'Root',health:'API / site',market:'Flux',delivery:'Travaux',economy:'Burn',miners:'Mineurs',liquidity:'Liquidité'};
 panel.innerHTML='<div class="tz-rating-head"><div><div class="eyebrow">ÉVALUATION DU SUBNET</div><h2>Notation globale</h2><p>Score de structure et d’activité, calculé à partir de données on-chain et de sources publiques vérifiées.</p></div><div class="tz-rating-total"><strong id="tz-rating-score">—</strong><span>/ 100</span><small id="tz-rating-status">Collecte des données</small></div></div><div class="tz-rating-coverage"><div><span>Critères notés sur les 10 suivis</span><strong id="tz-rating-records">0/10</strong></div><p>Les dix critères restent toujours visibles. Chaque ligne indique si elle est notée, à compléter, périmée ou non vérifiée.</p><div><span>Poids réellement évaluables dans la note</span><strong id="tz-rating-coverage">0 %</strong></div><div class="tz-rating-track"><i id="tz-rating-coverage-bar"></i></div><p id="tz-rating-coverage-note">Les absences confirmées comptent comme 0 ; seules les sources en panne ou les mesures non vérifiables restent exclues.</p></div><div class="tz-rating-grid"><article class="tz-rating-card"><h3>Profil de notation</h3><div id="tz-rating-radar" class="tz-rating-radar"></div><p class="tz-rating-note">Le radar affiche uniquement les critères disposant d’une mesure fiable.</p></article><article class="tz-rating-card"><h3>Méthode de notation</h3><div id="tz-rating-method"></div></article></div><article class="tz-rating-card tz-rating-detail"><h3>Détail des scores</h3><div id="tz-rating-rows"></div></article><article class="tz-rating-card"><h3>Règles de conversion</h3><div id="tz-rating-rules"></div></article><article class="tz-rating-card"><h3>Évolution de la notation</h3><p id="tz-rating-history">L’historique commence lorsque la couverture permet de calculer une note suffisamment fiable. Il est conservé sur cet appareil.</p><div id="tz-rating-history-chart"></div></article><article class="tz-rating-card"><h3>Comprendre la note</h3><p>La note est une moyenne pondérée des critères réellement disponibles. Une absence confirmée après vérification des sources officielles vaut 0 et apparaît en rouge. Une panne de collecte, une API payante indisponible ou une donnée trop ancienne reste « non vérifiée » et n’est jamais assimilée à une absence.</p><p><strong>90–100 :</strong> Très solide · <strong>70–89 :</strong> Solide · <strong>50–69 :</strong> Intermédiaire · <strong>30–49 :</strong> Fragile · <strong>0–29 :</strong> Faible.</p><p>La note reste descriptive : elle ne prédit pas le prix de l’Alpha et ne constitue pas une recommandation d’investissement.</p><button id="tz-rating-refresh" class="btn" type="button">↻ Actualiser la notation</button></article>';
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function commitScore(n){return n===0?0:n<=4?20:n<=9?40:n<=14?60:n<=19?80:100}
+function commitScore(n){return n>30?100:n>=6?50:0}
 function marketParticipantScore(n){return n===null?null:Math.min(20,Math.max(0,n)/10*20)}
 function minerScore(n){return n===0?0:n<=4?20:n<=19?40:n<=49?60:n<=99?80:100}
 function ageText(seconds){if(!Number.isFinite(Number(seconds)))return '';const s=Math.max(0,Number(seconds));return s<3600?'il y a '+Math.round(s/60)+' min':s<86400?'il y a '+fmt(s/3600)+' h':'il y a '+fmt(s/86400)+' j'}
@@ -53,7 +53,7 @@ function renderHistory(id){
 }
 const healthCache=new Map();
 async function getHealthRows(id){
- const requiredIndicators=['github','owner','lock','api','burn','miners','market','delivery'];
+ const requiredIndicators=['github','owner','lock','api','burn','miners','market'];
  const shared=typeof window.tzGetSharedHealthRows==='function'?await window.tzGetSharedHealthRows(id):null;
  const sharedRows=Array.isArray(shared)?shared.filter(row=>row&&Number(row.netuid)===id).map(row=>({...row,value:row.value&&typeof row.value==='object'?row.value:{}})):[];
  const cached=healthCache.get(id);
@@ -184,7 +184,7 @@ async function load(){
    }
    const ownerRow=row('owner'),owner=value('owner'),ownerPct=num(owner?.owner_pct);
    if(ownerRow&&ownerPct!==null){
-    const concentration=clamp(100-2*ownerPct);
+    const concentration=ownerPct<=10?100:ownerPct<=20?50:0;
     const econRow=row('owner_economics'),econ=value('owner_economics');
     const measured=econ?.health_has_measured_owner_amount===true&&typeof econ?.owner_extra_emission_detected==='boolean';
     const extraText=!measured?' · signal L2 non vérifié (informatif uniquement)':econ.owner_extra_emission_detected?' · émission L2 vers des UID détenus par l’Owner détectée (hors calcul de la note)':' · aucune émission L2 vers des UID détenus par l’Owner détectée';
@@ -197,7 +197,7 @@ async function load(){
    const taoSwapLock=String(lockRow?.source||'').includes('TaoSwap');
    if(lockRow&&taoSwapLock&&lock?.locks_known===true&&taoSwapConviction!==null&&taoSwapConviction>=0&&taoSwapConviction<=100&&Number.isSafeInteger(convictionBlock)&&convictionBlock>0){
     const detail='Part du King dans la conviction totale : '+fmt(taoSwapConviction,2)+' % · bloc '+fmt(convictionBlock,0);
-    addMetric(items.find(x=>x.key==='conviction'),clamp(taoSwapConviction),detail,lockRow.source||'TaoSwap · conviction',lockRow);
+    addMetric(items.find(x=>x.key==='conviction'),taoSwapConviction>=80?100:taoSwapConviction>=40?50:0,detail,lockRow.source||'TaoSwap · conviction',lockRow);
    }else{
     const ratio=num(lock?.owner_locked_ratio_pct);
     const lockedAlpha=num(lock?.owner_locked_alpha),ownerTotalAlpha=num(lock?.owner_total_alpha);
