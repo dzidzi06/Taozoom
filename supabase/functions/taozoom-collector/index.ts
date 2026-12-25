@@ -888,7 +888,7 @@ async function fetchBurnEventCounts30d(nowIso: string, savedProgress?: BurnScanP
     };
   }
 
-  const methods = ["AlphaBurned", "AddStakeBurn"], blockWindow = 7200, maxPagesThisRun = 4;
+  const methods = ["AlphaBurned", "AddStakeBurn"], blockWindow = 7200, maxPagesThisRun = 12;
   const seen = new Set(progress.seen_operations);
   let processedPages = 0;
   try {
