@@ -883,73 +883,80 @@ async function fetchBurnEventCounts30d(nowIso: string): Promise<{
   let complete = true;
   const methods = ["AlphaBurned", "AddStakeBurn"];
 
+  // Keep each request window to roughly one day. The API's 100-page
+  // ceiling applies to a single query; one 30-day query can exceed it even
+  // when every daily slice is individually complete.
+  const blockWindow = 7200;
   for (const method of methods) {
-    let page = 1;
-    let hasNext = true;
-    while (hasNext) {
-      if (page > 100) { complete = false; break; }
-      const query = new URLSearchParams({
-        section: "SubtensorModule",
-        method,
-        from_block: String(cutoffBlock),
-        to_block: String(latestBlock),
-        page: String(page),
-        page_size: "100",
-      });
-      const payload = await getJson("/events/?" + query.toString());
-      const rows = Array.isArray(payload?.results) ? payload.results : null;
-      if (!rows) throw new Error("TaoSwap events: réponse results invalide pour " + method);
-      pages++;
+    for (let windowFrom = cutoffBlock; windowFrom <= latestBlock; windowFrom += blockWindow) {
+      const windowTo = Math.min(latestBlock, windowFrom + blockWindow - 1);
+      let page = 1;
+      let hasNext = true;
+      while (hasNext) {
+        if (page > 100) {
+          throw new Error("TaoSwap events: pagination incomplète pour " + method + " sur les blocs " + windowFrom + "-" + windowTo);
+        }
+        const query = new URLSearchParams({
+          section: "SubtensorModule",
+          method,
+          from_block: String(windowFrom),
+          to_block: String(windowTo),
+          page: String(page),
+          page_size: "100",
+        });
+        const payload = await getJson("/events/?" + query.toString());
+        const rows = Array.isArray(payload?.results) ? payload.results : null;
+        if (!rows) throw new Error("TaoSwap events: réponse results invalide pour " + method);
+        pages++;
 
-      for (const event of rows) {
-        const block = Number(event?.block);
-        const index = Number(event?.idx);
-        if (!Number.isSafeInteger(block) || !Number.isInteger(index)) {
-          throw new Error("TaoSwap events: block/index absent pour " + method);
-        }
-        if (block < cutoffBlock || block > latestBlock) continue;
-        let decoded: any;
-        try {
-          decoded = typeof event?.data === "string" ? JSON.parse(event.data) : event?.data;
-        } catch (_) {
-          throw new Error("TaoSwap events: arguments JSON invalides pour " + method);
-        }
-        const values = Array.isArray(decoded?.values) ? decoded.values : Array.isArray(decoded) ? decoded : [];
-        const namedNetuid = decoded?.netuid ?? decoded?.netuid_index ?? decoded?.netuidIndex;
-        const rawNetuid = namedNetuid ?? (method === "AlphaBurned" ? values[3] : values[0]);
-        const netuid = Number(rawNetuid);
-        if (!Number.isInteger(netuid) || netuid < 0 || netuid > 65535) {
-          throw new Error("TaoSwap events: netuid absent pour " + method + " au bloc " + block);
-        }
-        if (netuid === 0) continue;
-        const firstBlock = firstBlockByNetuid.get(netuid);
-        if (firstBlock === undefined) {
-          if (activeNetuids.has(netuid)) throw new Error("TaoSwap directory: current-life start missing for subnet " + netuid);
-          // A netuid absent from the current directory is no longer active.
-          continue;
-        }
-        if (block < firstBlock) continue;
+        for (const event of rows) {
+          const block = Number(event?.block);
+          const index = Number(event?.idx);
+          if (!Number.isSafeInteger(block) || !Number.isInteger(index)) {
+            throw new Error("TaoSwap events: block/index absent pour " + method);
+          }
+          if (block < cutoffBlock || block > latestBlock) continue;
+          let decoded: any;
+          try {
+            decoded = typeof event?.data === "string" ? JSON.parse(event.data) : event?.data;
+          } catch (_) {
+            throw new Error("TaoSwap events: arguments JSON invalides pour " + method);
+          }
+          const values = Array.isArray(decoded?.values) ? decoded.values : Array.isArray(decoded) ? decoded : [];
+          const namedNetuid = decoded?.netuid ?? decoded?.netuid_index ?? decoded?.netuidIndex;
+          const rawNetuid = namedNetuid ?? (method === "AlphaBurned" ? values[3] : values[0]);
+          const netuid = Number(rawNetuid);
+          if (!Number.isInteger(netuid) || netuid < 0 || netuid > 65535) {
+            throw new Error("TaoSwap events: netuid absent pour " + method + " au bloc " + block);
+          }
+          if (netuid === 0) continue;
+          const firstBlock = firstBlockByNetuid.get(netuid);
+          if (firstBlock === undefined) {
+            if (activeNetuids.has(netuid)) throw new Error("TaoSwap directory: current-life start missing for subnet " + netuid);
+            // A netuid absent from the current directory is no longer active.
+            continue;
+          }
+          if (block < firstBlock) continue;
 
-        // Both event types may describe the same extrinsic. Count one
-        // operation per subnet/extrinsic, not one row per emitted event.
-        const extrinsicIndex = Number(event?.extrinsic_idx);
-        const operation = Number.isInteger(extrinsicIndex) && extrinsicIndex >= 0
-          ? block + "-" + extrinsicIndex
-          : block + "-" + index;
-        const key = netuid + ":" + operation;
-        if (!seenOperations.has(key)) {
-          seenOperations.add(key);
-          counts.set(netuid, (counts.get(netuid) || 0) + 1);
+          // Both event types may describe the same extrinsic. Count one
+          // operation per subnet/extrinsic, not one row per emitted event.
+          const extrinsicIndex = Number(event?.extrinsic_idx);
+          const operation = Number.isInteger(extrinsicIndex) && extrinsicIndex >= 0
+            ? block + "-" + extrinsicIndex
+            : block + "-" + index;
+          const key = netuid + ":" + operation;
+          if (!seenOperations.has(key)) {
+            seenOperations.add(key);
+            counts.set(netuid, (counts.get(netuid) || 0) + 1);
+          }
+          events++;
         }
-        events++;
+        hasNext = payload?.pagination?.has_next === true;
+        if (!hasNext) break;
+        page++;
       }
-      hasNext = payload?.pagination?.has_next === true;
-      if (!hasNext) break;
-      page++;
     }
   }
-
-  if (!complete) throw new Error("TaoSwap events: pagination 30 jours incomplète après 100 pages");
   return {
     counts, lifetimeAlpha, complete, events, pages,
     at: new Date(latestTime).toISOString(),
