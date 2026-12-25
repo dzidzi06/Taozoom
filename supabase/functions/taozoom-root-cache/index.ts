@@ -124,7 +124,13 @@ Deno.serve(async (req: Request) => {
       } else if (global?.payload && Array.isArray(global.payload.results)) {
         // Serve the last complete snapshot while another request refreshes it.
       } else {
-        throw new Error("TaoSwap root basket snapshot refresh already in progress");
+        // Another request is populating the single network snapshot. Do not
+        // fall through to the legacy per-subnet Bittensor.ai route: that would
+        // turn a page load into dozens of duplicate upstream requests.
+        return json({ error: "TaoSwap root basket snapshot refresh in progress", retry_after_seconds: 5 }, 503, {
+          "Retry-After": "5",
+          "Cache-Control": "no-store",
+        });
       }
     }
 
