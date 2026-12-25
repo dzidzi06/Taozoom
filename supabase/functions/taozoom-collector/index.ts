@@ -964,6 +964,22 @@ async function fetchBurnEventCounts30d(nowIso: string): Promise<{
   };
 }
 
+function taoswapBackoffMs(error: unknown): number {
+  const message = String(error || "").toLowerCase();
+  const retryMatch = message.match(/retry-after\s+(\d+)/i);
+  if (retryMatch) return Math.max(15 * 60, Number(retryMatch[1])) * 1000;
+  if (/connection refused|error sending request|dns|timed? out|timeout|connect error/.test(message)) {
+    return 60 * 60 * 1000;
+  }
+  if (/http 5\d\d/.test(message)) return 15 * 60 * 1000;
+  return 15 * 60 * 1000;
+}
+
+function isTaoSwapTransportError(error: unknown): boolean {
+  const message = String(error || "").toLowerCase();
+  return /connection refused|error sending request|dns|timed? out|timeout|connect error|retry-after|http 429|http 5\d\d/.test(message);
+}
+
 async function fetchSubnetMarketActivity30d(netuid: number, nowIso: string): Promise<{
   buy: number; sell: number; total: number; buyers: number; sellers: number; trades: number;
   complete: true; window_days: 30; source: string;
@@ -1469,6 +1485,10 @@ Deno.serve(async (req: Request) => {
       const state = stateRows?.[0]?.value && typeof stateRows[0].value === "object" ? stateRows[0].value : {};
       const subnets = Array.isArray(state.subnets) ? state.subnets.filter((row: any) => Number(row?.netuid) >= 1) : [];
       if (!subnets.length) throw new Error("Liste des subnets absente pour le market backfill");
+      const cooldownAt = Date.parse(String(state.taoswap_api_retry_after_at || ""));
+      if (Number.isFinite(cooldownAt) && Date.now() < cooldownAt) {
+        return Response.json({ ok: true, mode: "market_backfill", paused: true, retry_after_at: state.taoswap_api_retry_after_at });
+      }
       const offset = Math.max(0, Math.min(subnets.length, Math.floor(Number(body.offset) || 0)));
       const limit = Math.max(1, Math.min(20, Math.floor(Number(body.limit) || 20)));
       const batch = subnets.slice(offset, offset + limit);
@@ -1495,8 +1515,20 @@ Deno.serve(async (req: Request) => {
             source: market.source, observed_at: at, verified_at: at, updated_at: at
           });
         } catch (error) {
-          failures.push("SN " + id + ": " + String(error).slice(0, 150));
+          const message = String(error);
+          failures.push("SN " + id + ": " + message.slice(0, 150));
+          if (isTaoSwapTransportError(message)) {
+            state.taoswap_api_retry_after_at = new Date(Date.now() + taoswapBackoffMs(message)).toISOString();
+            state.taoswap_api_last_error = message.slice(0, 180);
+            break;
+          }
         }
+      }
+      if (state.taoswap_api_retry_after_at) {
+        await db("taozoom_collector_state?on_conflict=key", {
+          method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+          body: JSON.stringify({ key: "subnet_cursor", value: state, updated_at: new Date().toISOString() })
+        });
       }
       if (currentRows.length) {
         const historyRows = currentRows.filter((row: any) => {
@@ -1540,10 +1572,13 @@ Deno.serve(async (req: Request) => {
         state.burn_bulk_last_error = null;
       } else {
         const message = refreshed.burn_events.error || "TaoSwap event scan incomplete";
-        const retryMatch = message.match(/Retry-After\s+(\d+)/i);
-        const retrySeconds = retryMatch ? Math.max(900, Number(retryMatch[1])) : 15 * 60;
-        state.burn_bulk_retry_after_at = new Date(Date.now() + retrySeconds * 1000).toISOString();
+        const retryAt = new Date(Date.now() + taoswapBackoffMs(message)).toISOString();
+        state.burn_bulk_retry_after_at = retryAt;
         state.burn_bulk_last_error = message.slice(0, 180);
+        if (isTaoSwapTransportError(message)) {
+          state.taoswap_api_retry_after_at = retryAt;
+          state.taoswap_api_last_error = message.slice(0, 180);
+        }
       }
       await db("taozoom_collector_state?on_conflict=key", {
         method: "POST",
@@ -1600,8 +1635,10 @@ Deno.serve(async (req: Request) => {
     const burnLastAt = state.burn_bulk_refresh_at ? Date.parse(state.burn_bulk_refresh_at) : 0;
     const burnRetryAt = state.burn_bulk_retry_after_at ? Date.parse(state.burn_bulk_retry_after_at) : 0;
     const burnRetryIsTaoSwap = String(state.burn_bulk_last_error || "").toLowerCase().includes("taoswap");
+    const taoswapRetryAt = Date.parse(String(state.taoswap_api_retry_after_at || ""));
+    const taoswapCoolingDown = Number.isFinite(taoswapRetryAt) && Date.now() < taoswapRetryAt;
     const burnCacheStale = !Number.isFinite(burnLastAt) || Date.now() - burnLastAt >= 8 * 60 * 60 * 1000;
-    if (burnCacheStale && (!burnRetryIsTaoSwap || !Number.isFinite(burnRetryAt) || Date.now() >= burnRetryAt)) {
+    if (burnCacheStale && !taoswapCoolingDown && (!burnRetryIsTaoSwap || !Number.isFinite(burnRetryAt) || Date.now() >= burnRetryAt)) {
       try {
         const burnAttemptAt = new Date().toISOString();
         const refreshed = await refreshAllBurnMetrics(db, validBittensorApiKeys, subnets, burnAttemptAt);
@@ -1613,12 +1650,17 @@ Deno.serve(async (req: Request) => {
           state.burn_bulk_refresh_at = burnAttemptAt;
           state.burn_bulk_retry_after_at = null;
           state.burn_bulk_last_error = null;
+          delete state.taoswap_api_retry_after_at;
+          delete state.taoswap_api_last_error;
         } else {
           const message = refreshed.burn_events.error || "TaoSwap event scan incomplete";
-          const retryMatch = message.match(/Retry-After\s+(\d+)/i);
-          const retrySeconds = retryMatch ? Math.max(900, Number(retryMatch[1])) : 15 * 60;
-          state.burn_bulk_retry_after_at = new Date(Date.now() + retrySeconds * 1000).toISOString();
+          const retryAt = new Date(Date.now() + taoswapBackoffMs(message)).toISOString();
+          state.burn_bulk_retry_after_at = retryAt;
           state.burn_bulk_last_error = message.slice(0, 180);
+          if (isTaoSwapTransportError(message)) {
+            state.taoswap_api_retry_after_at = retryAt;
+            state.taoswap_api_last_error = message.slice(0, 180);
+          }
           errors.push("Burn events TaoSwap: " + message.slice(0, 160));
         }
       } catch (error) {
@@ -2453,7 +2495,17 @@ Deno.serve(async (req: Request) => {
     const previousMarket: any = oldByIndicator.get("market");
     const previousMarketAt = Date.parse(String(previousMarket?.verified_at || previousMarket?.observed_at || ""));
     const marketDue = !Number.isFinite(previousMarketAt) || now.getTime() - previousMarketAt >= 8 * 60 * 60 * 1000;
-    if (marketDue) {
+    const marketCoolingDownUntil = Date.parse(String(state.taoswap_api_retry_after_at || ""));
+    const marketCoolingDown = Number.isFinite(marketCoolingDownUntil) && now.getTime() < marketCoolingDownUntil;
+    if (marketDue && marketCoolingDown) {
+      metrics.push({
+        indicator: "market", status: "unknown",
+        value: { ...(previousMarket?.value || {}), complete: false, stale: true,
+          detail: "TaoSwap temporairement en pause jusqu’au " + new Date(marketCoolingDownUntil).toISOString() },
+        source: previousMarket?.source || "TaoSwap API · /trades/",
+        verified_at: previousMarket?.verified_at || null
+      });
+    } else if (marketDue) {
       try {
         const market = await fetchSubnetMarketActivity30d(Number(netuid), nowIso);
         const netFlow = market.buy - market.sell;
@@ -2473,7 +2525,12 @@ Deno.serve(async (req: Request) => {
           source: market.source, verified_at: nowIso
         });
       } catch (marketError) {
-        const detail = "Flux 30 jours temporairement non vérifiable · " + String(marketError).slice(0, 150);
+        const marketErrorText = String(marketError);
+        if (isTaoSwapTransportError(marketErrorText)) {
+          state.taoswap_api_retry_after_at = new Date(Date.now() + taoswapBackoffMs(marketErrorText)).toISOString();
+          state.taoswap_api_last_error = marketErrorText.slice(0, 180);
+        }
+        const detail = "Flux 30 jours temporairement non vérifiable · " + marketErrorText.slice(0, 150);
         metrics.push({
           indicator: "market", status: "unknown",
           value: { ...(previousMarket?.value || {}), complete: false, stale: true, detail },
