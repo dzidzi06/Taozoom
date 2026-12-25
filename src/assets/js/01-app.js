@@ -1188,6 +1188,12 @@ async function loadEconomics(id){
   const response=await fetch('/api/economics?netuid='+encodeURIComponent(id),{cache:'no-store'});
   if(!response.ok)throw new Error('Source indisponible ('+response.status+')');
   const d=await response.json();if(selected!==id)return;
+   const burnHistoryRaw=await get('taoswap/v2/subnets/'+encodeURIComponent(id)+'/history/?days=31').catch(()=>null);
+   const burnHistory=chainRows(burnHistoryRaw,['results','days']).filter(row=>row&&row.date).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+   const historySum=(field,days)=>{const rows=burnHistory.slice(-days);if(rows.length<days||rows.some(row=>row[field]===null||row[field]===undefined||row[field]===''))return null;const sum=rows.reduce((total,row)=>total+Number(row[field]),0);return Number.isFinite(sum)?sum/1e9:null};
+   const historyLast=burnHistory[burnHistory.length-1]||null;
+   const historyBurn24h=historyLast?.alpha_burned_day!=null?Number(historyLast.alpha_burned_day)/1e9:null,historyBurn7d=historySum('alpha_burned_day',7),historyBurn30d=historySum('alpha_burned_day',30),historyBurnLifetime=historyLast?.alpha_burned_all_time!=null?Number(historyLast.alpha_burned_all_time)/1e9:null;
+   const historyRecycle24h=historyLast?.alpha_recycled_day!=null?Number(historyLast.alpha_recycled_day)/1e9:null,historyRecycle7d=historySum('alpha_recycled_day',7),historyRecycle30d=historySum('alpha_recycled_day',30);
   const subnetPrice=Number((all||[]).find(x=>Number(x.netuid)===Number(id))?.price);
   const pairedMetric=(value,unit)=>{
    if(value===null||value===undefined||value===''||!Number.isFinite(Number(value)))return 'Non publié';
@@ -1203,13 +1209,13 @@ async function loadEconomics(id){
   const chain={...storedBurn,...Object.fromEntries(Object.entries(liveBurn).filter(([,value])=>value!==null&&value!==undefined))};
   const coverage=chain.burn_events_complete===true?(chain.economic_coverage==='complete'?'Opérations et volumes vérifiés':'Opérations vérifiées · volumes économiques partiels'):({complete:'Complète',partial:'Partielle',stale:'Dernière mesure conservée',none:'Aucune donnée exploitable',unavailable:'Sources indisponibles'})[chain.coverage]||'Donnée live Bittensor.ai';
   const verified=chainRow?.verified_at?new Date(chainRow.verified_at).toLocaleString('fr-FR'):chainRow?.at?new Date(chainRow.at).toLocaleString('fr-FR'):d.burnActivity?.generated_at?new Date(d.burnActivity.generated_at).toLocaleString('fr-FR'):'Horodatage non disponible';
-  const burn=chain.alpha_burn_30d??d.alphaBurn30d?.value,buyTao=chain.buybacks_30d??d.buybacks30d?.value,buyAlpha=chain.buyback_alpha_30d??d.buybacks30d?.alpha_value,poolTao=chain.owner_pool_buys_tao_30d,poolAlpha=chain.owner_pool_buys_alpha_30d;
-  const recycle=chain.recycle_alpha_30d??chain.alpha_recycled_30d??d.recycleAlpha30d?.value;
+  const burn=historyBurn30d??chain.alpha_burn_30d??d.alphaBurn30d?.value,buyTao=chain.buybacks_30d??d.buybacks30d?.value,buyAlpha=chain.buyback_alpha_30d??d.buybacks30d?.alpha_value,poolTao=chain.owner_pool_buys_tao_30d,poolAlpha=chain.owner_pool_buys_alpha_30d;
+  const recycle=historyRecycle30d??chain.recycle_alpha_30d??chain.alpha_recycled_30d??d.recycleAlpha30d?.value;
   const rawBurnEventCount=chain.event_count_30d??chain.burn_events_30d;
   const burnEventCount=rawBurnEventCount===null||rawBurnEventCount===undefined||rawBurnEventCount===''?null:Number(rawBurnEventCount);
   const burnAlpha=chain.burn_alpha_30d??d.burnAlpha30d?.value;
-  const burn24h=chain.alpha_burn_24h,burn7d=chain.alpha_burn_7d,burnLifetime=chain.alpha_burn_lifetime;
-  const recycle24h=chain.alpha_recycled_24h,recycle7d=chain.alpha_recycled_7d,recycle30d=chain.alpha_recycled_30d;
+  const burn24h=historyBurn24h??chain.alpha_burn_24h,burn7d=historyBurn7d??chain.alpha_burn_7d,burnLifetime=historyBurnLifetime??chain.alpha_burn_lifetime;
+  const recycle24h=historyRecycle24h??chain.alpha_recycled_24h,recycle7d=historyRecycle7d??chain.alpha_recycled_7d,recycle30d=historyRecycle30d??chain.alpha_recycled_30d;
   const card=(tone,label,value,note)=>'<article class="tz-econ-card tz-econ-'+tone+'"><div class="tz-econ-label">'+label+'</div><strong>'+value+'</strong><p>'+note+'</p></article>';
   const owner=d.ownerEconomics||null,ol=owner&&(owner.latest||(owner.points||[])[0]);
   const pct=v=>v===null||v===undefined||v===''?'Non publié':Number.isFinite(Number(v))?fmt(Number(v)*100,2)+' %':'Non publié';
@@ -1266,9 +1272,9 @@ async function loadEconomics(id){
    '<div class="tz-burn-hero"><div><span class="tz-burn-eyebrow">ON-CHAIN ANALYTICS</span><h3>Burn & Buyback</h3><p>Suivi des destructions d’Alpha et des opérations de recyclage.</p></div><span class="tz-burn-status">'+esc(coverage)+'</span></div>'+
    '<div class="tz-burn-kpis">'+
    summaryCard('Opérations on-chain · 30 j',eventCountText,'AlphaBurned + AddStakeBurn · TaoSwap','blue')+
-   summaryCard('Volume Burn · 24 h',pairedMetric(burn24h,' α'),'Alpha détruits · volume publié','orange')+
-   summaryCard('Volume Burn · 7 jours',pairedMetric(burn7d,' α'),'Alpha détruits · volume publié','orange')+
-   summaryCard('Volume Burn · 30 jours',pairedMetric(burn,' α'),'Alpha détruits · volume publié','orange')+
+   summaryCard('Volume Burn · 24 h',pairedMetric(burn24h,' α'),'Dernier relevé journalier UTC · TaoSwap','orange')+
+   summaryCard('Volume Burn · 7 jours',pairedMetric(burn7d,' α'),'Somme des journées UTC · TaoSwap','orange')+
+   summaryCard('Volume Burn · 30 jours',pairedMetric(burn,' α'),'Somme des journées UTC · TaoSwap','orange')+
    summaryCard('Burn cumulé',pairedMetric(burnLifetime,' α'),'Génération actuelle du subnet','orange')+
    '</div>'+
    '<section class="tz-burn-panel"><div class="tz-burn-panel-head"><div><span class="tz-burn-eyebrow">VÉRIFICATION BLOCKCHAIN</span><h4>Opérations confirmées sur la fenêtre</h4></div><span class="tz-burn-period">'+eventCountText+'</span></div><p class="tz-burn-muted">'+esc(eventTypes)+' · '+esc(eventWindow)+'</p><p class="tz-burn-muted">'+esc(eventBlockText)+' · '+esc(chain.burn_events_source||'Indexeur public TaoSwap')+'</p><p class="tz-burn-muted">'+(chain.burn_events_complete===true?'La lecture des événements est complète.':'La lecture des événements n’est pas complète : le compteur ne doit pas être interprété comme définitif.')+' '+(burn===null?'Les volumes Alpha brûlés ne sont pas publiés pour ce relevé ; le nombre d’opérations reste affiché séparément.':'Le volume Alpha est publié et vérifié.')+'</p></section>'+
