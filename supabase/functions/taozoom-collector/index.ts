@@ -784,7 +784,7 @@ async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => P
 }
 
 async function fetchBurnEventCounts30d(nowIso: string): Promise<{
-  counts: Map<number, number>; complete: boolean; events: number; pages: number;
+  counts: Map<number, number>; lifetimeAlpha: Map<number, number>; complete: boolean; events: number; pages: number;
   at: string | null; cutoffBlock: number; latestBlock: number;
 }> {
   const cutoffMs = Date.parse(nowIso) - 30 * 86400000;
@@ -812,6 +812,7 @@ async function fetchBurnEventCounts30d(nowIso: string): Promise<{
     throw new Error("TaoSwap directory incomplete for burn life checks");
   }
   const firstBlockByNetuid = new Map<number, number>();
+  const lifetimeAlpha = new Map<number, number>();
   const activeNetuids = new Set<number>();
   for (const row of subnetRows) {
     const netuid = Number(row?.id);
@@ -822,6 +823,10 @@ async function fetchBurnEventCounts30d(nowIso: string): Promise<{
       throw new Error("TaoSwap directory: first_block missing for current subnet " + netuid);
     }
     firstBlockByNetuid.set(netuid, firstBlock);
+    const lifetimeRaw = row?.alpha_burned_all_time;
+    if (lifetimeRaw !== null && lifetimeRaw !== undefined && /^\\d+$/.test(String(lifetimeRaw))) {
+      lifetimeAlpha.set(netuid, Number(BigInt(String(lifetimeRaw))) / 1e9);
+    }
   }
 
   // /events/ has block bounds, not timestamps. Find the exact first block
@@ -946,7 +951,7 @@ async function fetchBurnEventCounts30d(nowIso: string): Promise<{
 
   if (!complete) throw new Error("TaoSwap events: pagination 30 jours incomplète après 100 pages");
   return {
-    counts, complete, events, pages,
+    counts, lifetimeAlpha, complete, events, pages,
     at: new Date(latestTime).toISOString(),
     cutoffBlock, latestBlock,
   };
@@ -1045,6 +1050,9 @@ async function refreshAllBurnMetrics(
     const ownerPoolBuysTao = toUnits(row.owner_pool_buys_30d_tao_rao);
     const ownerPoolBuysAlpha = toUnits(row.owner_pool_buys_30d_alpha_rao);
     const burnEvents30d = burnEvents?.complete ? (burnEvents.counts.get(Number(row.netuid)) || 0) : null;
+    const burnLifetime = burnEvents?.complete
+      ? (burnEvents.lifetimeAlpha.get(Number(row.netuid)) ?? toUnits(row.alpha_burned_rao))
+      : toUnits(row.alpha_burned_rao);
     const fieldCoverage = {
       alpha_burn_30d: burnAlpha !== null,
       buyback_tao_30d: buybackTao !== null,
@@ -1078,7 +1086,13 @@ async function refreshAllBurnMetrics(
         burn_events_verified_at: eventsVerified ? nowIso : null,
         burn_events_pages: burnEvents?.pages ?? 0,
         burn_events_error: burnEventError,
+        alpha_burn_24h: toUnits(row.alpha_burned_24h_rao),
+        alpha_burn_7d: toUnits(row.alpha_burned_7d_rao),
         alpha_burn_30d: burnAlpha,
+        alpha_burn_lifetime: burnLifetime,
+        alpha_recycled_24h: toUnits(row.alpha_recycled_24h_rao),
+        alpha_recycled_7d: toUnits(row.alpha_recycled_7d_rao),
+        alpha_recycled_30d: toUnits(row.alpha_recycled_30d_rao),
         buybacks_30d: buybackTao,
         buyback_alpha_30d: buybackAlpha,
         owner_pool_buys_tao_30d: ownerPoolBuysTao,
@@ -1103,7 +1117,13 @@ async function refreshAllBurnMetrics(
         source_fields: [
           "TaoSwap /events/ · SubtensorModule.AlphaBurned",
           "TaoSwap /events/ · SubtensorModule.AddStakeBurn",
+          "TaoSwap /v2/subnets/ · alpha_burned_all_time",
+          "alpha_burned_24h_rao",
+          "alpha_burned_7d_rao",
           "alpha_burned_30d_rao",
+          "alpha_recycled_24h_rao",
+          "alpha_recycled_7d_rao",
+          "alpha_recycled_30d_rao",
           "owner_buyback_burn_30d_tao_rao",
           "owner_buyback_burn_30d_alpha_rao",
           "owner_pool_buys_30d_tao_rao",
