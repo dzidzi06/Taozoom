@@ -52,7 +52,7 @@ function renderHistory(id){
 }
 const healthCache=new Map();
 async function getHealthRows(id){
- const requiredIndicators=['github','owner','lock','api','burn','miners','delivery'];
+ const requiredIndicators=['github','owner','lock','api','burn','miners','market','delivery'];
  const shared=typeof window.tzGetSharedHealthRows==='function'?await window.tzGetSharedHealthRows(id):null;
  const sharedRows=Array.isArray(shared)?shared.filter(row=>row&&Number(row.netuid)===id).map(row=>({...row,value:row.value&&typeof row.value==='object'?row.value:{}})):[];
  const cached=healthCache.get(id);
@@ -225,13 +225,12 @@ async function load(){
     addMetric(marketItem,score,detail,source,{verified_at:verifiedAt,freshness,age_seconds:ageSeconds,status:net>0?(green?'green':'yellow'):'red'});
     marketItem.status=net>0?(green?'green':'yellow'):'red';
    };
-   if(typeof window.tzEnsureMarketActivitySnapshot==='function')await window.tzEnsureMarketActivitySnapshot(id);
-   const sharedMarket=typeof window.tzGetMarketActivitySnapshot==='function'?window.tzGetMarketActivitySnapshot(id,'30d'):null;
-   if(sharedMarket&&sharedMarket.freshness&&['fresh','aging'].includes(sharedMarket.freshness)&&[sharedMarket.buy,sharedMarket.sell,sharedMarket.total,sharedMarket.buyers,sharedMarket.sellers].every(v=>num(v)!==null)){
-    try{applyMarketSnapshot(sharedMarket,sharedMarket.source||'Cache marché partagé',sharedMarket.verified_at,sharedMarket.freshness,Math.max(0,Math.floor((Date.now()-Date.parse(sharedMarket.verified_at))/1000)));}
-    catch(error){marketItem.detail='Flux du marché partagé incomplet : '+String(error?.message||error).slice(0,120);marketItem.status='unknown';}
+   const marketRow=row('market'),market=value('market');
+   if(marketRow&&market?.complete===true&&market?.stale!==true){
+    try{applyMarketSnapshot(market,marketRow.source||'TaoSwap API · /trades/',marketRow.verified_at||marketRow.observed_at,marketRow.freshness,marketRow.age_seconds);}
+    catch(error){marketItem.detail='Flux centralisé incomplet : '+String(error?.message||error).slice(0,120);marketItem.status='unknown';}
    }else{
-    marketItem.detail='Flux non disponible dans le cache partagé des 30 jours ; critère laissé non noté pour préserver le même périmètre que le classement global.';
+    marketItem.detail='Flux 30 jours non encore vérifié par le collecteur central ; critère laissé non noté.';
     marketItem.status='unknown';
    }
    
