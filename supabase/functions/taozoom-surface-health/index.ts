@@ -109,8 +109,16 @@ Deno.serve(async (req: Request) => {
             Number.isFinite(ageDays) && ageDays >= 31 &&
             previousValue.bittensor_identity_checked === true;
           const websiteDeclared = previousValue.website_declared === true;
+          const allSurfacesFailed = known.length > 0 && failed >= known.length;
+          const priorFailureSince = Date.parse(String(previousValue.all_surfaces_failed_since_at || ""));
+          const failureSinceAt = allSurfacesFailed
+            ? (Number.isFinite(priorFailureSince) ? new Date(priorFailureSince).toISOString() : now)
+            : null;
+          const failureDays = failureSinceAt
+            ? Math.max(0, (Date.parse(now) - Date.parse(failureSinceAt)) / 86400000)
+            : 0;
           const classification = classifySurfaceHealth({
-            absenceConfirmed, websiteDeclared,
+            absenceConfirmed, websiteDeclared, failureDays,
             surfacesTotal: surfaces.length, surfacesVerified: known.length,
             ok, degraded, failed
           });
@@ -126,6 +134,8 @@ Deno.serve(async (req: Request) => {
               website_url: previousValue.website_url ?? null,
               subnet_age_days: previousValue.subnet_age_days ?? null,
               identity_registry_checks: previousValue.identity_registry_checks ?? null,
+              all_surfaces_failed_since_at: failureSinceAt,
+              all_surfaces_failed_days: failureDays,
               surfaces_total: surfaces.length, surfaces_verified: known.length,
               surfaces_ok: ok, surfaces_degraded: degraded, surfaces_failed: failed,
               kinds, measured_as: "availability_only", probe_source: "Metagraphed · sondes publiques ~15 min"
