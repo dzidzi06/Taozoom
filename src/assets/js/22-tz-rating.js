@@ -270,7 +270,7 @@ async function load(){
    if(typeof window.tzGetLiquidityScoreMap!=='function')throw Error('Cache partagé de liquidité indisponible');
    const scores=await window.tzGetLiquidityScoreMap(),score=scores.get(id);
    if(!Number.isFinite(score))throw Error('Réserves du pool non vérifiées');
-   const rowData={verified_at:new Date().toISOString(),freshness:'fresh',age_seconds:0,status:score===100?'green':score===50?'yellow':'red'};
+   const captured=Number(window.tzLiquiditySnapshotAt?.())||Date.now(),ageSeconds=Math.max(0,Math.floor((Date.now()-captured)/1000));const rowData={verified_at:new Date(captured).toISOString(),freshness:ageSeconds<=1800?'fresh':'aging',age_seconds:ageSeconds,status:score===100?'green':score===50?'yellow':'red'};
    addMetric(items.find(x=>x.key==='liquidity'),score,'TaoSwap · score issu de la simulation partagée de l’impact d’un achat de 100 TAO','TaoSwap API · cache commun Explorer / Notation',rowData);
   }catch(error){
    const item=items.find(x=>x.key==='liquidity');item.detail='Liquidité non vérifiée : '+String(error?.message||error).slice(0,140);item.status='unknown';
