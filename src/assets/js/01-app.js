@@ -2346,7 +2346,7 @@ async function loadChainDetail(id){
   const detail=detailResult[0].status==='fulfilled'?(detailResult[0].value?.data||detailResult[0].value||{}):{};
   const validatorPayload=detailResult[1].status==='fulfilled'?(detailResult[1].value?.data||detailResult[1].value||{}):{};
   const tradePayload=detailResult[2].status==='fulfilled'?(detailResult[2].value?.data||detailResult[2].value||{}):{};
-  const holderRaw=detailResult[0].status==='fulfilled'?detailResult[0].value:null;
+  const holderRaw=detail;
   let neurons=chainRows(detail,['neurons','metagraph','items']);
   let holders=holderPageRows(holderRaw);
   const validatorRowsFromApi=chainRows(validatorPayload,['results','validators','items','data']);
