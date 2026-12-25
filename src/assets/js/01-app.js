@@ -1082,8 +1082,8 @@ async function loadEconomics(id){
   const liveBurn=d.burnActivity?.subnet_metrics&&typeof d.burnActivity.subnet_metrics==='object'?d.burnActivity.subnet_metrics:{};
   const storedBurn={...(apiBurn||{}),...(chainRow?.value||{})};
   const chain={...storedBurn,...Object.fromEntries(Object.entries(liveBurn).filter(([,value])=>value!==null&&value!==undefined))};
-  const coverage=({complete:'Complète',partial:'Partielle',stale:'Dernière mesure conservée',none:'Aucune donnée exploitable',unavailable:'Sources indisponibles'})[chain.coverage]||'Donnée live Bittensor.ai';
-  const verified=chainRow?.at?new Date(chainRow.at).toLocaleString('fr-FR'):d.burnActivity?.generated_at?new Date(d.burnActivity.generated_at).toLocaleString('fr-FR'):'Horodatage non disponible';
+  const coverage=chain.burn_events_complete===true?(chain.economic_coverage==='complete'?'Opérations et volumes vérifiés':'Opérations vérifiées · volumes économiques partiels'):({complete:'Complète',partial:'Partielle',stale:'Dernière mesure conservée',none:'Aucune donnée exploitable',unavailable:'Sources indisponibles'})[chain.coverage]||'Donnée live Bittensor.ai';
+  const verified=chainRow?.verified_at?new Date(chainRow.verified_at).toLocaleString('fr-FR'):chainRow?.at?new Date(chainRow.at).toLocaleString('fr-FR'):d.burnActivity?.generated_at?new Date(d.burnActivity.generated_at).toLocaleString('fr-FR'):'Horodatage non disponible';
   const burn=chain.alpha_burn_30d??d.alphaBurn30d?.value,buyTao=chain.buybacks_30d??d.buybacks30d?.value,buyAlpha=chain.buyback_alpha_30d??d.buybacks30d?.alpha_value,poolTao=chain.owner_pool_buys_tao_30d,poolAlpha=chain.owner_pool_buys_alpha_30d;
   const recycle=chain.recycle_alpha_30d??chain.alpha_recycled_30d??d.recycleAlpha30d?.value;
   const rawBurnEventCount=chain.event_count_30d??chain.burn_events_30d;
