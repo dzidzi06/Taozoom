@@ -1,5 +1,6 @@
 import { classifyOwnerLockHealth } from "./owner-lock-health.ts";
 import { getBittensorApiCooldown } from "./bittensor-api-cooldown.ts";
+import { parseTaoSwapRetryAfterSeconds, taoSwapRequestWaitMs } from "./taoswap-rate-limit.ts";
 import { blake2b } from "npm:@noble/hashes@2.4.0/blake2.js";
 const jsonHeaders = { "Content-Type": "application/json" };
 let collectorTokenCache: { value: string; expiresAt: number } | null = null;
@@ -791,17 +792,32 @@ async function fetchBurnEventCounts30d(nowIso: string): Promise<{
   if (!Number.isFinite(cutoffMs)) throw new Error("Burn 30j: date de référence invalide");
   const base = "https://api.taoswap.org";
 
+  // Keep the network-wide event scan below TaoSwap's shared explore budget.
+  // Requests are sequential and start at least 500ms apart (120/minute).
+  let lastRequestAt = 0;
   async function getJson(path: string): Promise<any> {
-    const response = await fetch(base + path, {
-      headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(12000),
-    });
-    if (response.status === 429) {
-      const retry = Number(response.headers.get("retry-after"));
-      throw new Error("TaoSwap Retry-After " + (Number.isFinite(retry) && retry > 0 ? Math.ceil(retry) : 900));
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const waitMs = taoSwapRequestWaitMs(lastRequestAt, Date.now(), 500);
+      if (waitMs > 0) await new Promise(resolve => setTimeout(resolve, waitMs));
+      lastRequestAt = Date.now();
+      const response = await fetch(base + path, {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (response.status === 429) {
+        const retrySeconds = parseTaoSwapRetryAfterSeconds(response.headers.get("retry-after"));
+        // A short provider cooldown can be retried once inside this scan.
+        // Repeated or long cooldowns return to the outer collector backoff.
+        if (attempt === 0 && retrySeconds <= 5) {
+          await new Promise(resolve => setTimeout(resolve, retrySeconds * 1000));
+          continue;
+        }
+        throw new Error("TaoSwap Retry-After " + retrySeconds);
+      }
+      if (!response.ok) throw new Error("TaoSwap HTTP " + response.status + " · " + path.split("?")[0]);
+      return await response.json();
     }
-    if (!response.ok) throw new Error("TaoSwap HTTP " + response.status + " · " + path.split("?")[0]);
-    return await response.json();
+    throw new Error("TaoSwap request retry exhausted");
   }
 
   // Read the current subnet directory once. first_block is the start of the
