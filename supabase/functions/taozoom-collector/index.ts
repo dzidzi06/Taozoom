@@ -1854,6 +1854,79 @@ Deno.serve(async (req: Request) => {
     netuid = subnet.netuid;
     const now = new Date();
     const nowIso = now.toISOString();
+
+    // TaoSwap /v2/subnets/ is a single network-wide snapshot. Publish every
+    // verified Conviction row from that snapshot in one batch instead of
+    // waiting for the 3-minute per-subnet collector cursor to reach each SN.
+    // This adds no upstream request and keeps incomplete records grey.
+    const taoSwapConvictionRows = subnets.flatMap((entry: any) => {
+      const id = Number(entry.netuid);
+      const conviction = entry.conviction && typeof entry.conviction === "object" ? entry.conviction : null;
+      const pct = Number(conviction?.owner_conviction_pct);
+      const block = Number(conviction?.as_of_block);
+      const locked = Number(conviction?.total_locked);
+      const supply = Number(conviction?.total_supply);
+      if (!Number.isInteger(id) || id < 1 || id > 999 || !conviction ||
+          !Number.isFinite(pct) || pct < 0 || pct > 100 ||
+          !Number.isSafeInteger(block) || block <= 0 ||
+          !Number.isFinite(locked) || locked < 0 ||
+          !Number.isFinite(supply) || supply <= 0) return [];
+      const status = pct >= 80 ? "green" : pct >= 40 ? "yellow" : "red";
+      return [{
+        netuid: id,
+        indicator: "lock",
+        status,
+        value: {
+          detail: "Le King détient " + pct.toFixed(2) + "% de la conviction totale · " +
+            locked.toFixed(2) + " α verrouillés au total · bloc " + block,
+          conviction_pct: pct,
+          king: conviction.king ?? null,
+          king_is_owner: conviction.king_is_owner ?? null,
+          is_contested: conviction.is_contested ?? null,
+          holder_count: conviction.holder_count ?? null,
+          total_locked_alpha: locked,
+          total_locked_perpetual_alpha: Number(conviction.total_locked_perpetual ?? 0),
+          total_locked_decaying_alpha: Number(conviction.total_locked_decaying ?? 0),
+          owner_conviction_pct_supply: conviction.owner_conviction_pct_supply ?? null,
+          total_locked_pct_supply: conviction.total_locked_pct_supply ?? null,
+          as_of_block: block,
+          locks_known: true,
+          conviction_basis: "Part du King dans la conviction totale, mesurée par TaoSwap"
+        },
+        source: "TaoSwap API · /v2/subnets/ · conviction",
+        observed_at: nowIso,
+        verified_at: nowIso,
+        updated_at: nowIso
+      }];
+    });
+    if (taoSwapConvictionRows.length) {
+      const existingConvictionRows = await db(
+        "taozoom_health_current?indicator=eq.lock&source=like.*TaoSwap*&select=netuid,status,value,source&limit=200"
+      );
+      const oldConvictionByNetuid = new Map((existingConvictionRows || []).map((row: any) => [Number(row.netuid), row]));
+      const convictionHistoryRows = taoSwapConvictionRows.filter((row: any) => {
+        const old: any = oldConvictionByNetuid.get(row.netuid);
+        return !old || old.status !== row.status ||
+          Number(old.value?.conviction_pct) !== Number(row.value.conviction_pct) ||
+          Number(old.value?.as_of_block) !== Number(row.value.as_of_block);
+      }).map((row: any) => ({
+        netuid: row.netuid, indicator: row.indicator, status: row.status,
+        value: row.value, source: row.source, observed_at: nowIso
+      }));
+      await db("taozoom_health_current?on_conflict=netuid,indicator", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify(taoSwapConvictionRows)
+      });
+      if (convictionHistoryRows.length) {
+        await db("taozoom_health_history", {
+          method: "POST",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify(convictionHistoryRows)
+        });
+      }
+    }
+
     const metrics: any[] = [];
     let subnetDetail: any = null;
     let metagraphProfile: any = null;
