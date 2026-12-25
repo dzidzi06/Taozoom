@@ -1207,7 +1207,7 @@ async function loadEconomics(id){
   const liveBurn=d.burnActivity?.subnet_metrics&&typeof d.burnActivity.subnet_metrics==='object'?d.burnActivity.subnet_metrics:{};
   const storedBurn={...(apiBurn||{}),...(chainRow?.value||{})};
   const chain={...storedBurn,...Object.fromEntries(Object.entries(liveBurn).filter(([,value])=>value!==null&&value!==undefined))};
-  const coverage=chain.burn_events_complete===true?(chain.economic_coverage==='complete'?'Opérations et volumes vérifiés':'Opérations vérifiées · volumes économiques partiels'):({complete:'Complète',partial:'Partielle',stale:'Dernière mesure conservée',none:'Aucune donnée exploitable',unavailable:'Sources indisponibles'})[chain.coverage]||'Donnée live Bittensor.ai';
+  const coverage=chain.burn_events_complete===true?(chain.economic_coverage==='complete'?'Opérations et volumes vérifiés':'Opérations vérifiées · volumes économiques partiels'):({complete:'Complète',partial:'Partielle',stale:'Dernière mesure conservée',none:'Aucune donnée exploitable',unavailable:'Sources indisponibles'})[chain.coverage]||(historyBurn30d!==null?'Historique quotidien TaoSwap · 30 jours':'Données on-chain partielles');
   const verified=chainRow?.verified_at?new Date(chainRow.verified_at).toLocaleString('fr-FR'):chainRow?.at?new Date(chainRow.at).toLocaleString('fr-FR'):d.burnActivity?.generated_at?new Date(d.burnActivity.generated_at).toLocaleString('fr-FR'):'Horodatage non disponible';
   const burn=historyBurn30d??chain.alpha_burn_30d??d.alphaBurn30d?.value,buyTao=chain.buybacks_30d??d.buybacks30d?.value,buyAlpha=chain.buyback_alpha_30d??d.buybacks30d?.alpha_value,poolTao=chain.owner_pool_buys_tao_30d,poolAlpha=chain.owner_pool_buys_alpha_30d;
   const recycle=historyRecycle30d??chain.recycle_alpha_30d??chain.alpha_recycled_30d??d.recycleAlpha30d?.value;
@@ -1913,7 +1913,7 @@ function renderConviction(conv,econ){
   const lockAuto=typeof lockHealth.owner_cut_auto_lock_enabled==='boolean'?(lockHealth.owner_cut_auto_lock_enabled?'Activé':'Désactivé'):'Non vérifié';
   const lockMode=typeof lockHealth.owner_lock_decaying==='boolean'?(lockHealth.owner_lock_decaying?'Décroissant · sortie':'Perpétuel'):'Non vérifié';
   const convictionPct=metricNumber(lockHealth.conviction_pct)??metricNumber(conv.owner_conviction_pct),convictionBlock=metricNumber(lockHealth.as_of_block)??metricNumber(conv.as_of_block);
-  const convictionSnapshot=lockHealth.locks_known===true&&convictionPct!==null&&convictionPct>=0&&convictionPct<=100&&Number.isSafeInteger(convictionBlock)&&convictionBlock>0
+  const convictionSnapshot=convictionPct!==null&&convictionPct>=0&&convictionPct<=100&&Number.isSafeInteger(convictionBlock)&&convictionBlock>0
     ?'<section class="owner-conviction-chart"><div class="owner-conviction-chart-head"><strong>Conviction globale du subnet · TaoSwap</strong><span>SN'+esc(String(selected))+'</span></div><div class="detail"><span class="klabel">Part du King dans la conviction totale</span><strong>'+fmt(convictionPct,2)+' %</strong></div><div class="small">'+esc(String(lockHealth.detail||'Mesure TaoSwap vérifiée'))+' · bloc '+fmt(convictionBlock,0)+'</div></section>'
     :'';
   const ownerKey=chainVal(econ?.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);
@@ -2364,10 +2364,10 @@ async function loadChainDetail(id){
     owner_coldkey:chainVal(ownerMeta,['coldkey','owner_coldkey'])||detailOwner,
     owner_hotkey:chainVal(ownerMeta,['hotkey','owner_hotkey']),
     name:chainVal(ownerMeta,['name','identity_name']),
-    emission_alpha:chainVal(ownerMeta,['emission_alpha']),
-    daily_alpha:chainVal(ownerMeta,['daily_alpha']),
-    alpha_stake:chainVal(ownerMeta,['alpha_stake']),
-    root_stake:chainVal(ownerMeta,['root_stake']),
+    emission_alpha:chainVal(ownerMeta,['emission_alpha','emission']),
+    daily_alpha:chainVal(ownerMeta,['daily_alpha','daily_rewards_alpha']),
+    alpha_stake:chainVal(ownerMeta,['alpha_stake','stake_weight_alpha','stake']),
+    root_stake:chainVal(ownerMeta,['root_stake','stake_weight_tao']),
     uid:chainVal(ownerMeta,['uid'])
   }:(detailOwner?{owner_coldkey:detailOwner,owner_hotkey:chainVal(detail,['owner_hotkey'])}:null);
   const economicsData={owner,holders};
