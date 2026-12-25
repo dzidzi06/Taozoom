@@ -608,11 +608,16 @@ function normalizeConfirmedMissingLinksRow(row){
 }
 function normalizeOwnerLockRow(row){
  if(row?.indicator!=="lock"||!row.value||typeof row.value!=="object")return row;
- const value=row.value;
+ const value=row.value,source=String(row.source||"");
+ if(source.includes("TaoSwap")){
+  const pct=Number(value.conviction_pct),block=Number(value.as_of_block);
+  const verified=value.locks_known===true&&Number.isFinite(pct)&&pct>=0&&pct<=100&&Number.isSafeInteger(block)&&block>0;
+  if(verified)return row;
+  return {...row,status:"unknown",verified_at:null,value:{...value,detail:"Conviction TaoSwap non vérifiée : pourcentage ou bloc de mesure absent",revalidation_required:true}};
+ }
  const locked=Number(value.owner_locked_alpha),total=Number(value.owner_total_alpha);
- const verified= value.locks_known===true &&
-   typeof value.ratio_basis==="string" &&
-   value.ratio_basis.toLowerCase().includes("coldkey owner") &&
+ const verified=value.locks_known===true&&typeof value.ratio_basis==="string"&&
+   value.ratio_basis.toLowerCase().includes("coldkey owner")&&
    Number.isFinite(locked)&&locked>=0&&Number.isFinite(total)&&total>=locked;
  if(verified)return row;
  return {...row,status:"unknown",verified_at:null,value:{...value,detail:"Solde owner non validé : couverture complète des locks et base coldkey owner non confirmées",revalidation_required:true}};
@@ -828,6 +833,12 @@ function healthDisplayStatus(key,item,raw,netuid){
   return "unknown";
  }
  if(key==="lock"){
+  const source=String(item?.source||"");
+  if(source.includes("TaoSwap")){
+   const conviction=toNum(value.conviction_pct);
+   if(Number.isFinite(conviction)&&conviction>=0&&conviction<=100)return conviction>=80?"good":conviction>=40?"warn":"bad";
+   return "unknown";
+  }
   const ratio=toNum(value.owner_locked_ratio_pct);
   if(value.owner_lock_decaying===true||Number(value.owner_decaying_locked_alpha_rao)>0)return "bad";
   if(Number.isFinite(ratio))return ratio>=80?"good":ratio>=40?"warn":"bad";
