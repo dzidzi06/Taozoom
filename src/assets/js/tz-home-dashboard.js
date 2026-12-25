@@ -70,10 +70,11 @@ function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
 let rootScoreCache={at:0,values:new Map()};
 let deliveryScoreCache={at:0,values:new Map(),promise:null};
 async function getDeliveryScores(){
- if(deliveryScoreCache.at&&Date.now()-deliveryScoreCache.at<600000)return deliveryScoreCache.values;
+ const expectedCount=(snapshot?.subnets||[]).filter(x=>Number.isInteger(Number(x.netuid))&&Number(x.netuid)>0).length;
+ if(deliveryScoreCache.at&&Date.now()-deliveryScoreCache.at<(deliveryScoreCache.values.size>=expectedCount?600000:60000))return deliveryScoreCache.values;
  if(deliveryScoreCache.promise)return deliveryScoreCache.promise;
  const subnets=(snapshot?.subnets||[]).filter(x=>Number.isInteger(Number(x.netuid))&&Number(x.netuid)>0);
- const values=new Map();
+ const values=new Map(deliveryScoreCache.values);
  deliveryScoreCache.promise=(async()=>{
   let cursor=0;
   const worker=async()=>{
