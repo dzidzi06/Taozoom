@@ -1794,7 +1794,7 @@ function alphaToTao(v,netuid=selected){const s=(all||[]).find(x=>Number(x.netuid
 function emissionAlphaMetric(row,key){
   const direct=chainVal(row,[key]);
   if(direct!==null){const n=Number(direct);return Number.isFinite(n)?n:null}
-  const raw=key==='daily_alpha'?chainVal(row,['daily_alpha_rao']):chainVal(row,['emission_alpha_rao']);
+  const raw=key==='daily_alpha'?chainVal(row,['daily_alpha_rao','daily_rewards_alpha']):chainVal(row,['emission_alpha_rao','daily_rewards_alpha']);
   if(raw===null)return null;const n=Number(raw);return Number.isFinite(n)?n/1e9:null;
 }
 function classifyEmissionRole(row){
@@ -1802,7 +1802,7 @@ function classifyEmissionRole(row){
   if(/^(staker|delegator|nominator|nominee)$/.test(raw))return 'staker';
   if(raw==='owner'||row?.is_owner===true||row?.owner===true)return 'owner';
   if(raw==='validator'||row?.is_validator===true||row?.validator_permit===true||row?.validator_permit===1)return 'validator';
-  if(raw==='miner'||row?.is_miner===true||row?.is_miner===1||row?.validator_permit===false||row?.validator_permit===0)return 'miner';
+  if(raw==='miner'||row?.is_miner===true||row?.is_miner===1||row?.is_validator===false||row?.is_validator===0||row?.validator_permit===false||row?.validator_permit===0)return 'miner';
   return 'unknown';
 }
 function renderEmissionMix(rows,meta){
@@ -1856,7 +1856,7 @@ function chainVal(o,keys){return pick(o,keys)}
 function chainNum(o,keys,scale=1){const v=chainVal(o,keys);if(v===null)return null;const n=Number(v);return Number.isFinite(n)?n/scale:null}
 function chainName(n){return chainVal(n,['name','identity_name','display_name','validator_name'])||'—'}
 function chainStakeAlpha(n){const direct=chainVal(n,['alpha_stake']);if(direct!==null){const v=Number(direct);return Number.isFinite(v)?v:null}return chainNum(n,['stake_alpha_rao','stake_alpha','total_alpha_stake_rao','alpha_stake_rao','balance_alpha_rao','total_alpha_rao'],1e9)}
-function chainStakeTao(n){const direct=chainVal(n,['root_stake','stake_spot_tao','stake_tao','tao_stake','total_stake_tao']);if(direct!==null){const v=Number(direct);return Number.isFinite(v)?v:null}return chainNum(n,['stake_spot_tao_rao','stake_tao_rao'],1e9)}
+function chainStakeTao(n){const direct=chainVal(n,['root_stake','stake_weight_tao','stake_spot_tao','stake_tao','tao_stake','total_stake_tao']);if(direct!==null){const v=Number(direct);return Number.isFinite(v)?v:null}return chainNum(n,['stake_spot_tao_rao','stake_tao_rao'],1e9)}
 function chainEmission(n){const direct=chainVal(n,['emission_alpha','daily_alpha']);if(direct!==null){const v=Number(direct);return Number.isFinite(v)?v:null}return chainNum(n,['emission_alpha_rao','emission_rao','emission','daily_emission_rao','miner_emission_rao','miner_emission_alpha_rao'],1e9)}
 function deepValue(obj,keys,depth=0){if(!obj||typeof obj!=='object'||depth>4)return null;const direct=pick(obj,keys);if(direct!==null)return direct;for(const v of Object.values(obj)){if(v&&typeof v==='object'){const found=deepValue(v,keys,depth+1);if(found!==null)return found}}return null}
 function deepNumber(obj,keys,scale=1){const v=deepValue(obj,keys);if(v===null)return null;const n=Number(v);return Number.isFinite(n)?n/scale:null}
