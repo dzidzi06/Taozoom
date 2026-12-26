@@ -118,6 +118,15 @@ async function getRootScores(){
   rootScoreCache={at:Date.now(),values};return values;
  }catch(_){return new Map();}
 }
+window.addEventListener('tz-root-basket-snapshot-updated',()=>{
+ rootScoreCache={at:0,values:new Map()};
+ const retry=(remaining=40)=>{
+  if(ratingCache.loading&&remaining>0){setTimeout(()=>retry(remaining-1),250);return;}
+  ratingCache.loaded=false;
+  loadRatingLeaderboard(true).catch(error=>console.warn('Recalcul après chargement du Root Basket impossible',error));
+ };
+ setTimeout(()=>retry(),150);
+});
 async function loadRatingLeaderboard(force=false){
  const host=$('tz-home-rating-list'),tag=$('tz-home-rating-note');if(!host)return;
  if(!Array.isArray(snapshot?.subnets)||!snapshot.subnets.length){host.innerHTML='<p>Chargement des données du réseau…</p>';return}
