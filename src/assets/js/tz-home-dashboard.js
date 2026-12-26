@@ -34,13 +34,10 @@ function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
  else if(gh&&!repo&&n(g.subnet_age_days)>=30&&g.bittensor_identity_checked===true&&g.bittensor_has_github_link===false&&(g.absence_confirmed===true||/dépôt github introuvable/i.test(String(g.detail||''))))add('commits',0);
  const ownerRow=valid('owner'),owner=ownerRow?.value||{},ownerPct=n(owner.owner_pct);
  if(ownerRow&&ownerPct!==null&&ownerPct>=0&&ownerPct<=100)add('owner',ownerPct<=10?100:ownerPct<=20?50:0);
- const lockRow=valid('lock'),lock=lockRow?.value||{},convictionPct=n(lock.owner_locked_ratio_pct),ownerLocked=n(lock.owner_locked_alpha),ownerTotal=n(lock.owner_total_alpha),convictionBlock=n(lock.as_of_block);
- // Le critère Conviction mesure le verrouillage du coldkey owner, identique à Explorer.
- // Ne jamais substituer le taux global du subnet ou la conviction du King.
- const ownerLockRatioValid=lock.locks_known===true&&String(lock.ratio_basis||'').toLowerCase().includes('coldkey owner')&&ownerLocked!==null&&ownerTotal!==null&&ownerTotal>0&&ownerLocked>=0&&ownerLocked<=ownerTotal&&convictionPct!==null&&convictionPct>=0&&convictionPct<=100;
- if(lockRow&&ownerLockRatioValid&&Number.isSafeInteger(convictionBlock)&&convictionBlock>0){
-  add('conviction',convictionPct>=80?100:convictionPct>=40?50:0);
- }
+ const lockRow=valid('lock'),convictionScore=window.tzRatingCore?.convictionScore(lockRow);
+ // Même définition que la fiche Notation : King conviction TaoSwap en priorité,
+ // Owner-lock Bittensor.ai uniquement comme fallback explicitement identifié.
+ if(lockRow&&Number.isFinite(convictionScore))add('conviction',convictionScore);
  const apiRow=valid('api'),api=apiRow?.value||{},total=n(api.surfaces_total),ok=n(api.surfaces_ok),verified=n(api.surfaces_verified);
  const apiAbsence=api.absence_confirmed===true&&n(api.subnet_age_days)>=30&&n(api.identity_registry_checks)>=3&&api.bittensor_identity_checked===true;
  if(apiRow&&total===0&&apiAbsence)add('health',0);
@@ -145,7 +142,7 @@ async function getRootScores(){
    const holdings=p.validators.map(v=>(v.holdings||[]).find(h=>Number(h.netuid)===id)).filter(Boolean);
    const amounts=holdings.map(h=>n(h.realizable_tao??h.spot_tao)).filter(v=>v!==null&&v>0);if(!amounts.length)continue;
    const observedCapital=n(agg.realizable_tao??agg.spot_tao),total=observedCapital!==null?observedCapital:amounts.reduce((x,y)=>x+y,0);
-   values.set(id,total>800?100:total>=300?50:0);
+   const score=window.tzRatingCore?.rootCapitalScore(total);if(Number.isFinite(score))values.set(id,score);
   }
   rootScoreCache={at:Date.now(),values};return values;
  }catch(_){return new Map();}
