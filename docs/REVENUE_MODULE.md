@@ -1,3 +1,30 @@
+# Revenue TaoZoom — note de statut documentaire
+
+> **Statut : documentation historique à revalider.** Le texte initial de ce fichier décrit une implémentation et des sources observées sur la branche `smart-money-probe` en décembre 2026. Il ne doit pas être utilisé seul comme spécification de l'état courant.
+
+La logique réellement exécutée se trouve dans `src/assets/js/12-tz-revenue.js` et dans les handlers API / fonctions Edge appelés par ce module. Pour reconstruire ou modifier Revenue :
+
+1. Lire [DATA_SOURCES.md](DATA_SOURCES.md) pour la priorité TaoSwap et les fallbacks.
+2. Inspecter le code courant de `src/assets/js/12-tz-revenue.js`, `src/api/data.js` et les fonctions Edge concernées.
+3. Vérifier endpoint, paramètres, unités, fenêtre, pagination, couverture et cache pour chaque métrique.
+4. Distinguer strictement chiffre d'affaires commercial déclaré, achats de pool, buybacks, burn, Gamma et émissions.
+5. Ne jamais additionner des mesures qui se recoupent économiquement.
+6. Préserver `null` lorsqu'une source est indisponible ou incomplète ; « non publié » n'est pas zéro.
+
+## Règle de présentation
+
+Les revenus commerciaux déclarés hors chaîne et les flux on-chain sont deux catégories différentes. Les émissions protocolaires, dividendes, variations du prix Alpha et transferts ordinaires ne sont pas automatiquement des revenus commerciaux.
+
+## État de migration
+
+Le code inspecté contient encore des appels Bittensor.ai pour certaines métriques Gamma / buyback. TaoSwap doit être testé en premier lorsqu'il expose les mêmes champs, mais aucune bascule ne doit être faite avant validation de l'équivalence et du fallback. La matrice de migration doit être tenue dans [DATA_SOURCES.md](DATA_SOURCES.md).
+
+---
+
+## Archive de la spécification antérieure
+
+Le texte détaillé ci-dessous est conservé comme trace des définitions utilisées lors du développement initial. Il doit être comparé au code courant avant réutilisation.
+
 # Revenue TaoZoom
 
 Dernière mise à jour : 13 décembre 2026  
