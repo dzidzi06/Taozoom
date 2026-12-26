@@ -1,6 +1,6 @@
 # TaoZoom — reconstruction depuis GitHub
 
-Dernière consolidation : 26 décembre 2026. Branche documentaire : `rebuild/clean-foundation-2026-12-26`.
+Dernière consolidation : 26 décembre 2026. Branche de reconstruction : `rebuild/clean-foundation-2026-12-26`.
 
 Ce document est l'index de reconstruction. Le runbook opérationnel détaillé est [REBUILD_RUNBOOK.md](REBUILD_RUNBOOK.md). Le point d'entrée ingénieur est [ENGINEERING_START_HERE.md](ENGINEERING_START_HERE.md).
 
@@ -100,13 +100,15 @@ L'historique Git est une archive de récupération. Les anciens audits sont cons
 |---|---|
 | Code frontend et routes API versionnés | Présents dans l'arbre Git inspecté |
 | Sources des fonctions Edge versionnées | Présentes dans l'arbre Git inspecté |
-| README et guides ingénieur consolidés | Réalisé sur la branche documentaire |
-| Inventaire de tous les appels fournisseurs | À terminer |
-| Harmonisation des calculs de notation | À faire |
+| README, guides ingénieur, catalogue API et cartographie modules | Réalisé sur la branche de reconstruction |
+| Moteur partagé Root Basket / Conviction | Réalisé sur la branche ; tests unitaires et syntaxe CI réussis |
+| Harmonisation des dix critères dans un moteur unique | Partiellement réalisée ; huit autres critères à intégrer / valider |
+| Inventaire de tous les appels fournisseurs | Partiellement réalisé ; Revenue documenté, audit Edge Functions/Cron à terminer |
 | Migrations SQL complètes et reproductibles | Non démontré |
 | Secrets / Vault / Cron restaurables | À revalider depuis les services live |
 | Dump PostgreSQL complet et test de restauration | Non démontré |
 | Reconstruction complète testée sur infrastructure neuve | Non réalisée |
+| Preview Vercel de la branche | Build READY ; validation visuelle et parcours fonctionnels à terminer |
 | Production modifiée par cette branche | Non |
 
 Ne jamais déclarer TaoZoom intégralement reconstructible tant que les contrôles ci-dessus ne sont pas tous validés.
