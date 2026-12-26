@@ -2449,3 +2449,25 @@ body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
   }
   .tz-health-explorer .tz-health-value{height:42px!important;min-height:42px!important;max-height:42px!important;gap:6px!important;padding:5px 6px!important}
 }
+
+
+/* Explainer for Explorer status colors and scoring. */
+.tz-health-guide{margin:0 0 12px;border:1px solid var(--line,#34465d);border-radius:10px;background:var(--panel,#111d2d);color:var(--text,#e6edf7)}
+.tz-health-guide>summary{cursor:pointer;list-style:none;padding:11px 14px;font-weight:700;font-size:13px}
+.tz-health-guide>summary::-webkit-details-marker{display:none}
+.tz-health-guide>summary:after{content:'＋';float:right;color:var(--muted,#9aa9bb)}
+.tz-health-guide[open]>summary:after{content:'−'}
+.tz-health-guide-body{padding:0 14px 13px;font-size:12px;line-height:1.5;color:var(--muted,#aab8c9)}
+.tz-health-guide-body p{margin:8px 0}
+.tz-health-guide-body b{color:var(--text,#e6edf7)}
+.tz-health-guide-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}
+.tz-health-guide-colors>div{display:flex;align-items:flex-start;gap:9px;padding:9px;border:1px solid var(--line,#34465d);border-radius:8px;min-width:0}
+.tz-health-guide-colors span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tz-health-guide-colors b{font-size:12px}
+.tz-health-guide-colors small{font-size:11px;line-height:1.4;color:var(--muted,#aab8c9)}
+.tz-guide-swatch{display:block;flex:0 0 15px;width:15px;height:15px;border-radius:5px;margin-top:2px}
+.tz-guide-swatch.good{background:#176347;border:1px solid #1bb879}
+.tz-guide-swatch.warn{background:#3a3015;border:1px solid #d6a916}
+.tz-guide-swatch.bad{background:#3b1b25;border:1px solid #e34c68}
+.tz-guide-swatch.blue{background:#123d68;border:1px solid #55aaff}
+@media(max-width:600px){.tz-health-guide-colors{grid-template-columns:1fr}}
