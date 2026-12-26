@@ -2772,3 +2772,15 @@ html[data-theme="light"] body #tz-detail-panel-chart .chartstat span{color:#5867
   }
 }
 
+/* Subnet age label beside identity in Explorer. */
+.subnet-identity-copy{min-width:0}
+.subnet-age-label{
+ display:inline-flex;align-items:center;width:max-content;max-width:100%;
+ margin-top:3px;padding:2px 6px;border:1px solid var(--line,#34465d);
+ border-radius:999px;font-size:10px;font-weight:700;line-height:1.25;
+ color:var(--muted,#9aa9bb);background:var(--panel-soft,rgba(127,145,166,.08));
+ white-space:nowrap;
+}
+html[data-theme="light"] body .subnet-age-label{
+ color:#526174;background:#f1f5f9;border-color:#d8e1eb;
+}
