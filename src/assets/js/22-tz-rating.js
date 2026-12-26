@@ -329,13 +329,13 @@ async function load(){
  const finalAvailable=items.filter(x=>x.score!==null);
  if(recordsEl)recordsEl.textContent=officialComplete?'10/10':finalAvailable.length+'/10';
  const weight=finalAvailable.reduce((a,x)=>a+x.weight,0);
- const score=officialComplete?official.score:null;
+ const score=officialComplete?official.score:(official&&Number.isFinite(official.indicativeScore)?official.indicativeScore:null);
  scoreEl.textContent=score===null?'—':fmt(score);
- statusEl.textContent=score===null?'Note officielle indisponible · '+finalAvailable.length+'/10 critères vérifiés':score>=90?'Très solide':score>=70?'Solide':score>=50?'Intermédiaire':score>=30?'Fragile':'Faible';
+ statusEl.textContent=score===null?'Aucune mesure vérifiée':officialComplete?(score>=90?'Très solide':score>=70?'Solide':score>=50?'Intermédiaire':score>=30?'Fragile':'Faible'):'Note indicative · '+finalAvailable.length+'/10 critères';
  coverageEl.textContent=officialComplete?'100 %':weight+' %';
  bar.style.width=(officialComplete?100:weight)+'%';
  const aging=finalAvailable.filter(x=>x.freshness==='aging').length;
- coverageNote.textContent=officialComplete?'Note officielle identique au Top 5 : 10 critères vérifiés sur 10 et 100 % du poids. '+aging+' donnée(s) vieillissante(s).':'Aucune note globale officielle affichée : le moteur commun au Top 5 n’a pas confirmé les 10 critères sur 10. Les critères disponibles restent visibles à titre informatif ; les inconnues ne sont jamais transformées en zéros.'+(healthCache.get(id)?.backup?' Sauvegarde historique utilisée : ses données ne sont pas notées.':'')+(healthError?' Registre santé indisponible : '+healthError+'.':'');
+ coverageNote.textContent=officialComplete?'Note officielle identique au Top 5 : 10 critères vérifiés sur 10 et 100 % du poids. '+aging+' donnée(s) vieillissante(s).':score!==null?'Note indicative calculée uniquement sur les '+finalAvailable.length+' critères vérifiés ('+weight+' % du poids). Le score est normalisé sur cette couverture et ne remplace pas la note officielle, réservée à 10/10. Les critères inconnus ne sont jamais transformés en zéros.':'Aucune note calculable : aucun critère ne dispose actuellement d’une mesure vérifiée.'+(healthCache.get(id)?.backup?' Sauvegarde historique utilisée : ses données ne sont pas notées.':'')+(healthError?' Registre santé indisponible : '+healthError+'.':'');
  renderRows(items);document.getElementById('tz-rating-radar').innerHTML=radar(items);
  if(score!==null){
   try{const key=historyKey(id),hist=JSON.parse(localStorage.getItem(key)||'[]'),last=hist[hist.length-1];if(!last||Date.now()-last.at>6*3600000){hist.push({at:Date.now(),score,coverage:weight});localStorage.setItem(key,JSON.stringify(hist.slice(-90)))}}catch(e){}
