@@ -64,6 +64,21 @@
 
 
 <div class="toolbar"><select id="filter" aria-label="Filtrer par état de santé"><option value="all">Tous les subnets</option><option value="validated">10 critères validés</option><option value="partial">Au moins un critère partiel</option><option value="adverse">Signal défavorable</option><option value="unknown">Données inconnues</option></select><select id="sort" aria-label="Trier les subnets"><option value="netuid">Tri : numéro</option><option value="coverage">Couverture santé ↓</option><option value="github">Commits GitHub ↓</option><option value="owner">Concentration Owner ↑</option><option value="rating">Meilleure notation 10/10 ↓</option><option value="conviction">Conviction / lock ↓</option><option value="root_validators">Root Basket · validateurs ↓</option><option value="root_tao">Root Basket · capital TAO ↓</option></select><button class="btn" id="refresh">↻ Actualiser</button><span class="meta" id="count">Récupération des données…</span></div>
+<details class="tz-health-guide">
+ <summary>Comprendre le tableau et les couleurs</summary>
+ <div class="tz-health-guide-body">
+  <p>Chaque colonne représente un critère de santé du subnet. La couleur décrit l’état des données disponibles ; elle ne remplace pas l’analyse des valeurs affichées.</p>
+  <div class="tz-health-guide-colors">
+   <div><i class="tz-guide-swatch good"></i><span><b>Vert — favorable</b><small>Le critère est vérifié et respecte le seuil favorable.</small></span></div>
+   <div><i class="tz-guide-swatch warn"></i><span><b>Jaune — intermédiaire</b><small>Le critère est vérifié, mais son résultat est moyen ou appelle à la vigilance.</small></span></div>
+   <div><i class="tz-guide-swatch bad"></i><span><b>Rouge — défavorable</b><small>Une donnée suffisamment vérifiée confirme que le seuil défavorable est atteint.</small></span></div>
+   <div><i class="tz-guide-swatch blue"></i><span><b>Bleu — non vérifié / provisoire</b><small>La donnée est absente, indisponible, incomplète ou pas encore confirmée. Pour un subnet de moins de 30 jours, le bleu indique aussi un critère provisoire neutre. Le bleu n’ajoute ni bonus ni pénalité.</small></span></div>
+  </div>
+  <p><b>Règle de fiabilité :</b> une erreur API, un délai d’attente, une réponse incomplète ou une donnée périmée ne sont jamais considérés comme une preuve d’échec. Une absence ne devient rouge qu’après confirmation par deux contrôles valides et distincts lorsque cette règle s’applique.</p>
+  <p><b>Les 10 critères :</b> GitHub (activité des commits), Owner (concentration), Conviction (part verrouillée), Root Basket (positions des validateurs Root), Site / API (accessibilité et présence), Flux (achats et ventes), Réalisation (données TAO Daily), Burn (événements de burn / buyback), Mineurs (activité des mineurs) et Liquidité (impact estimé d’un achat de 100 TAO).</p>
+  <p><b>Notation :</b> chaque critère représente 10 % du score. Une note officielle sur 100 n’est attribuée que lorsque les 10 critères sont vérifiés. Sinon, le score affiché est indicatif et calculé uniquement à partir des critères vérifiés ; le bleu reste neutre.</p>
+ </div>
+</details>
 <div class="tablebox"><div class="scroll"><table class="tz-health-explorer"><thead><tr><th>Subnet</th><th>Prix actuel</th><th>Notation</th><th>GitHub</th><th>Owner</th><th>Conviction</th><th>Root Basket</th><th>Site / API</th><th>Flux</th><th>Réalisation</th><th>Burn</th><th>Mineurs</th><th>Liquidité · 100 τ</th><th>Couverture</th></tr></thead><tbody id="rows"><tr><td colspan="14" class="muted">Connexion au registre Santé TaoZoom…</td></tr></tbody></table></div><div class="foot"></div></div></div><section id="tz-root">
 <div class="top"><div><div class="eyebrow">RÉSEAU ROOT / RÉPARTITION DU CAPITAL</div><h2>Root Basket</h2><p>Classement des positions réelles des fonds validateurs Root, triées par capital liquidable en TAO.</p></div><div class="small" id="tz-updated">Données publiques du réseau TAO</div></div>
 <div class="tz-kpis"><div class="tz-kpi"><small>Position Root suivie</small><strong id="tz-total">—</strong></div><div class="tz-kpi"><small>Validateurs Root</small><strong id="tz-count">—</strong></div></div>
