@@ -610,16 +610,20 @@ function normalizeOwnerLockRow(row){
  if(row?.indicator!=="lock"||!row.value||typeof row.value!=="object")return row;
  const value=row.value,source=String(row.source||"");
  if(source.includes("TaoSwap")){
-  // TaoSwap conviction is the King share of total subnet conviction, not
-  // the Owner coldkey locked-balance ratio. Validate its own fields instead.
-  const conviction=value.conviction_pct===null||value.conviction_pct===undefined||value.conviction_pct===''?NaN:Number(value.conviction_pct);
+  // The collector's hybrid TaoSwap + Bittensor.ai row stores the Owner's
+  // locked Alpha ratio (not conviction_pct). Accept only a same-coldkey
+  // numerator/denominator or an explicitly supplied bounded ratio.
+  const locked=value.owner_locked_alpha===null||value.owner_locked_alpha===undefined||value.owner_locked_alpha===''?NaN:Number(value.owner_locked_alpha);
+  const total=value.owner_total_alpha===null||value.owner_total_alpha===undefined||value.owner_total_alpha===''?NaN:Number(value.owner_total_alpha);
+  const supplied=value.owner_locked_ratio_pct===null||value.owner_locked_ratio_pct===undefined||value.owner_locked_ratio_pct===''?NaN:Number(value.owner_locked_ratio_pct);
+  const ratio=Number.isFinite(locked)&&locked>=0&&Number.isFinite(total)&&total>0&&locked<=total
+   ?locked/total*100
+   :(Number.isFinite(supplied)&&supplied>=0&&supplied<=100?supplied:null);
   const block=value.as_of_block===null||value.as_of_block===undefined||value.as_of_block===''?NaN:Number(value.as_of_block);
-  const verified=value.locks_known===true&&Number.isFinite(conviction)&&conviction>=0&&conviction<=100&&Number.isSafeInteger(block)&&block>0;
-  if(verified){
-   const status=conviction>=80?"green":conviction>=40?"yellow":"red";
-   return {...row,status, value:{...value,detail:value.detail||"Conviction TaoSwap vérifiée : part du King dans la conviction totale",revalidation_required:false}};
-  }
-  return {...row,status:"unknown",verified_at:null,value:{...value,detail:"Conviction TaoSwap non vérifiée : locks_known, conviction_pct ou bloc absent/invalide",revalidation_required:true}};
+  const basis=String(value.ratio_basis||"").toLowerCase();
+  const verified=value.locks_known===true&&ratio!==null&&Number.isSafeInteger(block)&&block>0&&basis.includes("coldkey owner");
+  if(verified)return {...row,value:{...value,owner_locked_ratio_pct:ratio,revalidation_required:false}};
+  return {...row,status:"unknown",verified_at:null,value:{...value,detail:"Conviction non vérifiée : ratio Owner, base coldkey ou bloc absent/invalide",revalidation_required:true}};
  }
  const locked=Number(value.owner_locked_alpha),total=Number(value.owner_total_alpha);
  const verified=value.locks_known===true&&typeof value.ratio_basis==="string"&&
@@ -865,9 +869,12 @@ function healthDisplayStatus(key,item,raw,netuid){
  if(key==="lock"){
   const source=String(item?.source||"");
   if(source.includes("TaoSwap")){
-   const conviction=toNum(value.conviction_pct),block=toNum(value.as_of_block);
-   if(value.locks_known===true&&Number.isFinite(conviction)&&conviction>=0&&conviction<=100&&Number.isSafeInteger(block)&&block>0){
-    return conviction>=80?"good":conviction>=40?"warn":"bad";
+   const locked=toNum(value.owner_locked_alpha),total=toNum(value.owner_total_alpha),supplied=toNum(value.owner_locked_ratio_pct),block=toNum(value.as_of_block);
+   const ratio=locked!==null&&locked>=0&&total!==null&&total>0&&locked<=total?locked/total*100:supplied;
+   const basis=String(value.ratio_basis||"").toLowerCase();
+   if(value.locks_known===true&&ratio!==null&&ratio>=0&&ratio<=100&&Number.isSafeInteger(block)&&block>0&&basis.includes("coldkey owner")){
+    if(value.owner_lock_decaying===true||toNum(value.owner_decaying_locked_alpha_rao)>0)return "bad";
+    return ratio>=80?"good":ratio>=40?"warn":"bad";
    }
    return "unknown";
   }
