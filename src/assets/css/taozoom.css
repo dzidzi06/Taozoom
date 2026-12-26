@@ -2336,3 +2336,39 @@ body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
  .tz-health-explorer .health-icons .health-dot[data-health$="-market"]{flex-basis:28px!important;width:28px!important;min-width:28px!important;max-width:28px!important;height:28px!important;min-height:28px!important;max-height:28px!important}
  .tz-health-explorer .health-icons .health-dot[data-health$="-market"] svg{flex-basis:19px!important;width:19px!important;min-width:19px!important;max-width:19px!important;height:19px!important;min-height:19px!important;max-height:19px!important}
 }
+
+
+/* Mobile table readability: give Flux its own room and keep values horizontal. */
+.tz-health-explorer tbody td.tz-health-cell-market,
+.tz-health-explorer thead th:nth-child(9){
+  width:150px!important;min-width:150px!important;max-width:150px!important;
+}
+.tz-health-explorer .tz-health-cell-market .tz-health-value{
+  width:100%!important;min-width:0!important;gap:6px!important;padding:5px 7px!important;
+}
+.tz-health-explorer .tz-health-cell-market .tz-health-icon{
+  flex:0 0 22px!important;width:22px!important;height:22px!important;
+}
+.tz-health-explorer .tz-health-cell-market .tz-health-copy{
+  min-width:0!important;flex:1 1 auto!important;overflow:hidden!important;
+}
+.tz-health-explorer .tz-health-cell-market .tz-health-copy strong,
+.tz-health-explorer .tz-health-cell-market .tz-health-copy small{
+  display:block!important;white-space:nowrap!important;overflow:hidden!important;
+  text-overflow:ellipsis!important;overflow-wrap:normal!important;word-break:normal!important;
+}
+.tz-health-explorer .tz-health-cell-market .tz-health-copy strong{font-size:11px!important;line-height:1.15!important}
+.tz-health-explorer .tz-health-cell-market .tz-health-copy small{font-size:9px!important;line-height:1.15!important}
+@media(max-width:700px){
+  .tz-health-explorer tbody td.tz-health-cell-market,
+  .tz-health-explorer thead th:nth-child(9){
+    width:150px!important;min-width:150px!important;max-width:150px!important;
+  }
+  .tz-health-explorer .tz-health-cell-market .tz-health-value{
+    height:46px!important;min-height:46px!important;max-height:46px!important;
+    padding:5px 7px!important;gap:6px!important;
+  }
+  .tz-health-explorer .tz-health-cell-market .tz-health-icon{
+    flex-basis:22px!important;width:22px!important;height:22px!important;
+  }
+}
