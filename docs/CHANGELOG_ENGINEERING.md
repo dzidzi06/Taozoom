@@ -19,3 +19,13 @@ Ce journal décrit les changements de structure, de données, de règles métier
 - Audit des artefacts Supabase : historique de 50 migrations au relevé, plusieurs fichiers SQL manquants, cron exporté le 20 décembre et sauvegarde JSON du 1 décembre incomplète.
 - Découverte d'une divergence de score Conviction : Accueil utilise le ratio Owner-lock, fiche Notation utilise la conviction King TaoSwap et un fallback Owner-lock différent.
 - Aucune suppression, migration SQL, modification de fonction, de clé ou de configuration live effectuée.
+
+## 2026-12-26 — Moteur de notation commun
+
+- Ajout de `src/assets/js/tz-rating-core.js` pour centraliser les règles Root Basket et Conviction.
+- Accueil et fiche Notation utilisent désormais les mêmes fonctions de calcul.
+- Root Basket harmonisé sur le capital liquidable : >800 TAO = 100, 300–800 = 50, moins de 300 = 0 ; données inconnues restent non notées.
+- Conviction harmonisée : part du King dans la conviction totale TaoSwap en priorité ; fallback Owner-lock Bittensor.ai vérifié, conservé comme mesure distincte.
+- Ajout de tests Node couvrant seuils, fallback et états inconnus.
+- Tests unitaires exécutés localement : 3 suites réussies, 0 échec. La validation navigateur / Preview reste à faire.
+- Aucun déploiement en production ni changement Supabase.
