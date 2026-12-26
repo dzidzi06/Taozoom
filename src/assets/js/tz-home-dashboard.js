@@ -72,14 +72,10 @@ function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
 let rootScoreCache={at:0,values:new Map()};
 let deliveryScoreCache={at:0,values:new Map(),promise:null};
 async function getDeliveryScores(existingRows=[]){
- const expectedCount=(snapshot?.subnets||[]).filter(x=>Number.isInteger(Number(x.netuid))&&Number(x.netuid)>0).length;
- if(deliveryScoreCache.at&&Date.now()-deliveryScoreCache.at<(deliveryScoreCache.values.size>=expectedCount?600000:60000))return deliveryScoreCache.values;
- if(deliveryScoreCache.promise)return deliveryScoreCache.values;
- const subnets=(snapshot?.subnets||[]).filter(x=>Number.isInteger(Number(x.netuid))&&Number(x.netuid)>0);
- const values=new Map(deliveryScoreCache.values);
- // Réutiliser d'abord les synthèses TAO Daily déjà publiées par le collecteur
- // partagé : on ne recherche en direct que les subnets réellement manquants.
- const now=Date.now();
+ // Le tableau d'accueil ne lance plus 140+ requêtes TAO Daily au démarrage.
+ // Il réutilise uniquement les synthèses déjà présentes dans le snapshot Santé.
+ // Le détail TAO Daily reste accessible à la demande dans la fiche du subnet.
+ const now=Date.now(),values=new Map(deliveryScoreCache.values);
  for(const row of existingRows){
   if(!row||row.indicator!=='delivery'||row.value?.complete!==true)continue;
   const id=Number(row.netuid),score=n(row.value.score),verifiedAt=Date.parse(row.verified_at||row.observed_at||'');
@@ -89,47 +85,8 @@ async function getDeliveryScores(existingRows=[]){
     ['fresh','aging'].includes(String(row.freshness||'')))values.set(id,score);
  }
  deliveryScoreCache.values=values;
- // TAO Daily ne doit jamais bloquer le calcul global : 144 recherches subnet
- // peuvent prendre plusieurs minutes. On renvoie immédiatement le cache courant,
- // puis on enrichit les scores en arrière-plan et on relance le classement à la fin.
- deliveryScoreCache.promise=(async()=>{
-  let cursor=0;
-  const worker=async()=>{
-   while(cursor<subnets.length){
-    const subnet=subnets[cursor++],id=Number(subnet.netuid),name=String(subnet.name||'').trim();
-    if(values.has(id))continue;
-    try{
-     let summary;
-     if(typeof window.tzGetRealizationSummary==='function')summary=await window.tzGetRealizationSummary(id,name);
-     else{
-      const params=new URLSearchParams({netuid:String(id),name,summary:'1'});
-      const response=await fetch('/api/taodaily?'+params.toString(),{headers:{accept:'application/json'},signal:AbortSignal.timeout(20000)});
-      if(!response.ok)throw Error('TAO Daily HTTP '+response.status);
-      summary=(await response.json())?.delivery;
-     }
-     const score=n(summary?.score),verifiedAt=Date.parse(summary?.verified_at||summary?.at||'');
-     if(summary?.complete===true&&score!==null&&score>=0&&score<=100&&Number.isFinite(verifiedAt)&&verifiedAt<=Date.now()+5*60000&&Date.now()-verifiedAt<=8*3600000)values.set(id,score);
-    }catch(error){console.warn('Notation TAO Daily indisponible pour SN'+id,error?.message||error)}
-   }
-  };
-  await Promise.all(Array.from({length:3},worker));
-  deliveryScoreCache.values=values;
-  deliveryScoreCache.at=Date.now();
-  return values;
- })().finally(()=>{
-  deliveryScoreCache.promise=null;
-  if(snapshot){
-   // La première passe du classement peut encore être en cours lorsque TAO Daily
-   // termine. Attendre sa fin évite de perdre le recalcul sur ratingCache.loading.
-   const refreshAfterInitial=(remaining=60)=>{
-    if(ratingCache.loading&&remaining>0){setTimeout(()=>refreshAfterInitial(remaining-1),500);return;}
-    ratingCache.loaded=false;
-    loadRatingLeaderboard(true).catch(error=>console.warn('Recalcul différé de la notation impossible',error));
-   };
-   setTimeout(()=>refreshAfterInitial(),250);
-  }
- });
- return deliveryScoreCache.values;
+ deliveryScoreCache.at=now;
+ return values;
 }
 async function getRootScores(){
  if(rootScoreCache.values.size&&Date.now()-rootScoreCache.at<300000)return rootScoreCache.values;
@@ -172,14 +129,9 @@ async function loadRatingLeaderboard(force=false){
   }
   const grouped=new Map();for(const row of healthRows){const id=Number(row.netuid);if(!Number.isInteger(id)||id<1)continue;if(!grouped.has(id))grouped.set(id,[]);grouped.get(id).push(row)}
   const names=new Map((snapshot?.subnets||[]).map(x=>[Number(x.netuid),x.name]));
-  // Ne pas bloquer le Top 5 sur la collecte marché 30 j (jusqu'à 143 requêtes).
-  // Le classement initial utilise les données déjà disponibles ; une seconde passe
-  // est déclenchée en arrière-plan lorsque le cache marché est prêt.
-  if(!ratingMarketWarmupStarted){
-   ratingMarketWarmupStarted=true;
-   const marketWarmup=typeof window.tzWarmMarketHealth==='function'?window.tzWarmMarketHealth():Promise.resolve(null);
-   marketWarmup.then(()=>{ratingCache.loaded=false;loadRatingLeaderboard(true)}).catch(error=>console.warn('Actualisation différée du score marché indisponible',error));
-  }
+  // Le classement d'accueil reste strictement non bloquant : il n'active pas
+  // une collecte marché 30 jours sur l'ensemble des subnets. Les données marché
+  // sont enrichies par le collecteur partagé ou lors d'une consultation explicite.
   const [rootScores,deliveryScores,liquidityScores]=await Promise.all([
    getRootScores(),
    getDeliveryScores(healthRows).catch(()=>new Map()),
