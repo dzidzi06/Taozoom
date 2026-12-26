@@ -101,7 +101,7 @@ TaoSwap doit être prioritaire pour les champs équivalents. Bittensor.ai reste 
 - Inconnu / stale / erreur ≠ zéro.
 - Absence officielle : délai de 30 jours et vérifications requises.
 
-## 9. Écarts connus à corriger
+## 10. Écarts connus à corriger
 
 1. Le score Root Basket de l'Accueil et celui de la fiche Notation n'utilisent pas la même définition dans le code inspecté. Harmoniser le calcul métier.
 2. Revenue contient encore des appels Bittensor.ai pour des données Gamma / buyback ; examiner les équivalences TaoSwap et basculer seulement après validation.
