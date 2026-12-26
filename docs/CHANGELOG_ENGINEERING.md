@@ -39,3 +39,6 @@ Ce journal décrit les changements de structure, de données, de règles métier
 - Confirmation que Gamma n'a pas d'agrégat réseau global sur `/v1/gamma/` ; il faut agréger les événements par subnet et contrôler la pagination.
 - Confirmation que les achats Owner peuvent être recalculés par coldkey via `/trades/` ; le buyback `add_stake_burn` reste à valider via extrinsics.
 - Aucune migration fonctionnelle Revenue ni modification de l'allowlist API effectuée dans cette étape.
+
+- Preview Vercel créée pour le commit `9764f997f933894d091b3223ef089b61f0322d7c` : build READY ; alias de preview dédié, aucun domaine de production modifié. Les logs runtime ne signalent aucune erreur, mais l'absence de trafic ne vaut pas test fonctionnel navigateur.
+- CI étendue à `node --check` sur les trois scripts de notation modifiés et aux tests unitaires ; exécution GitHub Actions du commit `5cc8ad8af630ceb5db90074b769e824370a0f870` réussie.
