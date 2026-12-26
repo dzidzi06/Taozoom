@@ -2473,14 +2473,125 @@ body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
 @media(max-width:600px){.tz-health-guide-colors{grid-template-columns:1fr}}
 
 
-/* Cross-module theme normalization: cover lazily rendered panels, menus and chart labels. */
-html[data-theme="light"],html[data-theme="light"] body{color-scheme:light!important}
-body[data-theme="light"] :is(.tz-home,.tz-home-hero,.tz-home-grid,.tz-home-market,.tz-home-kpis,.tz-section,.tz-card,.tz-chart-card,.tz-toolbar,.tz-filter-bar,.tz-modal,.tz-popover,.tz-dropdown,.tz-empty,.tz-health-guide,.tz-health-table-wrap,.tz-health-explorer,.tz-health-value,.tz-rb-table-wrap,.tz-rb-table,.tz-metrics-chart,.tz-metrics-bars,.tz-revenue-bars,.tz-gamma-table-wrap,.tz-pa-method,.tz-pa-chart,.tz-tabs,.tz-primary-nav,.tz-currency-toggle,.tz-layout-toggle){color:#182638!important;border-color:#d7e0ea!important}
-body[data-theme="light"] :is(.tz-home-hero,.tz-home-market,.tz-home-grid,.tz-section,.tz-card,.tz-chart-card,.tz-toolbar,.tz-filter-bar,.tz-modal,.tz-popover,.tz-dropdown,.tz-empty,.tz-health-guide,.tz-health-table-wrap,.tz-rb-table-wrap,.tz-metrics-chart,.tz-metrics-bars,.tz-revenue-bars,.tz-gamma-table-wrap,.tz-pa-method,.tz-pa-chart){background-color:#fff!important}
-body[data-theme="light"] :is(.tz-home-hero p,.tz-home-market small,.tz-home-market span,.tz-section p,.tz-card p,.tz-chart-card p,.tz-health-guide p,.tz-pa-method,.tz-revenue-panel p){color:#58677c!important}
-body[data-theme="light"] :is(.tz-currency-toggle button,.tz-layout-toggle button,.tz-primary-nav button){background:#fff!important;color:#26364b!important;border-color:#cbd5e1!important}
-body[data-theme="light"] :is(.tz-currency-toggle button.active,.tz-layout-toggle button.active,.tz-primary-nav button.active){background:#d9f3e9!important;color:#075b42!important;border-color:#68b99b!important}
-body[data-theme="light"] canvas{color-scheme:light}
-body[data-theme="light"] svg text{fill:#40536a}
-body[data-theme="light"] [style*="background:#0"],body[data-theme="light"] [style*="background: #0"],body[data-theme="light"] [style*="background-color:#0"],body[data-theme="light"] [style*="background-color: #0"]{background-color:#f7f9fc!important;color:#26364b!important;border-color:#dce4ed!important}
-body[data-theme="light"] [style*="color:#e"],body[data-theme="light"] [style*="color: #e"],body[data-theme="light"] [style*="color:#c"],body[data-theme="light"] [style*="color: #c"]{color:#26364b!important}
+/* Light theme v2 — scoped surfaces only; preserve semantic colors and chart/SVG palettes. */
+html[data-theme="light"]{color-scheme:light!important}
+html[data-theme="light"] body{
+ --bg:#f3f6fa;--panel:#ffffff;--line:#d7e0ea;--muted:#58677c;--txt:#182638;
+ --text:#182638;--green:#087b57;--red:#c73550;
+ background:#f3f6fa!important;color:#182638!important;
+}
+html[data-theme="light"] body header,
+html[data-theme="light"] body .card,
+html[data-theme="light"] body .tablebox,
+html[data-theme="light"] body .dialog,
+html[data-theme="light"] body .tz-panel,
+html[data-theme="light"] body .tz-kpi,
+html[data-theme="light"] body .tz-status,
+html[data-theme="light"] body .tz-metric-kpi,
+html[data-theme="light"] body .tz-metrics-card,
+html[data-theme="light"] body .tz-revenue-panel,
+html[data-theme="light"] body .tz-revenue-kpi,
+html[data-theme="light"] body .tz-revenue-guide,
+html[data-theme="light"] body .tz-revenue-toolbar,
+html[data-theme="light"] body .tz-rb-analytics,
+html[data-theme="light"] body .owner-ranking,
+html[data-theme="light"] body .owner-activity,
+html[data-theme="light"] body .owner-global-flow,
+html[data-theme="light"] body .global-lookup,
+html[data-theme="light"] body .health-legend,
+html[data-theme="light"] body .owner-network,
+html[data-theme="light"] body .holder-concentration,
+html[data-theme="light"] body .tz-home-hero,
+html[data-theme="light"] body .tz-home-market,
+html[data-theme="light"] body .tz-health-guide,
+html[data-theme="light"] body .tz-health-table-wrap,
+html[data-theme="light"] body .tz-rb-table-wrap,
+html[data-theme="light"] body .tz-metrics-chart,
+html[data-theme="light"] body .tz-gamma-table-wrap,
+html[data-theme="light"] body .tz-pa-method,
+html[data-theme="light"] body .tz-pa-chart-wrap{
+ background:#fff!important;color:#182638!important;border-color:#d7e0ea!important;
+}
+html[data-theme="light"] body .detail,
+html[data-theme="light"] body .chartstat,
+html[data-theme="light"] body .repo,
+html[data-theme="light"] body .chain-empty,
+html[data-theme="light"] body .chain-table-wrap,
+html[data-theme="light"] body .owner-flow-card,
+html[data-theme="light"] body .owner-bubble,
+html[data-theme="light"] body .owner-flow-stat,
+html[data-theme="light"] body .owner-ranking-box,
+html[data-theme="light"] body .owner-activity-stat,
+html[data-theme="light"] body .owner-network-table,
+html[data-theme="light"] body .emission-role-card,
+html[data-theme="light"] body .owner-history-item,
+html[data-theme="light"] body .tz-revenue-method,
+html[data-theme="light"] body .tz-revenue-breakdown>div,
+html[data-theme="light"] body .tz-revenue-guide-cards article,
+html[data-theme="light"] body .tz-revenue-example{
+ background:#f7f9fc!important;color:#243449!important;border-color:#dce4ed!important;
+}
+html[data-theme="light"] body .owner-flow-card.buy,
+html[data-theme="light"] body .owner-bubble.buy{background:#eaf8f1!important;border-color:#a6d9c2!important}
+html[data-theme="light"] body .owner-flow-card.sell,
+html[data-theme="light"] body .owner-bubble.sell{background:#fff0f2!important;border-color:#e9b9c1!important}
+html[data-theme="light"] body input,
+html[data-theme="light"] body select,
+html[data-theme="light"] body textarea,
+html[data-theme="light"] body .btn,
+html[data-theme="light"] body .tz-theme-toggle,
+html[data-theme="light"] body .tz-period-btn,
+html[data-theme="light"] body .tz-revenue-periods button,
+html[data-theme="light"] body .tz-tabs .tz-tab,
+html[data-theme="light"] body .chain-tabs .btn,
+html[data-theme="light"] body #tz-candle-controls button,
+html[data-theme="light"] body #tz-tv-toolbar button,
+html[data-theme="light"] body #tz-tv-indicators button,
+html[data-theme="light"] body .tz-currency-toggle button,
+html[data-theme="light"] body .tz-layout-toggle button{
+ background:#fff!important;color:#26364b!important;border-color:#cbd5e1!important;
+}
+html[data-theme="light"] body .tz-tab.active,
+html[data-theme="light"] body .btn.active,
+html[data-theme="light"] body .tz-period-btn.is-active,
+html[data-theme="light"] body .tz-revenue-periods button.is-active,
+html[data-theme="light"] body .tz-currency-toggle button.active,
+html[data-theme="light"] body .tz-layout-toggle button.active{
+ background:#d9f3e9!important;color:#075b42!important;border-color:#68b99b!important;
+}
+html[data-theme="light"] body table th,
+html[data-theme="light"] body .tz-table th,
+html[data-theme="light"] body .tz-revenue-table th,
+html[data-theme="light"] body .chain-table th,
+html[data-theme="light"] body .owner-network-table th{
+ background:#eaf0f7!important;color:#334155!important;border-color:#d7e0ea!important;
+}
+html[data-theme="light"] body table td,
+html[data-theme="light"] body .tz-table td,
+html[data-theme="light"] body .tz-revenue-table td,
+html[data-theme="light"] body .chain-table td,
+html[data-theme="light"] body .owner-network-table td{
+ background:#fff;color:#26364b!important;border-color:#e1e7ef!important;
+}
+html[data-theme="light"] body th:first-child,
+html[data-theme="light"] body td:first-child{background:#f4f7fb!important;color:#26364b!important}
+html[data-theme="light"] body tr:hover td,
+html[data-theme="light"] body tr:hover td:first-child{background:#eaf1f8!important}
+html[data-theme="light"] body .muted,
+html[data-theme="light"] body .small,
+html[data-theme="light"] body .tz-muted,
+html[data-theme="light"] body .foot,
+html[data-theme="light"] body .kfoot,
+html[data-theme="light"] body .top p,
+html[data-theme="light"] body .subbrand,
+html[data-theme="light"] body .klabel,
+html[data-theme="light"] body .tz-revenue-panel-head p,
+html[data-theme="light"] body .tz-revenue-kpi small,
+html[data-theme="light"] body .tz-health-guide-body{color:#58677c!important}
+html[data-theme="light"] body .notice{background:#fff8e8!important;color:#72551c!important;border-color:#d8b96f!important}
+html[data-theme="light"] body .tag,
+html[data-theme="light"] body .tz-revenue-tag{background:#f0f4f8!important;color:#40536a!important;border-color:#ccd6e2!important}
+html[data-theme="light"] body .modal{background:#17243766!important}
+html[data-theme="light"] body .tz-health-value.blue,
+html[data-theme="light"] body .tz-health-liquidity-card.blue,
+html[data-theme="light"] body .health-dot.blue{background:#123d68!important;color:#b9ddff!important;border-color:#55aaff!important}
