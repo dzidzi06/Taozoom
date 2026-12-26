@@ -48,13 +48,14 @@ La fiche distingue les métriques subnet-wide, King et coldkey Owner. Le critèr
 **Important :** ce critère ne mesure pas le pourcentage des Alpha du coldkey Owner verrouillés. Le ratio Owner-lock est une mesure différente, affichée séparément dans l'Explorateur / Conviction. Un fallback vers le ratio Owner-lock doit rester clairement étiqueté et ne doit pas être confondu avec la mesure King.
 
 ### Root Basket
-Le code de la fiche Notation décrit un calcul composé :
-- 65 % : nombre de validateurs Root détenteurs, progression jusqu'à 100 validateurs.
-- 35 % : dispersion des positions via indice HHI.
-- Snapshot récent et confirmé par au moins deux fournisseurs requis.
-- Snapshot complet sans position : 0.
+Le critère commun utilise le capital Root liquidable par subnet, à partir d'un snapshot complet et récent confirmé par au moins deux fournisseurs :
+- Plus de 800 TAO : 100 points (vert).
+- De 300 à 800 TAO inclus : 50 points (jaune).
+- De 0 à moins de 300 TAO : 0 point (rouge).
+- Snapshot complet confirmant aucune position : 0 point.
+- Snapshot absent, incomplet, trop ancien ou non confirmé : inconnu, jamais zéro.
 
-**Écart à résoudre :** le classement Accueil contient également une logique de score Root Basket basée sur des seuils de capital TAO (seuils historiques demandés : plus de 800 TAO vert, 300 à 799 TAO jaune, 0 à 299 TAO rouge). Cette définition n'est pas identique au calcul 65/35 décrit dans la fiche Notation. Ne pas les présenter comme un seul barème. Il faut choisir une définition métier commune, la faire valider, puis l'implémenter dans un helper partagé.
+Le calcul est centralisé dans `src/assets/js/tz-rating-core.js` et utilisé par l'Accueil et la fiche Notation. Le nombre de validateurs reste affiché comme information complémentaire ; il ne remplace pas le montant du capital dans ce critère.
 
 ### Santé Site / API
 - Interfaces publiques vérifiées toutes accessibles : score proportionnel à la disponibilité.
@@ -120,15 +121,14 @@ Pour GitHub, Flux / présence sociale et Site/API :
 
 Ne pas confondre une API qui échoue, un site temporairement inaccessible et une absence réelle du projet.
 
-## Divergence constatée entre Accueil et fiche subnet
+## Historique de divergence — corrigée sur la branche de reconstruction
 
-L'audit du code a révélé une divergence supplémentaire qui doit être résolue avant de considérer la notation cohérente :
+L'audit initial avait révélé une divergence entre les définitions de Conviction dans l'Accueil et la fiche. Elle est corrigée sur cette branche par le helper partagé `tz-rating-core.js` :
 
-- `tz-home-dashboard.js` calcule le critère Conviction avec `owner_locked_ratio_pct`, donc le ratio Alpha Owner verrouillés / Alpha Owner détenus.
-- `22-tz-rating.js` utilise `conviction_pct` TaoSwap, défini comme la part du King dans la conviction totale. Lorsque TaoSwap n'est pas la source, le module peut utiliser un fallback Owner-lock avec une formule distincte.
-- Le ratio Owner-lock et la part du King dans la conviction totale sont deux indicateurs différents. Les seuils 80/40 ne doivent pas être appliqués à l'un en prétendant mesurer l'autre.
-
-**Décision nécessaire avant correction fonctionnelle :** choisir si le critère Notation « Conviction » mesure la conviction King (TaoSwap) ou le verrouillage Owner (coldkey). Conserver l'autre indicateur comme métrique distincte. Ensuite, utiliser une fonction partagée unique pour Accueil, Explorer et fiche subnet.
+- TaoSwap est prioritaire : le critère mesure la part du King dans la conviction totale (`conviction_pct`) avec un bloc valide.
+- Bittensor.ai peut servir de fallback Owner-lock uniquement si la donnée TaoSwap n'est pas disponible et si les données coldkey Owner sont vérifiées.
+- Le ratio Owner-lock reste une mesure distincte et ne doit jamais être présenté comme la part de conviction King.
+- Les règles sont centralisées dans `tz-rating-core.js` et testées ; vérifier la cohérence des valeurs live entre Accueil et fiche sur la Preview avant toute bascule.
 
 ## Écarts et tâches de consolidation
 
