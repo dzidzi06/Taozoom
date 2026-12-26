@@ -1,0 +1,31 @@
+name: TaoZoom shared rating core tests
+
+on:
+  push:
+    branches: [rebuild/clean-foundation-2026-12-26]
+    paths:
+      - "src/assets/js/tz-rating-core.js"
+      - "tests/rating-core.test.cjs"
+      - ".github/workflows/tz-rating-core-tests.yml"
+  pull_request:
+    branches: [rebuild/clean-foundation-2026-12-26]
+    paths:
+      - "src/assets/js/tz-rating-core.js"
+      - "tests/rating-core.test.cjs"
+      - ".github/workflows/tz-rating-core-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  rating-core:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run unit tests
+        run: node --test tests/rating-core.test.cjs
