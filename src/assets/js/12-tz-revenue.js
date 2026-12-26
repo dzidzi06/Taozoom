@@ -7,7 +7,7 @@ const rao=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Nu
 const fmtTao=v=>v===null||v===undefined?'Non publié':(window.tzFormatTao?window.tzFormatTao(v,0):fmt(v,0)+' τ');
 const fmtGamma=v=>v===null||v===undefined||v===''?'Non publié':fmt(Number(v)/1e9,0)+' γ';
 const fmtGammaTao=v=>{if(v===null||v===undefined||v===''||!Number.isFinite(Number(v)))return 'Non publié';const gamma=Number(v)/1e9,tao=taoUsd>0?gamma/taoUsd:null;return fmt(gamma,0)+' γ'+(tao===null?'':' · ≈ '+fmt(tao,2)+' τ');};
-const fmtUsd=v=>v===null||v===undefined||!Number.isFinite(Number(v))?'Non publié':new Intl.NumberFormat('fr-FR',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2}).format(v);
+const fmtUsd=v=>{if(v===null||v===undefined||!Number.isFinite(Number(v)))return 'Non publié';const n=Number(v);if(window.__tzCurrencyMode==='tao'&&Number(taoUsd)>0)return new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(n/Number(taoUsd))+' τ';return new Intl.NumberFormat('fr-FR',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2}).format(n)};
 const SOURCE_DATE='12 décembre 2026';
 const COMPANY_REVENUE={
   51:{annualizedUsd:42500000,kind:'Déclaré par l’équipe'},
