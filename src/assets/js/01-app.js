@@ -776,8 +776,8 @@ function readSubnetHealth(id){
 }
 function subnetAgeDays(id){
  const rows=Object.values(readSubnetHealth(id)||{});
- for(const row of rows){const age=Number(row?.value?.subnet_age_days);if(Number.isFinite(age)&&age>=0)return age;}
- return null;
+ const ages=rows.map(row=>Number(row?.value?.subnet_age_days)).filter(age=>Number.isFinite(age)&&age>=0);
+ return ages.length?Math.max(...ages):null;
 }
 function saveSubnetHealth(id,items){
  const key=Number(id);localHealthCache.set(key,items);
@@ -1149,7 +1149,7 @@ async function loadLiquiditySnapshot(){
 window.tzLiquiditySnapshotAt=()=>liquidityLoadedAt;
 function liquidityStatus(id){if(!liquidityLoadedAt||Date.now()-liquidityLoadedAt>5*60*60*1000)return 'unknown';const m=liquidityImpact100Tao(liquidityByNetuid.get(Number(id)));return !m?'unknown':m.impact<=1?'good':m.impact<=3?'warn':'bad';}
 function healthLiquidityCell(id){
- const row=liquidityByNetuid.get(Number(id)),m=liquidityImpact100Tao(row),status=liquidityStatus(id);
+ const row=liquidityByNetuid.get(Number(id)),m=liquidityImpact100Tao(row),baseStatus=liquidityStatus(id),age=subnetAgeDays(id),status=baseStatus==='unknown'&&age!==null&&age<30?'blue':baseStatus;
  if(!m||status==='unknown'||status==='blue')return '<td class="tz-health-liquidity"><div class="tz-health-liquidity-card '+status+'" title="'+(status==='blue'?'Subnet de moins de 30 jours · critère provisoire neutre noté 50/100':'Liquidité non vérifiée · réserves TAO/ALPHA indisponibles, périmées ou pool vide')+'"><strong>'+(status==='blue'?'50/100':'—')+'</strong><small>'+(status==='blue'?'Provisoire · <30 j':'Non vérifiée')+'</small></div></td>';
 
  const fmt=(n,d=2)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:d}).format(n);
