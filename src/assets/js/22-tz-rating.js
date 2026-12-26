@@ -320,7 +320,8 @@ async function load(){
  const ages=loadedHealthRows.filter(row=>['fresh','aging'].includes(String(row.freshness||''))).map(row=>num(row?.value?.subnet_age_days)).filter(value=>value!==null&&value>=0),ageDays=ages.length?Math.max(...ages):null;
  const dualSourceAbsence=value=>{
   const checked=Array.isArray(value?.sources_checked)?value.sources_checked.map(x=>String(x).toLowerCase()):[];
-  return value?.absence_confirmed===true&&((value?.taoswap_checked===true&&value?.bittensor_ai_checked===true)||(checked.some(x=>x.includes('taoswap'))&&checked.some(x=>x.includes('bittensor'))));
+  const source=String(value?.source||'').toLowerCase();
+  return value?.absence_confirmed===true&&((value?.taoswap_checked===true&&value?.bittensor_ai_checked===true)||(checked.some(x=>x.includes('taoswap'))&&checked.some(x=>x.includes('bittensor')))||(source.includes('taoswap')&&source.includes('bittensor.ai')));
  };
  for(const item of items){
   if(item.score!==null)continue;
