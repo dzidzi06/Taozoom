@@ -747,7 +747,28 @@ async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => P
         candidate.netuid, candidate.ownerColdkey, candidate.ownerHotkey, candidate.autoLock,
         account, batch.meta?.locks_as_of_height ?? batch.meta?.at?.height ?? null, block
       );
-      currentRows.push(ownerLockMetricRow(candidate.netuid, chain, nowIso));
+      // Match the normal per-subnet collector: when TaoSwap verifies that its King
+      // is the protocol owner, use the actual King lock amount, but keep the owner
+      // coldkey's total Alpha from the positions batch as the denominator.
+      const subnet = subnets.find((row: any) => Number(row.netuid) === candidate.netuid);
+      const conviction = subnet?.conviction && typeof subnet.conviction === "object" ? subnet.conviction : null;
+      const kingLocked = Number(conviction?.king_locked);
+      const kingDecaying = Number(conviction?.king_locked_decaying);
+      const useTaoSwapKingLock = conviction?.king_is_owner === true &&
+        Number.isFinite(kingLocked) && kingLocked >= 0;
+      const ownerLock = useTaoSwapKingLock ? {
+        ...chain,
+        lockedAlpha: kingLocked,
+        lockedAlphaRao: String(Math.round(kingLocked * 1e9)),
+        decayingLockedAlphaRao: Number.isFinite(kingDecaying)
+          ? String(Math.round(kingDecaying * 1e9)) : chain.decayingLockedAlphaRao,
+        decaying: Number.isFinite(kingDecaying) ? kingDecaying > 0 : chain.decaying,
+        lockAmountSource: "TaoSwap king_locked + Bittensor.ai positions Alpha"
+      } : chain;
+      if (ownerLock.lockedAlpha > ownerLock.ownerTotalAlpha) {
+        throw new Error("Lock TaoSwap supérieur au total Alpha du coldkey owner");
+      }
+      currentRows.push(ownerLockMetricRow(candidate.netuid, ownerLock, nowIso));
     } catch (error) {
       failures.push("SN " + candidate.netuid + ": " + String(error).slice(0, 100));
     }
