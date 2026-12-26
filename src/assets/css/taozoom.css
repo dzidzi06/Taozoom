@@ -2738,3 +2738,37 @@ html[data-theme="light"] body .tz-global-bar-track{background:#e2e8f0!important}
 html[data-theme="light"] body #tz-owner-flow-chart-title,
 html[data-theme="light"] body #tz-detail-panel-chart .chartstat strong{color:#26364b!important}
 html[data-theme="light"] body #tz-detail-panel-chart .chartstat span{color:#58677c!important}
+
+/* Flux bubble normalization: same dimensions as every other Health Explorer criterion. */
+.health-icons .health-dot[data-health$="-market"]{
+  box-sizing:border-box!important;
+  flex:0 0 28px!important;flex-shrink:0!important;
+  width:28px!important;min-width:28px!important;max-width:28px!important;
+  height:28px!important;min-height:28px!important;max-height:28px!important;
+  padding:4px!important;
+}
+.health-icons .health-dot[data-health$="-market"] svg{
+  flex:0 0 18px!important;width:18px!important;min-width:18px!important;max-width:18px!important;
+  height:18px!important;min-height:18px!important;max-height:18px!important;
+}
+.tz-health-explorer .tz-health-value[data-health$="-market"] .tz-health-icon,
+.tz-health-explorer .tz-health-cell-market .tz-health-icon{
+  flex:0 0 22px!important;width:22px!important;min-width:22px!important;max-width:22px!important;
+  height:22px!important;min-height:22px!important;max-height:22px!important;
+}
+.tz-health-explorer .tz-health-value[data-health$="-market"] .tz-health-icon svg,
+.tz-health-explorer .tz-health-cell-market .tz-health-icon svg{
+  flex:0 0 18px!important;width:18px!important;min-width:18px!important;max-width:18px!important;
+  height:18px!important;min-height:18px!important;max-height:18px!important;
+}
+@media(max-width:700px){
+  .health-icons .health-dot[data-health$="-market"]{
+    flex-basis:26px!important;width:26px!important;min-width:26px!important;max-width:26px!important;
+    height:26px!important;min-height:26px!important;max-height:26px!important;
+  }
+  .health-icons .health-dot[data-health$="-market"] svg{
+    flex-basis:17px!important;width:17px!important;min-width:17px!important;max-width:17px!important;
+    height:17px!important;min-height:17px!important;max-height:17px!important;
+  }
+}
+
