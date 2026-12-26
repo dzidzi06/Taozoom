@@ -14,12 +14,13 @@ Un ingénieur qui découvre le projet doit lire ces documents dans cet ordre :
 3. [Catalogue API et cache](docs/API_CATALOG.md)
 4. [Cartographie des modules](docs/MODULE_MAP.md)
 5. [Audit de reconstruction Supabase](docs/SUPABASE_RECONSTRUCTION_AUDIT.md)
-6. [Catalogue des sources de données](docs/DATA_SOURCES.md)
-7. [Spécification des 10 critères de Notation](docs/SCORING_SPEC.md)
-8. [Écarts techniques et plan de stabilisation](docs/KNOWN_GAPS.md)
-9. [Runbook de reconstruction complète](docs/REBUILD_RUNBOOK.md)
-10. [Reconstruction depuis GitHub — état et limites](docs/REBUILD_FROM_GITHUB.md)
-11. [Exploitation et surveillance](docs/OPERATIONS.md)
+6. [Matrice de migration Revenue vers TaoSwap](docs/REVENUE_MIGRATION_MATRIX.md)
+7. [Catalogue des sources de données](docs/DATA_SOURCES.md)
+8. [Spécification des 10 critères de Notation](docs/SCORING_SPEC.md)
+9. [Écarts techniques et plan de stabilisation](docs/KNOWN_GAPS.md)
+10. [Runbook de reconstruction complète](docs/REBUILD_RUNBOOK.md)
+11. [Reconstruction depuis GitHub — état et limites](docs/REBUILD_FROM_GITHUB.md)
+12. [Exploitation et surveillance](docs/OPERATIONS.md)
 
 Le journal des changements de structure et de règles est dans [docs/CHANGELOG_ENGINEERING.md](docs/CHANGELOG_ENGINEERING.md).
 
