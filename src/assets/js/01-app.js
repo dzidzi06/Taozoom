@@ -1936,10 +1936,6 @@ function renderConviction(conv,econ){
   const leader=leaderDirect!==null?leaderDirect:(leaderAlpha!==null&&totalConvictionAlpha>0?leaderAlpha/totalConvictionAlpha*100:null);
   const lockAuto=typeof lockHealth.owner_cut_auto_lock_enabled==='boolean'?(lockHealth.owner_cut_auto_lock_enabled?'Activé':'Désactivé'):'Non vérifié';
   const lockMode=typeof lockHealth.owner_lock_decaying==='boolean'?(lockHealth.owner_lock_decaying?'Décroissant · sortie':'Perpétuel'):'Non vérifié';
-  const convictionPct=metricNumber(lockHealth.conviction_pct)??metricNumber(conv.owner_conviction_pct),convictionBlock=metricNumber(lockHealth.as_of_block)??metricNumber(conv.as_of_block);
-  const convictionSnapshot=convictionPct!==null&&convictionPct>=0&&convictionPct<=100&&Number.isSafeInteger(convictionBlock)&&convictionBlock>0
-    ?'<section class="owner-conviction-chart"><div class="owner-conviction-chart-head"><strong>Conviction globale du subnet · TaoSwap</strong><span>SN'+esc(String(selected))+'</span></div><div class="detail"><span class="klabel">Part du King dans la conviction totale</span><strong>'+fmt(convictionPct,2)+' %</strong></div><div class="small">'+esc(String(lockHealth.detail||'Mesure TaoSwap vérifiée'))+' · bloc '+fmt(convictionBlock,0)+'</div></section>'
-    :'';
   const ownerKey=chainVal(econ?.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);
   const ownerHolder=(Array.isArray(econ?.holders)?econ.holders:[]).find(row=>ownerKey&&String(holderAddress(row)).toLowerCase()===String(ownerKey).toLowerCase())||null;
   const ownerLock=ownerLockSnapshot(selected,conv);
@@ -2049,7 +2045,7 @@ function renderConviction(conv,econ){
   }else{
     convictionChart='<section class="owner-conviction-chart"><strong>Répartition des tokens</strong><div class="notice">Le graphique attend les soldes verrouillés et déverrouillés vérifiés. Aucune valeur n’est estimée.</div></section>';
   }
-  $('convictionstats').innerHTML=convictionSnapshot+convictionChart+'<div class="sectionhead"><h3>Informations complémentaires sur le propriétaire</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
+  $('convictionstats').innerHTML=convictionChart+'<div class="sectionhead"><h3>Indicateurs détaillés · subnet, King et owner</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
 }
 function ownerTradeCards(trades,ownerKey){
   const own=(trades||[]).filter(t=>{const w=chainVal(t,['wallet','coldkey','source_coldkey','actor_coldkey']);return ownerKey&&w&&String(w).toLowerCase()===String(ownerKey).toLowerCase()&&t.success!==false});
