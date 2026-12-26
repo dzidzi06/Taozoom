@@ -10,8 +10,14 @@ const minerScore=v=>v===0?0:v<=4?20:v<=19?40:v<=49?60:v<=99?80:100;
 const marketParticipantScore=v=>v===null?null:Math.min(20,Math.max(0,v)/10*20);
 async function getLiquidityScores(){
  if(typeof window.tzGetLiquidityScoreMap!=='function')return new Map();
- try{return await window.tzGetLiquidityScoreMap();}
- catch(error){console.warn('Notation liquidité indisponible',error?.message||error);return new Map();}
+ try{
+  // Le Top 5 ne doit pas attendre une lecture TaoSwap lente : le snapshot
+  // déclenchera un recalcul dès qu'il sera prêt.
+  return await Promise.race([
+   window.tzGetLiquidityScoreMap(),
+   new Promise(resolve=>setTimeout(()=>resolve(new Map()),1800))
+  ]);
+ }catch(error){console.warn('Notation liquidité indisponible',error?.message||error);return new Map();}
 }
 function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
  const items=[],by=new Map(rows.map(r=>[r.indicator,r]));
@@ -89,8 +95,16 @@ async function getDeliveryScores(existingRows=[]){
 async function getRootScores(){
  if(rootScoreCache.values.size&&Date.now()-rootScoreCache.at<300000)return rootScoreCache.values;
  try{
-  let chain=typeof window.tzReadRootBasketSnapshotData==='function'?await window.tzReadRootBasketSnapshotData():null;
-  if(!chain){const response=await fetch('/api/root-basket',{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error('Root Basket indisponible');const bundle=await response.json();chain={rootBasket:bundle.rootBasket,rootBasketFlows:bundle.rootBasketFlows};}
+  const read=typeof window.tzReadRootBasketSnapshotData==='function'
+   ?window.tzReadRootBasketSnapshotData()
+   :fetch('/api/root-basket',{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)}).then(async response=>{
+     if(!response.ok)throw Error('Root Basket indisponible');
+     const bundle=await response.json();return {rootBasket:bundle.rootBasket,rootBasketFlows:bundle.rootBasketFlows};
+    });
+  // Ne pas retarder l'ouverture du tableau pour le snapshot Root : son arrivée
+  // déclenche un recalcul séparé du classement.
+  const chain=await Promise.race([read,new Promise(resolve=>setTimeout(()=>resolve(null),1800))]);
+  if(!chain)return new Map();
   const snap=chain?.rootBasket,p=snap?.payload,captured=Date.parse(snap?.captured_at||''),providers=n(snap?.provider_count);
   if(!p||!Array.isArray(p.validators)||!Array.isArray(p.subnet_aggregates)||!Number.isFinite(captured)||Date.now()-captured>2*3600000||providers===null||providers<2)return new Map();
   const expected=n(p.validator_count),complete=expected!==null&&p.validators.length===expected&&p.validators.every(v=>Array.isArray(v?.holdings));if(!complete)return new Map();
