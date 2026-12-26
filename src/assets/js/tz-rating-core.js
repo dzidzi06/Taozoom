@@ -21,28 +21,22 @@
   function convictionScore(row){
     if(!row||!row.value)return null;
     const value=row.value;
-    const source=String(row.source||'');
-    const isTaoSwap=source.includes('TaoSwap');
-    if(isTaoSwap){
-      const pct=number(value.conviction_pct),block=number(value.as_of_block);
-      if(value.locks_known!==true||pct===null||pct<0||pct>100||!Number.isSafeInteger(block)||block<=0)return null;
-      return threshold(pct);
-    }
-    if(value.locks_known!==true)return null;
+    const block=number(value.as_of_block);
+    const basis=String(value.ratio_basis||'').toLowerCase();
+    // Le critère porte exclusivement sur le lock du coldkey Owner du subnet.
+    // La conviction agrégée du King ou les locks d'autres coldkeys ne sont jamais utilisés.
+    if(value.locks_known!==true||!Number.isSafeInteger(block)||block<=0||!basis.includes('coldkey owner'))return null;
     const ratio=number(value.owner_locked_ratio_pct);
     const locked=number(value.owner_locked_alpha),ownerTotal=number(value.owner_total_alpha);
-    const auto=value.owner_cut_auto_lock_enabled===true||value.owner_auto_lock_enabled===true;
-    const noOwnerAlphaConfirmed=ratio===null&&locked===0&&ownerTotal===0&&
-      !!value.owner_coldkey&&value.owner_lock_decaying==null&&
-      value.owner_cut_auto_lock_enabled===false&&value.owner_auto_lock_enabled!==true&&
-      source.toLowerCase().includes('bittensor.ai');
-    if(ratio===null&&!noOwnerAlphaConfirmed)return null;
-    if(ratio!==null){
-      const basis=String(value.ratio_basis||'').toLowerCase();
-      if(!basis.includes('coldkey owner')||ownerTotal===null||ownerTotal<=0||locked===null||locked<0||locked>ownerTotal||ratio<0||ratio>100)return null;
-    }
     const decaying=value.owner_lock_decaying===true||number(value.owner_decaying_locked_alpha_rao)>0;
-    return decaying?0:noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0));
+    // Un lock Owner en décroissance vaut 0, même si les champs de ratio sont incohérents.
+    if(decaying)return 0;
+    const noOwnerAlphaConfirmed=ratio===null&&locked===0&&ownerTotal===0&&
+      !!value.owner_coldkey&&value.owner_lock_decaying===false&&
+      value.owner_cut_auto_lock_enabled===false&&value.owner_auto_lock_enabled!==true;
+    if(noOwnerAlphaConfirmed)return 0;
+    if(ratio===null||ownerTotal===null||ownerTotal<=0||locked===null||locked<0||locked>ownerTotal||ratio<0||ratio>100)return null;
+    return threshold(ratio);
   }
   return Object.freeze({rootCapitalScore,convictionScore});
 });
