@@ -74,7 +74,7 @@ function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
  if(Number.isFinite(deliveryScore))add('delivery',clamp(deliveryScore));
  else if(deliveryRow&&delivery.complete===true&&n(delivery.score)!==null)add('delivery',clamp(n(delivery.score)));
  const liquidityScore=liquidityScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(liquidityScore))add('liquidity',liquidityScore);
- const ageDays=rows.filter(r=>['fresh','aging'].includes(String(r.freshness||''))).map(r=>n(r?.value?.subnet_age_days)).find(v=>v!==null&&v>=0);
+ const ages=rows.filter(r=>['fresh','aging'].includes(String(r.freshness||''))).map(r=>n(r?.value?.subnet_age_days)).filter(v=>v!==null&&v>=0),ageDays=ages.length?Math.max(...ages):null;
  for(const key of Object.keys(ratingWeights)){
   if(items.some(item=>item.key===key))continue;
   const row=by.get(key),value=row?.value||{};
