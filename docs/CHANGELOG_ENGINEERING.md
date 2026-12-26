@@ -42,3 +42,5 @@ Ce journal décrit les changements de structure, de données, de règles métier
 
 - Preview Vercel créée pour le commit `9764f997f933894d091b3223ef089b61f0322d7c` : build READY ; alias de preview dédié, aucun domaine de production modifié. Les logs runtime ne signalent aucune erreur, mais l'absence de trafic ne vaut pas test fonctionnel navigateur.
 - CI étendue à `node --check` sur les trois scripts de notation modifiés et aux tests unitaires ; exécution GitHub Actions du commit `5cc8ad8af630ceb5db90074b769e824370a0f870` réussie.
+
+- Mise à jour du runbook et du guide ingénieur : exécution des tests unitaires et contrôles syntaxiques documentés.
