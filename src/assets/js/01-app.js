@@ -945,6 +945,7 @@ function healthDisplayStatus(key,item,raw,netuid){
   return count>2?"good":count>0?"warn":"bad";
  }
   if(key==="miners"){
+  if(value.taoswap_absence_confirmed===true&&Number(value.taoswap_empty_attempts)>=2&&Number(value.subnet_age_days)>=30)return "bad";
   const count=toNum(value.coldkeys_with_positive_incentive??value.distinct_rewarded_coldkeys??value.rewarded_miners??value.miner_count);
   const parsed=detail.match(/(\d+) coldkey\(s\) distincte\(s\) avec incentive mineur positif/i);
   const measured=Number.isFinite(count)?count:parsed?Number(parsed[1]):null;
