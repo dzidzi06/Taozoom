@@ -37,7 +37,10 @@
       value.owner_cut_auto_lock_enabled===false&&value.owner_auto_lock_enabled!==true&&
       source.toLowerCase().includes('bittensor.ai');
     if(ratio===null&&!noOwnerAlphaConfirmed)return null;
-    if(ratio!==null&&(ratio<0||ratio>100))return null;
+    if(ratio!==null){
+      const basis=String(value.ratio_basis||'').toLowerCase();
+      if(!basis.includes('coldkey owner')||ownerTotal===null||ownerTotal<=0||locked===null||locked<0||locked>ownerTotal||ratio<0||ratio>100)return null;
+    }
     const decaying=value.owner_lock_decaying===true||number(value.owner_decaying_locked_alpha_rao)>0;
     return decaying?0:noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0));
   }
