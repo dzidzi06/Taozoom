@@ -2372,3 +2372,42 @@ body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
     flex-basis:22px!important;width:22px!important;height:22px!important;
   }
 }
+
+
+/* Definitive Explorer health-bubble sizing.
+   The rendered table uses .health-icons (not .tz-health-explorer). */
+.health-icons{
+ display:flex!important;flex-flow:row nowrap!important;align-items:center!important;
+ justify-content:center!important;gap:4px!important;width:max-content!important;
+ min-width:max-content!important;overflow:visible!important;
+}
+.health-icons .health-dot{
+ box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;
+ justify-content:center!important;flex:0 0 28px!important;flex-shrink:0!important;
+ width:28px!important;min-width:28px!important;max-width:28px!important;
+ height:28px!important;min-height:28px!important;max-height:28px!important;
+ padding:4px!important;line-height:1!important;writing-mode:horizontal-tb!important;
+ overflow:hidden!important;
+}
+.health-icons .health-dot svg{
+ display:block!important;position:static!important;flex:0 0 18px!important;
+ width:18px!important;min-width:18px!important;max-width:18px!important;
+ height:18px!important;min-height:18px!important;max-height:18px!important;
+ margin:0!important;transform:none!important;overflow:visible!important;
+}
+.health-icons .health-dot[data-health$="-market"]{
+ flex:0 0 30px!important;width:30px!important;min-width:30px!important;max-width:30px!important;
+ height:30px!important;min-height:30px!important;max-height:30px!important;
+ padding:4px!important;border-radius:50%!important;
+}
+.health-icons .health-dot[data-health$="-market"] svg{
+ flex:0 0 20px!important;width:20px!important;min-width:20px!important;max-width:20px!important;
+ height:20px!important;min-height:20px!important;max-height:20px!important;
+}
+@media(max-width:700px){
+ .health-icons{gap:3px!important}
+ .health-icons .health-dot{flex-basis:26px!important;width:26px!important;min-width:26px!important;max-width:26px!important;height:26px!important;min-height:26px!important;max-height:26px!important}
+ .health-icons .health-dot svg{flex-basis:17px!important;width:17px!important;min-width:17px!important;max-width:17px!important;height:17px!important;min-height:17px!important;max-height:17px!important}
+ .health-icons .health-dot[data-health$="-market"]{flex-basis:30px!important;width:30px!important;min-width:30px!important;max-width:30px!important;height:30px!important;min-height:30px!important;max-height:30px!important}
+ .health-icons .health-dot[data-health$="-market"] svg{flex-basis:20px!important;width:20px!important;min-width:20px!important;max-width:20px!important;height:20px!important;min-height:20px!important;max-height:20px!important}
+}
