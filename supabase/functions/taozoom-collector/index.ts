@@ -754,8 +754,9 @@ async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => P
       const conviction = subnet?.conviction && typeof subnet.conviction === "object" ? subnet.conviction : null;
       const kingLocked = Number(conviction?.king_locked);
       const kingDecaying = Number(conviction?.king_locked_decaying);
-      const useTaoSwapKingLock = conviction?.king_is_owner === true &&
-        Number.isFinite(kingLocked) && kingLocked >= 0;
+      const kingLockFitsOwnerBalance = Number.isFinite(kingLocked) &&
+        kingLocked >= 0 && kingLocked <= chain.ownerTotalAlpha;
+      const useTaoSwapKingLock = conviction?.king_is_owner === true && kingLockFitsOwnerBalance;
       const ownerLock = useTaoSwapKingLock ? {
         ...chain,
         lockedAlpha: kingLocked,
@@ -764,10 +765,10 @@ async function backfillAllOwnerLocks(db: (path: string, init?: RequestInit) => P
           ? String(Math.round(kingDecaying * 1e9)) : chain.decayingLockedAlphaRao,
         decaying: Number.isFinite(kingDecaying) ? kingDecaying > 0 : chain.decaying,
         lockAmountSource: "TaoSwap king_locked + Bittensor.ai positions Alpha"
-      } : chain;
-      if (ownerLock.lockedAlpha > ownerLock.ownerTotalAlpha) {
-        throw new Error("Lock TaoSwap supérieur au total Alpha du coldkey owner");
-      }
+      } : (conviction?.king_is_owner === true && Number.isFinite(kingLocked) ? {
+        ...chain,
+        lockAmountSource: "Bittensor.ai owner locks + positions Alpha · king_locked TaoSwap écarté (montant supérieur au solde owner)"
+      } : chain);
       currentRows.push(ownerLockMetricRow(candidate.netuid, ownerLock, nowIso));
     } catch (error) {
       failures.push("SN " + candidate.netuid + ": " + String(error).slice(0, 100));
