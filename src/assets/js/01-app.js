@@ -863,9 +863,13 @@ function healthDisplayStatus(key,item,raw,netuid){
    ?locked/total*100
    :(Number.isFinite(supplied)&&supplied>=0&&supplied<=100?supplied:NaN);
   const basis=String(value.ratio_basis||"").toLowerCase();
-  const verified=value.locks_known===true&&Number.isFinite(ratio)&&ratio>=0&&ratio<=100&&Number.isSafeInteger(block)&&block>0&&basis.includes("coldkey owner");
-  if(!verified)return "unknown";
+  const identityVerified=value.locks_known===true&&Number.isSafeInteger(block)&&block>0&&basis.includes("coldkey owner");
+  if(!identityVerified)return "unknown";
+  // Un état de décroissance confirmé suffit à classer le verrouillage en rouge,
+  // même si le ratio est inexploitable (ex. locked Alpha > total Alpha).
   if(value.owner_lock_decaying===true||toNum(value.owner_decaying_locked_alpha_rao)>0)return "bad";
+  const ratioVerified=Number.isFinite(ratio)&&ratio>=0&&ratio<=100;
+  if(!ratioVerified)return "unknown";
   return ratio>=80?"good":ratio>=40?"warn":"bad";
  }
  const freshness=item?.freshness||"unverified";
