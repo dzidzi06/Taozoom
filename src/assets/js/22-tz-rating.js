@@ -300,7 +300,10 @@ async function load(){
    const expectedValidators=num(payload.validator_count);
    const validatorSnapshotComplete=expectedValidators!==null&&payload.validators.length===expectedValidators&&payload.validators.every(validator=>Array.isArray(validator?.holdings));
    if(!aggregate&&!holders.length&&validatorSnapshotComplete){
-    addMetric(items.find(x=>x.key==='root'),0,'Aucune position Root Basket identifiée dans un snapshot complet · '+providers+' fournisseurs','Snapshot Root Basket on-chain',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
+    const age=typeof window.tzGetSubnetAgeDays==='function'?window.tzGetSubnetAgeDays(id):null;
+    const confirmed=typeof window.tzRootBasketAbsenceConfirmed==='function'&&window.tzRootBasketAbsenceConfirmed(id,snapshot.captured_at,age);
+    if(confirmed)addMetric(items.find(x=>x.key==='root'),0,'Aucune position Root Basket confirmée dans deux snapshots complets et distincts · '+providers+' fournisseurs','Snapshot Root Basket on-chain',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
+    else{const item=items.find(x=>x.key==='root');item.detail='Première vérification complète sans position Root Basket · seconde vérification distincte requise';item.status='unknown';}
     return;
    }
    if(!aggregate&&!holders.length)return;
@@ -308,7 +311,10 @@ async function load(){
    const capital=num(aggregate?.realizable_tao)??amounts.reduce((sum,x)=>sum+x,0);
    const count=num(aggregate?.validators_count)??holders.length;
    if(aggregate&&count===0){
-    addMetric(items.find(x=>x.key==='root'),0,'Aucune position Root Basket : absence confirmée dans le snapshot complet · '+providers+' fournisseurs','Snapshot Root Basket on-chain',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
+    const age=typeof window.tzGetSubnetAgeDays==='function'?window.tzGetSubnetAgeDays(id):null;
+    const confirmed=typeof window.tzRootBasketAbsenceConfirmed==='function'&&window.tzRootBasketAbsenceConfirmed(id,snapshot.captured_at,age);
+    if(confirmed)addMetric(items.find(x=>x.key==='root'),0,'Aucune position Root Basket confirmée dans deux snapshots complets et distincts · '+providers+' fournisseurs','Snapshot Root Basket on-chain',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
+    else{const item=items.find(x=>x.key==='root');item.detail='Première vérification complète sans position Root Basket · seconde vérification distincte requise';item.status='unknown';}
     return;
    }
    if(!aggregate&&!holders.length)return;
