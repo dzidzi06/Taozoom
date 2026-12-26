@@ -2241,6 +2241,8 @@ Deno.serve(async (req: Request) => {
     let minerSnapshotSucceeded = false;
     let minerSnapshotFetchedAt: string | null = null;
     let minerSnapshotEmpty = false;
+    let minerSecondEmptyConfirmed = false;
+    let minerSecondFetchAt: string | null = null;
     try {
       const cache = state.taoswap_miner_rewards_daily && typeof state.taoswap_miner_rewards_daily === "object"
         ? state.taoswap_miner_rewards_daily : null;
@@ -2261,9 +2263,35 @@ Deno.serve(async (req: Request) => {
       }
       minerSnapshotSucceeded = true;
       minerSnapshotFetchedAt = fetchedAt || null;
-      const rewardRow = dailyPayload.subnets.find((row: any) => Number(row?.netuid) === netuid);
-      const countRaw = rewardRow?.accounts_paid;
+      let rewardRow = dailyPayload.subnets.find((row: any) => Number(row?.netuid) === netuid);
+      let countRaw = rewardRow?.accounts_paid;
       minerSnapshotEmpty = !rewardRow || countRaw === null || countRaw === undefined;
+
+      // For a subnet older than 30 days, a missing row triggers one immediate,
+      // uncached TaoSwap retry. Only a second successful, structurally valid
+      // response with the same absence can confirm zero; failures stay unknown.
+      if (minerSnapshotEmpty && subnetAgeDays !== null && subnetAgeDays >= 30) {
+        const retryResponse = await fetchJson("https://api.taoswap.org/v1/miner-rewards/", 15000);
+        const retryPayload = retryResponse?.data ?? retryResponse;
+        if (!retryPayload || !Array.isArray(retryPayload.subnets) || !retryPayload.date) {
+          throw new Error("TaoSwap miner rewards: seconde réponse incomplète");
+        }
+        minerSecondFetchAt = new Date().toISOString();
+        rewardRow = retryPayload.subnets.find((row: any) => Number(row?.netuid) === netuid);
+        countRaw = rewardRow?.accounts_paid;
+        const secondEmpty = !rewardRow || countRaw === null || countRaw === undefined;
+        if (secondEmpty) {
+          minerSecondEmptyConfirmed = true;
+          minerSnapshotFetchedAt = minerSecondFetchAt;
+          state.taoswap_miner_rewards_daily = { fetched_at: minerSecondFetchAt, payload: retryPayload };
+          throw new Error("TaoSwap: absence de donnée mineur confirmée par deux réponses valides");
+        }
+        dailyPayload = retryPayload;
+        fetchedAt = minerSecondFetchAt;
+        minerSnapshotEmpty = false;
+        state.taoswap_miner_rewards_daily = { fetched_at: fetchedAt, payload: dailyPayload };
+      }
+
       const count = countRaw === null || countRaw === undefined ? null : Number(countRaw);
       if (count === null || !Number.isInteger(count) || count < 0) {
         throw new Error("TaoSwap miner rewards: accounts_paid absent pour SN " + netuid);
@@ -2301,6 +2329,10 @@ Deno.serve(async (req: Request) => {
           taoswap_response_success: minerSnapshotSucceeded,
           taoswap_data_present: !minerSnapshotEmpty,
           taoswap_empty_response: minerSnapshotSucceeded && minerSnapshotEmpty,
+          taoswap_empty_attempts: minerSecondEmptyConfirmed ? 2 : (minerSnapshotSucceeded && minerSnapshotEmpty ? 1 : 0),
+          taoswap_absence_confirmed: minerSecondEmptyConfirmed,
+          taoswap_second_fetch_at: minerSecondFetchAt,
+          subnet_age_days: subnetAgeDays,
           taoswap_snapshot_fetched_at: minerSnapshotFetchedAt
         },
         source: "TaoSwap API · /v1/miner-rewards/",
@@ -2774,10 +2806,11 @@ Deno.serve(async (req: Request) => {
       const previousValue = previousMiner?.value || {};
       const previousFetchAt = String(previousValue.taoswap_snapshot_fetched_at || "");
       const currentFetchAt = String(minerMetric.value.taoswap_snapshot_fetched_at || "");
-      let emptyAttempts = Number(previousValue.taoswap_empty_attempts) || 0;
-      if (currentFetchAt && currentFetchAt !== previousFetchAt) emptyAttempts++;
+      let emptyAttempts = Math.max(0, Number(minerMetric.value.taoswap_empty_attempts) || 0,
+        Number(previousValue.taoswap_empty_attempts) || 0);
+      if (!minerMetric.value.taoswap_absence_confirmed && currentFetchAt && currentFetchAt !== previousFetchAt) emptyAttempts++;
       emptyAttempts = Math.min(2, emptyAttempts);
-      const confirmed = emptyAttempts >= 2;
+      const confirmed = minerMetric.value.taoswap_absence_confirmed === true || emptyAttempts >= 2;
       minerMetric.status = confirmed ? "red" : "unknown";
       minerMetric.value = {
         ...minerMetric.value,
