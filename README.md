@@ -13,9 +13,10 @@ Un ingénieur qui découvre le projet doit lire ces documents dans cet ordre :
 2. [Architecture technique](docs/ARCHITECTURE.md)
 3. [Catalogue des sources de données](docs/DATA_SOURCES.md)
 4. [Spécification des 10 critères de Notation](docs/SCORING_SPEC.md)
-5. [Runbook de reconstruction complète](docs/REBUILD_RUNBOOK.md)
-6. [Reconstruction depuis GitHub — état et limites](docs/REBUILD_FROM_GITHUB.md)
-7. [Exploitation et surveillance](docs/OPERATIONS.md)
+5. [Écarts techniques et plan de stabilisation](docs/KNOWN_GAPS.md)
+6. [Runbook de reconstruction complète](docs/REBUILD_RUNBOOK.md)
+7. [Reconstruction depuis GitHub — état et limites](docs/REBUILD_FROM_GITHUB.md)
+8. [Exploitation et surveillance](docs/OPERATIONS.md)
 
 Le journal des changements de structure et de règles est dans [docs/CHANGELOG_ENGINEERING.md](docs/CHANGELOG_ENGINEERING.md).
 
