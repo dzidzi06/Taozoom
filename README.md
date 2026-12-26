@@ -82,6 +82,16 @@ Le frontend est servi depuis `src/`. Pour une vérification simple, lancer un se
 3. Ne jamais utiliser de vraies clés dans un commit.
 4. Tester sur une Preview Vercel et un projet Supabase séparé.
 
+## Tests automatisés
+
+Les règles communes Root Basket et Conviction sont testées sans dépendance externe :
+
+```bash
+node --test tests/rating-core.test.cjs
+```
+
+La CI GitHub exécute ces tests à chaque modification de la branche de reconstruction.
+
 ## Déploiement
 
 - Dépôt : `dzidzi06/Taozoom`
