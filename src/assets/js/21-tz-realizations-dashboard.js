@@ -13,10 +13,19 @@ async function getSharedNews(){
  if(!sharedNewsPromise)sharedNewsPromise=fetch("/api/news",{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(15000)}).then(async r=>{if(!r.ok)throw Error("TAO Daily HTTP "+r.status);const j=await r.json();if(!Array.isArray(j.items))throw Error("Flux TAO Daily incomplet");return j.items}).catch(e=>{sharedNewsPromise=null;throw e});
  return sharedNewsPromise;
 }
-window.tzGetRealizationSummary=async function(id){
- const feed=await getFeed(Number(id),nameNow()),summary=feed.delivery;
- if(!summary||summary.complete!==true)return {...(summary||{}),complete:false,source:"TAO Daily · recherches subnet",at:feed.fetchedAt||null};
- return {...summary,source:"TAO Daily · recherches subnet vérifiées",at:summary.verified_at||feed.fetchedAt||null};
+const deliverySummaryCache=new Map();
+window.tzGetRealizationSummary=async function(id,name){
+ const netuid=Number(id);if(!Number.isInteger(netuid)||netuid<1||netuid>255)throw Error("Netuid invalide");
+ const cached=deliverySummaryCache.get(netuid);
+ if(cached&&Date.now()-cached.at<(cached.value?.complete===true?600000:60000))return cached.value;
+ const params=new URLSearchParams({netuid:String(netuid),name:String(name||((idNow()===netuid)?nameNow():"")),summary:"1"});
+ const response=await fetch(endpoint+"?"+params.toString(),{headers:{accept:"application/json"},signal:AbortSignal.timeout(20000)});
+ const payload=await response.json();
+ if(!response.ok)throw Error(payload.detail||payload.error||"TAO Daily indisponible");
+ const summary=payload.delivery||{};
+ const value={...summary,source:"TAO Daily · recherches subnet vérifiées",at:summary.verified_at||payload.fetchedAt||null};
+ deliverySummaryCache.set(netuid,{at:Date.now(),value});
+ return value;
 }
 function style(){if($("tzrd-style"))return;const s=document.createElement("style");s.id="tzrd-style";s.textContent=[
 "#tz-detail-panel-realisations .tzrd{display:grid;gap:12px;color:var(--text,#e8eefb)}",

@@ -32,7 +32,7 @@ async function detailedHealth(netuid) {
   });
   if (!response.ok) throw new Error("Health economics HTTP " + response.status);
   const payload = await response.json();
-  return Array.isArray(payload?.data) ? payload.data : [];
+  return payload && typeof payload === "object" ? payload : { data: [] };
 }
 
 function metric(value) {
@@ -62,16 +62,18 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const [dynamicRow, weightsRow, blockRow, usdRow, healthRows] = await Promise.all([
+    const [dynamicRow, weightsRow, blockRow, usdRow, healthPayload] = await Promise.all([
       latest("dynamic_info", netuid),
       latest("emission_weights", netuid),
       latest("block_emission", -1),
       latest("tao_usd_price", -1),
-      detailedHealth(netuid).catch(() => []),
+      detailedHealth(netuid).catch(() => ({ data: [] })),
     ]);
-    if (!dynamicRow) return res.status(503).json({ error: "Snapshot blockchain du subnet indisponible" });
+    // Les indicateurs Burn/Conviction restent consultables même si le snapshot dynamic_info manque temporairement.
+    const healthRows = Array.isArray(healthPayload?.data) ? healthPayload.data : [];
+    const burnActivity = healthPayload?.burn_activity || null;
 
-    const dynamic = dynamicRow.payload || {};
+    const dynamic = dynamicRow?.payload || {};
     const weights = weightsRow?.payload || {};
     const shares = weights.shares_percent || {};
     const share = (value) => value === null || value === undefined || value === "" ? null : Number.isFinite(Number(value)) ? Number(value) / 100 : null;
@@ -109,9 +111,9 @@ module.exports = async function handler(req, res) {
     res.setHeader("Cache-Control", "public, s-maxage=600, stale-while-revalidate=1800, stale-if-error=604800");
     return res.status(200).json({
       netuid: Number(netuid),
-      updated: dynamicRow.captured_at,
-      updatedBlock: dynamicRow.block_number,
-      providerCount: dynamicRow.provider_count,
+      updated: dynamicRow?.captured_at || null,
+      updatedBlock: dynamicRow?.block_number || null,
+      providerCount: dynamicRow?.provider_count || null,
       name: dynamic.subnet_identity?.subnet_name || dynamic.subnet_name || "Subnet " + netuid,
       symbol: dynamic.token_symbol || "α",
       ownerHotkey: dynamic.owner_hotkey || null,
@@ -130,6 +132,7 @@ module.exports = async function handler(req, res) {
       ownerBuyCount: null,
       revenues: [],
       burn,
+      burnActivity,
       ownerEconomics,
       emissionSplit,
       networkEmissionPerBlockTao: blockRow?.payload?.emission_tao_per_block ?? null,

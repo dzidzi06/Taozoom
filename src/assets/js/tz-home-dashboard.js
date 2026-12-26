@@ -1,14 +1,20 @@
 (()=>{const $=id=>document.getElementById(id);let snapshot=null;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const pct=n=>(n>0?'+':'')+Number(n).toLocaleString('fr-FR',{maximumFractionDigits:2})+' %';function row(x,v){return '<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'</span><strong class="'+(v>=0?'positive':'negative')+'">'+pct(v)+'</strong></button>'}function render(){if(typeof window.tzGetHomeData!=='function')return; snapshot=window.tzGetHomeData();const a=snapshot.subnets||[];const up=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24>0),down=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24<0),flat=a.filter(x=>Number.isFinite(Number(x.change24))&&x.change24===0),valid=up.length+down.length+flat.length;const tao=snapshot.taoUsd;if(tao>0)$('tz-home-tao-price').textContent='$'+tao.toLocaleString('fr-FR',{maximumFractionDigits:2});$('tz-home-count').textContent=a.length.toLocaleString('fr-FR');$('tz-home-up').textContent=up.length;$('tz-home-down').textContent=down.length;$('tz-home-up-legend').textContent='Hausse '+up.length;$('tz-home-down-legend').textContent='Baisse '+down.length;$('tz-home-flat-legend').textContent='Stable '+flat.length;const upPct=valid?up.length/valid*100:0,downPct=valid?down.length/valid*100:0,flatPct=valid?flat.length/valid*100:0;
 const dominance=[{key:'ACHAT',count:up.length},{key:'VENTE',count:down.length},{key:'NEUTRE',count:flat.length}].sort((x,y)=>y.count-x.count);const tied=valid>0&&dominance[0].count===dominance[1].count;const dominanceValue=$('tz-home-dominance'),dominanceNote=$('tz-home-dominance-note');if(dominanceValue&&dominanceNote){dominanceValue.textContent=valid?(tied?'ÉQUILIBRE':dominance[0].key):'N/D';dominanceValue.classList.remove('tz-dominance-buy','tz-dominance-sell','tz-dominance-neutral','tz-dominance-equilibrium');if(valid)dominanceValue.classList.add(tied?'tz-dominance-equilibrium':dominance[0].key==='ACHAT'?'tz-dominance-buy':dominance[0].key==='VENTE'?'tz-dominance-sell':'tz-dominance-neutral');dominanceNote.textContent=valid?(tied?'Aucune catégorie ne domine · '+dominance[0].count+' subnets à égalité':dominance[0].count+' subnets · '+(dominance[0].count/valid*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' % des '+valid+' subnets évalués'):'Aucune variation vérifiée disponible';}$('tz-home-up-bar').style.width=upPct+'%';$('tz-home-down-bar').style.width=downPct+'%';const flatBar=$('tz-home-flat-bar');if(flatBar)flatBar.style.width=flatPct+'%';$('tz-home-up-list').innerHTML=rank('change24',true);$('tz-home-down-list').innerHTML=rank('change24',false);scheduleRatingLeaderboard();}function rank(key,rising){const items=(snapshot?.subnets||[]).filter(x=>Number.isFinite(Number(x[key]))).sort((a,b)=>rising?Number(b[key])-Number(a[key]):Number(a[key])-Number(b[key])).slice(0,5);return items.length?items.map(x=>row(x,Number(x[key]))).join(''):'<p>Aucune variation vérifiée disponible pour cette période.</p>'}function updateRank(){if(!snapshot)return;const u=$('tz-home-up-period').value,d=$('tz-home-down-period').value;$('tz-home-up-list').innerHTML=rank(u,true);$('tz-home-down-list').innerHTML=rank(d,false)}
-const ratingWeights={commits:12,owner:12,conviction:12,root:10,health:12,market:10,delivery:10,economy:10,miners:12};
-const ratingCache={at:0,items:[],loaded:false,failed:false,loading:false};
+const ratingWeights={commits:10,owner:10,conviction:10,root:10,health:10,market:10,delivery:10,economy:10,miners:10,liquidity:10};
+const ratingCache={at:0,items:[],allItems:[],loaded:false,failed:false,loading:false};
 let ratingMarketWarmupStarted=false;
 const n=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);
 const clamp=v=>Math.max(0,Math.min(100,v));
-const commitScore=v=>v===0?0:v<=4?20:v<=9?40:v<=14?60:v<=19?80:100;
+const thresholdScore=(v,green,yellow)=>v>green?100:v>=yellow?50:0;
+const commitScore=v=>v>30?100:v>=6?50:0;
 const minerScore=v=>v===0?0:v<=4?20:v<=19?40:v<=49?60:v<=99?80:100;
 const marketParticipantScore=v=>v===null?null:Math.min(20,Math.max(0,v)/10*20);
-function scoreSubnet(rows,rootScores,deliveryScores){
+async function getLiquidityScores(){
+ if(typeof window.tzGetLiquidityScoreMap!=='function')return new Map();
+ try{return await window.tzGetLiquidityScoreMap();}
+ catch(error){console.warn('Notation liquidité indisponible',error?.message||error);return new Map();}
+}
+function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
  const items=[],by=new Map(rows.map(r=>[r.indicator,r]));
  const valid=k=>{
   const r=by.get(k);if(!r)return null;
@@ -27,43 +33,105 @@ function scoreSubnet(rows,rootScores,deliveryScores){
  if(gh&&commits!==null&&(commits>0||n(g.subnet_age_days)>=30))add('commits',commitScore(commits));
  else if(gh&&!repo&&n(g.subnet_age_days)>=30&&g.bittensor_identity_checked===true&&g.bittensor_has_github_link===false&&(g.absence_confirmed===true||/dépôt github introuvable/i.test(String(g.detail||''))))add('commits',0);
  const ownerRow=valid('owner'),owner=ownerRow?.value||{},ownerPct=n(owner.owner_pct);
- if(ownerRow&&ownerPct!==null)add('owner',clamp(100-2*ownerPct));
- const lockRow=valid('lock'),lock=lockRow?.value||{},ratio=n(lock.owner_locked_ratio_pct),lockedAlpha=n(lock.owner_locked_alpha),ownerTotalAlpha=n(lock.owner_total_alpha);
- const auto=lock.owner_cut_auto_lock_enabled===true||lock.owner_auto_lock_enabled===true;
- const noOwnerAlphaConfirmed=lock.locks_known===true&&ratio===null&&lockedAlpha===0&&ownerTotalAlpha===0&&lock.owner_lock_decaying==null&&auto===false;
- if(lockRow&&lock.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed)){
-  const decaying=lock.owner_lock_decaying===true||n(lock.owner_decaying_locked_alpha_rao)>0;
-  add('conviction',decaying||noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0)));
+ if(ownerRow&&ownerPct!==null&&ownerPct>=0&&ownerPct<=100)add('owner',ownerPct<=10?100:ownerPct<=20?50:0);
+ const lockRow=valid('lock'),lock=lockRow?.value||{},convictionPct=n(lock.owner_locked_ratio_pct),ownerLocked=n(lock.owner_locked_alpha),ownerTotal=n(lock.owner_total_alpha),convictionBlock=n(lock.as_of_block);
+ // Le critère Conviction mesure le verrouillage du coldkey owner, identique à Explorer.
+ // Ne jamais substituer le taux global du subnet ou la conviction du King.
+ const ownerLockRatioValid=lock.locks_known===true&&String(lock.ratio_basis||'').toLowerCase().includes('coldkey owner')&&ownerLocked!==null&&ownerTotal!==null&&ownerTotal>0&&ownerLocked>=0&&ownerLocked<=ownerTotal&&convictionPct!==null&&convictionPct>=0&&convictionPct<=100;
+ if(lockRow&&ownerLockRatioValid&&Number.isSafeInteger(convictionBlock)&&convictionBlock>0){
+  add('conviction',convictionPct>=80?100:convictionPct>=40?50:0);
  }
  const apiRow=valid('api'),api=apiRow?.value||{},total=n(api.surfaces_total),ok=n(api.surfaces_ok),verified=n(api.surfaces_verified);
  const apiAbsence=api.absence_confirmed===true&&n(api.subnet_age_days)>=30&&n(api.identity_registry_checks)>=3&&api.bittensor_identity_checked===true;
  if(apiRow&&total===0&&apiAbsence)add('health',0);
  else if(apiRow&&total!==null&&total>0&&ok!==null&&verified!==null&&verified>=total)add('health',clamp(ok/total*100));
- const market=typeof window.tzGetMarketActivitySnapshot==='function'?window.tzGetMarketActivitySnapshot(Number(rows[0]?.netuid),'30d'):null;
- if(market&&['fresh','aging'].includes(String(market.freshness||''))&&[market.buy,market.sell,market.total,market.buyers,market.sellers].every(v=>n(v)!==null)){
+ const marketRow=valid('market'),market=marketRow?.value||{};
+ if(marketRow&&market.complete===true&&market.stale!==true&&[market.buy,market.sell,market.total,market.buyers,market.sellers].every(v=>n(v)!==null)){
   const buy=n(market.buy),sell=n(market.sell),volume=n(market.total),buyers=n(market.buyers),sellers=n(market.sellers),net=buy-sell;
   const participants=marketParticipantScore(buyers)+marketParticipantScore(sellers);
   add('market',clamp(Math.min(volume<10?79:100,(net>0?60:0)+participants)));
  }
- const burnRow=valid('burn'),burn=burnRow?.value||{},coverage=burn.field_coverage||{},required=['alpha_burn_30d','buyback_tao_30d','buyback_alpha_30d','owner_pool_buys_tao_30d','owner_pool_buys_alpha_30d'];
- const dataAt=Date.parse(burn.data_time||''),complete=!!burnRow&&burn.coverage==='complete'&&burn.stale!==true&&required.every(k=>coverage[k]===true)&&Number.isFinite(dataAt)&&Date.now()-dataAt<=45*86400000;
- const alphaBurn=n(burn.alpha_burn_30d),buyback=n(burn.buyback_alpha_30d),buybackTao=n(burn.buyback_tao_30d??burn.buybacks_30d),buybackTaoRao=n(burn.buyback_tao_30d_rao),poolBuysTao=n(burn.owner_pool_buys_tao_30d);
- const measuredBuybackTao=buybackTao!==null?buybackTao:(coverage.buyback_tao_30d===true&&buybackTaoRao!==null?buybackTaoRao/1e9:null);
- if(complete&&alphaBurn!==null&&buyback!==null&&measuredBuybackTao!==null&&poolBuysTao!==null){
-  const active=(alphaBurn>=1?1:0)+((buyback>=1||measuredBuybackTao>=1||poolBuysTao>=1)?1:0);
-  add('economy',active===2?100:active===1?75:0);
+ // Burn score is the same verified 30-day on-chain operation count used by
+ // the subnet detail rating and Explorer. Economic volumes remain supplemental.
+ const burnRow=valid('burn'),burn=burnRow?.value||{};
+ const eventCount=n(burn.event_count_30d??burn.burn_events_30d);
+ if(burnRow&&burn.burn_events_complete===true&&burn.stale!==true&&eventCount!==null){
+  add('economy',eventCount>2?100:eventCount>0?50:0);
  }
  const minerRow=valid('miners'),miners=minerRow?.value||{},count=n(miners.coldkeys_with_positive_incentive??miners.distinct_rewarded_coldkeys??miners.miners??miners.rewarded_miners??miners.miner_count);
  if(minerRow&&miners.complete===true&&count!==null)add('miners',minerScore(count));
  const rootScore=rootScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(rootScore))add('root',rootScore);
+ const subnetId=Number(rows[0]?.netuid);
+ const deliveryScore=deliveryScores?.get(subnetId);
  const deliveryRow=valid('delivery'),delivery=deliveryRow?.value||{};
- if(deliveryRow&&delivery.complete===true&&n(delivery.score)!==null)add('delivery',clamp(n(delivery.score)));
- const weight=items.reduce((s,x)=>s+x.weight,0);if(items.length!==9||weight!==100)return null;
- return {score:items.reduce((s,x)=>s+x.score*x.weight,0)/weight,coverage:weight,count:items.length};
+ if(Number.isFinite(deliveryScore))add('delivery',clamp(deliveryScore));
+ else if(deliveryRow&&delivery.complete===true&&n(delivery.score)!==null)add('delivery',clamp(n(delivery.score)));
+ const liquidityScore=liquidityScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(liquidityScore))add('liquidity',liquidityScore);
+ const weight=items.reduce((s,x)=>s+x.weight,0),missing=Object.keys(ratingWeights).filter(key=>!items.some(item=>item.key===key));
+ return {score:items.length===10&&weight===100?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,complete:items.length===10&&weight===100,missing,criteria:Object.fromEntries(items.map(x=>[x.key,x.score]))};
 }
 let rootScoreCache={at:0,values:new Map()};
-let deliveryScoreCache={at:0,values:new Map()};
-function getDeliveryScores(){return Promise.resolve(new Map());}
+let deliveryScoreCache={at:0,values:new Map(),promise:null};
+async function getDeliveryScores(existingRows=[]){
+ const expectedCount=(snapshot?.subnets||[]).filter(x=>Number.isInteger(Number(x.netuid))&&Number(x.netuid)>0).length;
+ if(deliveryScoreCache.at&&Date.now()-deliveryScoreCache.at<(deliveryScoreCache.values.size>=expectedCount?600000:60000))return deliveryScoreCache.values;
+ if(deliveryScoreCache.promise)return deliveryScoreCache.values;
+ const subnets=(snapshot?.subnets||[]).filter(x=>Number.isInteger(Number(x.netuid))&&Number(x.netuid)>0);
+ const values=new Map(deliveryScoreCache.values);
+ // Réutiliser d'abord les synthèses TAO Daily déjà publiées par le collecteur
+ // partagé : on ne recherche en direct que les subnets réellement manquants.
+ const now=Date.now();
+ for(const row of existingRows){
+  if(!row||row.indicator!=='delivery'||row.value?.complete!==true)continue;
+  const id=Number(row.netuid),score=n(row.value.score),verifiedAt=Date.parse(row.verified_at||row.observed_at||'');
+  const age=now-verifiedAt;
+  if(Number.isInteger(id)&&id>0&&score!==null&&score>=0&&score<=100&&
+    Number.isFinite(verifiedAt)&&verifiedAt<=now+5*60000&&age<=14*3600000&&
+    ['fresh','aging'].includes(String(row.freshness||'')))values.set(id,score);
+ }
+ deliveryScoreCache.values=values;
+ // TAO Daily ne doit jamais bloquer le calcul global : 144 recherches subnet
+ // peuvent prendre plusieurs minutes. On renvoie immédiatement le cache courant,
+ // puis on enrichit les scores en arrière-plan et on relance le classement à la fin.
+ deliveryScoreCache.promise=(async()=>{
+  let cursor=0;
+  const worker=async()=>{
+   while(cursor<subnets.length){
+    const subnet=subnets[cursor++],id=Number(subnet.netuid),name=String(subnet.name||'').trim();
+    if(values.has(id))continue;
+    try{
+     let summary;
+     if(typeof window.tzGetRealizationSummary==='function')summary=await window.tzGetRealizationSummary(id,name);
+     else{
+      const params=new URLSearchParams({netuid:String(id),name,summary:'1'});
+      const response=await fetch('/api/taodaily?'+params.toString(),{headers:{accept:'application/json'},signal:AbortSignal.timeout(20000)});
+      if(!response.ok)throw Error('TAO Daily HTTP '+response.status);
+      summary=(await response.json())?.delivery;
+     }
+     const score=n(summary?.score),verifiedAt=Date.parse(summary?.verified_at||summary?.at||'');
+     if(summary?.complete===true&&score!==null&&score>=0&&score<=100&&Number.isFinite(verifiedAt)&&verifiedAt<=Date.now()+5*60000&&Date.now()-verifiedAt<=8*3600000)values.set(id,score);
+    }catch(error){console.warn('Notation TAO Daily indisponible pour SN'+id,error?.message||error)}
+   }
+  };
+  await Promise.all(Array.from({length:3},worker));
+  deliveryScoreCache.values=values;
+  deliveryScoreCache.at=Date.now();
+  return values;
+ })().finally(()=>{
+  deliveryScoreCache.promise=null;
+  if(snapshot){
+   // La première passe du classement peut encore être en cours lorsque TAO Daily
+   // termine. Attendre sa fin évite de perdre le recalcul sur ratingCache.loading.
+   const refreshAfterInitial=(remaining=60)=>{
+    if(ratingCache.loading&&remaining>0){setTimeout(()=>refreshAfterInitial(remaining-1),500);return;}
+    ratingCache.loaded=false;
+    loadRatingLeaderboard(true).catch(error=>console.warn('Recalcul différé de la notation impossible',error));
+   };
+   setTimeout(()=>refreshAfterInitial(),250);
+  }
+ });
+ return deliveryScoreCache.values;
+}
 async function getRootScores(){
  if(rootScoreCache.values.size&&Date.now()-rootScoreCache.at<300000)return rootScoreCache.values;
  try{
@@ -76,8 +144,8 @@ async function getRootScores(){
   for(const agg of p.subnet_aggregates){const id=Number(agg.netuid),count=n(agg.validators_count);if(!Number.isInteger(id)||count===null)continue;if(count===0){values.set(id,0);continue;}
    const holdings=p.validators.map(v=>(v.holdings||[]).find(h=>Number(h.netuid)===id)).filter(Boolean);
    const amounts=holdings.map(h=>n(h.realizable_tao??h.spot_tao)).filter(v=>v!==null&&v>0);if(!amounts.length)continue;
-   const total=amounts.reduce((x,y)=>x+y,0),hhi=amounts.reduce((sum,x)=>sum+(x/total)**2,0),breadth=clamp(count),dispersion=clamp((1-hhi)*100);
-   values.set(id,clamp(breadth*.65+dispersion*.35));
+   const observedCapital=n(agg.realizable_tao??agg.spot_tao),total=observedCapital!==null?observedCapital:amounts.reduce((x,y)=>x+y,0);
+   values.set(id,total>800?100:total>=300?50:0);
   }
   rootScoreCache={at:Date.now(),values};return values;
  }catch(_){return new Map();}
@@ -88,7 +156,9 @@ async function loadRatingLeaderboard(force=false){
  if(!force&&ratingCache.loaded&&Date.now()-ratingCache.at<(ratingCache.failed?60000:(ratingCache.items.length===5?600000:60000))){renderRatingLeaderboard();return}
  if(ratingCache.loading)return;
  ratingCache.loading=true;
- host.innerHTML='<p>Calcul des notes à partir des indicateurs vérifiés…</p>';
+ // Ne pas effacer un classement déjà vérifié pendant un recalcul asynchrone.
+ if(!ratingCache.allItems.length)host.innerHTML='<p>Calcul des notes à partir des indicateurs vérifiés…</p>';
+ const previousAllItems=ratingCache.allItems.slice(),previousAt=ratingCache.at;
  try{
   let healthRows=[];
   if(typeof window.tzGetSharedHealthSnapshot==='function'){
@@ -111,14 +181,36 @@ async function loadRatingLeaderboard(force=false){
    const marketWarmup=typeof window.tzWarmMarketHealth==='function'?window.tzWarmMarketHealth():Promise.resolve(null);
    marketWarmup.then(()=>{ratingCache.loaded=false;loadRatingLeaderboard(true)}).catch(error=>console.warn('Actualisation différée du score marché indisponible',error));
   }
-  const [rootScores,deliveryScores]=await Promise.all([
+  const [rootScores,deliveryScores,liquidityScores]=await Promise.all([
    getRootScores(),
-   getDeliveryScores().catch(()=>new Map())
+   getDeliveryScores(healthRows).catch(()=>new Map()),
+   getLiquidityScores()
   ]);
-  ratingCache.items=[...grouped.entries()].map(([id,rows])=>{const score=scoreSubnet(rows,rootScores,deliveryScores);return score?{netuid:id,name:names.get(id)||'Subnet '+id,...score}:null}).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,5);
+  const evaluated=[...grouped.entries()].map(([id,rows])=>({netuid:id,name:names.get(id)||'Subnet '+id,...scoreSubnet(rows,rootScores,deliveryScores,liquidityScores)}));
+  const missingCounts={};for(const item of evaluated)for(const key of item.missing||[])missingCounts[key]=(missingCounts[key]||0)+1;
+  const newlyComplete=evaluated.filter(item=>item.complete);
+  // Un rafraîchissement partiel ne doit pas effacer une note complète publiée
+  // quelques secondes plus tôt. Fusionner les nouvelles notes vérifiées avec
+  // le dernier relevé complet pendant la fenêtre du cache central (8 h).
+  const retained=new Map();
+  if(previousAllItems.length&&Date.now()-previousAt<8*3600000){for(const item of previousAllItems)retained.set(Number(item.netuid),item)}
+  for(const item of newlyComplete)retained.set(Number(item.netuid),item);
+  ratingCache.diagnostics={total:evaluated.length,complete:newlyComplete.length,missingCounts,rootScores:rootScores.size,retained:retained.size>newlyComplete.length};
+  ratingCache.allItems=[...retained.values()];ratingCache.items=ratingCache.allItems.slice().sort((a,b)=>b.score-a.score).slice(0,5);window.__tzNotationScores=new Map(ratingCache.allItems.map(item=>[Number(item.netuid),item]));
+  if(newlyComplete.length||!previousAllItems.length||Date.now()-previousAt>=8*3600000)window.dispatchEvent(new Event('tz-rating-scores-updated'));
   ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=false;renderRatingLeaderboard();
  }catch(error){ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=true;host.innerHTML='<p>Classement temporairement indisponible : '+esc(error.message||error)+'.</p>';if(tag)tag.textContent='Source de notation indisponible'}finally{ratingCache.loading=false}
 }
+// Le score initial peut être calculé avant le chargement des réserves de pools.
+// Recalculer une fois le snapshot de liquidité partagé disponible.
+window.addEventListener('tz-liquidity-snapshot-updated',()=>{
+ const retry=(remaining=40)=>{
+  if(ratingCache.loading&&remaining>0){setTimeout(()=>retry(remaining-1),250);return;}
+  ratingCache.loaded=false;
+  loadRatingLeaderboard(true).catch(error=>console.warn('Recalcul après chargement de la liquidité impossible',error));
+ };
+ setTimeout(()=>retry(),150);
+});
 let ratingScheduled=false;
 function scheduleRatingLeaderboard(){
  if(ratingScheduled||ratingCache.loaded||ratingCache.loading)return;
@@ -127,11 +219,12 @@ function scheduleRatingLeaderboard(){
  if(typeof window.requestIdleCallback==="function")window.requestIdleCallback(run,{timeout:5000});
  else setTimeout(run,3500);
 }
+window.tzGetNotationScores=()=>window.__tzNotationScores||new Map();
 function renderRatingLeaderboard(){
  const host=$('tz-home-rating-list'),tag=$('tz-home-rating-note');if(!host)return;
- if(!ratingCache.items.length){host.innerHTML='<p>Aucun subnet ne dispose actuellement d’une couverture suffisante pour une note fiable.</p>';if(tag)tag.textContent='Classement strict : seuls les subnets disposant de 9 critères vérifiés sur 9 (100 % du poids) sont classés. Les réalisations proviennent du relevé TAO Daily par subnet.';return}
- host.innerHTML=ratingCache.items.map((x,i)=>'<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">#'+(i+1)+' · SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'<small class="tz-home-rating-coverage">'+x.count+'/9 critères évaluables · '+x.coverage+' % du poids</small></span><strong class="positive">'+x.score.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/100</strong></button>').join('');
- if(tag)tag.textContent='Score pondéré des 9 critères suivis · Réalisations TAO Daily est évalué sur les publications rattachées au subnet sur 90 jours ; les subnets sans publication identifiée restent non notés pour ce critère. Seuil du Top 5 : 9 critères vérifiés sur 9 et 100 % du poids.';
+ if(!ratingCache.items.length){const d=ratingCache.diagnostics||{},labels={commits:'GitHub',owner:'Owner',conviction:'Conviction',root:'Root Basket',health:'Site / API',market:'Marché',delivery:'Réalisations TAO Daily',economy:'Burn / Buyback',miners:'Mineurs',liquidity:'Liquidité · achat 100 TAO'};const blockers=Object.entries(d.missingCounts||{}).sort((a,b)=>b[1]-a[1]).map(([key,count])=>(labels[key]||key)+': '+count).join(' · ');host.innerHTML='<p>Aucun subnet ne remplit actuellement les 10 critères vérifiés sur 10.</p>'+(blockers?'<p class="tz-home-rating-coverage">Critères bloquants : '+esc(blockers)+'</p>':'');if(tag)tag.textContent='Diagnostic : '+(d.complete||0)+' / '+(d.total||0)+' subnets complets · Root Basket évalué pour '+(d.rootScores||0)+' subnets. Les données manquantes ne sont pas assimilées à zéro.';return}
+ host.innerHTML=ratingCache.items.map((x,i)=>'<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">#'+(i+1)+' · SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'<small class="tz-home-rating-coverage">'+x.count+'/10 critères évaluables · '+x.coverage+' % du poids</small></span><strong class="positive">'+x.score.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/100</strong></button>').join('');
+
 }
 async function loadFearGreed(){
  const value=$('tz-home-sentiment'),note=$('tz-home-sentiment-note');if(!value||!note)return;

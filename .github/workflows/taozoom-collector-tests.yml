@@ -2,12 +2,12 @@ name: TaoZoom collector tests
 
 on:
   push:
-    branches: [main, health-candidate, smart-money-probe]
+    branches: [main, health-candidate, smart-money-probe, fix/production-base-2026-12-25]
     paths:
       - ".github/workflows/taozoom-collector-tests.yml"
       - "supabase/functions/taozoom-collector/**"
   pull_request:
-    branches: [main, health-candidate]
+    branches: [main, health-candidate, fix/production-base-2026-12-25]
     paths:
       - ".github/workflows/taozoom-collector-tests.yml"
       - "supabase/functions/taozoom-collector/**"

@@ -152,6 +152,7 @@ module.exports = async function handler(req, res) {
   };
   const rawNetuid = queryValue("netuid").trim();
   const netuid = rawNetuid ? Number(rawNetuid) : null;
+  const summaryOnly = queryValue("summary") === "1" && netuid !== null;
   if (rawNetuid && (!Number.isInteger(netuid) || netuid < 1 || netuid > 255)) {
     return res.status(400).json({ error: "Invalid netuid" });
   }
@@ -171,19 +172,21 @@ module.exports = async function handler(req, res) {
   })) : Promise.resolve([]);
 
   try {
-    let items = [], source = "rss";
-    try {
-      const xml = await fetchText("https://taodaily.io/feed/", "application/rss+xml, application/atom+xml, application/xml, text/xml");
-      items = parseXml(xml);
-      if (!items.length) throw new Error("Feed XML contains no readable entries");
-    } catch (_) {
-      source = netuid ? "wordpress-search" : "wordpress-api";
-      if (!netuid) {
-        try {
-          const json = await fetchText("https://taodaily.io/wp-json/wp/v2/posts?per_page=100&_fields=id,date,link,title,excerpt,content", "application/json");
-          const posts = JSON.parse(json);
-          if (Array.isArray(posts)) items = posts.map(normalizeItem).filter(Boolean);
-        } catch (_) { /* Search requests below remain an independent fallback. */ }
+    let items = [], source = summaryOnly ? "wordpress-search-summary" : "rss";
+    if (!summaryOnly) {
+      try {
+        const xml = await fetchText("https://taodaily.io/feed/", "application/rss+xml, application/atom+xml, application/xml, text/xml");
+        items = parseXml(xml);
+        if (!items.length) throw new Error("Feed XML contains no readable entries");
+      } catch (_) {
+        source = netuid ? "wordpress-search" : "wordpress-api";
+        if (!netuid) {
+          try {
+            const json = await fetchText("https://taodaily.io/wp-json/wp/v2/posts?per_page=100&_fields=id,date,link,title,excerpt,content", "application/json");
+            const posts = JSON.parse(json);
+            if (Array.isArray(posts)) items = posts.map(normalizeItem).filter(Boolean);
+          } catch (_) { /* Search requests below remain an independent fallback. */ }
+        }
       }
     }
 
@@ -258,6 +261,11 @@ module.exports = async function handler(req, res) {
       search_successes: searchSuccesses, search_total: searchTotal,
       detail: launches + " développement(s)/lancement(s) et " + partnerships + " partenariat(s) TAO Daily vérifiés sur 90 jours"
     } : null;
+    if (summaryOnly) {
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Cache-Control", (searchComplete ? "s-maxage=600, stale-while-revalidate=600" : "s-maxage=60, stale-while-revalidate=120") + ", stale-if-error=3600");
+      return res.status(200).json({ items: [], delivery, fetchedAt: new Date(now).toISOString(), count: 0, source, netuid, complete: searchComplete, search_successes: searchSuccesses, search_total: searchTotal });
+    }
     const result = subnetItems.slice(0,12);
     await enrichFrenchTitles(result);
     for (const item of result) item.relevance = classifyRelevance(item);

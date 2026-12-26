@@ -5,7 +5,7 @@
  const fmt=(n,d=2)=>Number.isFinite(Number(n))?Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d}):'—';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const setText=(id,v)=>{const e=$(id);if(e)e.textContent=v};
- let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,totalSubnets=134,historyBySubnet=new Map(),validatorFlowBySubnet=new Map(),flow24hBySubnet=new Map(),historyLoading=false,lastLoadAt=0;
+ let rows=[],names=new Map(),sortBy='capital',loading=false,complete=false,totalSubnets=134,historyBySubnet=new Map(),validatorFlowBySubnet=new Map(),flow24hBySubnet=new Map(),historyLoading=false,lastLoadAt=0,betaBasketBySubnet=new Map(),betaBasketMeta=null,betaBasketLoadedAt=0,betaBasketLoading=false,betaBasketError='';
  const readCache=()=>{try{return JSON.parse(localStorage.getItem(cacheKey)||'{}')}catch{return {}}};
  let cacheWritePending=false;
  const writeCache=v=>{
@@ -24,12 +24,38 @@
   const sorted=[...rows].sort((a,b)=>(Number(b.capital)||0)-(Number(a.capital)||0));
   const deltaCell=(h,base)=>{if(!h||h[base]==null||h.latest_realizable_tao==null)return '<span class="unknown">'+(base==='week1_realizable_tao'?'Historique 7 j en constitution':'Comparaison 24 h indisponible')+'</span>';const before=Number(h[base]),after=Number(h.latest_realizable_tao),delta=after-before,pct=before?delta/before*100:null;return '<span class="'+(delta>=0?'positive':'negative')+'">'+(delta>=0?'+':'')+fmt(delta,2)+' τ</span><div class="small">'+(pct==null?'—':(pct>=0?'+':'')+fmt(pct,2)+' %')+'</div>';};
   const countCell=(v,key,matched)=>{if(!v||v[key]==null)return '<span class="unknown">'+(key.endsWith('_7d')?'Historique 7 j en constitution':'Comparaison 24 h indisponible')+'</span>';return '<span class="'+(key.includes('accumulators')?'positive':'negative')+'">'+fmt(v[key],0)+'</span><div class="small">'+fmt(v[matched],0)+' fonds comparés</div>';};
-  body.innerHTML=sorted.map((r,i)=>{const h=historyBySubnet.get(Number(r.netuid)),v=validatorFlowBySubnet.get(Number(r.netuid));return '<tr><td>'+(i+1)+'</td><td><b>SN'+r.netuid+'</b><div class="small">'+esc(r.name)+'</div></td><td>'+fmt(r.capital,3)+' τ</td><td>'+fmt(r.validators,0)+'</td><td>'+(complete&&total>0?fmt(r.capital/total*100,2)+' %':'—')+'</td><td>'+deltaCell(h,'day1_realizable_tao')+'</td><td>'+deltaCell(h,'week1_realizable_tao')+'</td><td>'+countCell(v,'accumulators_24h','matched_24h')+'</td><td>'+countCell(v,'distributors_24h','matched_24h')+'</td><td>'+countCell(v,'accumulators_7d','matched_7d')+'</td><td>'+countCell(v,'distributors_7d','matched_7d')+'</td><td>'+(r.anchor?fmt(r.anchor,0):'—')+'</td></tr>';}).join('')||'<tr><td colspan="12">En attente des premières positions Root Basket.</td></tr>';
+  body.innerHTML=sorted.map((r,i)=>{const h=historyBySubnet.get(Number(r.netuid)),v=validatorFlowBySubnet.get(Number(r.netuid)),beta=betaBasketBySubnet.get(Number(r.netuid));const betaLabel=betaBasketError?'Beta Baskets TaoSwap (dernier cache) : ':'Beta Baskets TaoSwap : ';const betaCell=beta?'<div class="small" title="Agrégat indépendant TaoSwap des Beta Baskets : fonds issus des dividendes Root, distincts des positions Root directes">'+betaLabel+fmt(beta.realizable_tao,3)+' τ · '+fmt(beta.nav_pct,2)+' % NAV · '+fmt(beta.funds,0)+' fonds</div>':betaBasketError?'<div class="small unknown">Beta Baskets TaoSwap : dernier relevé indisponible</div>':'<div class="small unknown">Beta Baskets TaoSwap : comparaison en attente</div>';return '<tr><td>'+(i+1)+'</td><td><b>SN'+r.netuid+'</b><div class="small">'+esc(r.name)+'</div></td><td>'+fmt(r.capital,3)+' τ'+betaCell+'</td><td>'+fmt(r.validators,0)+'</td><td>'+(complete&&total>0?fmt(r.capital/total*100,2)+' %':'—')+'</td><td>'+deltaCell(h,'day1_realizable_tao')+'</td><td>'+deltaCell(h,'week1_realizable_tao')+'</td><td>'+countCell(v,'accumulators_24h','matched_24h')+'</td><td>'+countCell(v,'distributors_24h','matched_24h')+'</td><td>'+countCell(v,'accumulators_7d','matched_7d')+'</td><td>'+countCell(v,'distributors_7d','matched_7d')+'</td><td>'+(r.anchor?fmt(r.anchor,0):'—')+'</td></tr>';}).join('')||'<tr><td colspan="12">En attente des premières positions Root Basket.</td></tr>';
   setText('tz-rb-validators',complete?fmt(unique.size,0):fmt(unique.size,0)+' · partiel');
   setText('tz-rb-subnets',rows.length+' / '+(totalSubnets||131));
   setText('tz-rb-capital',(complete?'':'≥ ')+fmt(total,2)+' τ');
   const newest=Math.max(0,...rows.map(r=>Number(r.savedAt)||0));setText('tz-rb-updated',newest?new Date(newest).toLocaleString('fr-FR'):'—');
   setText('tz-updated','snapshot on-chain · Root Basket');
+ }
+ async function loadTaoSwapBetaBaskets(force=false){
+  if(betaBasketLoading)return;
+  if(!force&&betaBasketBySubnet.size&&Date.now()-betaBasketLoadedAt<15*60*1000)return;
+  betaBasketLoading=true;
+  try{
+   const url='/api/data?path='+encodeURIComponent('taoswap/v1/beta-baskets/subnets/');
+   const response=await fetch(url,{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)});
+   if(!response.ok)throw Error('TaoSwap Beta Baskets HTTP '+response.status);
+   const payload=await response.json();
+   if(!Array.isArray(payload?.results)||!payload?.meta)throw Error('Réponse agrégée TaoSwap incomplète');
+   const next=new Map();
+   for(const item of payload.results){
+    const id=Number(item.netuid),capital=Number(item.realizable_tao),share=Number(item.nav_pct),funds=Number(item.funds);
+    if(!Number.isInteger(id)||id<1||!Number.isFinite(capital)||capital<0)continue;
+    next.set(id,{realizable_tao:capital,nav_pct:Number.isFinite(share)?share:null,funds:Number.isFinite(funds)?funds:0});
+   }
+   if(!next.size)throw Error('Aucune allocation Beta Basket exploitable');
+   betaBasketBySubnet=next;betaBasketMeta=payload.meta;betaBasketLoadedAt=Date.now();betaBasketError='';
+  }catch(error){betaBasketError=String(error).slice(0,180);}
+  finally{
+   betaBasketLoading=false;render();
+   const base=status.textContent.replace(/ · Comparaison TaoSwap Beta Baskets.*$/,'');
+   if(betaBasketMeta)status.textContent=base+(betaBasketError?' · Comparaison TaoSwap indisponible · dernier bloc '+fmt(betaBasketMeta.as_of_block,0):' · Comparaison indépendante TaoSwap Beta Baskets (fonds issus des dividendes Root, distincts des positions Root directes) : '+fmt(betaBasketMeta.funds,0)+' fonds · NAV '+fmt(betaBasketMeta.total_nav_tao,2)+' τ · bloc '+fmt(betaBasketMeta.as_of_block,0));
+   else if(betaBasketError)status.textContent=base+' · Comparaison TaoSwap Beta Baskets indisponible (positions Subtensor conservées)';
+  }
  }
  function renderFlowRankings(){
   const host=$('tz-rb-flows-ranking');if(!host)return;
@@ -161,6 +187,7 @@
    complete=rows.length===ids.length;render();
    const snapshotAge=Math.max(0,Math.round((Date.now()-savedAt)/60000));status.textContent='Positions Root Basket lues directement sur la blockchain · '+payload.validator_count+' validateurs · '+(payload.subnet_aggregates||[]).length+' subnets avec positions · bloc '+fmt(snapshot.block_number,0)+' · accord de '+snapshot.provider_count+' nœuds indépendants · snapshot il y a '+snapshotAge+' min.';
    window.dispatchEvent(new Event('tz-root-funds-updated'));
+   void loadTaoSwapBetaBaskets(!!force);
    await loadHistory(snapshot,chain.rootBasketFlows);
   }catch(e){
    rows=Object.keys(cache).map(id=>cachedRow(Number(id))).filter(Boolean);complete=false;render();
@@ -170,7 +197,7 @@
  const sort=$('tz-rb-sort'),refresh=$('tz-rb-refresh'),tab=$('tz-root-tab');
  if(sort){sort.innerHTML='<option value="capital">Capital Root ↓</option>';sort.addEventListener('change',()=>{sortBy=sort.value;render()})}
  if(refresh)refresh.addEventListener('click',()=>load(true));
- if(tab)tab.addEventListener('click',()=>{if(!rows.length||Date.now()-lastLoadAt>300000)load();else loadHistory()});
+ if(tab)tab.addEventListener('click',()=>{if(!rows.length||Date.now()-lastLoadAt>300000)load();else{loadHistory();void loadTaoSwapBetaBaskets()}});
  if(tab&&tab.classList.contains('active'))load();
  window.addEventListener('tz-subnet-prices-updated',renderFlowRankings);
  window.tzLoadRootBasketAnalytics=load;

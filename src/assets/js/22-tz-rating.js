@@ -1,18 +1,19 @@
 (()=>{
 const modal=document.getElementById('modal'),dialog=modal?.querySelector('.dialog'),nav=document.getElementById('tz-detail-tabs'),panels=document.getElementById('tz-detail-panels');
 if(!dialog||!nav||!panels)return;
-const labels={commits:'Activité du code · GitHub',owner:'Concentration du coldkey Owner',conviction:'Verrouillage des Alpha de l’Owner',root:'Présence dans le Root Basket',health:'Site officiel & disponibilité API',market:'Flux net & participants du marché',delivery:'Réalisations documentées',economy:'Burn et rachats mesurés',miners:'Mineurs réellement rémunérés'};
-const weights={commits:12,owner:12,conviction:12,root:10,health:12,market:10,delivery:10,economy:10,miners:12};
+const labels={commits:'Activité du code · GitHub',owner:'Concentration du coldkey Owner',conviction:'Part du King dans la conviction totale',root:'Présence dans le Root Basket',health:'Site officiel & disponibilité API',market:'Flux net & participants du marché',delivery:'Réalisations documentées',economy:'Burn et rachats mesurés',miners:'Mineurs réellement rémunérés',liquidity:'Liquidité du pool · impact d’un achat de 100 TAO'};
+const weights={commits:10,owner:10,conviction:10,root:10,health:10,market:10,delivery:10,economy:10,miners:10,liquidity:10};
 const rules={
  commits:'Nombre de commits du dépôt officiel sur 30 jours : 0 = 0 · 1–4 = 20 · 5–9 = 40 · 10–14 = 60 · 15–19 = 80 · 20 ou plus = 100. Aucun dépôt GitHub communiqué après 30 jours et trois répertoires officiels vérifiés = 0 ; lien absent confirmé = rouge dans l’Explorateur.',
  owner:'Part de l’offre détenue par le coldkey Owner : score = 100 − (2 × pourcentage Owner), limité entre 0 et 100. Le signal d’émission L2 vers des UID détenus par l’Owner reste affiché à titre informatif et n’influence pas la note : il ne permet pas de mesurer la part réellement conservée par l’équipe, car le stake des tiers derrière ces UID (L3), les retenues applicatives (L4) et la délégation Root (L5) ne sont pas mesurés.',
- conviction:'Part d’Alpha du coldkey Owner réellement verrouillée : 80 % du score dépend du pourcentage verrouillé et 20 % de l’activation de l’auto-lock. Un verrouillage décroissant est traité comme un signal de sortie. Il s’agit du verrouillage de l’Owner, pas de la conviction de tous les détenteurs.',
+ conviction:'Part du King dans la conviction totale du subnet, mesurée par TaoSwap. Le score reprend le pourcentage vérifié (0 à 100). Vert : 80 à 100 % ; jaune : 40 à 79,9 % ; rouge : moins de 40 %. Le snapshot doit contenir un pourcentage valide, locks_known=true et un bloc de mesure.',
  root:'Score combinant le nombre de validateurs Root détenteurs (65 %, progression jusqu’à 100 validateurs) et la dispersion de leurs positions (35 %, indice HHI). Calcul uniquement avec un snapshot récent confirmé par au moins deux fournisseurs. Aucune position constatée dans un snapshot complet = 0.',
  health:'La note mesure la disponibilité des interfaces publiques suivies. La présence d’un site officiel est affichée séparément et son absence ne bloque pas la note API si une interface publique est publiée et mesurée. Vert : toutes les interfaces vérifiées sont OK. Jaune : au moins une interface est dégradée. Rouge : toutes les interfaces mesurées sont en échec. Si aucune interface n’est trouvée, l’absence vaut 0 uniquement après 30 jours et trois registres officiels vérifiés ; sinon le critère reste inconnu.',
  market:'Activité de trading sur 30 jours : flux net = achats − ventes. 60 points si le flux est positif ; jusqu’à 20 points selon les acheteurs distincts (score maximal à 10) ; jusqu’à 20 points selon les vendeurs distincts (score maximal à 10). Un volume brut d’au moins 10 TAO et au moins 5 acheteurs et 5 vendeurs sont requis pour le vert. Flux positif mais activité insuffisante = jaune ; flux nul ou négatif avec données complètes = rouge. Données absentes ou incomplètes = gris / non noté.',
  delivery:'Publications TAO Daily sur 90 jours, classées en développements/lancements et partenariats. Le score mesure les preuves publiques trouvées, pas la réalisation certaine d’un contrat.',
- economy:'Activité mesurée sur 30 jours, uniquement si tous les champs sont vérifiés : burn réseau significatif à partir de 1 α ; rachat Owner significatif à partir de 1 α brûlé, 1 τ brûlé ou 1 τ acheté dans le pool. Aucun des deux = 50 (neutre), un des deux = 75, les deux = 100. Les poussières inférieures aux seuils ne comptent pas. Une donnée incomplète ou périmée est exclue.',
- miners:'Nombre de coldkeys distinctes ayant reçu une incentive mineure positive : 0 = 0 · 1–4 = 20 · 5–19 = 40 · 20–49 = 60 · 50–99 = 80 · 100 ou plus = 100. Le relevé doit être complet.'
+  economy:'Nombre d’opérations on-chain confirmées sur 30 jours (AlphaBurned + AddStakeBurn), dédupliquées par extrinsic : 0 = 0 (rouge) ; 1–2 = 50 (jaune) ; 3 ou plus = 100 (vert). Les volumes Alpha et rachats restent affichés à titre informatif et ne remplacent pas le comptage des opérations. Une collecte incomplète ou périmée reste non notée.',
+ miners:'Nombre de coldkeys distinctes ayant reçu une incentive mineure positive : 0 = 0 · 1–4 = 20 · 5–19 = 40 · 20–49 = 60 · 50–99 = 80 · 100 ou plus = 100. Le relevé doit être complet.',
+ liquidity:'Simulation d’un achat de référence de 100 TAO sur le pool Alpha/TAO, à partir des réserves TaoSwap. Impact estimé ≤1 % = 100 (vert) ; >1 % et ≤3 % = 50 (jaune) ; >3 % = 0 (rouge). Réserves absentes, nulles ou non vérifiables = critère non noté. Mesure indicative, dépendante des réserves et des frais effectifs du pool.'
 };
 let navButton=nav.querySelector('[data-tab="notation"]');
 if(!navButton){navButton=document.createElement('button');navButton.type='button';navButton.textContent='Notation';navButton.dataset.tab='notation';navButton.setAttribute('aria-selected','false');nav.appendChild(navButton);}
@@ -24,10 +25,10 @@ const fmt=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:1});
 const clamp=n=>Math.max(0,Math.min(100,n));
 const num=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);
 function deepValue(obj,keys,depth=0){if(!obj||typeof obj!=='object'||depth>5)return null;for(const key of keys)if(obj[key]!==undefined&&obj[key]!==null)return obj[key];for(const value of Object.values(obj)){if(value&&typeof value==='object'){const found=deepValue(value,keys,depth+1);if(found!==null)return found;}}return null;}
-const shortNames={commits:'GitHub',owner:'Owner',conviction:'Lock',root:'Root',health:'API / site',market:'Flux',delivery:'Travaux',economy:'Burn',miners:'Mineurs'};
-panel.innerHTML='<div class="tz-rating-head"><div><div class="eyebrow">ÉVALUATION DU SUBNET</div><h2>Notation globale</h2><p>Score de structure et d’activité, calculé à partir de données on-chain et de sources publiques vérifiées.</p></div><div class="tz-rating-total"><strong id="tz-rating-score">—</strong><span>/ 100</span><small id="tz-rating-status">Collecte des données</small></div></div><div class="tz-rating-coverage"><div><span>Critères notés sur les 9 suivis</span><strong id="tz-rating-records">0/9</strong></div><p>Les neuf critères restent toujours visibles. Chaque ligne indique si elle est notée, à compléter, périmée ou non vérifiée.</p><div><span>Poids réellement évaluables dans la note</span><strong id="tz-rating-coverage">0 %</strong></div><div class="tz-rating-track"><i id="tz-rating-coverage-bar"></i></div><p id="tz-rating-coverage-note">Les absences confirmées comptent comme 0 ; seules les sources en panne ou les mesures non vérifiables restent exclues.</p></div><div class="tz-rating-grid"><article class="tz-rating-card"><h3>Profil de notation</h3><div id="tz-rating-radar" class="tz-rating-radar"></div><p class="tz-rating-note">Le radar affiche uniquement les critères disposant d’une mesure fiable.</p></article><article class="tz-rating-card"><h3>Méthode de notation</h3><div id="tz-rating-method"></div></article></div><article class="tz-rating-card tz-rating-detail"><h3>Détail des scores</h3><div id="tz-rating-rows"></div></article><article class="tz-rating-card"><h3>Règles de conversion</h3><div id="tz-rating-rules"></div></article><article class="tz-rating-card"><h3>Évolution de la notation</h3><p id="tz-rating-history">L’historique commence lorsque la couverture permet de calculer une note suffisamment fiable. Il est conservé sur cet appareil.</p><div id="tz-rating-history-chart"></div></article><article class="tz-rating-card"><h3>Comprendre la note</h3><p>La note est une moyenne pondérée des critères réellement disponibles. Une absence confirmée après vérification des sources officielles vaut 0 et apparaît en rouge. Une panne de collecte, une API payante indisponible ou une donnée trop ancienne reste « non vérifiée » et n’est jamais assimilée à une absence.</p><p><strong>90–100 :</strong> Très solide · <strong>70–89 :</strong> Solide · <strong>50–69 :</strong> Intermédiaire · <strong>30–49 :</strong> Fragile · <strong>0–29 :</strong> Faible.</p><p>La note reste descriptive : elle ne prédit pas le prix de l’Alpha et ne constitue pas une recommandation d’investissement.</p><button id="tz-rating-refresh" class="btn" type="button">↻ Actualiser la notation</button></article>';
+const shortNames={commits:'GitHub',owner:'Owner',conviction:'Lock',root:'Root',health:'API / site',market:'Flux',delivery:'Travaux',economy:'Burn',miners:'Mineurs',liquidity:'Liquidité'};
+panel.innerHTML='<div class="tz-rating-head"><div><div class="eyebrow">ÉVALUATION DU SUBNET</div><h2>Notation globale</h2><p>Score de structure et d’activité, calculé à partir de données on-chain et de sources publiques vérifiées.</p></div><div class="tz-rating-total"><strong id="tz-rating-score">—</strong><span>/ 100</span><small id="tz-rating-status">Collecte des données</small></div></div><div class="tz-rating-coverage"><div><span>Critères notés sur les 10 suivis</span><strong id="tz-rating-records">0/10</strong></div><p>Les dix critères restent toujours visibles. Chaque ligne indique si elle est notée, à compléter, périmée ou non vérifiée.</p><div><span>Poids réellement évaluables dans la note</span><strong id="tz-rating-coverage">0 %</strong></div><div class="tz-rating-track"><i id="tz-rating-coverage-bar"></i></div><p id="tz-rating-coverage-note">Les absences confirmées comptent comme 0 ; seules les sources en panne ou les mesures non vérifiables restent exclues.</p></div><div class="tz-rating-grid"><article class="tz-rating-card"><h3>Profil de notation</h3><div id="tz-rating-radar" class="tz-rating-radar"></div><p class="tz-rating-note">Le radar affiche uniquement les critères disposant d’une mesure fiable.</p></article><article class="tz-rating-card"><h3>Méthode de notation</h3><div id="tz-rating-method"></div></article></div><article class="tz-rating-card tz-rating-detail"><h3>Détail des scores</h3><div id="tz-rating-rows"></div></article><article class="tz-rating-card"><h3>Règles de conversion</h3><div id="tz-rating-rules"></div></article><article class="tz-rating-card"><h3>Évolution de la notation</h3><p id="tz-rating-history">L’historique commence lorsque la couverture permet de calculer une note suffisamment fiable. Il est conservé sur cet appareil.</p><div id="tz-rating-history-chart"></div></article><article class="tz-rating-card"><h3>Comprendre la note</h3><p>La note est une moyenne pondérée des critères réellement disponibles. Une absence confirmée après vérification des sources officielles vaut 0 et apparaît en rouge. Une panne de collecte, une API payante indisponible ou une donnée trop ancienne reste « non vérifiée » et n’est jamais assimilée à une absence.</p><p><strong>90–100 :</strong> Très solide · <strong>70–89 :</strong> Solide · <strong>50–69 :</strong> Intermédiaire · <strong>30–49 :</strong> Fragile · <strong>0–29 :</strong> Faible.</p><p>La note reste descriptive : elle ne prédit pas le prix de l’Alpha et ne constitue pas une recommandation d’investissement.</p><button id="tz-rating-refresh" class="btn" type="button">↻ Actualiser la notation</button></article>';
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function commitScore(n){return n===0?0:n<=4?20:n<=9?40:n<=14?60:n<=19?80:100}
+function commitScore(n){return n>30?100:n>=6?50:0}
 function marketParticipantScore(n){return n===null?null:Math.min(20,Math.max(0,n)/10*20)}
 function minerScore(n){return n===0?0:n<=4?20:n<=19?40:n<=49?60:n<=99?80:100}
 function ageText(seconds){if(!Number.isFinite(Number(seconds)))return '';const s=Math.max(0,Number(seconds));return s<3600?'il y a '+Math.round(s/60)+' min':s<86400?'il y a '+fmt(s/3600)+' h':'il y a '+fmt(s/86400)+' j'}
@@ -52,7 +53,7 @@ function renderHistory(id){
 }
 const healthCache=new Map();
 async function getHealthRows(id){
- const requiredIndicators=['github','owner','lock','api','burn','miners','delivery'];
+ const requiredIndicators=['github','owner','lock','api','burn','miners','market'];
  const shared=typeof window.tzGetSharedHealthRows==='function'?await window.tzGetSharedHealthRows(id):null;
  const sharedRows=Array.isArray(shared)?shared.filter(row=>row&&Number(row.netuid)===id).map(row=>({...row,value:row.value&&typeof row.value==='object'?row.value:{}})):[];
  const cached=healthCache.get(id);
@@ -151,9 +152,9 @@ async function load(){
  const scoreEl=document.getElementById('tz-rating-score'),statusEl=document.getElementById('tz-rating-status'),coverageEl=document.getElementById('tz-rating-coverage'),recordsEl=document.getElementById('tz-rating-records'),bar=document.getElementById('tz-rating-coverage-bar'),coverageNote=document.getElementById('tz-rating-coverage-note');
  document.getElementById('tz-rating-radar').innerHTML='<p class="tz-rating-empty">Calcul des critères mesurés…</p>';document.getElementById('tz-rating-history-chart').innerHTML='';document.getElementById('tz-rating-history').textContent='Historique en attente d’une couverture suffisante pour SN'+id+'.';
  const method=document.getElementById('tz-rating-method'),rules=document.getElementById('tz-rating-rules');
- scoreEl.textContent='—';statusEl.textContent='Collecte des données';coverageEl.textContent='0 %';if(recordsEl)recordsEl.textContent='0/9';bar.style.width='0%';
+ scoreEl.textContent='—';statusEl.textContent='Collecte des données';coverageEl.textContent='0 %';if(recordsEl)recordsEl.textContent='0/10';bar.style.width='0%';
  coverageNote.textContent='Lecture des indicateurs vérifiés pour SN'+id+'…';
- method.innerHTML='<p>Les neuf critères suivis sont toujours présentés individuellement : code, concentration Owner, verrouillage, Root Basket, disponibilité, flux net et participants, réalisations, burn/rachats et mineurs rémunérés. Le signal d’émission L2 vers les UID de l’Owner reste informatif et est exclu du calcul, car il ne mesure pas le montant finalement conservé par l’équipe.</p><p>Les données sont contrôlées par date et par source. Une absence confirmée dans les répertoires officiels est notée 0. Une collecte en panne, incomplète ou périmée reste non notée. Le score global n’apparaît qu’avec au moins six critères et 60 % du poids total disponibles.</p>';
+ method.innerHTML='<p>Les dix critères suivis sont présentés individuellement : code, concentration Owner, verrouillage, Root Basket, disponibilité, flux net et participants, réalisations, burn/rachats, mineurs rémunérés et liquidité du pool pour un achat de référence de 100 TAO. Chaque critère pèse 10 % du score. Le signal d’émission L2 vers les UID de l’Owner reste informatif et est exclu du calcul.</p><p>Les données sont contrôlées par date et par source. Une absence confirmée dans les répertoires officiels est notée 0. Une collecte en panne, incomplète ou périmée reste non notée. Le score global officiel apparaît uniquement avec les dix critères vérifiés et 100 % du poids.</p>';
  rules.innerHTML=Object.keys(weights).map(k=>'<div class="tz-rating-rule"><strong>'+esc(labels[k])+' · '+weights[k]+' %</strong><p>'+esc(rulesText(k))+'</p></div>').join('');
  renderRows(items);
  let healthError='';
@@ -183,7 +184,7 @@ async function load(){
    }
    const ownerRow=row('owner'),owner=value('owner'),ownerPct=num(owner?.owner_pct);
    if(ownerRow&&ownerPct!==null){
-    const concentration=clamp(100-2*ownerPct);
+    const concentration=ownerPct<=10?100:ownerPct<=20?50:0;
     const econRow=row('owner_economics'),econ=value('owner_economics');
     const measured=econ?.health_has_measured_owner_amount===true&&typeof econ?.owner_extra_emission_detected==='boolean';
     const extraText=!measured?' · signal L2 non vérifié (informatif uniquement)':econ.owner_extra_emission_detected?' · émission L2 vers des UID détenus par l’Owner détectée (hors calcul de la note)':' · aucune émission L2 vers des UID détenus par l’Owner détectée';
@@ -191,20 +192,26 @@ async function load(){
     // Keep this signal informational until L3/L4 attribution is measurable; score only verified owner concentration.
     addMetric(items.find(x=>x.key==='owner'),concentration,'Owner : '+fmt(ownerPct)+' % de l’offre'+extraText,ownerRow.source||'TaoMarketCap + données on-chain',ownerRow);
    }
-   const lockRow=row('lock'),lock=value('lock'),ratio=num(lock?.owner_locked_ratio_pct);
-   const lockedAlpha=num(lock?.owner_locked_alpha),ownerTotalAlpha=num(lock?.owner_total_alpha);
-   const auto=lock?.owner_cut_auto_lock_enabled===true||lock?.owner_auto_lock_enabled===true;
-   // A complete provider snapshot can confirm that the owner has no Alpha and no lock.
-   // In that case the denominator is zero, so the ratio is undefined but the verified score is zero.
-   const noOwnerAlphaConfirmed=lock?.locks_known===true&&ratio===null&&lockedAlpha===0&&ownerTotalAlpha===0&&
-    lock?.owner_lock_decaying==null&&auto===false;
-   if(lockRow&&lock?.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed)){
-    const decaying=lock.owner_lock_decaying===true||num(lock.owner_decaying_locked_alpha_rao)>0;
-    const score=decaying?0:noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0));
-    const lockDetail=noOwnerAlphaConfirmed
-     ?'Aucun Alpha détenu par le coldkey Owner sur ce subnet · absence de lock confirmée'
-     :'Alpha verrouillée : '+fmt(ratio)+' % · auto-lock '+(auto?'activé':'désactivé')+(decaying?' · mode décroissant':'');
-    addMetric(items.find(x=>x.key==='conviction'),score,lockDetail,lockRow.source||'Données de verrouillage on-chain',lockRow);
+   const lockRow=row('lock'),lock=value('lock');
+   const taoSwapConviction=num(lock?.conviction_pct),convictionBlock=num(lock?.as_of_block);
+   const taoSwapLock=String(lockRow?.source||'').includes('TaoSwap');
+   if(lockRow&&taoSwapLock&&lock?.locks_known===true&&taoSwapConviction!==null&&taoSwapConviction>=0&&taoSwapConviction<=100&&Number.isSafeInteger(convictionBlock)&&convictionBlock>0){
+    const detail='Part du King dans la conviction totale : '+fmt(taoSwapConviction,2)+' % · bloc '+fmt(convictionBlock,0);
+    addMetric(items.find(x=>x.key==='conviction'),taoSwapConviction>=80?100:taoSwapConviction>=40?50:0,detail,lockRow.source||'TaoSwap · conviction',lockRow);
+   }else{
+    const ratio=num(lock?.owner_locked_ratio_pct);
+    const lockedAlpha=num(lock?.owner_locked_alpha),ownerTotalAlpha=num(lock?.owner_total_alpha);
+    const auto=lock?.owner_cut_auto_lock_enabled===true||lock?.owner_auto_lock_enabled===true;
+    const noOwnerAlphaConfirmed=lock?.locks_known===true&&ratio===null&&lockedAlpha===0&&ownerTotalAlpha===0&&
+     lock?.owner_lock_decaying==null&&auto===false;
+    if(lockRow&&!taoSwapLock&&lock?.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed)){
+     const decaying=lock.owner_lock_decaying===true||num(lock.owner_decaying_locked_alpha_rao)>0;
+     const score=decaying?0:noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0));
+     const lockDetail=noOwnerAlphaConfirmed
+      ?'Aucun Alpha détenu par le coldkey Owner sur ce subnet · absence de lock confirmée'
+      :'Alpha verrouillée : '+fmt(ratio)+' % · auto-lock '+(auto?'activé':'désactivé')+(decaying?' · mode décroissant':'');
+     addMetric(items.find(x=>x.key==='conviction'),score,lockDetail,lockRow.source||'Données de verrouillage on-chain',lockRow);
+    }
    }
    const apiRow=row('api'),api=value('api'),total=num(api?.surfaces_total),ok=num(api?.surfaces_ok),verified=num(api?.surfaces_verified);
    const apiAbsenceConfirmed=api?.absence_confirmed===true&&Number(api?.subnet_age_days)>=30&&Number(api?.identity_registry_checks)>=3&&api?.bittensor_identity_checked===true;
@@ -225,26 +232,23 @@ async function load(){
     addMetric(marketItem,score,detail,source,{verified_at:verifiedAt,freshness,age_seconds:ageSeconds,status:net>0?(green?'green':'yellow'):'red'});
     marketItem.status=net>0?(green?'green':'yellow'):'red';
    };
-   if(typeof window.tzEnsureMarketActivitySnapshot==='function')await window.tzEnsureMarketActivitySnapshot(id);
-   const sharedMarket=typeof window.tzGetMarketActivitySnapshot==='function'?window.tzGetMarketActivitySnapshot(id,'30d'):null;
-   if(sharedMarket&&sharedMarket.freshness&&['fresh','aging'].includes(sharedMarket.freshness)&&[sharedMarket.buy,sharedMarket.sell,sharedMarket.total,sharedMarket.buyers,sharedMarket.sellers].every(v=>num(v)!==null)){
-    try{applyMarketSnapshot(sharedMarket,sharedMarket.source||'Cache marché partagé',sharedMarket.verified_at,sharedMarket.freshness,Math.max(0,Math.floor((Date.now()-Date.parse(sharedMarket.verified_at))/1000)));}
-    catch(error){marketItem.detail='Flux du marché partagé incomplet : '+String(error?.message||error).slice(0,120);marketItem.status='unknown';}
+   const marketRow=row('market'),market=value('market');
+   if(marketRow&&market?.complete===true&&market?.stale!==true){
+    try{applyMarketSnapshot(market,marketRow.source||'TaoSwap API · /trades/',marketRow.verified_at||marketRow.observed_at,marketRow.freshness,marketRow.age_seconds);}
+    catch(error){marketItem.detail='Flux centralisé incomplet : '+String(error?.message||error).slice(0,120);marketItem.status='unknown';}
    }else{
-    marketItem.detail='Flux non disponible dans le cache partagé des 30 jours ; critère laissé non noté pour préserver le même périmètre que le classement global.';
+    marketItem.detail='Flux 30 jours non encore vérifié par le collecteur central ; critère laissé non noté.';
     marketItem.status='unknown';
    }
    
-   const burnRow=row('burn'),burn=value('burn'),coverage=burn?.field_coverage||{};
-   const required=['alpha_burn_30d','buyback_tao_30d','buyback_alpha_30d','owner_pool_buys_tao_30d','owner_pool_buys_alpha_30d'];
-   const dataAt=Date.parse(burn?.data_time||'');
-   const complete=burnRow&&burn?.coverage==='complete'&&burn?.stale!==true&&required.every(k=>coverage[k]===true)&&Number.isFinite(dataAt)&&Date.now()-dataAt<=45*86400000;
-   const alphaBurn=num(burn?.alpha_burn_30d),buyback=num(burn?.buyback_alpha_30d),buybackTaoValue=num(burn?.buyback_tao_30d??burn?.buybacks_30d),buybackTaoRao=num(burn?.buyback_tao_30d_rao),buybackTao=buybackTaoValue!==null?buybackTaoValue:(coverage.buyback_tao_30d===true&&buybackTaoRao!==null?buybackTaoRao/1e9:null),poolBuysTao=num(burn?.owner_pool_buys_tao_30d);
-   if(complete&&alphaBurn!==null&&buyback!==null&&buybackTao!==null&&poolBuysTao!==null){
-    const networkBurnPositive=alphaBurn>=1;
-    const ownerBuybackPositive=buyback>=1||buybackTao>=1||poolBuysTao>=1;
-    const active=(networkBurnPositive?1:0)+(ownerBuybackPositive?1:0),score=active===2?100:active===1?75:0;
-    addMetric(items.find(x=>x.key==='economy'),score,'Burn réseau 30 j : '+fmt(alphaBurn)+' α · burn rachat Owner : '+fmt(buyback)+' α / '+fmt(buybackTao)+' τ · achats pool Owner : '+fmt(poolBuysTao)+' τ · seuils : 1 α / 1 τ',burnRow.source||'Bittensor.ai · données vérifiées',burnRow);
+   const burnRow=row('burn'),burn=value('burn');
+   const eventCount=num(burn?.event_count_30d??burn?.burn_events_30d);
+   const eventsComplete=!!burnRow&&burn?.burn_events_complete===true&&eventCount!==null&&burn?.stale!==true;
+   const alphaBurn=num(burn?.alpha_burn_30d),buyback=num(burn?.buyback_alpha_30d),buybackTao=num(burn?.buyback_tao_30d??burn?.buybacks_30d),poolBuysTao=num(burn?.owner_pool_buys_tao_30d);
+   if(eventsComplete){
+    const score=eventCount>2?100:eventCount>0?50:0;
+    const volumes=' · burn Alpha '+(alphaBurn===null?'non publié':fmt(alphaBurn)+' α')+' · buyback Owner '+(buyback===null?'non publié':fmt(buyback)+' α')+' / '+(buybackTao===null?'non publié':fmt(buybackTao)+' τ')+' · achats pool '+(poolBuysTao===null?'non publié':fmt(poolBuysTao)+' τ');
+    addMetric(items.find(x=>x.key==='economy'),score,'TaoSwap · '+eventCount+' opération(s) de burn confirmée(s) sur 30 jours'+volumes,burnRow.source||'TaoSwap API · /events/',burnRow);
    }
    const minerRow=row('miners'),miners=value('miners');
    const minerCount=num(miners?.coldkeys_with_positive_incentive??miners?.distinct_rewarded_coldkeys??miners?.miners??miners?.rewarded_miners??miners?.miner_count);
@@ -265,6 +269,17 @@ async function load(){
    }
   }catch(error){
    healthError=error?.message||'erreur de lecture';
+  }
+ })());
+ tasks.push((async()=>{
+  try{
+   if(typeof window.tzGetLiquidityScoreMap!=='function')throw Error('Cache partagé de liquidité indisponible');
+   const scores=await window.tzGetLiquidityScoreMap(),score=scores.get(id);
+   if(!Number.isFinite(score))throw Error('Réserves du pool non vérifiées');
+   const captured=Number(window.tzLiquiditySnapshotAt?.())||Date.now(),ageSeconds=Math.max(0,Math.floor((Date.now()-captured)/1000));const rowData={verified_at:new Date(captured).toISOString(),freshness:ageSeconds<=1800?'fresh':'aging',age_seconds:ageSeconds,status:score===100?'green':score===50?'yellow':'red'};
+   addMetric(items.find(x=>x.key==='liquidity'),score,'TaoSwap · score issu de la simulation partagée de l’impact d’un achat de 100 TAO','TaoSwap API · cache commun Explorer / Notation',rowData);
+  }catch(error){
+   const item=items.find(x=>x.key==='liquidity');item.detail='Liquidité non vérifiée : '+String(error?.message||error).slice(0,140);item.status='unknown';
   }
  })());
  tasks.push((async()=>{
@@ -300,23 +315,32 @@ async function load(){
    }
    if(!aggregate&&!holders.length)return;
    if(capital<=0||count<=0||!amounts.length)return;
-   const sum=amounts.reduce((a,b)=>a+b,0),hhi=amounts.reduce((s,x)=>s+(x/sum)**2,0);
-   const breadth=clamp(count/100*100),dispersion=clamp((1-hhi)*100),score=breadth*.65+dispersion*.35;
-   addMetric(items.find(x=>x.key==='root'),score,count+' validateur(s) Root · '+fmt(capital)+' τ liquidables · concentration mesurée', 'Snapshot on-chain · '+providers+' fournisseurs',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
+   const score=capital>800?100:capital>=300?50:0;
+   addMetric(items.find(x=>x.key==='root'),score,count+' validateur(s) Root · '+fmt(capital)+' τ liquidables · seuils 300 / 800 τ', 'Snapshot on-chain · '+providers+' fournisseurs',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
   }catch(e){}
  })());
  await Promise.allSettled(tasks);
  if(run!==seq||id!==Number(window.__tzSelectedSubnet)){if(run===seq)loadingFor=null;return;}
  const available=items.filter(x=>x.score!==null);
- if(recordsEl)recordsEl.textContent=available.length+'/9';
- const weight=available.reduce((a,x)=>a+x.weight,0),enough=available.length>=6&&weight>=60;
- const score=enough?available.reduce((a,x)=>a+x.score*x.weight,0)/weight:null;
+ const official=typeof window.tzGetNotationScores==='function'?window.tzGetNotationScores().get(id):null;
+ const officialComplete=!!official&&official.complete===true&&official.count===10&&official.coverage===100&&Number.isFinite(official.score);
+ if(officialComplete){
+  for(const item of items){
+   const officialCriterion=official.criteria?.[item.key];
+   item.score=Number.isFinite(officialCriterion)?officialCriterion:null;
+   if(item.score!==null){item.detail='Score issu du moteur officiel commun au Top 5 et à la fiche Notation';item.source='Notation TaoZoom · 10 critères vérifiés';}
+  }
+ }
+ const finalAvailable=items.filter(x=>x.score!==null);
+ if(recordsEl)recordsEl.textContent=officialComplete?'10/10':finalAvailable.length+'/10';
+ const weight=finalAvailable.reduce((a,x)=>a+x.weight,0);
+ const score=officialComplete?official.score:null;
  scoreEl.textContent=score===null?'—':fmt(score);
- statusEl.textContent=score===null?'Couverture insuffisante · '+available.length+'/9 critères':weight<70?'Note partielle · '+available.length+'/9 critères':score>=90?'Très solide':score>=70?'Solide':score>=50?'Intermédiaire':score>=30?'Fragile':'Faible';
- coverageEl.textContent=weight+' % des poids';
- bar.style.width=weight+'%';
- const aging=available.filter(x=>x.freshness==='aging').length;
- coverageNote.textContent=available.length+' critère(s) réellement noté(s) sur 9 · '+aging+' donnée(s) vieillissante(s). Les critères non vérifiés restent visibles mais ne sont pas transformés en zéros. La note apparaît à partir de 6 critères et 60 % du poids.'+(healthCache.get(id)?.backup?' Sauvegarde historique utilisée : ses données ne sont pas notées.':'')+(healthError?' Registre santé indisponible : '+healthError+'.':'');
+ statusEl.textContent=score===null?'Note officielle indisponible · '+finalAvailable.length+'/10 critères vérifiés':score>=90?'Très solide':score>=70?'Solide':score>=50?'Intermédiaire':score>=30?'Fragile':'Faible';
+ coverageEl.textContent=officialComplete?'100 %':weight+' %';
+ bar.style.width=(officialComplete?100:weight)+'%';
+ const aging=finalAvailable.filter(x=>x.freshness==='aging').length;
+ coverageNote.textContent=officialComplete?'Note officielle identique au Top 5 : 10 critères vérifiés sur 10 et 100 % du poids. '+aging+' donnée(s) vieillissante(s).':'Aucune note globale officielle affichée : le moteur commun au Top 5 n’a pas confirmé les 10 critères sur 10. Les critères disponibles restent visibles à titre informatif ; les inconnues ne sont jamais transformées en zéros.'+(healthCache.get(id)?.backup?' Sauvegarde historique utilisée : ses données ne sont pas notées.':'')+(healthError?' Registre santé indisponible : '+healthError+'.':'');
  renderRows(items);document.getElementById('tz-rating-radar').innerHTML=radar(items);
  if(score!==null){
   try{const key=historyKey(id),hist=JSON.parse(localStorage.getItem(key)||'[]'),last=hist[hist.length-1];if(!last||Date.now()-last.at>6*3600000){hist.push({at:Date.now(),score,coverage:weight});localStorage.setItem(key,JSON.stringify(hist.slice(-90)))}}catch(e){}
@@ -340,4 +364,5 @@ document.getElementById('tz-rating-refresh')?.addEventListener('click',()=>{cons
 const obs=new MutationObserver(()=>{if(modal?.classList.contains('open')&&panel.classList.contains('active'))safeLoad()});
 obs.observe(modal,{attributes:true,attributeFilter:['class']});
 window.addEventListener('tz-subnet-selected',()=>{loadingFor=null;if(modal?.classList.contains('open')&&panel.classList.contains('active'))setTimeout(safeLoad,0)});
+window.addEventListener('tz-rating-scores-updated',()=>{if(modal?.classList.contains('open')&&panel.classList.contains('active')){loadingFor=null;safeLoad()}});
 })();
