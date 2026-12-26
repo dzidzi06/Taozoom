@@ -2304,7 +2304,7 @@ Deno.serve(async (req: Request) => {
           taoswap_snapshot_fetched_at: minerSnapshotFetchedAt
         },
         source: "TaoSwap API · /v1/miner-rewards/",
-        verified_at: null
+        verified_at: minerSnapshotSucceeded ? minerSnapshotFetchedAt : null
       });
     }
 
