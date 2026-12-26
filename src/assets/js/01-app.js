@@ -270,7 +270,7 @@ function normSub(s){return {raw:s,netuid:Number(pick(s,['netuid','subnet_id','id
 function subnetAgeDays(x){const raw=x?.registrationDate??pick(x?.raw,['registration_date','created_at','creation_date']);const time=Date.parse(String(raw||''));return Number.isFinite(time)&&time>0?Math.max(0,Math.floor((Date.now()-time)/86400000)):null}
 function subnetAgeCard(x){const days=subnetAgeDays(x),date=x?.registrationDate??pick(x?.raw,['registration_date','created_at','creation_date']);const value=days===null?'Non publié':days.toLocaleString('fr-FR')+' jours';const title=days===null?'Date d’enregistrement indisponible':('Enregistré le '+new Date(date).toLocaleDateString('fr-FR'));return '<div class="detail" title="'+esc(title)+'"><span class="klabel">Âge du subnet</span><strong>'+value+'</strong></div>'}
 function normPool(p){return Number(pick(p,['netuid','subnet_id']))}
-function reserve(p){const v=pick(p,['tao_in_tao','tao_reserve','tao_in_pool','tao_in_rao']);if(v===null)return null;const n=Number(v);return Number.isFinite(n)?(p.tao_in_tao!==undefined||p.tao_reserve!==undefined||p.tao_in_pool!==undefined?n:n/1e9):null}
+function reserve(p){const v=pick(p,['root_in_pool','tao_in_tao','tao_reserve','tao_in_pool','tao_in_rao']);if(v===null)return null;const n=Number(v);return Number.isFinite(n)?(p.root_in_pool!==undefined||p.tao_in_tao!==undefined||p.tao_reserve!==undefined||p.tao_in_pool!==undefined?n:n/1e9):null}
 function alphaReserve(p){const v=pick(p,['alpha_in_tao','alpha_reserve','alpha_in_pool','alpha_in_rao']);if(v===null)return null;const n=Number(v);return Number.isFinite(n)&&n>0?(p.alpha_in_tao!==undefined||p.alpha_reserve!==undefined||p.alpha_in_pool!==undefined?n:n/1e9):null}
 function ownerSellImpactPercent(p,ownerAlpha){const tao=reserve(p),alpha=alphaReserve(p),q=Number(ownerAlpha);if(!(tao>0)||!(alpha>0)||!(q>=0)||!Number.isFinite(q))return null;if(q===0)return 0;const remainingRatio=alpha/(alpha+q);return Math.max(0,Math.min(100,(1-remainingRatio*remainingRatio)*100))}
 const ownerHaircutCache=new Map(),ownerHaircutQueue=[];let ownerHaircutActive=0;
@@ -1090,31 +1090,45 @@ function liquidityImpact100Tao(row){
   return {tao,alpha,alphaOut,impact};
  }
 async function loadLiquiditySnapshot(){
-  if(liquidityLoadPromise)return liquidityLoadPromise;
-  if(liquidityByNetuid.size&&liquidityFetchedAt>0&&Date.now()-liquidityFetchedAt<30*60*1000)return;
-  liquidityLoadPromise=(async()=>{
-   try{
-    // Réutiliser le snapshot de pools déjà chargé par l'Explorateur et partagé
-    // avec les fiches subnet. L'endpoint /subnets/ ne fournit pas les réserves.
-    const rows=Array.isArray(pools)?pools:[];
-    const next=new Map(),capturedTimes=[];
-    for(const row of rows){
-     const id=normPool(row),tao=reserve(row),alpha=alphaReserve(row);
-     if(!Number.isInteger(id)||id<0||!(tao>0)||!(alpha>0))continue;
-     const captured=Date.parse(row.chain_captured_at||row.captured_at||row.updated_at||'');
-     if(!Number.isFinite(captured)||captured>Date.now()+5*60000||Date.now()-captured>5*3600000)continue;
-     next.set(id,row);capturedTimes.push(captured);
-    }
-    liquidityByNetuid=next;
-    liquidityLoadedAt=capturedTimes.length?Math.min(...capturedTimes):0;
-    liquidityFetchedAt=Date.now();
-    if(next.size){render();window.dispatchEvent(new Event('tz-liquidity-snapshot-updated'));}
-    else console.warn('Mesure de liquidité indisponible : aucun snapshot de pools frais avec réserves vérifiables');
-   }catch(error){console.warn('Mesure de liquidité indisponible',error?.message||error)}
-  })().finally(()=>{liquidityLoadPromise=null});
-  return liquidityLoadPromise;
- }
-window.tzGetLiquidityScoreMap=async()=>{
+   if(liquidityLoadPromise)return liquidityLoadPromise;
+   if(liquidityByNetuid.size&&liquidityFetchedAt>0&&Date.now()-liquidityFetchedAt<30*60*1000)return;
+   liquidityLoadPromise=(async()=>{
+    try{
+     // TaoSwap is the canonical source: /v2/subnets/ returns all subnet pools
+     // with root_in_pool (TAO) and alpha_in_pool (ALPHA) in one request.
+     // Keep the chain snapshot only as a fallback if TaoSwap is unavailable.
+     const taoSwapPath='taoswap/v2/subnets/';
+     const taoSwapData=await get(taoSwapPath).catch(error=>{console.warn('TaoSwap liquidity source unavailable',error?.message||error);return null});
+     const taoSwapRows=embedded(taoSwapData).filter(row=>Number.isInteger(normPool(row))&&normPool(row)>=0);
+     const taoSwapPoolRows=taoSwapRows.filter(row=>reserve(row)>0&&alphaReserve(row)>0);
+     let sourceRows=taoSwapPoolRows;
+     let sourceLabel='TaoSwap';
+     if(!sourceRows.length){
+      const chain=chainSnapshotCache||readPersistedChainSnapshot();
+      const fallbackRows=chain?chainPoolRows(chain):[];
+      sourceRows=fallbackRows.filter(row=>reserve(row)>0&&alphaReserve(row)>0);
+      sourceLabel='snapshot blockchain de secours';
+     }
+     const next=new Map(),capturedTimes=[];
+     for(const row of sourceRows){
+      const id=normPool(row),tao=reserve(row),alpha=alphaReserve(row);
+      if(!Number.isInteger(id)||id<0||!(tao>0)||!(alpha>0))continue;
+      const rawCaptured=row.captured_at||row.updated_at||row.observed_at||taoSwapData?.captured_at||taoSwapData?.observed_at;
+      const parsedCaptured=Date.parse(rawCaptured||'');
+      const captured=Number.isFinite(parsedCaptured)?parsedCaptured:Date.now();
+      if(captured>Date.now()+5*60000||Date.now()-captured>5*3600000)continue;
+      next.set(id,row);capturedTimes.push(captured);
+     }
+     liquidityByNetuid=next;
+     liquidityLoadedAt=capturedTimes.length?Math.min(...capturedTimes):0;
+     liquidityFetchedAt=Date.now();
+     if(next.size){render();window.dispatchEvent(new Event('tz-liquidity-snapshot-updated'));console.info('Liquidité chargée depuis '+sourceLabel+': '+next.size+' pools vérifiés');}
+     else console.warn('Mesure de liquidité indisponible : aucune réserve TAO/ALPHA fraîche et vérifiable');
+    }catch(error){console.warn('Mesure de liquidité indisponible',error?.message||error)}
+   })().finally(()=>{liquidityLoadPromise=null});
+   return liquidityLoadPromise;
+  }
+  window.tzGetLiquidityScoreMap=async()=>{
  await loadLiquiditySnapshot();
  const values=new Map();
  if(!liquidityLoadedAt||Date.now()-liquidityLoadedAt>5*60*60*1000)return values;
