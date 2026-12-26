@@ -1224,10 +1224,11 @@ function renderCore(){if(!tzMarketHealthWarmupStarted&&all.length){tzMarketHealt
   }
   if(key==='root_validators'||key==='root_tao'){
    const payload=rootBasketSnapshotCache?.rootBasket?.payload;
-   if(!payload||!Array.isArray(payload.validators))return null;
-   const positions=payload.validators.map(v=>(v.holdings||[]).find(h=>Number(h.netuid)===Number(x.netuid))).filter(h=>h&&Number.isFinite(Number(h.realizable_tao??h.spot_tao))&&Number(h.realizable_tao??h.spot_tao)>0);
-   if(key==='root_validators')return new Set(positions.map((h)=>h.validator_coldkey||h.coldkey||h.hotkey||JSON.stringify(h))).size;
-   return positions.reduce((sum,h)=>sum+Number(h.realizable_tao??h.spot_tao),0);
+   if(!payload||!Array.isArray(payload.subnet_aggregates))return null;
+   const aggregate=payload.subnet_aggregates.find(row=>Number(row.netuid)===Number(x.netuid));
+   if(!aggregate)return null;
+   const value=key==='root_validators'?aggregate.validators_count:aggregate.realizable_tao;
+   return finiteMetric(value);
   }
   if(key==='coverage')return healthStatusCounts(x.netuid).known;
   return null;
@@ -1257,7 +1258,7 @@ function render(){
   window.dispatchEvent(new CustomEvent('tz-explorer-render-error',{detail:{message:String(error?.message||error),stack:String(error?.stack||'')}}));
  }
 }
-if($('search'))$('search').addEventListener('input',render);$('filter').addEventListener('change',render);$('sort').addEventListener('change',render);$('refresh').onclick=load;
+if($('search'))$('search').addEventListener('input',render);$('filter').addEventListener('change',render);$('sort').addEventListener('change',async()=>{const key=$('sort').value;if(key==='root_validators'||key==='root_tao'){try{await readRootBasketSnapshotData();}catch(error){console.warn('Root Basket sorting snapshot unavailable',error)}}render()});$('refresh').onclick=load;
 async function loadEconomics(id){
  const box=$('econarea');if(!box)return;box.innerHTML='<div class="small">Chargement des données économiques on-chain…</div>';
  try{
