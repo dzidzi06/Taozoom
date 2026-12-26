@@ -774,12 +774,17 @@ function readSubnetHealth(id){
  if(!local){local={};try{const x=JSON.parse(localStorage.getItem('taozoom:health:'+key)||'null');if(x&&Date.now()-x.savedAt<=7*86400000)local=x.items||{}}catch(e){}localHealthCache.set(key,local)}
  return {...local,...(sharedHealth.get(key)||{})};
 }
+function subnetAgeDays(id){
+ const rows=Object.values(readSubnetHealth(id)||{});
+ for(const row of rows){const age=Number(row?.value?.subnet_age_days);if(Number.isFinite(age)&&age>=0)return age;}
+ return null;
+}
 function saveSubnetHealth(id,items){
  const key=Number(id);localHealthCache.set(key,items);
  try{localStorage.setItem('taozoom:health:'+key,JSON.stringify({savedAt:Date.now(),items}))}catch(e){}
 }
 function healthInlineStyle(status){
- const styles={good:'background:#123a30!important;border-color:#48e0a7!important;color:#48e0a7!important',warn:'background:#423719!important;border-color:#ffd05c!important;color:#ffd05c!important',bad:'background:#421f2a!important;border-color:#ff7186!important;color:#ff7186!important',unknown:'background:#252b33!important;border-color:#65707d!important;color:#c0c8d2!important'};
+ const styles={blue:'background:#102f50!important;border-color:#55aaff!important;color:#8bc7ff!important',good:'background:#123a30!important;border-color:#48e0a7!important;color:#48e0a7!important',warn:'background:#423719!important;border-color:#ffd05c!important;color:#ffd05c!important',bad:'background:#421f2a!important;border-color:#ff7186!important;color:#ff7186!important',unknown:'background:#252b33!important;border-color:#65707d!important;color:#c0c8d2!important'};
  return styles[status]||styles.unknown;
 }
 function setSubnetHealth(id,key,status,detail,value=null){
@@ -795,11 +800,11 @@ function healthTitle(key,item){
  const labels={github:'GitHub · activité du code',market:'Flux net & participants du marché',api:'Site officiel & disponibilité API',owner:'Concentration du coldkey Owner',lock:'Conviction · Alpha verrouillée',root:'Présence dans le Root Basket',miners:'Mineurs réellement rémunérés',economy:'Burn & rachats mesurés',works:'Réalisations documentées',liquidity:'Liquidité · impact simulé pour un achat de 100 TAO'};
  if(!item)return labels[key]+': non vérifié · aucune donnée exploitable';
  const when=new Date(item.at||Date.now()).toLocaleString('fr-FR');
- const states={green:'VERT · signal confirmé / seuil atteint',good:'VERT · signal confirmé / seuil atteint',yellow:'JAUNE · signal intermédiaire',warn:'JAUNE · signal intermédiaire',red:'ROUGE · signal défavorable confirmé',bad:'ROUGE · signal défavorable confirmé',unknown:'GRIS · donnée non vérifiée'};
+ const states={blue:'BLEU · subnet récent, critère neutre à 50/100',green:'VERT · signal confirmé / seuil atteint',good:'VERT · signal confirmé / seuil atteint',yellow:'JAUNE · signal intermédiaire',warn:'JAUNE · signal intermédiaire',red:'ROUGE · signal défavorable confirmé',bad:'ROUGE · signal défavorable confirmé',unknown:'GRIS · donnée non vérifiée'};
  const raw=String(item.status||'unknown');
  const freshness={fresh:'donnée fraîche',aging:'donnée à actualiser',stale:'donnée périmée',unverified:'fraîcheur non vérifiée'}[item.freshness||'unverified'];
  const age=Number.isFinite(Number(item.age_seconds))&&item.age_seconds!==null?' · âge '+(item.age_seconds<3600?Math.round(item.age_seconds/60)+' min':Math.round(item.age_seconds/3600)+' h'):'';
- const notes={github:" · vert = plus de 30 commits sur 30 jours ; jaune = 6 à 30 ; rouge = 0 à 5",market:" · fenêtre 30 jours : vert = flux net positif, volume brut ≥ 10 τ, au moins 5 acheteurs et 5 vendeurs distincts ; jaune = flux positif avec mesures complètes mais seuils non atteints ; rouge = flux nul ou négatif avec les 5 mesures vérifiées ; gris = une ou plusieurs mesures manquantes",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · part du coldkey Owner dans la supply Alpha ; vert = 0 à 10 % ; jaune = plus de 10 à 20 % ; rouge = plus de 20 %",lock:" · part des Alpha verrouillées dans le solde total du coldkey owner ; vert = 80 à 100 % ; jaune = 40 à 79,9 % ; rouge = moins de 40 %",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · fenêtre 30 jours : vert = plus de 2 opérations confirmées ; jaune = 1 à 2 ; rouge = 0 avec couverture complète ; gris = historique incomplet ou non vérifiable"};const note=notes[key]||"";
+ const notes={github:" · vert = plus de 30 commits sur 30 jours ; jaune = 6 à 30 ; rouge = 0 à 5",market:" · fenêtre 30 jours : vert = flux net positif, volume brut ≥ 10 τ, au moins 5 acheteurs et 5 vendeurs distincts ; jaune = flux positif avec mesures complètes mais seuils non atteints ; rouge = flux nul ou négatif avec les 5 mesures vérifiées ; gris = une ou plusieurs mesures manquantes",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · part du coldkey Owner dans la supply Alpha ; vert = 0 à 10 % ; jaune = plus de 10 à 20 % ; rouge = plus de 20 %",lock:" · part des Alpha verrouillées dans le solde total du coldkey owner ; vert = 80 à 100 % ; jaune = 40 à 79,9 % ; rouge = moins de 40 %",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · fenêtre 30 jours : vert = plus de 2 opérations confirmées ; jaune = 1 à 2 ; rouge = 0 avec couverture complète ; gris = historique incomplet ou non vérifiable"};const note=raw==='blue'?' · bleu = subnet de moins de 30 jours ; critère provisoire noté 50/100, sans pénalité ni validation définitive':(notes[key]||'');
  const source=item.source?' · source : '+item.source:'';
  const refreshError=item.value&&item.value.last_refresh_error?' · dernier échec de mise à jour : '+item.value.last_refresh_error:'';
  const coverageMissing=key==='owner_economics'?item.value?.coverage_complete_30d!==true:key==='emission_split'?!(Array.isArray(item.value?.complete_windows)?[1,7,30].every(day=>item.value.complete_windows.includes(day)):Array.isArray(item.value?.windows)&&[1,7,30].every(day=>item.value.windows.some(w=>w&&w.window_days===day&&w.validated_complete===true))):false;
@@ -986,7 +991,7 @@ function rootBasketHealthStatus(id){
 }
 function healthDot(id,key,glyph){
  if(key==="liquidity"){
-  const row=liquidityByNetuid.get(Number(id)),m=liquidityImpact100Tao(row),status=liquidityStatus(id);
+  const row=liquidityByNetuid.get(Number(id)),m=liquidityImpact100Tao(row),baseStatus=liquidityStatus(id),age=subnetAgeDays(id),status=baseStatus==='unknown'&&age!==null&&age<30?'blue':baseStatus;
   const freshness=status==='unknown'?'unverified':'fresh';
   const detail=m?'Achat de référence 100 TAO · impact '+m.impact.toFixed(2)+' % · réserves '+m.tao.toFixed(2)+' τ / '+m.alpha.toFixed(2)+' α':'Réserves TaoSwap absentes, périmées ou non vérifiables';
   return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-liquidity" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc('Liquidité : '+detail)+'">'+healthLogo('liquidity')+'</span>';
@@ -1075,7 +1080,7 @@ function healthMetricCell(id,column){
  const item=column.key==='root'?null:readSubnetHealth(id)[column.source];
  let status,freshness='unverified',detail='';
  if(column.key==='root'){const root=rootBasketHealthStatus(id);status=root.status;detail=root.detail;freshness=status==='unknown'?'unverified':'fresh';}
- else{const raw=item?.status||'unknown';status=healthDisplayStatus(column.source,item,raw,id);freshness=item?.freshness||'unverified';detail=healthTitle(column.key==='delivery'?'works':column.key==='economy'?'economy':column.source,item);}
+ else{const raw=item?.status||'unknown';status=healthDisplayStatus(column.source,item,raw,id);freshness=item?.freshness||'unverified';detail=healthTitle(column.key==='delivery'?'works':column.key==='economy'?'economy':column.source,item);if(status==='unknown'&&subnetAgeDays(id)!==null&&subnetAgeDays(id)<30&&(!item||['fresh','aging'].includes(String(item.freshness||'')))){status='blue';detail='Subnet de moins de 30 jours · critère provisoire neutre noté 50/100';}}
  const parts=healthMetricValue(id,column,item).split('|');
  return '<td class="tz-health-cell"><div class="tz-health-value '+status+'" data-health="'+id+'-'+column.key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc((detail||column.label)+' · '+(parts[0]||'—')+(parts[1]?' · '+parts[1]:''))+'"><span class="tz-health-icon">'+healthLogo(column.icon)+'</span><span class="tz-health-copy"><strong>'+esc(parts[0]||'—')+'</strong><small>'+esc(parts[1]||column.label)+'</small></span></div></td>';
 }
@@ -1145,7 +1150,7 @@ window.tzLiquiditySnapshotAt=()=>liquidityLoadedAt;
 function liquidityStatus(id){if(!liquidityLoadedAt||Date.now()-liquidityLoadedAt>5*60*60*1000)return 'unknown';const m=liquidityImpact100Tao(liquidityByNetuid.get(Number(id)));return !m?'unknown':m.impact<=1?'good':m.impact<=3?'warn':'bad';}
 function healthLiquidityCell(id){
  const row=liquidityByNetuid.get(Number(id)),m=liquidityImpact100Tao(row),status=liquidityStatus(id);
- if(!m||status==='unknown')return '<td class="tz-health-liquidity"><div class="tz-health-liquidity-card unknown" title="Liquidité non vérifiée · réserves TAO/ALPHA indisponibles, périmées ou pool vide"><strong>—</strong><small>Non vérifiée</small></div></td>';
+ if(!m||status==='unknown'||status==='blue')return '<td class="tz-health-liquidity"><div class="tz-health-liquidity-card '+status+'" title="'+(status==='blue'?'Subnet de moins de 30 jours · critère provisoire neutre noté 50/100':'Liquidité non vérifiée · réserves TAO/ALPHA indisponibles, périmées ou pool vide')+'"><strong>'+(status==='blue'?'50/100':'—')+'</strong><small>'+(status==='blue'?'Provisoire · <30 j':'Non vérifiée')+'</small></div></td>';
 
  const fmt=(n,d=2)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:d}).format(n);
  const title='Simulation indicative achat 100 TAO · impact '+fmt(m.impact,2)+' % · sortie estimée '+fmt(m.alphaOut,4)+' α · réserve '+fmt(m.tao,2)+' τ et '+fmt(m.alpha,2)+' α. Frais théoriques 33/65535 ; le frais propre au subnet et les poids live peuvent différer.';
