@@ -21,8 +21,10 @@ function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
   const freshness=String(r.freshness||'').toLowerCase();if(!['fresh','aging'].includes(freshness))return null;
   const v=r.value||{},ageDays=n(v.subnet_age_days);
   if(v.absence_confirmed===true&&['github','api'].includes(k)&&!(ageDays!==null&&ageDays>=30&&v.bittensor_identity_checked===true))return null;
-  const noOwnerAlphaConfirmed=k==='lock'&&v.locks_known===true&&v.stale!==true&&n(v.owner_locked_alpha)===0&&n(v.owner_total_alpha)===0&&n(v.lock_entries)===0&&!!v.owner_coldkey&&v.owner_lock_decaying==null&&v.owner_cut_auto_lock_enabled===false&&v.owner_auto_lock_enabled!==true&&String(r.source||'').toLowerCase().includes('bittensor.ai');
-  if(String(r.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed)return null;
+  const ownerLockIdentityVerified=k==='lock'&&v.locks_known===true&&Number.isSafeInteger(n(v.as_of_block))&&n(v.as_of_block)>0&&String(v.ratio_basis||'').toLowerCase().includes('coldkey owner');
+  const ownerLockDecaying=ownerLockIdentityVerified&&(v.owner_lock_decaying===true||(n(v.owner_decaying_locked_alpha_rao)||0)>0);
+  const noOwnerAlphaConfirmed=k==='lock'&&ownerLockIdentityVerified&&v.stale!==true&&n(v.owner_locked_alpha)===0&&n(v.owner_total_alpha)===0&&n(v.lock_entries)===0&&!!v.owner_coldkey&&v.owner_lock_decaying===false&&v.owner_cut_auto_lock_enabled===false&&v.owner_auto_lock_enabled!==true;
+  if(String(r.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed&&!ownerLockDecaying)return null;
   let verified=Date.parse(r.verified_at||r.observed_at||'');
   if(!Number.isFinite(verified)){const age=n(r.age_seconds);if(age!==null&&age>=0)verified=Date.now()-age*1000;}
   if(!Number.isFinite(verified)||verified>Date.now()+5*60000)return null;
