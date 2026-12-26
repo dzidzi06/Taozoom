@@ -2471,3 +2471,16 @@ body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
 .tz-guide-swatch.bad{background:#3b1b25;border:1px solid #e34c68}
 .tz-guide-swatch.blue{background:#123d68;border:1px solid #55aaff}
 @media(max-width:600px){.tz-health-guide-colors{grid-template-columns:1fr}}
+
+
+/* Cross-module theme normalization: cover lazily rendered panels, menus and chart labels. */
+html[data-theme="light"],html[data-theme="light"] body{color-scheme:light!important}
+body[data-theme="light"] :is(.tz-home,.tz-home-hero,.tz-home-grid,.tz-home-market,.tz-home-kpis,.tz-section,.tz-card,.tz-chart-card,.tz-toolbar,.tz-filter-bar,.tz-modal,.tz-popover,.tz-dropdown,.tz-empty,.tz-health-guide,.tz-health-table-wrap,.tz-health-explorer,.tz-health-value,.tz-rb-table-wrap,.tz-rb-table,.tz-metrics-chart,.tz-metrics-bars,.tz-revenue-bars,.tz-gamma-table-wrap,.tz-pa-method,.tz-pa-chart,.tz-tabs,.tz-primary-nav,.tz-currency-toggle,.tz-layout-toggle){color:#182638!important;border-color:#d7e0ea!important}
+body[data-theme="light"] :is(.tz-home-hero,.tz-home-market,.tz-home-grid,.tz-section,.tz-card,.tz-chart-card,.tz-toolbar,.tz-filter-bar,.tz-modal,.tz-popover,.tz-dropdown,.tz-empty,.tz-health-guide,.tz-health-table-wrap,.tz-rb-table-wrap,.tz-metrics-chart,.tz-metrics-bars,.tz-revenue-bars,.tz-gamma-table-wrap,.tz-pa-method,.tz-pa-chart){background-color:#fff!important}
+body[data-theme="light"] :is(.tz-home-hero p,.tz-home-market small,.tz-home-market span,.tz-section p,.tz-card p,.tz-chart-card p,.tz-health-guide p,.tz-pa-method,.tz-revenue-panel p){color:#58677c!important}
+body[data-theme="light"] :is(.tz-currency-toggle button,.tz-layout-toggle button,.tz-primary-nav button){background:#fff!important;color:#26364b!important;border-color:#cbd5e1!important}
+body[data-theme="light"] :is(.tz-currency-toggle button.active,.tz-layout-toggle button.active,.tz-primary-nav button.active){background:#d9f3e9!important;color:#075b42!important;border-color:#68b99b!important}
+body[data-theme="light"] canvas{color-scheme:light}
+body[data-theme="light"] svg text{fill:#40536a}
+body[data-theme="light"] [style*="background:#0"],body[data-theme="light"] [style*="background: #0"],body[data-theme="light"] [style*="background-color:#0"],body[data-theme="light"] [style*="background-color: #0"]{background-color:#f7f9fc!important;color:#26364b!important;border-color:#dce4ed!important}
+body[data-theme="light"] [style*="color:#e"],body[data-theme="light"] [style*="color: #e"],body[data-theme="light"] [style*="color:#c"],body[data-theme="light"] [style*="color: #c"]{color:#26364b!important}
