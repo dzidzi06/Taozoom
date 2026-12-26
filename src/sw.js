@@ -3,6 +3,8 @@ const CACHE_NAME = 'taozoom-api-fallback-v1';
 const MAX_STALE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_ENTRIES = 100;
 const MAX_RESPONSE_BYTES = 512 * 1024;
+const PRUNE_INTERVAL_MS = 30 * 60 * 1000;
+let lastPruneAt = 0;
 
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting());
@@ -72,23 +74,30 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(CACHE_NAME);
     try {
       const response = await fetch(request);
-      if (response.ok && /application\/(?:[a-z.+-]*\+)?json/i.test(response.headers.get('content-type') || '')) {
-        try {
-          const bytes = await response.clone().arrayBuffer();
-          if (bytes.byteLength <= MAX_RESPONSE_BYTES) {
-            const headers = new Headers(response.headers);
-            headers.set('X-TaoZoom-Cache-Saved-At', String(Date.now()));
-            const stored = new Response(bytes, {
-              status: response.status,
-              statusText: response.statusText,
-              headers
-            });
-            await cache.put(request, stored);
-            await pruneCache(cache);
+      if (response.ok && /application\\/(?:[a-z.+-]*\\+)?json/i.test(response.headers.get('content-type') || '')) {
+        // Renvoyer le réseau sans attendre l'écriture ou le nettoyage du cache.
+        event.waitUntil((async () => {
+          try {
+            const bytes = await response.clone().arrayBuffer();
+            if (bytes.byteLength <= MAX_RESPONSE_BYTES) {
+              const headers = new Headers(response.headers);
+              headers.set('X-TaoZoom-Cache-Saved-At', String(Date.now()));
+              const stored = new Response(bytes, {
+                status: response.status,
+                statusText: response.statusText,
+                headers
+              });
+              await cache.put(request, stored);
+            }
+            const now = Date.now();
+            if (now - lastPruneAt >= PRUNE_INTERVAL_MS) {
+              lastPruneAt = now;
+              await pruneCache(cache);
+            }
+          } catch (_) {
+            // Le cache ne doit jamais ralentir ni empêcher une réponse réseau valide.
           }
-        } catch (_) {
-          // Quota/private-mode failures must never block a fresh API response.
-        }
+        })());
         return response;
       }
       if (response.status === 429 || response.status >= 500) {
