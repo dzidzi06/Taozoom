@@ -2595,3 +2595,146 @@ html[data-theme="light"] body .modal{background:#17243766!important}
 html[data-theme="light"] body .tz-health-value.blue,
 html[data-theme="light"] body .tz-health-liquidity-card.blue,
 html[data-theme="light"] body .health-dot.blue{background:#123d68!important;color:#b9ddff!important;border-color:#55aaff!important}
+
+
+/* Light theme v3 — explicit overrides for legacy dark surfaces across every module. */
+html[data-theme="light"] body .tz-home-card,
+html[data-theme="light"] body .tz-home-market-flow,
+html[data-theme="light"] body .tz-home-treasury,
+html[data-theme="light"] body .tz-home-rankings,
+html[data-theme="light"] body .tz-home-ranking,
+html[data-theme="light"] body .tz-home-lower,
+html[data-theme="light"] body .tz-home-search,
+html[data-theme="light"] body .tz-home-periods,
+html[data-theme="light"] body .tz-tabs,
+html[data-theme="light"] body .chain-tabs,
+html[data-theme="light"] body .periods,
+html[data-theme="light"] body .tz-metrics-periods,
+html[data-theme="light"] body .tz-rb-summary>div,
+html[data-theme="light"] body #tz-owner-flow-chart-wrap,
+html[data-theme="light"] body #tz-detail-tabs,
+html[data-theme="light"] body #tz-detail-tabs button,
+html[data-theme="light"] body #tz-detail-panel-rootbasket .rb-kpi,
+html[data-theme="light"] body #tz-detail-panel-rootbasket .rb-table,
+html[data-theme="light"] body #tz-detail-panel-rootbasket .rb-controls button,
+html[data-theme="light"] body .subnet-social-link,
+html[data-theme="light"] body .emission-split-panel,
+html[data-theme="light"] body .emission-split-row,
+html[data-theme="light"] body .tz-metrics-periods,
+html[data-theme="light"] body .tz-metrics-card-head>span,
+html[data-theme="light"] body .tz-home-periods button,
+html[data-theme="light"] body .tz-home-card-head select,
+html[data-theme="light"] body .tz-home-tag,
+html[data-theme="light"] body .tz-home-search input,
+html[data-theme="light"] body .tz-home-search button,
+html[data-theme="light"] body .tz-controls button,
+html[data-theme="light"] body .tz-controls input,
+html[data-theme="light"] body .tz-rb-actions select,
+html[data-theme="light"] body .tz-rb-actions button,
+html[data-theme="light"] body .tz-metrics-toolbar select,
+html[data-theme="light"] body .tz-metrics-periods .tz-period-btn,
+html[data-theme="light"] body #tz-candle-controls button,
+html[data-theme="light"] body #tz-tv-toolbar button,
+html[data-theme="light"] body #tz-tv-indicators button{
+ background:#fff!important;
+ color:#26364b!important;
+ border-color:#cbd5e1!important;
+}
+html[data-theme="light"] body .tz-home-card,
+html[data-theme="light"] body .tz-home-market-flow,
+html[data-theme="light"] body .tz-home-treasury,
+html[data-theme="light"] body .tz-home-rankings,
+html[data-theme="light"] body .tz-home-ranking,
+html[data-theme="light"] body .tz-tabs,
+html[data-theme="light"] body .chain-tabs,
+html[data-theme="light"] body .periods,
+html[data-theme="light"] body .tz-metrics-periods,
+html[data-theme="light"] body #tz-owner-flow-chart-wrap,
+html[data-theme="light"] body #tz-detail-tabs,
+html[data-theme="light"] body #tz-detail-panel-rootbasket .rb-kpi,
+html[data-theme="light"] body #tz-detail-panel-rootbasket .rb-table,
+html[data-theme="light"] body .subnet-social-link,
+html[data-theme="light"] body .emission-split-panel,
+html[data-theme="light"] body .emission-split-row{
+ background:#fff!important;
+ color:#26364b!important;
+ border-color:#d7e0ea!important;
+}
+html[data-theme="light"] body .tz-home-row{color:#26364b!important;border-top-color:#e1e7ef!important}
+html[data-theme="light"] body .tz-home-row:hover{background:#edf3f9!important}
+html[data-theme="light"] body .tz-home-row-id{color:#6541a5!important}
+html[data-theme="light"] body .tz-home-periods button.is-active,
+html[data-theme="light"] body .tz-metrics-periods .tz-period-btn.is-active,
+html[data-theme="light"] body .tz-metrics-periods .tz-period-btn[aria-pressed="true"],
+html[data-theme="light"] body #tz-detail-tabs button[aria-selected="true"],
+html[data-theme="light"] body .tz-controls button.active,
+html[data-theme="light"] body #tz-detail-panel-rootbasket .rb-controls button.active{
+ background:#e8ddfa!important;color:#503080!important;border-color:#a98bd6!important;
+}
+html[data-theme="light"] body .tz-home-search button{background:#6541a5!important;color:#fff!important;border-color:#6541a5!important}
+html[data-theme="light"] body .tz-home-market,
+html[data-theme="light"] body .tz-home-hero{background:#fff!important;color:#182638!important;border-color:#d7e0ea!important}
+html[data-theme="light"] body .tz-home-card small,
+html[data-theme="light"] body .tz-home-card-head h2,
+html[data-theme="light"] body .tz-home-card-head,
+html[data-theme="light"] body .tz-home-ranking,
+html[data-theme="light"] body .tz-home-treasury-value{color:#26364b!important}
+html[data-theme="light"] body .tz-health-value.unknown,
+html[data-theme="light"] body .tz-health-price-card.unknown,
+html[data-theme="light"] body .tz-health-rating-card.unknown,
+html[data-theme="light"] body .tz-health-liquidity-card.unknown{
+ background:#edf2f7!important;color:#526174!important;border-color:#cbd5e1!important;
+}
+html[data-theme="light"] body .tz-health-value.blue,
+html[data-theme="light"] body .tz-health-liquidity-card.blue,
+html[data-theme="light"] body .health-icons .health-dot.blue{
+ background:#123d68!important;color:#b9ddff!important;border-color:#55aaff!important;
+}
+html[data-theme="light"] body .tz-health-value.good,
+html[data-theme="light"] body .tz-health-price-card.good,
+html[data-theme="light"] body .tz-health-rating-card.good,
+html[data-theme="light"] body .tz-health-rating-card.rating-good,
+html[data-theme="light"] body .tz-health-liquidity-card.good{
+ background:#e5f6ee!important;color:#08734f!important;border-color:#8bc9ad!important;
+}
+html[data-theme="light"] body .tz-health-value.warn,
+html[data-theme="light"] body .tz-health-price-card.warn,
+html[data-theme="light"] body .tz-health-rating-card.warn,
+html[data-theme="light"] body .tz-health-rating-card.rating-warn,
+html[data-theme="light"] body .tz-health-liquidity-card.warn{
+ background:#fff6dc!important;color:#805d08!important;border-color:#e5c66f!important;
+}
+html[data-theme="light"] body .tz-health-value.bad,
+html[data-theme="light"] body .tz-health-price-card.bad,
+html[data-theme="light"] body .tz-health-rating-card.bad,
+html[data-theme="light"] body .tz-health-rating-card.rating-bad,
+html[data-theme="light"] body .tz-health-liquidity-card.bad{
+ background:#fdecef!important;color:#a52e45!important;border-color:#e5a0ad!important;
+}
+html[data-theme="light"] body .tz-health-explorer thead th,
+html[data-theme="light"] body .tablebox>.scroll>.tz-health-explorer thead th:first-child{
+ background:#eaf0f7!important;color:#334155!important;border-color:#d7e0ea!important;
+}
+html[data-theme="light"] body .tz-health-explorer tbody td,
+html[data-theme="light"] body .tablebox>.scroll>.tz-health-explorer tbody#rows td:first-child{
+ background:#fff!important;color:#26364b!important;border-color:#e1e7ef!important;box-shadow:none!important;
+}
+html[data-theme="light"] body .tz-health-explorer tbody tr:hover td,
+html[data-theme="light"] body .tablebox>.scroll>.tz-health-explorer tbody#rows tr:hover td:first-child{
+ background:#edf3f9!important;
+}
+html[data-theme="light"] body .tz-health-explorer .tz-health-value,
+html[data-theme="light"] body .tz-health-explorer .tz-health-price-card,
+html[data-theme="light"] body .tz-health-explorer .tz-health-rating-card,
+html[data-theme="light"] body .tz-health-explorer .tz-health-liquidity-card{
+ color:#526174;
+}
+html[data-theme="light"] body .tz-global-market-chart .bubble-empty,
+html[data-theme="light"] body .tz-home-disclaimer{color:#58677c!important}
+html[data-theme="light"] body .tz-home-bar,
+html[data-theme="light"] body .comparison-bar-track,
+html[data-theme="light"] body .percentage-progress-track,
+html[data-theme="light"] body .tz-global-bar-track{background:#e2e8f0!important}
+html[data-theme="light"] body #tz-owner-flow-chart-title,
+html[data-theme="light"] body #tz-detail-panel-chart .chartstat strong{color:#26364b!important}
+html[data-theme="light"] body #tz-detail-panel-chart .chartstat span{color:#58677c!important}
