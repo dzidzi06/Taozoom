@@ -317,10 +317,10 @@ async function load(){
  })());
  await Promise.allSettled(tasks);
  if(run!==seq||id!==Number(window.__tzSelectedSubnet)){if(run===seq)loadingFor=null;return;}
- const ages=loadedHealthRows.filter(row=>['fresh','aging'].includes(String(row.freshness||''))).map(row=>num(row?.value?.subnet_age_days)).filter(value=>value!==null&&value>=0),ageDays=ages.length?Math.max(...ages):null;
- const dualSourceAbsence=value=>{
+ const ages=loadedHealthRows.map(row=>num(row?.value?.subnet_age_days)).filter(value=>value!==null&&value>=0);let ageDays=ages.length?Math.max(...ages):null;if(ageDays===null&&typeof window.tzGetSubnetAgeDays==='function'){const fallbackAge=num(window.tzGetSubnetAgeDays(id));if(fallbackAge!==null&&fallbackAge>=0)ageDays=fallbackAge;}
+ const dualSourceAbsence=(value,sourceName='')=>{
   const checked=Array.isArray(value?.sources_checked)?value.sources_checked.map(x=>String(x).toLowerCase()):[];
-  const source=String(value?.source||rowSource||'').toLowerCase();
+  const source=String(value?.source||sourceName||'').toLowerCase();
   return value?.absence_confirmed===true&&((value?.taoswap_checked===true&&value?.bittensor_ai_checked===true)||(checked.some(x=>x.includes('taoswap'))&&checked.some(x=>x.includes('bittensor')))||(source.includes('taoswap')&&source.includes('bittensor.ai')));
  };
  for(const item of items){
