@@ -195,7 +195,7 @@ async function loadRatingLeaderboard(force=false){
   ratingCache.allItems=[...retained.values()];
   const officialItems=ratingCache.allItems.filter(item=>item.complete);
   const rankingItems=officialItems.length?officialItems:ratingCache.allItems.filter(item=>item.count>0&&Number.isFinite(item.indicativeScore)).sort((a,b)=>b.count-a.count||b.indicativeScore-a.indicativeScore);
-  ratingCache.items=rankingItems.slice().sort((a,b)=>officialItems.length?b.score-a.score:(b.count-a.count||b.indicativeScore-a.indicativeScore)).slice(0,5);
+  ratingCache.items=rankingItems.slice().sort((a,b)=>officialItems.length?(b.score-a.score||b.count-a.count):(b.indicativeScore-a.indicativeScore||b.count-a.count)).slice(0,5);
   window.__tzNotationScores=new Map(ratingCache.allItems.map(item=>[Number(item.netuid),item]));
   if(newlyComplete.length||!previousAllItems.length||Date.now()-previousAt>=8*3600000)window.dispatchEvent(new Event('tz-rating-scores-updated'));
   ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=false;renderRatingLeaderboard();
