@@ -74,7 +74,7 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(CACHE_NAME);
     try {
       const response = await fetch(request);
-      if (response.ok && /application\/(?:[a-z.+-]*\\+)?json/i.test(response.headers.get('content-type') || '')) {
+      if (response.ok && /json/i.test(response.headers.get('content-type') || '')) {
         // Renvoyer le réseau sans attendre l'écriture ou le nettoyage du cache.
         event.waitUntil((async () => {
           try {
