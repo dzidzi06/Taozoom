@@ -326,7 +326,8 @@ async function load(){
  for(const item of items){
   if(item.score!==null)continue;
   const sourceRow=loadedHealthRows.find(row=>row?.indicator===item.key),value=sourceRow?.value||{};
-  if(sourceRow&&!['fresh','aging'].includes(String(sourceRow.freshness||'')))continue;
+  // A young subnet receives the neutral provisional value even when its health row is unverified or has no freshness label. Only an explicitly stale backup is excluded.
+  if(sourceRow&&(String(sourceRow.freshness||'unverified').toLowerCase()==='stale'||sourceRow.backup_stale===true))continue;
   if(ageDays!==null&&ageDays<30){
    item.score=50;item.provisional=true;item.status='blue';item.freshness='fresh';
    item.detail='Critère provisoirement neutre : subnet âgé de '+Math.floor(ageDays)+' jour(s). Valeur temporaire 50/100 jusqu’à disponibilité des données.';
