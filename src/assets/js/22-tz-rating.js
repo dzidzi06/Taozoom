@@ -26,7 +26,7 @@ const clamp=n=>Math.max(0,Math.min(100,n));
 const num=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);
 function deepValue(obj,keys,depth=0){if(!obj||typeof obj!=='object'||depth>5)return null;for(const key of keys)if(obj[key]!==undefined&&obj[key]!==null)return obj[key];for(const value of Object.values(obj)){if(value&&typeof value==='object'){const found=deepValue(value,keys,depth+1);if(found!==null)return found;}}return null;}
 const shortNames={commits:'GitHub',owner:'Owner',conviction:'Lock',root:'Root',health:'API / site',market:'Flux',delivery:'Travaux',economy:'Burn',miners:'Mineurs',liquidity:'Liquidité'};
-panel.innerHTML='<div class="tz-rating-head"><div><div class="eyebrow">ÉVALUATION DU SUBNET</div><h2>Notation globale</h2><p>Score de structure et d’activité, calculé à partir de données on-chain et de sources publiques vérifiées.</p></div><div class="tz-rating-total"><strong id="tz-rating-score">—</strong><span>/ 100</span><small id="tz-rating-status">Collecte des données</small></div></div><div class="tz-rating-coverage"><div><span>Critères notés sur les 10 suivis</span><strong id="tz-rating-records">0/10</strong></div><p>Les dix critères restent toujours visibles. Chaque ligne indique si elle est notée, à compléter, périmée ou non vérifiée.</p><div><span>Poids réellement évaluables dans la note</span><strong id="tz-rating-coverage">0 %</strong></div><div class="tz-rating-track"><i id="tz-rating-coverage-bar"></i></div><p id="tz-rating-coverage-note">Les absences confirmées comptent comme 0 ; seules les sources en panne ou les mesures non vérifiables restent exclues.</p></div><div class="tz-rating-grid"><article class="tz-rating-card"><h3>Profil de notation</h3><div id="tz-rating-radar" class="tz-rating-radar"></div><p class="tz-rating-note">Le radar affiche uniquement les critères disposant d’une mesure fiable.</p></article><article class="tz-rating-card"><h3>Méthode de notation</h3><div id="tz-rating-method"></div></article></div><article class="tz-rating-card tz-rating-detail"><h3>Détail des scores</h3><div id="tz-rating-rows"></div></article><article class="tz-rating-card"><h3>Règles de conversion</h3><div id="tz-rating-rules"></div></article><article class="tz-rating-card"><h3>Évolution de la notation</h3><p id="tz-rating-history">L’historique commence lorsque la couverture permet de calculer une note suffisamment fiable. Il est conservé sur cet appareil.</p><div id="tz-rating-history-chart"></div></article><article class="tz-rating-card"><h3>Comprendre la note</h3><p>La note est une moyenne pondérée des critères réellement disponibles. Une absence confirmée après vérification des sources officielles vaut 0 et apparaît en rouge. Une panne de collecte, une API payante indisponible ou une donnée trop ancienne reste « non vérifiée » et n’est jamais assimilée à une absence.</p><p><strong>90–100 :</strong> Très solide · <strong>70–89 :</strong> Solide · <strong>50–69 :</strong> Intermédiaire · <strong>30–49 :</strong> Fragile · <strong>0–29 :</strong> Faible.</p><p>La note reste descriptive : elle ne prédit pas le prix de l’Alpha et ne constitue pas une recommandation d’investissement.</p><button id="tz-rating-refresh" class="btn" type="button">↻ Actualiser la notation</button></article>';
+panel.innerHTML='<div class="tz-rating-head"><div><div class="eyebrow">ÉVALUATION DU SUBNET</div><h2>Notation globale</h2><p>Score de structure et d’activité, calculé à partir de données on-chain et de sources publiques vérifiées.</p></div><div class="tz-rating-total"><strong id="tz-rating-score">—</strong><span>/ 100</span><small id="tz-rating-status">Collecte des données</small></div></div><div class="tz-rating-coverage"><div><span>Critères notés sur les 10 suivis</span><strong id="tz-rating-records">0/10</strong></div><p>Les dix critères restent toujours visibles. Chaque ligne indique si elle est notée, à compléter, périmée ou non vérifiée.</p><div><span>Poids réellement évaluables dans la note</span><strong id="tz-rating-coverage">0 %</strong></div><div class="tz-rating-track"><i id="tz-rating-coverage-bar"></i></div><p id="tz-rating-coverage-note">Bleu = subnet de moins de 30 jours, critère provisoire à 50/100. Rouge = absence confirmée après 30 jours et contrôle croisé TaoSwap + Bittensor.ai. Une panne ou une donnée périmée ne devient jamais un zéro.</p></div><div class="tz-rating-grid"><article class="tz-rating-card"><h3>Profil de notation</h3><div id="tz-rating-radar" class="tz-rating-radar"></div><p class="tz-rating-note">Le radar affiche uniquement les critères disposant d’une mesure fiable.</p></article><article class="tz-rating-card"><h3>Méthode de notation</h3><div id="tz-rating-method"></div></article></div><article class="tz-rating-card tz-rating-detail"><h3>Détail des scores</h3><div id="tz-rating-rows"></div></article><article class="tz-rating-card"><h3>Règles de conversion</h3><div id="tz-rating-rules"></div></article><article class="tz-rating-card"><h3>Évolution de la notation</h3><p id="tz-rating-history">L’historique commence lorsque la couverture permet de calculer une note suffisamment fiable. Il est conservé sur cet appareil.</p><div id="tz-rating-history-chart"></div></article><article class="tz-rating-card"><h3>Comprendre la note</h3><p>La note est une moyenne pondérée des critères réellement disponibles. Une absence confirmée après vérification des sources officielles vaut 0 et apparaît en rouge. Une panne de collecte, une API payante indisponible ou une donnée trop ancienne reste « non vérifiée » et n’est jamais assimilée à une absence.</p><p><strong>90–100 :</strong> Très solide · <strong>70–89 :</strong> Solide · <strong>50–69 :</strong> Intermédiaire · <strong>30–49 :</strong> Fragile · <strong>0–29 :</strong> Faible.</p><p>La note reste descriptive : elle ne prédit pas le prix de l’Alpha et ne constitue pas une recommandation d’investissement.</p><button id="tz-rating-refresh" class="btn" type="button">↻ Actualiser la notation</button></article>';
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function commitScore(n){return n>30?100:n>=6?50:0}
 function marketParticipantScore(n){return n===null?null:Math.min(20,Math.max(0,n)/10*20)}
@@ -127,6 +127,7 @@ function addMetric(item,score,detail,source,row=null){
  item.status=row?.status||'measured';
 }
 function criterionState(x){
+  if(x.provisional)return {label:'PROVISOIRE · SUBNET <30 J',kind:'provisional'};
   if(x.score!==null)return {label:'NOTÉ',kind:'scored'};
   if(x.freshness==='stale'||x.backup_stale)return {label:'PÉRIMÉ',kind:'stale'};
   if(x.status==='unknown'||!x.status)return {label:'NON VÉRIFIÉ',kind:'unknown'};
@@ -157,11 +158,11 @@ async function load(){
  method.innerHTML='<p>Les dix critères suivis sont présentés individuellement : code, concentration Owner, verrouillage, Root Basket, disponibilité, flux net et participants, réalisations, burn/rachats, mineurs rémunérés et liquidité du pool pour un achat de référence de 100 TAO. Chaque critère pèse 10 % du score. Le signal d’émission L2 vers les UID de l’Owner reste informatif et est exclu du calcul.</p><p>Les données sont contrôlées par date et par source. Une absence confirmée dans les répertoires officiels est notée 0. Une collecte en panne, incomplète ou périmée reste non notée. Le score global officiel apparaît uniquement avec les dix critères vérifiés et 100 % du poids.</p>';
  rules.innerHTML=Object.keys(weights).map(k=>'<div class="tz-rating-rule"><strong>'+esc(labels[k])+' · '+weights[k]+' %</strong><p>'+esc(rulesText(k))+'</p></div>').join('');
  renderRows(items);
- let healthError='';
+ let healthError='',loadedHealthRows=[];
  const tasks=[];
  tasks.push((async()=>{
   try{
-   const health=await getHealthRows(id);if(run!==seq)return;
+   const health=await getHealthRows(id);loadedHealthRows=health;if(run!==seq)return;
    const healthBackup=healthCache.get(id)?.backup===true;
    for(const item of items){
     const raw=health.find(x=>x&&x.indicator===item.key);
@@ -316,6 +317,24 @@ async function load(){
  })());
  await Promise.allSettled(tasks);
  if(run!==seq||id!==Number(window.__tzSelectedSubnet)){if(run===seq)loadingFor=null;return;}
+ const ageDays=loadedHealthRows.filter(row=>['fresh','aging'].includes(String(row.freshness||''))).map(row=>num(row?.value?.subnet_age_days)).find(value=>value!==null&&value>=0);
+ const dualSourceAbsence=value=>{
+  const checked=Array.isArray(value?.sources_checked)?value.sources_checked.map(x=>String(x).toLowerCase()):[];
+  return value?.absence_confirmed===true&&((value?.taoswap_checked===true&&value?.bittensor_ai_checked===true)||(checked.some(x=>x.includes('taoswap'))&&checked.some(x=>x.includes('bittensor'))));
+ };
+ for(const item of items){
+  if(item.score!==null)continue;
+  const sourceRow=loadedHealthRows.find(row=>row?.indicator===item.key),value=sourceRow?.value||{};
+  if(sourceRow&&!['fresh','aging'].includes(String(sourceRow.freshness||'')))continue;
+  if(ageDays!==null&&ageDays<30){
+   item.score=50;item.provisional=true;item.status='blue';item.freshness='fresh';
+   item.detail='Critère provisoirement neutre : subnet âgé de '+Math.floor(ageDays)+' jour(s). Valeur temporaire 50/100 jusqu’à disponibilité des données.';
+   item.source='Règle d’âge du subnet';
+  }else if(ageDays!==null&&ageDays>=30&&dualSourceAbsence(value)){
+   item.score=0;item.status='red';item.detail='Absence confirmée après vérification de TaoSwap et Bittensor.ai sur un subnet âgé de plus de 30 jours.';
+   item.source='Contrôle croisé TaoSwap + Bittensor.ai';
+  }
+ }
  const available=items.filter(x=>x.score!==null);
  const official=typeof window.tzGetNotationScores==='function'?window.tzGetNotationScores().get(id):null;
  const officialComplete=!!official&&official.complete===true&&official.count===10&&official.coverage===100&&Number.isFinite(official.score);
@@ -329,13 +348,15 @@ async function load(){
  const finalAvailable=items.filter(x=>x.score!==null);
  if(recordsEl)recordsEl.textContent=officialComplete?'10/10':finalAvailable.length+'/10';
  const weight=finalAvailable.reduce((a,x)=>a+x.weight,0);
- const score=officialComplete?official.score:(official&&Number.isFinite(official.indicativeScore)?official.indicativeScore:null);
+ const localIndicative=weight>0?finalAvailable.reduce((sum,item)=>sum+item.score*item.weight,0)/weight:null;
+ const score=officialComplete?official.score:(official&&Number.isFinite(official.indicativeScore)?official.indicativeScore:localIndicative);
  scoreEl.textContent=score===null?'—':fmt(score);
- statusEl.textContent=score===null?'Aucune mesure vérifiée':officialComplete?(score>=90?'Très solide':score>=70?'Solide':score>=50?'Intermédiaire':score>=30?'Fragile':'Faible'):'Note indicative · '+finalAvailable.length+'/10 critères';
+ const provisionalCount=items.filter(item=>item.provisional).length;
+ statusEl.textContent=score===null?'Aucune mesure vérifiée':officialComplete?(score>=90?'Très solide':score>=70?'Solide':score>=50?'Intermédiaire':score>=30?'Fragile':'Faible'):'Note indicative'+(provisionalCount?' · '+provisionalCount+' critère(s) bleu(s) provisoire(s)':'')+' · '+finalAvailable.length+'/10 critères';
  coverageEl.textContent=officialComplete?'100 %':weight+' %';
  bar.style.width=(officialComplete?100:weight)+'%';
  const aging=finalAvailable.filter(x=>x.freshness==='aging').length;
- coverageNote.textContent=officialComplete?'Note officielle identique au Top 5 : 10 critères vérifiés sur 10 et 100 % du poids. '+aging+' donnée(s) vieillissante(s).':score!==null?'Note indicative calculée uniquement sur les '+finalAvailable.length+' critères vérifiés ('+weight+' % du poids). Le score est normalisé sur cette couverture et ne remplace pas la note officielle, réservée à 10/10. Les critères inconnus ne sont jamais transformés en zéros.':'Aucune note calculable : aucun critère ne dispose actuellement d’une mesure vérifiée.'+(healthCache.get(id)?.backup?' Sauvegarde historique utilisée : ses données ne sont pas notées.':'')+(healthError?' Registre santé indisponible : '+healthError+'.':'');
+ coverageNote.textContent=officialComplete?'Note officielle identique au Top 5 : 10 critères vérifiés sur 10 et 100 % du poids. '+aging+' donnée(s) vieillissante(s).':score!==null?'Note indicative calculée sur '+finalAvailable.length+' critères notés ('+weight+' % du poids), dont '+provisionalCount+' valeur(s) bleue(s) provisoire(s) à 50/100 pour les subnets de moins de 30 jours. Un critère manquant sur un subnet plus ancien ne vaut 0 qu’après vérification explicite de TaoSwap et Bittensor.ai. Le score officiel reste réservé aux 10 critères réellement vérifiés.':'Aucune note calculable : aucun critère ne dispose actuellement d’une mesure vérifiée.'+(healthCache.get(id)?.backup?' Sauvegarde historique utilisée : ses données ne sont pas notées.':'')+(healthError?' Registre santé indisponible : '+healthError+'.':'');
  renderRows(items);document.getElementById('tz-rating-radar').innerHTML=radar(items);
  if(score!==null){
   try{const key=historyKey(id),hist=JSON.parse(localStorage.getItem(key)||'[]'),last=hist[hist.length-1];if(!last||Date.now()-last.at>6*3600000){hist.push({at:Date.now(),score,coverage:weight});localStorage.setItem(key,JSON.stringify(hist.slice(-90)))}}catch(e){}
