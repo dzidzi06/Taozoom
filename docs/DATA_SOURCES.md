@@ -53,6 +53,15 @@ Ne pas annoncer « 100 % TaoSwap » tant que l'inventaire des appels front-end, 
 - Les erreurs ne doivent pas être conservées comme valeurs valides.
 - Toute modification du TTL doit être évaluée en coût fournisseur, egress Supabase, Disk IO et temps de fraîcheur.
 
+## Revenue : endpoints TaoSwap à utiliser
+
+- Répertoire, coldkey Owner et parts Gamma : `GET /v2/subnets/` (liste complète non paginée).
+- Parts Gamma par cible : `results[].gamma_emission_shares`.
+- Gamma mint/spend : `GET /v1/gamma/?netuid=...`, pages de 100 lignes ; il n'existe pas d'agrégat réseau global sur cette route.
+- Achats Owner : `GET /trades/` filtré par coldkey, netuid, dates, buy, plain et succès.
+- Buyback Owner : candidat `GET /v2/extrinsics/` filtré par signer, module/call, netuid, plage de blocs et succès ; route encore absente de l'allowlist Vercel et sémantique à valider.
+- Voir [REVENUE_MIGRATION_MATRIX.md](REVENUE_MIGRATION_MATRIX.md) avant toute bascule.
+
 ## TaoSwap : sémantique de conviction
 
 - `total_locked`, `total_locked_perpetual`, `total_locked_decaying` : montants Alpha à l'échelle du subnet.
