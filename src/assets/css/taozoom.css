@@ -2411,3 +2411,41 @@ body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
  .health-icons .health-dot[data-health$="-market"]{flex-basis:30px!important;width:30px!important;min-width:30px!important;max-width:30px!important;height:30px!important;min-height:30px!important;max-height:30px!important}
  .health-icons .health-dot[data-health$="-market"] svg{flex-basis:20px!important;width:20px!important;min-width:20px!important;max-width:20px!important;height:20px!important;min-height:20px!important;max-height:20px!important}
 }
+
+
+/* Explorer final alignment: the live renderer uses tz-health-cell / tz-health-value.
+   Keep Flux identical to the other criteria; do not target the unused health-icons markup. */
+.tz-health-explorer tbody td.tz-health-cell,
+.tz-health-explorer tbody td.tz-health-cell-market{
+  box-sizing:border-box!important;
+  width:126px!important;min-width:126px!important;max-width:126px!important;
+}
+.tz-health-explorer .tz-health-value{
+  box-sizing:border-box!important;
+  display:flex!important;align-items:center!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  min-height:42px!important;height:42px!important;
+  gap:7px!important;padding:6px 8px!important;
+  overflow:hidden!important;
+}
+.tz-health-explorer .tz-health-value .tz-health-icon{
+  box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  flex:0 0 22px!important;width:22px!important;min-width:22px!important;max-width:22px!important;
+  height:22px!important;min-height:22px!important;max-height:22px!important;
+}
+.tz-health-explorer .tz-health-value .tz-health-icon svg{
+  display:block!important;flex:0 0 18px!important;width:18px!important;min-width:18px!important;max-width:18px!important;
+  height:18px!important;min-height:18px!important;max-height:18px!important;margin:0!important;
+}
+.tz-health-explorer .tz-health-value .tz-health-copy{flex:1 1 auto!important;min-width:0!important;overflow:hidden!important}
+.tz-health-explorer .tz-health-value .tz-health-copy strong,
+.tz-health-explorer .tz-health-value .tz-health-copy small{
+  display:block!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+}
+@media(max-width:700px){
+  .tz-health-explorer tbody td.tz-health-cell,
+  .tz-health-explorer tbody td.tz-health-cell-market{
+    width:126px!important;min-width:126px!important;max-width:126px!important;
+  }
+  .tz-health-explorer .tz-health-value{height:42px!important;min-height:42px!important;max-height:42px!important;gap:6px!important;padding:5px 6px!important}
+}
