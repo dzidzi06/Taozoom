@@ -1,46 +1,97 @@
 # TaoZoom
 
-**Guide de référence pour reconstruire le site : [docs/REBUILD_FROM_GITHUB.md](docs/REBUILD_FROM_GITHUB.md).** Il précise l'état réel du code, de Supabase, des fonctions Edge, des migrations, des secrets et des sauvegardes.
+**Observatoire indépendant de l'écosystème Bittensor — tableau de bord en français.**
 
-Tableau de bord public de suivi de l'écosystème Bittensor.
+Site officiel : https://taozoom.vercel.app/  
+Dépôt GitHub : https://github.com/dzidzi06/Taozoom
 
-## Source canonique de l'application
+## Pour commencer rapidement
 
-- `src/index.html` : interface principale.
-- `src/assets/css/taozoom.css` : styles actifs.
-- `src/assets/js/` : logique Accueil, Explorateur, santé, flux owners, Root Basket, métriques et Revenue.
-- `src/api/` : handlers API Vercel actifs.
-- `src/vercel.json` : en-têtes de sécurité et configuration Vercel de la racine applicative.
+Un ingénieur qui découvre le projet doit lire ces documents dans cet ordre :
 
-**Racine Vercel obligatoire : `src`.** Elle contient directement `index.html`, `assets/`, `api/` et `vercel.json`. Le vieux dossier imbriqué `src/src/` a été retiré de la branche `main` ; son contenu reste récupérable dans l'historique Git. Voir [la note d'archive](docs/archive/LEGACY_NESTED_SRC_ARCHIVE.md).
+1. [Guide ingénieur — commencer ici](docs/ENGINEERING_START_HERE.md)
+2. [Architecture technique](docs/ARCHITECTURE.md)
+3. [Catalogue des sources de données](docs/DATA_SOURCES.md)
+4. [Spécification des 10 critères de Notation](docs/SCORING_SPEC.md)
+5. [Runbook de reconstruction complète](docs/REBUILD_RUNBOOK.md)
+6. [Reconstruction depuis GitHub — état et limites](docs/REBUILD_FROM_GITHUB.md)
+7. [Exploitation et surveillance](docs/OPERATIONS.md)
 
-## Modules
+Le journal des changements de structure et de règles est dans [docs/CHANGELOG_ENGINEERING.md](docs/CHANGELOG_ENGINEERING.md).
 
-L'onglet Revenue distingue owner cut, dividendes validators, TAO recyclé par inscriptions, achats owner via pool, buybacks par burn, émissions miners et flux nets des pools. Il propose les périodes 1 J, 7 J, 30 J, 90 J et 1 AN, avec agrégation de journées UTC clôturées, indication de couverture et cache de quatre heures.
+## Produit
 
-Les émissions ne sont pas assimilées au chiffre d'affaires commercial. Les données non publiées ou insuffisamment couvertes restent explicitement indisponibles. Voir [la documentation Revenue](docs/REVENUE_MODULE.md).
+TaoZoom permet d'explorer les subnets Bittensor, leurs prix Alpha, flux de marché, liquidité, émissions, santé, activité des owners, mineurs et validateurs, conviction, Root Basket, holders, réalisations et indicateurs économiques.
 
-## Services et données
+### Navigation principale
+- Accueil : vue synthétique du réseau et classements.
+- Explorateur : tableau des subnets et indicateurs de santé.
+- Panier Root : positions et flux des validateurs Root.
+- Metric : métriques réseau et historique TaoSwap.
+- Revenue : données économiques déclarées et flux on-chain, présentés séparément.
 
-- `supabase/functions/` : sources versionnées des fonctions Edge.
-- `supabase/migrations/` : migrations SQL disponibles.
-- `supabase/schema/` : inventaires du schéma, politiques, index, routines et tâches Cron.
-- `supabase/backup/` : checkpoints JSON partiels et inventaires exportés.
-- `docs/` : architecture, exploitation, inventaire et procédures de récupération.
-- `.env.example` : noms des variables attendues avec valeurs fictives uniquement.
+### Fiche subnet
+Vue d'ensemble, graphique et activité Owner, émission, Burn/Gamma, Mineurs & validateurs, Conviction, Holder, Root Basket et Réalisations. La liste active est définie dans `src/index.html` et les scripts de navigation.
 
-## Déploiement Vercel
+## Structure technique
 
-Connecter le dépôt `dzidzi06/Taozoom`, branche `main`, et définir **Root Directory = `src`**. Le frontend est statique ; les routes API Vercel actives sont les fichiers sous `src/api/`. Ne pas configurer de rewrite global vers un ancien déploiement.
+La racine Vercel obligatoire est **`src`** :
 
-## Sécurité et limites
+- `src/index.html` — entrée HTML et chargement des assets.
+- `src/assets/css/taozoom.css` — styles.
+- `src/assets/js/` — modules JavaScript du navigateur.
+- `src/api/` — routes serverless Vercel.
+- `src/vercel.json` — configuration et en-têtes.
+- `supabase/functions/` — fonctions Edge.
+- `supabase/migrations/` — migrations SQL versionnées.
+- `supabase/schema/` — inventaires exportés.
+- `supabase/backup/` — checkpoints et exports partiels.
+- `docs/` — documentation technique et runbooks.
 
-Aucune clé API réelle, clé service_role, valeur Supabase Vault ou jeton collector ne doit être commité. Les secrets doivent rester dans Vercel Environment Variables, Supabase Edge Function Secrets ou Supabase Vault.
+Le frontend utilise des fichiers statiques JavaScript. Ne pas déplacer les assets ni modifier les chemins sans vérifier tous les scripts et consommateurs.
 
-Le dépôt conserve le code et des exports de données partiels. Il ne contient pas les valeurs des secrets, les sessions OAuth, les contenus binaires Storage ni les données détenues par les fournisseurs externes. Les instantanés JSON ne sont pas une réplication continue de la base.
+## Sources de données — règle de priorité
 
-Le workflow de dump PostgreSQL chiffré vers Cloudflare R2 est présent, mais n'est considéré actif qu'après configuration des secrets, une exécution réussie et un test de restauration.
+- **TaoSwap en priorité** pour toute donnée qu'il expose avec une définition, une unité, un périmètre et une fraîcheur équivalents.
+- **Bittensor.ai en secours contrôlé** ou pour les champs non fournis par TaoSwap. Ne pas l'appeler systématiquement en parallèle pour une donnée déjà disponible et validée via TaoSwap.
+- **TAO Daily** pour les réalisations et annonces par subnet.
+- GitHub pour l'activité des dépôts officiels.
+- Flux pour la présence sociale (remplacement du suivi X).
+- Sources on-chain / RPC pour vérifier les événements et les données de chaîne.
 
-## Procédure de reconstruction
+L'audit du code a retrouvé des appels Bittensor.ai encore présents dans Revenue. La migration vers TaoSwap doit être validée endpoint par endpoint ; le dépôt ne doit pas être décrit comme 100 % TaoSwap tant que cette vérification n'est pas terminée. Voir [DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
-Suivre [docs/REBUILD_FROM_GITHUB.md](docs/REBUILD_FROM_GITHUB.md). Ne jamais restaurer sur la production pour un test. Toute reconstruction doit être testée dans un projet Supabase et une Preview Vercel séparés avant basculement.
+## Notation
+
+Dix critères de 10 % chacun : commits, Owner, conviction, Root Basket, santé Site/API, marché, réalisations TAO Daily, Burn/Buyback, mineurs rémunérés et liquidité.
+
+Le score global n'est affiché que si les dix critères sont vérifiés. Une donnée manquante, périmée ou partielle n'est pas zéro. Une absence officielle ne peut être confirmée qu'après le délai de 30 jours et les contrôles requis.
+
+Les règles détaillées et les écarts encore à harmoniser sont dans [SCORING_SPEC.md](docs/SCORING_SPEC.md).
+
+## Développement local
+
+Le frontend est servi depuis `src/`. Pour une vérification simple, lancer un serveur statique depuis ce dossier. Les routes `/api/*` nécessitent l'environnement Vercel ou un backend local compatible ; un serveur statique seul ne reproduit pas ces routes.
+
+1. Copier `.env.example` vers un fichier local adapté uniquement si nécessaire.
+2. Ajouter les variables requises dans l'environnement local ou Vercel.
+3. Ne jamais utiliser de vraies clés dans un commit.
+4. Tester sur une Preview Vercel et un projet Supabase séparé.
+
+## Déploiement
+
+- Dépôt : `dzidzi06/Taozoom`
+- Root Directory Vercel : `src`
+- Domaine officiel : `taozoom.vercel.app`
+
+Ne jamais basculer le domaine officiel depuis une simple branche de travail. Toute mise en production exige une Preview validée et un accord explicite.
+
+## Sécurité et sauvegardes
+
+Aucune clé API réelle, clé service_role, valeur Supabase Vault, token collector ou credential tiers ne doit être commité. Les secrets restent dans Vercel Environment Variables, Supabase Edge Function Secrets ou Supabase Vault.
+
+Les exports présents dans Git sont partiels. Ils ne remplacent pas un dump PostgreSQL complet et restaurable. La reconstruction intégrale doit inclure schéma, migrations manquantes, RLS, fonctions SQL, Cron, secrets recréés et test réel de restauration. Voir [REBUILD_RUNBOOK.md](docs/REBUILD_RUNBOOK.md).
+
+## Branche de documentation / refonte
+
+La branche `rebuild/clean-foundation-2026-12-26` a été créée depuis le commit de production `407a1170a7f2cebf0bfc2ad22d02e21999fa4995`. Elle consolide la documentation et les écarts techniques sans modifier le site officiel. Les modifications fonctionnelles ultérieures devront être isolées, testées et documentées.
