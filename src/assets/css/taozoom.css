@@ -2255,3 +2255,9 @@ body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
     background:#172a40!important;
   }
 }
+
+
+/* Jeune subnet : bleu = critère provisoire neutre, noté 50/100. */
+.tz-health-value.blue,.tz-health-liquidity-card.blue{background:#102f50!important;border:1px solid #55aaff!important;color:#8bc7ff!important}
+.tz-health-value.blue .tz-health-icon,.tz-health-value.blue strong,.tz-health-value.blue small,.tz-health-liquidity-card.blue strong,.tz-health-liquidity-card.blue small{color:#8bc7ff!important}
+.tz-rating-state.provisional{color:#8bc7ff!important}
