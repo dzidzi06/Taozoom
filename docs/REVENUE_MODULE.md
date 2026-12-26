@@ -17,7 +17,7 @@ Les revenus commerciaux déclarés hors chaîne et les flux on-chain sont deux c
 
 ## État de migration
 
-Le code inspecté contient encore des appels Bittensor.ai pour certaines métriques Gamma / buyback. TaoSwap doit être testé en premier lorsqu'il expose les mêmes champs, mais aucune bascule ne doit être faite avant validation de l'équivalence et du fallback. La matrice de migration doit être tenue dans [DATA_SOURCES.md](DATA_SOURCES.md).
+Le code inspecté contient encore des appels Bittensor.ai pour certaines métriques Gamma / buyback et pour le répertoire. La matrice de migration est maintenant détaillée dans [REVENUE_MIGRATION_MATRIX.md](REVENUE_MIGRATION_MATRIX.md). Elle confirme que TaoSwap fournit déjà le répertoire complet `/v2/subnets/`, les parts Gamma, les événements Gamma par subnet, les trades filtrables par coldkey et les extrinsics filtrables par signer/call. L'agrégat Gamma réseau Bittensor.ai n'a pas d'équivalent direct en un seul appel TaoSwap ; il faut un collecteur paginé et partagé. Les achats Owner sont une équivalence forte via `/trades/`. Le buyback `add_stake_burn` reste à valider sur des exemples et nécessite d'autoriser `/v2/extrinsics/` dans la route proxy. Ne supprimer aucun fallback avant test de couverture et d'erreur.
 
 ---
 
