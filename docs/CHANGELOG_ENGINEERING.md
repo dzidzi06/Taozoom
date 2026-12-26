@@ -29,3 +29,5 @@ Ce journal décrit les changements de structure, de données, de règles métier
 - Ajout de tests Node couvrant seuils, fallback et états inconnus.
 - Tests unitaires exécutés localement : 3 suites réussies, 0 échec. La validation navigateur / Preview reste à faire.
 - Aucun déploiement en production ni changement Supabase.
+
+- Ajout d'une CI GitHub Actions dédiée à `tests/rating-core.test.cjs` sur la branche de reconstruction.
