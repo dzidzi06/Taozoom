@@ -783,6 +783,7 @@ function subnetAgeDays(id){
  const timestamp=Date.parse(String(raw||''));
  return Number.isFinite(timestamp)&&timestamp>0?Math.max(0,Math.floor((Date.now()-timestamp)/86400000)):null;
 }
+window.tzGetSubnetAgeDays=subnetAgeDays;
 function saveSubnetHealth(id,items){
  const key=Number(id);localHealthCache.set(key,items);
  try{localStorage.setItem('taozoom:health:'+key,JSON.stringify({savedAt:Date.now(),items}))}catch(e){}
