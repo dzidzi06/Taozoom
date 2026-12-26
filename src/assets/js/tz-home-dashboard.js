@@ -19,9 +19,9 @@ async function getLiquidityScores(){
   ]);
  }catch(error){console.warn('Notation liquidité indisponible',error?.message||error);return new Map();}
 }
-function dualSourceAbsence(value){
+function dualSourceAbsence(value,rowSource=''){
  const checked=Array.isArray(value?.sources_checked)?value.sources_checked.map(x=>String(x).toLowerCase()):[];
- const source=String(value?.source||'').toLowerCase();
+ const source=String(value?.source||rowSource||'').toLowerCase();
  return value?.absence_confirmed===true&&((value?.taoswap_checked===true&&value?.bittensor_ai_checked===true)||(checked.some(x=>x.includes('taoswap'))&&checked.some(x=>x.includes('bittensor')))||(source.includes('taoswap')&&source.includes('bittensor.ai')));
 }
 function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
@@ -34,7 +34,7 @@ function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
   const ownerLockIdentityVerified=k==='lock'&&v.locks_known===true&&Number.isSafeInteger(n(v.as_of_block))&&n(v.as_of_block)>0&&String(v.ratio_basis||'').toLowerCase().includes('coldkey owner');
   const ownerLockDecaying=ownerLockIdentityVerified&&(v.owner_lock_decaying===true||(n(v.owner_decaying_locked_alpha_rao)||0)>0);
   const noOwnerAlphaConfirmed=k==='lock'&&ownerLockIdentityVerified&&v.stale!==true&&n(v.owner_locked_alpha)===0&&n(v.owner_total_alpha)===0&&n(v.lock_entries)===0&&!!v.owner_coldkey&&v.owner_lock_decaying===false&&v.owner_cut_auto_lock_enabled===false&&v.owner_auto_lock_enabled!==true;
-  if(String(r.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed&&!ownerLockDecaying&&!dualSourceAbsence(v))return null;
+  if(String(r.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed&&!ownerLockDecaying&&!dualSourceAbsence(v,r.source))return null;
   let verified=Date.parse(r.verified_at||r.observed_at||'');
   if(!Number.isFinite(verified)){const age=n(r.age_seconds);if(age!==null&&age>=0)verified=Date.now()-age*1000;}
   if(!Number.isFinite(verified)||verified>Date.now()+5*60000)return null;
@@ -81,7 +81,7 @@ function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
   const row=by.get(key),value=row?.value||{};
   if(row&&!['fresh','aging'].includes(String(row.freshness||'')))continue;
   if(ageDays!==null&&ageDays<30)add(key,50,true);
-  else if(ageDays!==null&&ageDays>=30&&dualSourceAbsence(value))add(key,0,false);
+  else if(ageDays!==null&&ageDays>=30&&dualSourceAbsence(value,row?.source))add(key,0,false);
  }
  const weight=items.reduce((s,x)=>s+x.weight,0),missing=Object.keys(ratingWeights).filter(key=>!items.some(item=>item.key===key));
  const provisionalCount=items.filter(x=>x.provisional).length,verifiedCount=items.length-provisionalCount;
