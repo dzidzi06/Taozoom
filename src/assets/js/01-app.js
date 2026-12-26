@@ -611,7 +611,7 @@ function normalizeOwnerLockRow(row){
  const value=row.value,source=String(row.source||"");
  if(source.includes("TaoSwap")){
   const locked=Number(value.owner_locked_alpha),total=Number(value.owner_total_alpha);
-  const suppliedRatio=Number(value.owner_locked_ratio_pct);
+  const suppliedRatio=value.owner_locked_ratio_pct===null||value.owner_locked_ratio_pct===undefined||value.owner_locked_ratio_pct===''?NaN:Number(value.owner_locked_ratio_pct);
   const ratio=Number.isFinite(locked)&&locked>=0&&Number.isFinite(total)&&total>0&&locked<=total
     ?locked/total*100
     :(Number.isFinite(suppliedRatio)&&suppliedRatio>=0&&suppliedRatio<=100?suppliedRatio:null);
