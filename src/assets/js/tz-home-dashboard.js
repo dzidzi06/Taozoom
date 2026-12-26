@@ -65,7 +65,7 @@ function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
  else if(deliveryRow&&delivery.complete===true&&n(delivery.score)!==null)add('delivery',clamp(n(delivery.score)));
  const liquidityScore=liquidityScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(liquidityScore))add('liquidity',liquidityScore);
  const weight=items.reduce((s,x)=>s+x.weight,0),missing=Object.keys(ratingWeights).filter(key=>!items.some(item=>item.key===key));
- return {score:items.length===10&&weight===100?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null,coverage:weight,count:items.length,complete:items.length===10&&weight===100,missing,criteria:Object.fromEntries(items.map(x=>[x.key,x.score]))};
+ const indicativeScore=weight>0?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null;return {score:items.length===10&&weight===100?indicativeScore:null,indicativeScore,coverage:weight,count:items.length,complete:items.length===10&&weight===100,missing,criteria:Object.fromEntries(items.map(x=>[x.key,x.score]))};
 }
 let rootScoreCache={at:0,values:new Map()};
 let deliveryScoreCache={at:0,values:new Map(),promise:null};
@@ -186,14 +186,17 @@ async function loadRatingLeaderboard(force=false){
   const evaluated=[...grouped.entries()].map(([id,rows])=>({netuid:id,name:names.get(id)||'Subnet '+id,...scoreSubnet(rows,rootScores,deliveryScores,liquidityScores)}));
   const missingCounts={};for(const item of evaluated)for(const key of item.missing||[])missingCounts[key]=(missingCounts[key]||0)+1;
   const newlyComplete=evaluated.filter(item=>item.complete);
-  // Un rafraîchissement partiel ne doit pas effacer une note complète publiée
-  // quelques secondes plus tôt. Fusionner les nouvelles notes vérifiées avec
-  // le dernier relevé complet pendant la fenêtre du cache central (8 h).
+  // Conserver les notes officielles complètes, mais publier aussi un score indicatif
+  // normalisé sur les seuls critères vérifiés afin que la Notation reste informative.
   const retained=new Map();
-  if(previousAllItems.length&&Date.now()-previousAt<8*3600000){for(const item of previousAllItems)retained.set(Number(item.netuid),item)}
-  for(const item of newlyComplete)retained.set(Number(item.netuid),item);
+  if(previousAllItems.length&&Date.now()-previousAt<8*3600000){for(const item of previousAllItems)if(item.complete)retained.set(Number(item.netuid),item)}
+  for(const item of evaluated)retained.set(Number(item.netuid),item);
   ratingCache.diagnostics={total:evaluated.length,complete:newlyComplete.length,missingCounts,rootScores:rootScores.size,retained:retained.size>newlyComplete.length};
-  ratingCache.allItems=[...retained.values()];ratingCache.items=ratingCache.allItems.slice().sort((a,b)=>b.score-a.score).slice(0,5);window.__tzNotationScores=new Map(ratingCache.allItems.map(item=>[Number(item.netuid),item]));
+  ratingCache.allItems=[...retained.values()];
+  const officialItems=ratingCache.allItems.filter(item=>item.complete);
+  const rankingItems=officialItems.length?officialItems:ratingCache.allItems.filter(item=>item.count>0&&Number.isFinite(item.indicativeScore)).sort((a,b)=>b.count-a.count||b.indicativeScore-a.indicativeScore);
+  ratingCache.items=rankingItems.slice().sort((a,b)=>officialItems.length?b.score-a.score:(b.count-a.count||b.indicativeScore-a.indicativeScore)).slice(0,5);
+  window.__tzNotationScores=new Map(ratingCache.allItems.map(item=>[Number(item.netuid),item]));
   if(newlyComplete.length||!previousAllItems.length||Date.now()-previousAt>=8*3600000)window.dispatchEvent(new Event('tz-rating-scores-updated'));
   ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=false;renderRatingLeaderboard();
  }catch(error){ratingCache.at=Date.now();ratingCache.loaded=true;ratingCache.failed=true;host.innerHTML='<p>Classement temporairement indisponible : '+esc(error.message||error)+'.</p>';if(tag)tag.textContent='Source de notation indisponible'}finally{ratingCache.loading=false}
@@ -219,8 +222,9 @@ function scheduleRatingLeaderboard(){
 window.tzGetNotationScores=()=>window.__tzNotationScores||new Map();
 function renderRatingLeaderboard(){
  const host=$('tz-home-rating-list'),tag=$('tz-home-rating-note');if(!host)return;
- if(!ratingCache.items.length){const d=ratingCache.diagnostics||{},labels={commits:'GitHub',owner:'Owner',conviction:'Conviction',root:'Root Basket',health:'Site / API',market:'Marché',delivery:'Réalisations TAO Daily',economy:'Burn / Buyback',miners:'Mineurs',liquidity:'Liquidité · achat 100 TAO'};const blockers=Object.entries(d.missingCounts||{}).sort((a,b)=>b[1]-a[1]).map(([key,count])=>(labels[key]||key)+': '+count).join(' · ');host.innerHTML='<p>Aucun subnet ne remplit actuellement les 10 critères vérifiés sur 10.</p>'+(blockers?'<p class="tz-home-rating-coverage">Critères bloquants : '+esc(blockers)+'</p>':'');if(tag)tag.textContent='Diagnostic : '+(d.complete||0)+' / '+(d.total||0)+' subnets complets · Root Basket évalué pour '+(d.rootScores||0)+' subnets. Les données manquantes ne sont pas assimilées à zéro.';return}
- host.innerHTML=ratingCache.items.map((x,i)=>'<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">#'+(i+1)+' · SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'<small class="tz-home-rating-coverage">'+x.count+'/10 critères évaluables · '+x.coverage+' % du poids</small></span><strong class="positive">'+x.score.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/100</strong></button>').join('');
+ if(!ratingCache.items.length){const d=ratingCache.diagnostics||{},labels={commits:'GitHub',owner:'Owner',conviction:'Conviction',root:'Root Basket',health:'Site / API',market:'Marché',delivery:'Réalisations TAO Daily',economy:'Burn / Buyback',miners:'Mineurs',liquidity:'Liquidité · achat 100 TAO'};const blockers=Object.entries(d.missingCounts||{}).sort((a,b)=>b[1]-a[1]).map(([key,count])=>(labels[key]||key)+': '+count).join(' · ');host.innerHTML='<p>Aucun critère vérifié exploitable pour le moment.</p>'+(blockers?'<p class="tz-home-rating-coverage">Critères bloquants : '+esc(blockers)+'</p>':'');if(tag)tag.textContent='Diagnostic : '+(d.complete||0)+' / '+(d.total||0)+' subnets complets. Les données manquantes ne sont pas assimilées à zéro.';return}
+ const hasOfficial=ratingCache.items.some(x=>x.complete);if(tag)tag.textContent=hasOfficial?'Classement officiel · 10/10 critères vérifiés.':'Scores indicatifs uniquement · couverture affichée pour chaque subnet ; aucun classement officiel 10/10 disponible.';
+ host.innerHTML=ratingCache.items.map((x,i)=>{const shown=x.complete?x.score:x.indicativeScore;return '<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">#'+(i+1)+' · SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'<small class="tz-home-rating-coverage">'+x.count+'/10 critères · '+x.coverage+' % du poids'+(x.complete?' · officiel':' · indicatif')+'</small></span><strong class="positive">'+shown.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/100</strong></button>'}).join('');
 
 }
 async function loadFearGreed(){
