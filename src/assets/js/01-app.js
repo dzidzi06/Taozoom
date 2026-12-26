@@ -1943,8 +1943,8 @@ function renderConviction(conv,econ){
   const ownerKey=chainVal(econ?.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);
   const ownerHolder=(Array.isArray(econ?.holders)?econ.holders:[]).find(row=>ownerKey&&String(holderAddress(row)).toLowerCase()===String(ownerKey).toLowerCase())||null;
   const ownerLock=ownerLockSnapshot(selected,conv);
-  const ownerLocked=ownerLock.locked??metricNumber(lockHealth.owner_locked_alpha)??(conv.king_is_owner===true?metricNumber(conv.king_locked):null);
-  const ownerTotal=ownerLock.total??metricNumber(lockHealth.owner_total_alpha)??(ownerHolder?holderAlphaBalance(ownerHolder):null);
+  const ownerLocked=ownerLock.verified?ownerLock.locked:null;
+  const ownerTotal=ownerLock.verified?ownerLock.total:null;
   const lockAmount=ownerLocked!==null?fmt(ownerLocked,0)+' α':'—';
   const ownerAmount=ownerTotal!==null?fmt(ownerTotal,0)+' α':'—';
   const ownerAlphaTaoPrice=Number((all||[]).find(row=>Number(row.netuid)===Number(selected))?.price);
@@ -1960,9 +1960,7 @@ function renderConviction(conv,econ){
   const publishedSupply=Number(pick(subnetRow,['total_supply','alpha_total_supply','total_alpha_supply']));
   const subnetFdv=Number(pick(subnetRow,['fully_diluted_value_tao','fdv_tao','fdv']));
   const subnetSupply=Number.isFinite(publishedSupply)&&publishedSupply>0?publishedSupply:(subnetPrice>0&&subnetFdv>0?subnetFdv/subnetPrice:null);
-  const sharedOwnerPct=metricNumber(readSubnetHealth(selected).owner?.value?.owner_pct);
- const holderOwnerPct=ownerHolder?holderMetric(ownerHolder,['stake_percent','percentage','supply_percentage','percent_supply']):null;
- const ownerSupplyShare=sharedOwnerPct??holderOwnerPct??(ownerTotal!==null&&subnetSupply>0?ownerTotal/subnetSupply*100:null);
+  const ownerSupplyShare=metricNumber(readSubnetHealth(selected).owner?.value?.owner_pct);
   const convictionAsOf=conv.as_of_time||conv.updated_at||conv.timestamp||null;
   const items=[
     ['Alpha verrouillées · subnet',locked===null?'—':fmt(locked,0)+' α'],
