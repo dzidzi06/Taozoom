@@ -1854,78 +1854,8 @@ Deno.serve(async (req: Request) => {
     const now = new Date();
     const nowIso = now.toISOString();
 
-    // TaoSwap /v2/subnets/ is a single network-wide snapshot. Publish every
-    // verified Conviction row from that snapshot in one batch instead of
-    // waiting for the 3-minute per-subnet collector cursor to reach each SN.
-    // This adds no upstream request and keeps incomplete records grey.
-    const taoSwapConvictionRows = subnets.flatMap((entry: any) => {
-      const id = Number(entry.netuid);
-      const conviction = entry.conviction && typeof entry.conviction === "object" ? entry.conviction : null;
-      const pct = Number(conviction?.owner_conviction_pct);
-      const block = Number(conviction?.as_of_block);
-      const locked = Number(conviction?.total_locked);
-      const supply = Number(conviction?.total_supply);
-      if (!Number.isInteger(id) || id < 1 || id > 999 || !conviction ||
-          !Number.isFinite(pct) || pct < 0 || pct > 100 ||
-          !Number.isSafeInteger(block) || block <= 0 ||
-          !Number.isFinite(locked) || locked < 0 ||
-          !Number.isFinite(supply) || supply <= 0) return [];
-      const status = pct >= 80 ? "green" : pct >= 40 ? "yellow" : "red";
-      return [{
-        netuid: id,
-        indicator: "lock",
-        status,
-        value: {
-          detail: "Le King détient " + pct.toFixed(2) + "% de la conviction totale · " +
-            locked.toFixed(2) + " α verrouillés au total · bloc " + block,
-          conviction_pct: pct,
-          king: conviction.king ?? null,
-          king_is_owner: conviction.king_is_owner ?? null,
-          is_contested: conviction.is_contested ?? null,
-          holder_count: conviction.holder_count ?? null,
-          total_locked_alpha: locked,
-          total_locked_perpetual_alpha: Number(conviction.total_locked_perpetual ?? 0),
-          total_locked_decaying_alpha: Number(conviction.total_locked_decaying ?? 0),
-          owner_conviction_pct_supply: conviction.owner_conviction_pct_supply ?? null,
-          total_locked_pct_supply: conviction.total_locked_pct_supply ?? null,
-          as_of_block: block,
-          locks_known: true,
-          conviction_basis: "Part du King dans la conviction totale, mesurée par TaoSwap"
-        },
-        source: "TaoSwap API · /v2/subnets/ · conviction",
-        observed_at: nowIso,
-        verified_at: nowIso,
-        updated_at: nowIso
-      }];
-    });
-    if (taoSwapConvictionRows.length) {
-      const existingConvictionRows = await db(
-        "taozoom_health_current?indicator=eq.lock&source=like.*TaoSwap*&select=netuid,status,value,source&limit=200"
-      );
-      const oldConvictionByNetuid = new Map((existingConvictionRows || []).map((row: any) => [Number(row.netuid), row]));
-      const convictionHistoryRows = taoSwapConvictionRows.filter((row: any) => {
-        const old: any = oldConvictionByNetuid.get(row.netuid);
-        return !old || old.status !== row.status ||
-          Number(old.value?.conviction_pct) !== Number(row.value.conviction_pct) ||
-          Number(old.value?.as_of_block) !== Number(row.value.as_of_block);
-      }).map((row: any) => ({
-        netuid: row.netuid, indicator: row.indicator, status: row.status,
-        value: row.value, source: row.source, observed_at: nowIso
-      }));
-      await db("taozoom_health_current?on_conflict=netuid,indicator", {
-        method: "POST",
-        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify(taoSwapConvictionRows)
-      });
-      if (convictionHistoryRows.length) {
-        await db("taozoom_health_history", {
-          method: "POST",
-          headers: { Prefer: "return=minimal" },
-          body: JSON.stringify(convictionHistoryRows)
-        });
-      }
-    }
-
+    // Keep the lock indicator dedicated to the coldkey owner's actual locked/total Alpha ratio.
+    // TaoSwap's owner_conviction_pct is the King's share of subnet conviction, not owner lock ratio.
     const metrics: any[] = [];
     let subnetDetail: any = null;
     let metagraphProfile: any = null;
@@ -2405,89 +2335,39 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Conviction primary source: TaoSwap's subnet-wide lock snapshot.
-    // owner_conviction_pct is the king's share of total conviction (0..100),
-    // distinct from owner_conviction_pct_supply (share of total Alpha supply).
-    // Keep the chain-level coldkey lock reader only as a fallback when TaoSwap
-    // has not yet measured conviction for this subnet.
+    // Owner lock ratio is coldkey-specific and is not provided by TaoSwap's
+    // subnet-wide owner_conviction_pct. Keep this indicator sourced from the
+    // verified on-chain owner positions snapshot; TaoSwap conviction remains
+    // available separately in the subnet detail and Conviction global panel.
     try {
       if (netuid === null) throw new Error("Netuid non résolu");
-      const conviction = subnet?.conviction && typeof subnet.conviction === "object" ? subnet.conviction : null;
-      const convictionPct = Number(conviction?.owner_conviction_pct);
-      const asOfBlock = Number(conviction?.as_of_block);
-      const totalLocked = Number(conviction?.total_locked);
-      const totalSupply = Number(conviction?.total_supply);
-      if (conviction && Number.isFinite(convictionPct) && convictionPct >= 0 && convictionPct <= 100 &&
-          Number.isSafeInteger(asOfBlock) && asOfBlock > 0 &&
-          Number.isFinite(totalLocked) && totalLocked >= 0 &&
-          Number.isFinite(totalSupply) && totalSupply > 0) {
-        const status = convictionPct >= 80 ? "green" : convictionPct >= 40 ? "yellow" : "red";
+      const chain = await readOwnerLockChainState(netuid, validBittensorApiKeys);
+      if (!Number.isFinite(chain.ownerTotalAlpha) || chain.ownerTotalAlpha < 0) {
+        throw new Error("Alpha totale owner invalide");
+      }
+      metrics.push(ownerLockMetricRow(netuid, chain, nowIso));
+    } catch (e) {
+      errors.push("SN " + netuid + " owner lock: " + String(e).slice(0, 160));
+      const cachedRows = await db("taozoom_health_current?netuid=eq." + netuid + "&indicator=eq.lock&select=status,value,source,observed_at,verified_at&limit=1");
+      const cached = cachedRows?.[0] || null;
+      const value = cached?.value || {};
+      const source = String(cached?.source || "");
+      const verifiedOwnerLock = source.includes("Bittensor.ai") &&
+        value.locks_known === true &&
+        typeof value.ratio_basis === "string" && value.ratio_basis.toLowerCase().includes("coldkey owner") &&
+        Number.isFinite(Number(value.owner_locked_alpha)) &&
+        Number.isFinite(Number(value.owner_total_alpha)) &&
+        Number(value.owner_total_alpha) >= Number(value.owner_locked_alpha) &&
+        Number(value.owner_total_alpha) > 0;
+      if (!verifiedOwnerLock) {
         metrics.push({
           indicator: "lock",
-          status,
-          value: {
-            detail: "Le King détient " + convictionPct.toFixed(2) + "% de la conviction totale · " +
-              totalLocked.toFixed(2) + " α verrouillés au total · bloc " + asOfBlock,
-            conviction_pct: convictionPct,
-            king: conviction.king ?? null,
-            king_is_owner: conviction.king_is_owner ?? null,
-            is_contested: conviction.is_contested ?? null,
-            holder_count: conviction.holder_count ?? null,
-            total_locked_alpha: totalLocked,
-            total_locked_perpetual_alpha: Number(conviction.total_locked_perpetual ?? 0),
-            total_locked_decaying_alpha: Number(conviction.total_locked_decaying ?? 0),
-            owner_conviction_pct_supply: conviction.owner_conviction_pct_supply ?? null,
-            total_locked_pct_supply: conviction.total_locked_pct_supply ?? null,
-            as_of_block: asOfBlock,
-            locks_known: true,
-            conviction_basis: "Part du King dans la conviction totale, mesurée par TaoSwap"
-          },
-          source: "TaoSwap API · /v2/subnets/ · conviction",
-          verified_at: nowIso
+          status: "unknown",
+          value: { detail: "Verrouillage du coldkey owner indisponible · conviction globale TaoSwap conservée séparément" },
+          source: "TaoZoom · owner lock non vérifié",
+          verified_at: null
         });
-      } else {
-        const chain = await readOwnerLockChainState(netuid, validBittensorApiKeys);
-        if (!Number.isFinite(chain.ownerTotalAlpha) || chain.ownerTotalAlpha < 0) throw new Error("Alpha totale owner invalide");
-        metrics.push(ownerLockMetricRow(netuid, chain, nowIso));
       }
-    } catch (e) {
-      errors.push("SN " + netuid + " conviction: " + String(e).slice(0, 160));
-      const cachedRows = await db("taozoom_health_current?netuid=eq." + netuid + "&indicator=eq.lock&select=status,value,source,observed_at,verified_at&limit=1");
-      let cached = cachedRows?.[0] || null;
-      const isVerifiedLock = (row: any) => {
-        const value = row?.value || {};
-        const source = String(row?.source || "");
-        if (source.includes("TaoSwap")) return Number.isFinite(Number(value.conviction_pct)) &&
-          Number(value.conviction_pct) >= 0 && Number(value.conviction_pct) <= 100 &&
-          Number.isSafeInteger(Number(value.as_of_block)) && value.locks_known === true;
-        return source.includes("Bittensor.ai") &&
-          typeof value.owner_cut_auto_lock_enabled === "boolean" &&
-          value.locks_known === true &&
-          typeof value.ratio_basis === "string" && value.ratio_basis.includes("coldkey owner") &&
-          value.owner_locked_alpha !== null && value.owner_locked_alpha !== undefined &&
-          value.owner_total_alpha !== null && value.owner_total_alpha !== undefined;
-      };
-      if (!isVerifiedLock(cached)) {
-        const history = await db("taozoom_health_history?netuid=eq." + netuid +
-          "&indicator=eq.lock&select=status,value,source,observed_at&order=observed_at.desc&limit=100");
-        cached = (history || []).find((row: any) => isVerifiedLock(row)) || cached;
-      }
-      const cachedAt = cached?.verified_at || cached?.observed_at || null;
-      const cacheAgeMs = cachedAt ? Date.now() - Date.parse(cachedAt) : Number.POSITIVE_INFINITY;
-      const cacheUsable = Boolean(isVerifiedLock(cached) && cachedAt &&
-        Number.isFinite(cacheAgeMs) && cacheAgeMs >= 0 && cacheAgeMs <= 12 * 60 * 60 * 1000);
-      metrics.push({
-        indicator: "lock",
-        status: cacheUsable ? cached.status : "unknown",
-        value: cacheUsable ? {
-          ...(cached.value || {}),
-          detail: (cached.value?.detail || "Dernière mesure conviction") +
-            " · dernière mesure vérifiée conservée, contrôle actuel indisponible",
-          stale: true, last_verified_at: cachedAt, last_check_error: String(e).slice(0, 100)
-        } : { detail: "Conviction non vérifiée · " + String(e).slice(0, 100), last_verified_at: cachedAt },
-        source: cacheUsable ? (cached.source || "TaoSwap") + " · historique récent" : "TaoSwap / Subtensor",
-        verified_at: cacheUsable ? cachedAt : null
-      });
     }
 
     // Owner concentration: top 20 plus an exact coldkey lookup.
