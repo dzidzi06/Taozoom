@@ -5,6 +5,7 @@ const meta=document.querySelector('meta[name="theme-color"]');
 function apply(theme){
  const light=theme==='light';
  document.documentElement.dataset.theme=light?'light':'dark';
+ document.documentElement.style.colorScheme=light?'light':'dark';
  document.body.dataset.theme=light?'light':'dark';
  document.documentElement.style.colorScheme=light?'light':'dark';
  if(button){
@@ -13,6 +14,7 @@ function apply(theme){
   button.setAttribute('aria-label',light?'Passer en mode sombre':'Passer en mode clair');
  }
  if(meta)meta.content=light?'#f2f5f9':'#090e18';
+ window.dispatchEvent(new CustomEvent('tz-theme-changed',{detail:{theme:light?'light':'dark'}}));
  if(window.Chart){
   const fg=light?'#40536a':'#c7d2e3',muted=light?'#64748b':'#91a2b9',grid=light?'#dce4ed':'#34465d';
   try{
