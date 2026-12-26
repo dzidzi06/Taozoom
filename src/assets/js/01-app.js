@@ -975,6 +975,17 @@ function healthLogo(key){
  };
  return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="currentColor"></g></svg>'.replace('<g fill="currentColor"></g>','<g fill="currentColor">'+(paths[key]||paths.api)+'</g>');
 }
+function rootBasketAbsenceConfirmed(id,capturedAt,ageDays){
+ if(!(Number(ageDays)>=30)||!capturedAt)return false;
+ try{
+  const key='taozoom:root-absence:v1:'+Number(id),saved=JSON.parse(localStorage.getItem(key)||'null');
+  const current=String(capturedAt),previous=String(saved?.last_snapshot_at||'');
+  let attempts=Math.max(0,Number(saved?.attempts)||0);
+  if(current!==previous){attempts=Math.min(2,attempts+1);localStorage.setItem(key,JSON.stringify({attempts,last_snapshot_at:current,updated_at:Date.now()}));}
+  return attempts>=2;
+ }catch(_){return false;}
+}
+window.tzRootBasketAbsenceConfirmed=rootBasketAbsenceConfirmed;
 function rootBasketHealthStatus(id){
  const snapshot=rootBasketSnapshotCache?.rootBasket,payload=snapshot?.payload;
  const captured=Date.parse(snapshot?.captured_at||''),providers=Number(snapshot?.provider_count);
@@ -982,10 +993,16 @@ function rootBasketHealthStatus(id){
  const aggregate=payload.subnet_aggregates.find(x=>Number(x.netuid)===Number(id));
  const holdings=payload.validators.map(v=>(v.holdings||[]).find(h=>Number(h.netuid)===Number(id))).filter(Boolean);
  const expected=Number(payload.validator_count),complete=Number.isFinite(expected)&&payload.validators.length===expected&&payload.validators.every(v=>Array.isArray(v?.holdings));
- if(!aggregate&&!holdings.length&&complete)return {status:'bad',detail:'Aucune position Root Basket dans un snapshot complet'};
+ if(!aggregate&&!holdings.length&&complete){
+  const age=subnetAgeDays(Number(id)),confirmed=rootBasketAbsenceConfirmed(id,snapshot.captured_at,age);
+  return confirmed?{status:'bad',detail:'Aucune position Root Basket confirmée dans deux snapshots complets et distincts'}:{status:'unknown',detail:'Première vérification complète sans position Root Basket · seconde vérification distincte requise'};
+ }
  const amounts=holdings.map(h=>Number(h.realizable_tao??h.spot_tao)).filter(n=>Number.isFinite(n)&&n>0);
  const capital=Number(aggregate?.realizable_tao)||amounts.reduce((a,b)=>a+b,0),count=Number(aggregate?.validators_count??holdings.length);
- if(aggregate&&count===0)return {status:'bad',detail:'Aucune position Root Basket : absence confirmée dans le snapshot complet'};
+ if(aggregate&&count===0){
+  const age=subnetAgeDays(Number(id)),confirmed=rootBasketAbsenceConfirmed(id,snapshot.captured_at,age);
+  return confirmed?{status:'bad',detail:'Aucune position Root Basket confirmée dans deux snapshots complets et distincts'}:{status:'unknown',detail:'Première vérification complète sans position Root Basket · seconde vérification distincte requise'};
+ }
  if(complete&&aggregate&&Number.isFinite(capital)&&capital>=0){
   const status=capital>800?'good':capital>=300?'warn':'bad';
   return {status,detail:count+' validateurs Root · '+capital.toFixed(2)+' τ liquidables · seuil direct par capital · '+providers+' fournisseurs'};
