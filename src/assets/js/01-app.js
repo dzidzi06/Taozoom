@@ -1950,7 +1950,24 @@ function renderConviction(conv,econ){
   const ownerAlphaTaoPrice=Number((all||[]).find(row=>Number(row.netuid)===Number(selected))?.price);
   const ownerTotalTao=ownerTotal!==null&&Number.isFinite(ownerAlphaTaoPrice)&&ownerAlphaTaoPrice>0?ownerTotal*ownerAlphaTaoPrice:null;
   const ownerAmountWithTao=ownerAmount+(ownerTotalTao!==null?' · '+fmt(ownerTotalTao,3)+' τ':' · TAO indisponible');
+  const ownerLockPct=ownerLock.verified&&ownerLock.ratio!==null?fmt(ownerLock.ratio,2)+' %':'Non vérifié';
   const ownerUnlocked=ownerTotal!==null&&ownerLocked!==null&&ownerTotal>=ownerLocked?ownerTotal-ownerLocked:null;
+  const kingIsOwner=conv.king_is_owner===true?'Oui':conv.king_is_owner===false?'Non':'Non vérifié';
+  const kingLocked=alphaAmount(conv,['king_locked']);
+  const kingPerpetual=alphaAmount(conv,['king_locked_perpetual']);
+  const kingDecaying=alphaAmount(conv,['king_locked_decaying']);
+  const totalPerpetual=alphaAmount(conv,['total_locked_perpetual']);
+  const totalDecaying=alphaAmount(conv,['total_locked_decaying']);
+  const totalConviction=alphaAmount(conv,['total_conviction_alpha'])??(metricNumber(conv.total_conviction)!==null?metricNumber(conv.total_conviction)/1e9:null);
+  const kingConviction=metricNumber(conv.king_conviction)!==null?metricNumber(conv.king_conviction)/1e9:null;
+  const kingConvictionPct=metricNumber(conv.owner_conviction_pct);
+  const kingSupplyPct=metricNumber(conv.owner_conviction_pct_supply);
+  const kingLockedSupplyPct=metricNumber(conv.king_locked_pct_supply);
+  const holdersCount=metricNumber(conv.holder_count);
+  const contested=conv.is_contested===true?'Oui':conv.is_contested===false?'Non':'Non vérifié';
+  const thresholdPct=metricNumber(conv.threshold_used_pct);
+  const thresholdAlpha=alphaAmount(conv,['threshold_alpha']);
+  const eligibleAlpha=alphaAmount(conv,['eligible_alpha']);
   const ownerImpactPool=(pools||[]).find(row=>normPool(row)===Number(selected))||{};
   const lockedSellImpact=ownerLocked!==null?ownerSellImpactPercent(ownerImpactPool,ownerLocked):null;
   const unlockedSellImpact=ownerUnlocked!==null?ownerSellImpactPercent(ownerImpactPool,ownerUnlocked):null;
@@ -1963,14 +1980,31 @@ function renderConviction(conv,econ){
   const ownerSupplyShare=metricNumber(readSubnetHealth(selected).owner?.value?.owner_pct);
   const convictionAsOf=conv.as_of_time||conv.updated_at||conv.timestamp||null;
   const items=[
-    ['Alpha verrouillées · subnet',locked===null?'—':fmt(locked,0)+' α'],
+    ['Alpha verrouillées · subnet entier',locked===null?'—':fmt(locked,0)+' α'],
+    ['Dont verrouillage perpétuel · subnet',totalPerpetual===null?'—':fmt(totalPerpetual,0)+' α'],
+    ['Dont verrouillage décroissant · subnet',totalDecaying===null?'—':fmt(totalDecaying,0)+' α'],
+    ['Part de la supply totale verrouillée',totalLockedPct===null?'—':fmt(totalLockedPct,2)+' %'],
     ['Alpha non verrouillées · subnet',unlocked===null?'—':fmt(unlocked,0)+' α'],
-    ['Conviction du owner',owner===null?'—':fmt(owner,0)+' α'],
-    ['Concentration du leader',leader===null?'—':fmt(leader,2)+' %'],
+    ['Conviction totale · tous les participants',totalConviction===null?'—':fmt(totalConviction,0)+' α'],
+    ['Conviction du King · hotkey dominante',kingConviction===null?'—':fmt(kingConviction,0)+' α'],
+    ['Part du King dans la conviction totale',kingConvictionPct===null?'—':fmt(kingConvictionPct,2)+' %'],
+    ['Conviction du King rapportée à la supply',kingSupplyPct===null?'—':fmt(kingSupplyPct,3)+' %'],
+    ['Alpha verrouillées par le King',kingLocked===null?'—':fmt(kingLocked,0)+' α'],
+    ['King : propriétaire actuel du subnet',kingIsOwner],
+    ['Hotkeys avec verrouillage de conviction',holdersCount===null?'—':fmt(holdersCount,0)],
+    ['Concurrence entre plusieurs détenteurs',contested],
+    ['Seuil de transfert de propriété atteint',thresholdPct===null?'—':fmt(thresholdPct,1)+' %'],
+    ['Seuil de propriété · Alpha',thresholdAlpha===null?'—':fmt(thresholdAlpha,0)+' α'],
+    ['Alpha éligibles au calcul du seuil',eligibleAlpha===null?'—':fmt(eligibleAlpha,0)+' α'],
+    ['Alpha verrouillées · coldkey owner',lockAmount],
+    ['Part du solde Alpha owner verrouillée',ownerLockPct],
     ['Solde Alpha total du coldkey owner',ownerAmountWithTao],
-    ['Part de la supply totale détenue par l’owner',ownerSupplyShare===null?'—':fmt(ownerSupplyShare,3)+'%'],
-    ['Impact prix si vente de 100 % des tokens verrouillés',impactLabel(lockedSellImpact)],
-    ['Impact prix si vente de 100 % des tokens non verrouillés',impactLabel(unlockedSellImpact)],
+    ['Alpha non verrouillées · coldkey owner',ownerUnlocked===null?'—':fmt(ownerUnlocked,0)+' α'],
+    ['Part de la supply détenue par l’owner',ownerSupplyShare===null?'—':fmt(ownerSupplyShare,3)+' %'],
+    ['Alpha perpétuelles · King',kingPerpetual===null?'—':fmt(kingPerpetual,0)+' α'],
+    ['Alpha décroissantes · King',kingDecaying===null?'—':fmt(kingDecaying,0)+' α'],
+    ['Impact prix si vente des tokens verrouillés owner',impactLabel(lockedSellImpact)],
+    ['Impact prix si vente des tokens non verrouillés owner',impactLabel(unlockedSellImpact)],
     ['Auto-lock du coldkey owner',lockAuto],
     ['Mode de verrouillage du coldkey owner',lockMode]
   ];
