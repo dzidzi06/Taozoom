@@ -60,6 +60,12 @@ La présence d'une fonction dans Git ne prouve pas qu'elle est encore déployée
 - Inventaires exportés : `supabase/schema/`.
 - Sauvegardes : `supabase/backup/`, annoncées comme partielles dans la documentation.
 
+## Tests
+
+- Tests unitaires du moteur de notation : `tests/rating-core.test.cjs`.
+- Exécution locale : `node --test tests/rating-core.test.cjs`.
+- Ajouter tout nouveau barème et cas limite au moteur partagé et à ses tests ; ne pas recopier les seuils dans les modules d'affichage.
+
 ## Règles de refactor
 
 1. Aucun renommage d'ID HTML ou d'endpoint sans recherche de tous les consommateurs.
