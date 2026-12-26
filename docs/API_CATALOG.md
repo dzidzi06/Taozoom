@@ -20,6 +20,16 @@
 | `/api/subnet-detail` | Détails publics d'un subnet | Table Supabase `taozoom_subnet_details` |
 | `/api/taodaily` | Réalisations et publications par subnet | TAO Daily / Flux selon le mode demandé ; cache variable selon complétude |
 
+## Routes TaoSwap disponibles dans le proxy Vercel
+
+La route `src/api/data.js` autorise actuellement notamment :
+- `/v2/subnets/` et `/v2/subnets/{netuid}/` ;
+- `/v1/gamma/` et `/v1/gamma/services/` ;
+- `/trades/` ;
+- `/events/`.
+
+**Non autorisé à ce jour :** `/v2/extrinsics/`. Cet endpoint est un candidat pour valider les buybacks Owner, mais il faut ajouter une allowlist stricte et valider les paramètres avant tout appel depuis Revenue. Ne pas contourner l'allowlist via une URL libre.
+
 ## Cache observé
 
 Les handlers n'ont pas une politique homogène : on trouve des TTL CDN de 5 secondes à 4 heures, des fenêtres stale-while-revalidate et des réponses no-store pour erreurs ou données sensibles. Le TTL exact dépend parfois des paramètres de requête. Ne pas augmenter ou réduire globalement les TTL sans distinguer :
