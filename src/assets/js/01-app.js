@@ -1064,8 +1064,8 @@ function healthPriceCell(x){
 }
 function healthRatingCell(id){
  const scores=window.tzGetNotationScores?.(),entry=scores instanceof Map?scores.get(Number(id)):scores?.[Number(id)];
- const score=Number(entry?.score),complete=entry?.count===10&&entry?.coverage===100&&Number.isFinite(score),tone=!complete?'unknown':score>=80?'rating-good':score>=40?'rating-warn':'rating-bad';
- return '<td class="tz-health-rating"><div class="tz-health-rating-card '+tone+'" title="'+(complete?'Note officielle · vert ≥80 · jaune ≥40 · rouge <40 · 10 critères vérifiés':'Note non disponible : les 10 critères ne sont pas tous vérifiés')+'"><strong>'+(complete?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(score)+'/100':'—')+'</strong><small>'+(complete?'10/10 critères':'Non noté')+'</small></div></td>';
+ const official=entry?.count===10&&entry?.coverage===100&&Number.isFinite(Number(entry?.score)),score=official?Number(entry.score):Number(entry?.indicativeScore),hasIndicative=!official&&Number.isFinite(score),tone=!(official||hasIndicative)?'unknown':score>=80?'rating-good':score>=40?'rating-warn':'rating-bad';
+ return '<td class="tz-health-rating"><div class="tz-health-rating-card '+tone+'" title="'+(official?'Note officielle · 10 critères vérifiés':hasIndicative?'Score indicatif normalisé sur '+entry.count+'/10 critères vérifiés · ne constitue pas une note officielle':'Aucune mesure vérifiée exploitable')+'"><strong>'+(official||hasIndicative?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(score)+'/100':'—')+'</strong><small>'+(official?'10/10 officiel':hasIndicative?entry.count+'/10 indicatif':'Non noté')+'</small></div></td>';
 }
 function healthMetricCell(id,column){
  if(column.key==='liquidity')return healthLiquidityCell(id);
@@ -1177,7 +1177,7 @@ function renderCore(){if(!tzMarketHealthWarmupStarted&&all.length){tzMarketHealt
   if(key==='rating'){
    const scores=window.tzGetNotationScores?.()||new Map();
    const z=scores instanceof Map?scores.get(Number(x.netuid)):scores[Number(x.netuid)];
-   return z&&Number(z.count)===10&&Number(z.coverage)===100&&Number.isFinite(Number(z.score))?Number(z.score):null;
+   return z&&Number.isFinite(Number(z.score))?Number(z.score):z&&Number.isFinite(Number(z.indicativeScore))?Number(z.indicativeScore):null;
   }
   if(key==='github')return finiteMetric(readSubnetHealth(x.netuid).github?.value?.commits_30d);
   if(key==='owner')return finiteMetric(readSubnetHealth(x.netuid).owner?.value?.owner_pct);
