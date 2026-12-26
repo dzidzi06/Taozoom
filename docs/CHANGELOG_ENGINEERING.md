@@ -31,3 +31,11 @@ Ce journal décrit les changements de structure, de données, de règles métier
 - Aucun déploiement en production ni changement Supabase.
 
 - Ajout d'une CI GitHub Actions dédiée à `tests/rating-core.test.cjs` sur la branche de reconstruction.
+
+## 2026-12-26 — Audit des endpoints Revenue TaoSwap
+
+- Lecture des contrats officiels TaoSwap pour `/v2/subnets/`, `/v1/gamma/`, `/trades/` et `/v2/extrinsics/`.
+- Ajout de `docs/REVENUE_MIGRATION_MATRIX.md` : mapping champ par champ, unités, filtres, pagination, limites et ordre de migration.
+- Confirmation que Gamma n'a pas d'agrégat réseau global sur `/v1/gamma/` ; il faut agréger les événements par subnet et contrôler la pagination.
+- Confirmation que les achats Owner peuvent être recalculés par coldkey via `/trades/` ; le buyback `add_stake_burn` reste à valider via extrinsics.
+- Aucune migration fonctionnelle Revenue ni modification de l'allowlist API effectuée dans cette étape.
