@@ -777,7 +777,11 @@ function readSubnetHealth(id){
 function subnetAgeDays(id){
  const rows=Object.values(readSubnetHealth(id)||{});
  const ages=rows.map(row=>Number(row?.value?.subnet_age_days)).filter(age=>Number.isFinite(age)&&age>=0);
- return ages.length?Math.max(...ages):null;
+ if(ages.length)return Math.max(...ages);
+ const subnet=(all||[]).find(row=>Number(row.netuid)===Number(id));
+ const raw=subnet?.registrationDate??pick(subnet?.raw,['registration_date','created_at','creation_date']);
+ const timestamp=Date.parse(String(raw||''));
+ return Number.isFinite(timestamp)&&timestamp>0?Math.max(0,Math.floor((Date.now()-timestamp)/86400000)):null;
 }
 function saveSubnetHealth(id,items){
  const key=Number(id);localHealthCache.set(key,items);
@@ -788,7 +792,7 @@ function healthInlineStyle(status){
  return styles[status]||styles.unknown;
 }
 function setSubnetHealth(id,key,status,detail,value=null){
- const normalized=({green:'good',yellow:'warn',red:'bad',blue:'unknown',unknown:'unknown',good:'good',warn:'warn',bad:'bad'})[status]||'unknown';
+ const normalized=({green:'good',yellow:'warn',red:'bad',blue:'blue',unknown:'unknown',good:'good',warn:'warn',bad:'bad'})[status]||'unknown';
  const now=Date.now(),iso=new Date(now).toISOString();
  const items=readSubnetHealth(id),entry={status:normalized,detail:detail||'',at:now,verified_at:iso,observed_at:iso,freshness:'fresh',value:value&&typeof value==='object'?value:{}};items[key]=entry;saveSubnetHealth(id,items);sharedHealth.set(Number(id),{...(sharedHealth.get(Number(id))||{}),[key]:entry});
  const targetKey=key==='delivery'?'works':key;
@@ -997,18 +1001,20 @@ function healthDot(id,key,glyph){
   return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-liquidity" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc('Liquidité : '+detail)+'">'+healthLogo('liquidity')+'</span>';
  }
  if(key==="root"){
-  const item=rootBasketHealthStatus(id),status=item.status;
+  const item=rootBasketHealthStatus(id),age=subnetAgeDays(id),status=item.status==='unknown'&&age!==null&&age<30?'blue':item.status;
   return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-root" data-status="'+status+'" data-freshness="'+(status==='unknown'?'unverified':'fresh')+'" title="'+esc('Root Basket : '+item.detail)+'">'+healthLogo("root")+'</span>';
  }
  if(key==="works"){
   const item=readSubnetHealth(id).delivery,raw=item?.status||"unknown";
-  const status=healthDisplayStatus("delivery",item,raw),freshness=item?.freshness||"unverified";
+  let status=healthDisplayStatus("delivery",item,raw),freshness=item?.freshness||"unverified";
+  const age=subnetAgeDays(id);if(status==='unknown'&&age!==null&&age<30&&(!item||['fresh','aging','unverified'].includes(String(item.freshness||'unverified'))))status='blue';
   return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-works" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc("Réalisations · TAO Daily : "+(item?.detail||"preuve publique non vérifiée"))+'">'+healthLogo("works")+'</span>';
  }
  const sourceKey=key==='economy'?'burn':key;
  const item=readSubnetHealth(id)[sourceKey],raw=item&&item.status?item.status:"unknown";
  const freshness=item?.freshness||"unverified";
- const status=healthDisplayStatus(sourceKey,item,raw,id);
+ let status=healthDisplayStatus(sourceKey,item,raw,id);
+ const age=subnetAgeDays(id);if(status==='unknown'&&age!==null&&age<30&&(!item||['fresh','aging','unverified'].includes(String(item.freshness||'unverified'))))status='blue';
  return '<span class="health-dot '+status+'" style="'+healthInlineStyle(status)+'" data-health="'+id+'-'+key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc(healthTitle(key,item))+'">'+healthLogo(key)+'</span>';
 }
 function healthCell(id){return '<div class="health-icons">'+healthDot(id,"github","GH")+healthDot(id,"owner","👑")+healthDot(id,"lock","🔒")+healthDot(id,"root","RB")+healthDot(id,"api","API")+healthDot(id,"market","↔")+healthDot(id,"works","🛠")+healthDot(id,"economy","💣")+healthDot(id,"miners","⛏")+healthDot(id,"liquidity","100 τ")+'</div>';}
@@ -1080,7 +1086,7 @@ function healthMetricCell(id,column){
  const item=column.key==='root'?null:readSubnetHealth(id)[column.source];
  let status,freshness='unverified',detail='';
  if(column.key==='root'){const root=rootBasketHealthStatus(id);status=root.status;detail=root.detail;freshness=status==='unknown'?'unverified':'fresh';}
- else{const raw=item?.status||'unknown';status=healthDisplayStatus(column.source,item,raw,id);freshness=item?.freshness||'unverified';detail=healthTitle(column.key==='delivery'?'works':column.key==='economy'?'economy':column.source,item);if(status==='unknown'&&subnetAgeDays(id)!==null&&subnetAgeDays(id)<30&&(!item||['fresh','aging'].includes(String(item.freshness||'')))){status='blue';detail='Subnet de moins de 30 jours · critère provisoire neutre noté 50/100';}}
+ else{const raw=item?.status||'unknown';status=healthDisplayStatus(column.source,item,raw,id);freshness=item?.freshness||'unverified';detail=healthTitle(column.key==='delivery'?'works':column.key==='economy'?'economy':column.source,item);if(status==='unknown'&&subnetAgeDays(id)!==null&&subnetAgeDays(id)<30&&(!item||['fresh','aging','unverified'].includes(String(item.freshness||'unverified')))){status='blue';detail='Subnet de moins de 30 jours · critère provisoire neutre noté 50/100';}}
  const parts=healthMetricValue(id,column,item).split('|');
  return '<td class="tz-health-cell"><div class="tz-health-value '+status+'" data-health="'+id+'-'+column.key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc((detail||column.label)+' · '+(parts[0]||'—')+(parts[1]?' · '+parts[1]:''))+'"><span class="tz-health-icon">'+healthLogo(column.icon)+'</span><span class="tz-health-copy"><strong>'+esc(parts[0]||'—')+'</strong><small>'+esc(parts[1]||column.label)+'</small></span></div></td>';
 }
