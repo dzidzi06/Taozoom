@@ -11,3 +11,11 @@ Ce journal décrit les changements de structure, de données, de règles métier
 - Ajout d'un runbook de reconstruction depuis GitHub.
 - Écarts identifiés à traiter : logique Root Basket différente entre Accueil et fiche Notation ; appels Bittensor.ai encore présents dans le module Revenue ; distinction King conviction / Owner-lock à maintenir partout.
 - Aucun changement fonctionnel de l'application, de Supabase ou du domaine de production dans cette étape.
+
+## 2026-12-26 — Cartographie API, modules et reconstruction Supabase
+
+- Inventaire des 13 routes Vercel et de leurs grandes dépendances dans `docs/API_CATALOG.md`.
+- Cartographie des modules frontend et des 13 fonctions Edge dans `docs/MODULE_MAP.md`.
+- Audit des artefacts Supabase : historique de 50 migrations au relevé, plusieurs fichiers SQL manquants, cron exporté le 20 décembre et sauvegarde JSON du 1 décembre incomplète.
+- Découverte d'une divergence de score Conviction : Accueil utilise le ratio Owner-lock, fiche Notation utilise la conviction King TaoSwap et un fallback Owner-lock différent.
+- Aucune suppression, migration SQL, modification de fonction, de clé ou de configuration live effectuée.
