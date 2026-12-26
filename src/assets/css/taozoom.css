@@ -2208,3 +2208,50 @@ body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
     transform:none!important;
   }
 }
+
+
+/* Explorer: keep the subnet identity (logo + name) pinned while metrics slide horizontally. */
+@media(max-width:700px){
+  .tablebox>.scroll>.tz-health-explorer thead th:first-child,
+  .tablebox>.scroll>.tz-health-explorer tbody#rows td:first-child{
+    position:sticky!important;
+    left:0!important;
+    right:auto!important;
+    z-index:8!important;
+    width:150px!important;
+    min-width:150px!important;
+    max-width:150px!important;
+    background:#101b2a!important;
+    box-shadow:2px 0 7px rgba(0,0,0,.24)!important;
+  }
+  .tablebox>.scroll>.tz-health-explorer thead th:first-child{
+    top:0!important;
+    z-index:10!important;
+    background:#142235!important;
+  }
+  .tablebox>.scroll>.tz-health-explorer tbody#rows tr:hover td:first-child{
+    background:#172a40!important;
+  }
+}
+@media(min-width:701px){
+  .tablebox>.scroll>.tz-health-explorer thead th:first-child,
+  .tablebox>.scroll>.tz-health-explorer tbody#rows td:first-child{
+    position:sticky!important;
+    left:0!important;
+    right:auto!important;
+    z-index:8!important;
+    width:192px!important;
+    min-width:192px!important;
+    max-width:192px!important;
+    background:#101b2a!important;
+    box-shadow:2px 0 7px rgba(0,0,0,.24)!important;
+  }
+  .tablebox>.scroll>.tz-health-explorer thead th:first-child{
+    top:0!important;
+    z-index:10!important;
+    background:#142235!important;
+  }
+  .tablebox>.scroll>.tz-health-explorer tbody#rows tr:hover td:first-child{
+    background:#172a40!important;
+  }
+}
