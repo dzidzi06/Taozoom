@@ -5,6 +5,9 @@ on:
     branches: [rebuild/clean-foundation-2026-12-26]
     paths:
       - "src/assets/js/tz-rating-core.js"
+      - "src/assets/js/tz-home-dashboard.js"
+      - "src/assets/js/22-tz-rating.js"
+      - "src/index.html"
       - "tests/rating-core.test.cjs"
       - ".github/workflows/tz-rating-core-tests.yml"
   pull_request:
@@ -27,5 +30,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check browser script syntax
+        run: |
+          node --check src/assets/js/tz-rating-core.js
+          node --check src/assets/js/tz-home-dashboard.js
+          node --check src/assets/js/22-tz-rating.js
       - name: Run unit tests
         run: node --test tests/rating-core.test.cjs
