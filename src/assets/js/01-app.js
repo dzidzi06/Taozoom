@@ -608,29 +608,20 @@ function normalizeConfirmedMissingLinksRow(row){
 }
 function normalizeOwnerLockRow(row){
  if(row?.indicator!=="lock"||!row.value||typeof row.value!=="object")return row;
- const value=row.value,source=String(row.source||"");
- if(source.includes("TaoSwap")){
-  // The collector's hybrid TaoSwap + Bittensor.ai row stores the Owner's
-  // locked Alpha ratio (not conviction_pct). Accept only a same-coldkey
-  // numerator/denominator or an explicitly supplied bounded ratio.
-  const locked=value.owner_locked_alpha===null||value.owner_locked_alpha===undefined||value.owner_locked_alpha===''?NaN:Number(value.owner_locked_alpha);
-  const total=value.owner_total_alpha===null||value.owner_total_alpha===undefined||value.owner_total_alpha===''?NaN:Number(value.owner_total_alpha);
-  const supplied=value.owner_locked_ratio_pct===null||value.owner_locked_ratio_pct===undefined||value.owner_locked_ratio_pct===''?NaN:Number(value.owner_locked_ratio_pct);
-  const ratio=Number.isFinite(locked)&&locked>=0&&Number.isFinite(total)&&total>0&&locked<=total
-   ?locked/total*100
-   :(Number.isFinite(supplied)&&supplied>=0&&supplied<=100?supplied:null);
-  const block=value.as_of_block===null||value.as_of_block===undefined||value.as_of_block===''?NaN:Number(value.as_of_block);
-  const basis=String(value.ratio_basis||"").toLowerCase();
-  const verified=value.locks_known===true&&ratio!==null&&Number.isSafeInteger(block)&&block>0&&basis.includes("coldkey owner");
-  if(verified)return {...row,value:{...value,owner_locked_ratio_pct:ratio,revalidation_required:false}};
-  return {...row,status:"unknown",verified_at:null,value:{...value,detail:"Conviction non vérifiée : ratio Owner, base coldkey ou bloc absent/invalide",revalidation_required:true}};
- }
- const locked=Number(value.owner_locked_alpha),total=Number(value.owner_total_alpha);
- const verified=value.locks_known===true&&typeof value.ratio_basis==="string"&&
-   value.ratio_basis.toLowerCase().includes("coldkey owner")&&
-   Number.isFinite(locked)&&locked>=0&&Number.isFinite(total)&&total>=locked;
- if(verified)return row;
- return {...row,status:"unknown",verified_at:null,value:{...value,detail:"Solde owner non validé : couverture complète des locks et base coldkey owner non confirmées",revalidation_required:true}};
+ const value=row.value;
+ // Une seule règle de validation pour TaoSwap et Bittensor.ai :
+ // ratio du coldkey owner, bloc de référence et base de calcul explicite.
+ const locked=value.owner_locked_alpha===null||value.owner_locked_alpha===undefined||value.owner_locked_alpha===""?NaN:Number(value.owner_locked_alpha);
+ const total=value.owner_total_alpha===null||value.owner_total_alpha===undefined||value.owner_total_alpha===""?NaN:Number(value.owner_total_alpha);
+ const supplied=value.owner_locked_ratio_pct===null||value.owner_locked_ratio_pct===undefined||value.owner_locked_ratio_pct===""?NaN:Number(value.owner_locked_ratio_pct);
+ const ratio=Number.isFinite(locked)&&locked>=0&&Number.isFinite(total)&&total>0&&locked<=total
+  ?locked/total*100
+  :(Number.isFinite(supplied)&&supplied>=0&&supplied<=100?supplied:null);
+ const block=value.as_of_block===null||value.as_of_block===undefined||value.as_of_block===""?NaN:Number(value.as_of_block);
+ const basis=String(value.ratio_basis||"").toLowerCase();
+ const verified=value.locks_known===true&&ratio!==null&&Number.isFinite(ratio)&&ratio>=0&&ratio<=100&&Number.isSafeInteger(block)&&block>0&&basis.includes("coldkey owner");
+ if(verified)return {...row,value:{...value,owner_locked_ratio_pct:ratio,revalidation_required:false}};
+ return {...row,status:"unknown",verified_at:null,value:{...value,detail:value.detail||"Conviction non vérifiée : ratio Owner, base coldkey ou bloc absent/invalide",revalidation_required:true}};
 }
 function normalizeOwnerEconomicsRow(row){
  if(row?.indicator!=="owner_economics"||!row.value||typeof row.value!=="object")return row;
@@ -867,23 +858,15 @@ function healthDisplayStatus(key,item,raw,netuid){
  const toNum=v=>v===null||v===undefined||v===""?NaN:Number(v);
  const detail=String(value.detail||item?.detail||"");
  if(key==="lock"){
-  const source=String(item?.source||"");
-  if(source.includes("TaoSwap")){
-   const locked=toNum(value.owner_locked_alpha),total=toNum(value.owner_total_alpha),supplied=toNum(value.owner_locked_ratio_pct),block=toNum(value.as_of_block);
-   const ratio=locked!==null&&locked>=0&&total!==null&&total>0&&locked<=total?locked/total*100:supplied;
-   const basis=String(value.ratio_basis||"").toLowerCase();
-   if(value.locks_known===true&&ratio!==null&&ratio>=0&&ratio<=100&&Number.isSafeInteger(block)&&block>0&&basis.includes("coldkey owner")){
-    if(value.owner_lock_decaying===true||toNum(value.owner_decaying_locked_alpha_rao)>0)return "bad";
-    return ratio>=80?"good":ratio>=40?"warn":"bad";
-   }
-   return "unknown";
-  }
-  const snapshot=ownerLockSnapshot(netuid);
-  if(snapshot.verified){
-   if(snapshot.decaying&&snapshot.locked>0)return "bad";
-   return snapshot.ratio>=80?"good":snapshot.ratio>=40?"warn":"bad";
-  }
-  return "unknown";
+  const locked=toNum(value.owner_locked_alpha),total=toNum(value.owner_total_alpha),supplied=toNum(value.owner_locked_ratio_pct),block=toNum(value.as_of_block);
+  const ratio=Number.isFinite(locked)&&locked>=0&&Number.isFinite(total)&&total>0&&locked<=total
+   ?locked/total*100
+   :(Number.isFinite(supplied)&&supplied>=0&&supplied<=100?supplied:NaN);
+  const basis=String(value.ratio_basis||"").toLowerCase();
+  const verified=value.locks_known===true&&Number.isFinite(ratio)&&ratio>=0&&ratio<=100&&Number.isSafeInteger(block)&&block>0&&basis.includes("coldkey owner");
+  if(!verified)return "unknown";
+  if(value.owner_lock_decaying===true||toNum(value.owner_decaying_locked_alpha_rao)>0)return "bad";
+  return ratio>=80?"good":ratio>=40?"warn":"bad";
  }
  const freshness=item?.freshness||"unverified";
  const transientUnavailable=freshness==="unverified"&&/(?:temporarily unavailable|temporairement indisponible|timeout|timed out|signal timed out|comptage github temporairement indisponible|HTTP\s*503|service unavailable)/i.test(detail);
