@@ -86,4 +86,4 @@ Les flèches représentent le modèle logique. Chaque route et chaque fonction d
 
 ## 7. État de cette documentation
 
-Cette branche est une fondation de documentation et d'audit, pas une réécriture fonctionnelle du site. Les documents historiques sont conservés. Les informations dépendant de l'état live de Supabase/Vercel doivent être revalidées au moment d'une reconstruction. Les écarts repérés entre modules sont explicitement signalés dans les documents spécialisés.
+Cette branche est une fondation de reconstruction : documentation, cartographie et premier moteur partagé de notation Root Basket / Conviction. Elle ne constitue pas encore une réécriture fonctionnelle complète du site. Les documents historiques sont conservés. Les informations dépendant de l'état live de Supabase/Vercel doivent être revalidées au moment d'une reconstruction. Les écarts repérés entre modules sont explicitement signalés dans les documents spécialisés.
