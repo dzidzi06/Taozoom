@@ -320,7 +320,7 @@ async function load(){
  const ages=loadedHealthRows.filter(row=>['fresh','aging'].includes(String(row.freshness||''))).map(row=>num(row?.value?.subnet_age_days)).filter(value=>value!==null&&value>=0),ageDays=ages.length?Math.max(...ages):null;
  const dualSourceAbsence=value=>{
   const checked=Array.isArray(value?.sources_checked)?value.sources_checked.map(x=>String(x).toLowerCase()):[];
-  const source=String(value?.source||'').toLowerCase();
+  const source=String(value?.source||rowSource||'').toLowerCase();
   return value?.absence_confirmed===true&&((value?.taoswap_checked===true&&value?.bittensor_ai_checked===true)||(checked.some(x=>x.includes('taoswap'))&&checked.some(x=>x.includes('bittensor')))||(source.includes('taoswap')&&source.includes('bittensor.ai')));
  };
  for(const item of items){
@@ -331,7 +331,7 @@ async function load(){
    item.score=50;item.provisional=true;item.status='blue';item.freshness='fresh';
    item.detail='Critère provisoirement neutre : subnet âgé de '+Math.floor(ageDays)+' jour(s). Valeur temporaire 50/100 jusqu’à disponibilité des données.';
    item.source='Règle d’âge du subnet';
-  }else if(ageDays!==null&&ageDays>=30&&dualSourceAbsence(value)){
+  }else if(ageDays!==null&&ageDays>=30&&dualSourceAbsence(value,sourceRow?.source)){
    item.score=0;item.status='red';item.detail='Absence confirmée après vérification de TaoSwap et Bittensor.ai sur un subnet âgé de plus de 30 jours.';
    item.source='Contrôle croisé TaoSwap + Bittensor.ai';
   }
