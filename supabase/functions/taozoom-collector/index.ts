@@ -686,7 +686,7 @@ function ownerLockMetricRow(netuid: number, chain: any, nowIso: string): any {
       decay_has_priority: true,
       locks_known: true
     },
-    source: "Bittensor.ai · lock coldkey + positions Alpha · bloc " + chain.block,
+    source: (chain.lockAmountSource || "Bittensor.ai · lock coldkey + positions Alpha") + " · bloc " + chain.block,
     observed_at: nowIso, verified_at: nowIso, updated_at: nowIso
   };
 }
@@ -2335,17 +2335,30 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Owner lock ratio is coldkey-specific and is not provided by TaoSwap's
-    // subnet-wide owner_conviction_pct. Keep this indicator sourced from the
-    // verified on-chain owner positions snapshot; TaoSwap conviction remains
-    // available separately in the subnet detail and Conviction global panel.
+    // Owner lock ratio = Alpha verrouillée par le coldkey owner / Alpha totale du même owner.
+    // Lorsque TaoSwap confirme que le King est l'owner, king_locked fournit le montant
+    // effectivement verrouillé en Conviction; le dénominateur vient des positions owner.
+    // Sinon, on conserve le montant de lock on-chain lu directement.
     try {
       if (netuid === null) throw new Error("Netuid non résolu");
       const chain = await readOwnerLockChainState(netuid, validBittensorApiKeys);
-      if (!Number.isFinite(chain.ownerTotalAlpha) || chain.ownerTotalAlpha < 0) {
+      if (!Number.isFinite(chain.ownerTotalAlpha) || chain.ownerTotalAlpha <= 0) {
         throw new Error("Alpha totale owner invalide");
       }
-      metrics.push(ownerLockMetricRow(netuid, chain, nowIso));
+      const conviction = subnet?.conviction && typeof subnet.conviction === "object" ? subnet.conviction : null;
+      const kingLocked = Number(conviction?.king_locked);
+      const kingDecaying = Number(conviction?.king_locked_decaying);
+      const useTaoSwapKingLock = conviction?.king_is_owner === true &&
+        Number.isFinite(kingLocked) && kingLocked >= 0;
+      const ownerLock = useTaoSwapKingLock ? {
+        ...chain,
+        lockedAlpha: kingLocked,
+        lockedAlphaRao: String(Math.round(kingLocked * 1e9)),
+        decayingLockedAlphaRao: Number.isFinite(kingDecaying) ? String(Math.round(kingDecaying * 1e9)) : chain.decayingLockedAlphaRao,
+        decaying: Number.isFinite(kingDecaying) ? kingDecaying > 0 : chain.decaying,
+        lockAmountSource: "TaoSwap king_locked + Bittensor.ai positions Alpha"
+      } : chain;
+      metrics.push(ownerLockMetricRow(netuid, ownerLock, nowIso));
     } catch (e) {
       errors.push("SN " + netuid + " owner lock: " + String(e).slice(0, 160));
       const cachedRows = await db("taozoom_health_current?netuid=eq." + netuid + "&indicator=eq.lock&select=status,value,source,observed_at,verified_at&limit=1");
