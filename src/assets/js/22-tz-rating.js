@@ -193,25 +193,20 @@ async function load(){
     addMetric(items.find(x=>x.key==='owner'),concentration,'Owner : '+fmt(ownerPct)+' % de l’offre'+extraText,ownerRow.source||'TaoMarketCap + données on-chain',ownerRow);
    }
    const lockRow=row('lock'),lock=value('lock');
-   const taoSwapConviction=num(lock?.conviction_pct),convictionBlock=num(lock?.as_of_block);
    const taoSwapLock=String(lockRow?.source||'').includes('TaoSwap');
-   if(lockRow&&taoSwapLock&&lock?.locks_known===true&&taoSwapConviction!==null&&taoSwapConviction>=0&&taoSwapConviction<=100&&Number.isSafeInteger(convictionBlock)&&convictionBlock>0){
-    const detail='Part du King dans la conviction totale : '+fmt(taoSwapConviction,2)+' % · bloc '+fmt(convictionBlock,0);
-    addMetric(items.find(x=>x.key==='conviction'),taoSwapConviction>=80?100:taoSwapConviction>=40?50:0,detail,lockRow.source||'TaoSwap · conviction',lockRow);
-   }else{
-    const ratio=num(lock?.owner_locked_ratio_pct);
-    const lockedAlpha=num(lock?.owner_locked_alpha),ownerTotalAlpha=num(lock?.owner_total_alpha);
-    const auto=lock?.owner_cut_auto_lock_enabled===true||lock?.owner_auto_lock_enabled===true;
-    const noOwnerAlphaConfirmed=lock?.locks_known===true&&ratio===null&&lockedAlpha===0&&ownerTotalAlpha===0&&
-     lock?.owner_lock_decaying==null&&auto===false;
-    if(lockRow&&!taoSwapLock&&lock?.locks_known===true&&(ratio!==null||noOwnerAlphaConfirmed)){
-     const decaying=lock.owner_lock_decaying===true||num(lock.owner_decaying_locked_alpha_rao)>0;
-     const score=decaying?0:noOwnerAlphaConfirmed?0:clamp(ratio*.8+(auto?20:0));
-     const lockDetail=noOwnerAlphaConfirmed
+   const convictionScore=window.tzRatingCore?.convictionScore(lockRow);
+   if(lockRow&&Number.isFinite(convictionScore)){
+    let detail;
+    if(taoSwapLock){
+     detail='Part du King dans la conviction totale : '+fmt(num(lock?.conviction_pct),2)+' % · bloc '+fmt(num(lock?.as_of_block),0);
+    }else{
+     const ratio=num(lock?.owner_locked_ratio_pct);
+     const noOwnerAlphaConfirmed=ratio===null&&num(lock?.owner_locked_alpha)===0&&num(lock?.owner_total_alpha)===0;
+     detail=noOwnerAlphaConfirmed
       ?'Aucun Alpha détenu par le coldkey Owner sur ce subnet · absence de lock confirmée'
-      :'Alpha verrouillée : '+fmt(ratio)+' % · auto-lock '+(auto?'activé':'désactivé')+(decaying?' · mode décroissant':'');
-     addMetric(items.find(x=>x.key==='conviction'),score,lockDetail,lockRow.source||'Données de verrouillage on-chain',lockRow);
+      :'Alpha verrouillée : '+fmt(ratio)+' % · auto-lock '+((lock?.owner_cut_auto_lock_enabled===true||lock?.owner_auto_lock_enabled===true)?'activé':'désactivé')+(lock?.owner_lock_decaying===true?' · mode décroissant':'');
     }
+    addMetric(items.find(x=>x.key==='conviction'),convictionScore,detail,lockRow.source||'Données on-chain',lockRow);
    }
    const apiRow=row('api'),api=value('api'),total=num(api?.surfaces_total),ok=num(api?.surfaces_ok),verified=num(api?.surfaces_verified);
    const apiAbsenceConfirmed=api?.absence_confirmed===true&&Number(api?.subnet_age_days)>=30&&Number(api?.identity_registry_checks)>=3&&api?.bittensor_identity_checked===true;
@@ -315,7 +310,7 @@ async function load(){
    }
    if(!aggregate&&!holders.length)return;
    if(capital<=0||count<=0||!amounts.length)return;
-   const score=capital>800?100:capital>=300?50:0;
+   const score=window.tzRatingCore?.rootCapitalScore(capital);if(!Number.isFinite(score))return;
    addMetric(items.find(x=>x.key==='root'),score,count+' validateur(s) Root · '+fmt(capital)+' τ liquidables · seuils 300 / 800 τ', 'Snapshot on-chain · '+providers+' fournisseurs',{verified_at:snapshot.captured_at,freshness:'fresh',age_seconds:Math.floor((Date.now()-captured)/1000)});
   }catch(e){}
  })());
