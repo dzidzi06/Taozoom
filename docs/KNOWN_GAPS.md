@@ -17,19 +17,25 @@
 - Les seuils de capital demandés historiquement (>800 TAO vert, 300–799 jaune, 0–299 rouge) ne correspondent pas au score 65/35.
 - Décision métier requise : choisir une seule définition, l'appliquer à l'Accueil, la Notation et l'Explorateur, et tester les cas zéro / données partielles.
 
-### 2. Source TaoSwap pas encore exclusive
+### 2. Notation Conviction divergente entre Accueil et fiche subnet
+- Dans `tz-home-dashboard.js`, le score Accueil du critère `conviction` est calculé à partir de `owner_locked_ratio_pct` (Alpha Owner verrouillés / Alpha Owner détenus), avec seuils 80/40.
+- Dans `22-tz-rating.js`, la source TaoSwap utilise `conviction_pct`, soit la part du King dans la conviction totale. Le fallback Bittensor.ai utilise encore une formule basée sur le ratio Owner-lock et l'auto-lock.
+- Ces mesures ne sont pas équivalentes. Le même subnet peut donc avoir deux scores Conviction différents entre Accueil et fiche Notation.
+- Définir une seule mesure canonique, séparer explicitement King conviction et Owner-lock, puis partager le même helper et le même snapshot entre Accueil, Explorer et fiche.
+
+### 3. Source TaoSwap pas encore exclusive
 - Le module Revenue contient encore des appels Bittensor.ai pour certaines données Gamma / buyback.
 - Faire un inventaire exhaustif des appels Bittensor.ai dans le frontend, les routes API, les Edge Functions et les Cron.
 - Pour chaque champ, comparer endpoint TaoSwap, unité, fenêtre, pagination, couverture et bloc.
 - Basculer vers TaoSwap uniquement si l'équivalence est démontrée ; conserver Bittensor.ai en fallback pour le reste.
 - Ne jamais supprimer une source de secours avant un test d'erreur et de récupération.
 
-### 3. Contrats de données dispersés
+### 4. Contrats de données dispersés
 - Plusieurs modules lisent les mêmes datasets par des chemins différents.
 - Définir un contrat JSON canonique par dataset avec source, unité, bloc, timestamp, statut, fraîcheur et complétude.
 - Mutualiser les snapshots et les caches pour que les onglets affichent la même mesure.
 
-### 4. Conviction et Owner-lock
+### 5. Conviction et Owner-lock
 - TaoSwap expose des métriques subnet-wide et King ; le ratio coldkey Owner est une mesure distincte.
 - `owner_conviction_pct` correspond à la part du King dans la conviction totale, pas à l'Owner supply share.
 - Le ratio Owner-lock doit utiliser les Alpha verrouillés par le coldkey Owner / Alpha total détenu par ce même coldkey.
