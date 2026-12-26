@@ -2261,3 +2261,19 @@ body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
 .tz-health-value.blue,.tz-health-liquidity-card.blue{background:#102f50!important;border:1px solid #55aaff!important;color:#8bc7ff!important}
 .tz-health-value.blue .tz-health-icon,.tz-health-value.blue strong,.tz-health-value.blue small,.tz-health-liquidity-card.blue strong,.tz-health-liquidity-card.blue small{color:#8bc7ff!important}
 .tz-rating-state.provisional{color:#8bc7ff!important}
+
+
+/* Final override: provisional young-subnet state must remain visibly blue
+   across legacy unknown-state rules and mobile-specific styles. */
+.health-dot.blue,.health-icons .health-dot.blue,.health-icons .health-dot.blue svg{
+  background:linear-gradient(145deg,#174b91,#102f50)!important;
+  border-color:#55aaff!important;
+  color:#b9ddff!important;
+  -webkit-text-fill-color:#b9ddff!important;
+  box-shadow:0 0 0 1px #55aaff66,0 2px 10px #0008!important;
+  opacity:1!important;filter:none!important;animation:none!important;
+}
+.health-icons .health-dot[data-health$="-market"] svg{
+  width:21px!important;height:21px!important;flex:0 0 21px!important;
+  display:block!important;transform:scale(1.08);transform-origin:center;
+}
