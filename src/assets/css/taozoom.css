@@ -2277,3 +2277,7 @@ body[data-tz-layout="desktop"] .tz-revenue-wide{grid-column:1/-1}
   width:21px!important;height:21px!important;flex:0 0 21px!important;
   display:block!important;transform:scale(1.08);transform-origin:center;
 }
+
+/* Mobile Explorer: keep the Flux glyph as a fixed-size icon; never let its SVG/text collapse vertically. */
+.health-icons .health-dot[data-health$="-market"]{display:inline-flex!important;flex:0 0 25px!important;width:25px!important;min-width:25px!important;max-width:25px!important;height:25px!important;min-height:25px!important;align-items:center!important;justify-content:center!important;overflow:hidden!important;white-space:nowrap!important;line-height:1!important;writing-mode:horizontal-tb!important;}
+.health-icons .health-dot[data-health$="-market"] svg{display:block!important;flex:0 0 18px!important;width:18px!important;height:18px!important;max-width:18px!important;max-height:18px!important;}
