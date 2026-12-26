@@ -842,6 +842,21 @@ function healthDisplayStatus(key,item,raw,netuid){
  const value=item?.value&&typeof item.value==="object"?item.value:{};
  const toNum=v=>v===null||v===undefined||v===""?NaN:Number(v);
  const detail=String(value.detail||item?.detail||"");
+ // Reuse the verified coldkey-owner lock snapshot and its collector status.
+ // TaoSwap owner_conviction_pct is a different, subnet-wide King metric.
+ if(key==="lock"&&String(item?.source||"").includes("Bittensor.ai")){
+  const locked=toNum(value.owner_locked_alpha),total=toNum(value.owner_total_alpha);
+  const ratio=toNum(value.owner_locked_ratio_pct),block=toNum(value.as_of_block);
+  const basis=String(value.ratio_basis||"").toLowerCase();
+  const stamp=Date.parse(item?.verified_at||item?.observed_at||"");
+  const age=Number.isFinite(stamp)?Date.now()-stamp:Infinity;
+  if(value.locks_known===true&&basis.includes("coldkey owner")&&Number.isFinite(locked)&&locked>=0&&
+     Number.isFinite(total)&&total>0&&locked<=total&&Number.isFinite(ratio)&&ratio>=0&&ratio<=100&&
+     Number.isSafeInteger(block)&&block>0&&age>=-5*60*1000&&age<=14*60*60*1000){
+   return raw==="green"?"good":raw==="yellow"?"warn":raw==="red"?"bad":"unknown";
+  }
+  return "unknown";
+ }
  // Le tableau doit mesurer le verrouillage du coldkey owner, pas la part du King
  // dans la conviction globale du subnet : ce sont deux ratios différents.
  if(key==="lock"&&String(item?.source||"").includes("TaoSwap")){
