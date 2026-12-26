@@ -610,10 +610,15 @@ function normalizeOwnerLockRow(row){
  if(row?.indicator!=="lock"||!row.value||typeof row.value!=="object")return row;
  const value=row.value,source=String(row.source||"");
  if(source.includes("TaoSwap")){
-  const pct=Number(value.conviction_pct),block=Number(value.as_of_block);
-  const verified=value.locks_known===true&&Number.isFinite(pct)&&pct>=0&&pct<=100&&Number.isSafeInteger(block)&&block>0;
-  if(verified)return row;
-  return {...row,status:"unknown",verified_at:null,value:{...value,detail:"Conviction TaoSwap non vérifiée : pourcentage ou bloc de mesure absent",revalidation_required:true}};
+  const locked=Number(value.owner_locked_alpha),total=Number(value.owner_total_alpha);
+  const suppliedRatio=Number(value.owner_locked_ratio_pct);
+  const ratio=Number.isFinite(locked)&&locked>=0&&Number.isFinite(total)&&total>0&&locked<=total
+    ?locked/total*100
+    :(Number.isFinite(suppliedRatio)&&suppliedRatio>=0&&suppliedRatio<=100?suppliedRatio:null);
+  const block=Number(value.as_of_block);
+  const verified=value.locks_known===true&&ratio!==null&&Number.isSafeInteger(block)&&block>0;
+  if(verified)return {...row,value:{...value,owner_locked_ratio_pct:ratio,ratio_basis:"Alpha verrouillée du coldkey owner / solde Alpha total du même coldkey owner"}};
+  return {...row,status:"unknown",verified_at:null,value:{...value,detail:"Lock owner TaoSwap non vérifié : soldes owner, ratio ou bloc de mesure absent",revalidation_required:true}};
  }
  const locked=Number(value.owner_locked_alpha),total=Number(value.owner_total_alpha);
  const verified=value.locks_known===true&&typeof value.ratio_basis==="string"&&
@@ -798,7 +803,7 @@ function healthTitle(key,item){
  const raw=String(item.status||'unknown');
  const freshness={fresh:'donnée fraîche',aging:'donnée à actualiser',stale:'donnée périmée',unverified:'fraîcheur non vérifiée'}[item.freshness||'unverified'];
  const age=Number.isFinite(Number(item.age_seconds))&&item.age_seconds!==null?' · âge '+(item.age_seconds<3600?Math.round(item.age_seconds/60)+' min':Math.round(item.age_seconds/3600)+' h'):'';
- const notes={github:" · vert = plus de 30 commits sur 30 jours ; jaune = 6 à 30 ; rouge = 0 à 5",market:" · fenêtre 30 jours : vert = flux net positif, volume brut ≥ 10 τ, au moins 5 acheteurs et 5 vendeurs distincts ; jaune = flux positif avec mesures complètes mais seuils non atteints ; rouge = flux nul ou négatif avec les 5 mesures vérifiées ; gris = une ou plusieurs mesures manquantes",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · part du coldkey Owner dans la supply Alpha ; vert = 0 à 10 % ; jaune = plus de 10 à 20 % ; rouge = plus de 20 %",lock:" · part du King dans la conviction totale du subnet ; vert = 80 à 100 % ; jaune = 40 à 79,9 % ; rouge = moins de 40 %",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · fenêtre 30 jours : vert = plus de 2 opérations confirmées ; jaune = 1 à 2 ; rouge = 0 avec couverture complète ; gris = historique incomplet ou non vérifiable"};const note=notes[key]||"";
+ const notes={github:" · vert = plus de 30 commits sur 30 jours ; jaune = 6 à 30 ; rouge = 0 à 5",market:" · fenêtre 30 jours : vert = flux net positif, volume brut ≥ 10 τ, au moins 5 acheteurs et 5 vendeurs distincts ; jaune = flux positif avec mesures complètes mais seuils non atteints ; rouge = flux nul ou négatif avec les 5 mesures vérifiées ; gris = une ou plusieurs mesures manquantes",api:" · vert = au moins une interface fonctionnelle et aucune interface en échec",owner:" · part du coldkey Owner dans la supply Alpha ; vert = 0 à 10 % ; jaune = plus de 10 à 20 % ; rouge = plus de 20 %",lock:" · part des Alpha verrouillées dans le solde total du coldkey owner ; vert = 80 à 100 % ; jaune = 40 à 79,9 % ; rouge = moins de 40 %",miners:" · vert = au moins 20 coldkeys avec incentive mineur positif",burn:" · fenêtre 30 jours : vert = plus de 2 opérations confirmées ; jaune = 1 à 2 ; rouge = 0 avec couverture complète ; gris = historique incomplet ou non vérifiable"};const note=notes[key]||"";
  const source=item.source?' · source : '+item.source:'';
  const refreshError=item.value&&item.value.last_refresh_error?' · dernier échec de mise à jour : '+item.value.last_refresh_error:'';
  const coverageMissing=key==='owner_economics'?item.value?.coverage_complete_30d!==true:key==='emission_split'?!(Array.isArray(item.value?.complete_windows)?[1,7,30].every(day=>item.value.complete_windows.includes(day)):Array.isArray(item.value?.windows)&&[1,7,30].every(day=>item.value.windows.some(w=>w&&w.window_days===day&&w.validated_complete===true))):false;
@@ -837,17 +842,19 @@ function healthDisplayStatus(key,item,raw,netuid){
  const value=item?.value&&typeof item.value==="object"?item.value:{};
  const toNum=v=>v===null||v===undefined||v===""?NaN:Number(v);
  const detail=String(value.detail||item?.detail||"");
- // TaoSwap conviction is a verified network-wide snapshot. Evaluate its measured
- // percentage before the generic freshness gate, which otherwise turned the
- // whole column grey when the shared health cache labelled rows unverified/stale.
+ // Le tableau doit mesurer le verrouillage du coldkey owner, pas la part du King
+ // dans la conviction globale du subnet : ce sont deux ratios différents.
  if(key==="lock"&&String(item?.source||"").includes("TaoSwap")){
-  const conviction=toNum(value.conviction_pct);
+  const locked=toNum(value.owner_locked_alpha),total=toNum(value.owner_total_alpha);
+  const supplied=toNum(value.owner_locked_ratio_pct);
+  const ratio=Number.isFinite(locked)&&locked>=0&&Number.isFinite(total)&&total>0&&locked<=total
+    ?locked/total*100:(Number.isFinite(supplied)&&supplied>=0&&supplied<=100?supplied:NaN);
   const block=toNum(value.as_of_block);
   const stamp=Date.parse(item?.verified_at||item?.observed_at||"");
   const age=Number.isFinite(stamp)?Date.now()-stamp:Infinity;
-  if(value.locks_known===true&&Number.isFinite(conviction)&&conviction>=0&&conviction<=100&&
+  if(value.locks_known===true&&Number.isFinite(ratio)&&ratio>=0&&ratio<=100&&
      Number.isSafeInteger(block)&&block>0&&age>=-5*60*1000&&age<=14*60*60*1000){
-   return conviction>=80?"good":conviction>=40?"warn":"bad";
+   return ratio>=80?"good":ratio>=40?"warn":"bad";
   }
   return "unknown";
  }
@@ -1005,7 +1012,11 @@ function healthMetricValue(id,column,item){
  const pct=x=>x===null?'—':f(x)+' %';
  if(column.key==='commits'){const x=n('commits_30d');return x===null?'—':f(x)+' commits|30 jours';}
  if(column.key==='owner'){const x=n('owner_pct');return x===null?'—':pct(x)+'|de l’offre';}
- if(column.key==='conviction'){const x=n('conviction_pct');return x===null?'—':pct(x)+'|part de la conviction totale';}
+ if(column.key==='conviction'){
+  const locked=n('owner_locked_alpha'),total=n('owner_total_alpha'),supplied=n('owner_locked_ratio_pct');
+  const x=locked!==null&&total!==null&&total>0&&locked>=0&&locked<=total?locked/total*100:supplied;
+  return x===null?'—':pct(x)+'|du solde Alpha owner verrouillé';
+ }
  if(column.key==='root'){
   const snap=rootBasketSnapshotCache?.rootBasket?.payload,agg=snap?.subnet_aggregates?.find(z=>Number(z.netuid)===Number(id));
   const count=Number(agg?.validators_count),capital=Number(agg?.realizable_tao??agg?.spot_tao);
@@ -1146,7 +1157,10 @@ function renderCore(){if(!tzMarketHealthWarmupStarted&&all.length){tzMarketHealt
   }
   if(key==='github')return finiteMetric(readSubnetHealth(x.netuid).github?.value?.commits_30d);
   if(key==='owner')return finiteMetric(readSubnetHealth(x.netuid).owner?.value?.owner_pct);
-  if(key==='conviction')return finiteMetric(readSubnetHealth(x.netuid).lock?.value?.conviction_pct);
+  if(key==='conviction'){
+   const v=readSubnetHealth(x.netuid).lock?.value||{},locked=finiteMetric(v.owner_locked_alpha),total=finiteMetric(v.owner_total_alpha);
+   return locked!==null&&total!==null&&total>0&&locked>=0&&locked<=total?locked/total*100:finiteMetric(v.owner_locked_ratio_pct);
+  }
   if(key==='root_validators'||key==='root_tao'){
    const payload=rootBasketSnapshotCache?.rootBasket?.payload;
    if(!payload||!Array.isArray(payload.validators))return null;
@@ -1935,7 +1949,9 @@ function renderConviction(conv,econ){
   const publishedSupply=Number(pick(subnetRow,['total_supply','alpha_total_supply','total_alpha_supply']));
   const subnetFdv=Number(pick(subnetRow,['fully_diluted_value_tao','fdv_tao','fdv']));
   const subnetSupply=Number.isFinite(publishedSupply)&&publishedSupply>0?publishedSupply:(subnetPrice>0&&subnetFdv>0?subnetFdv/subnetPrice:null);
-  const ownerSupplyShare=ownerHolder?holderMetric(ownerHolder,['stake_percent','percentage','supply_percentage','percent_supply']):(ownerTotal!==null&&subnetSupply>0?ownerTotal/subnetSupply*100:null);
+  const sharedOwnerPct=metricNumber(readSubnetHealth(selected).owner?.value?.owner_pct);
+ const holderOwnerPct=ownerHolder?holderMetric(ownerHolder,['stake_percent','percentage','supply_percentage','percent_supply']):null;
+ const ownerSupplyShare=sharedOwnerPct??holderOwnerPct??(ownerTotal!==null&&subnetSupply>0?ownerTotal/subnetSupply*100:null);
   const convictionAsOf=conv.as_of_time||conv.updated_at||conv.timestamp||null;
   const items=[
     ['Alpha verrouillées · subnet',locked===null?'—':fmt(locked,0)+' α'],
