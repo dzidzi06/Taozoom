@@ -2236,6 +2236,11 @@ Deno.serve(async (req: Request) => {
 
     // TaoSwap daily miner rewards: one network-wide sealed-day response,
     // cached in collector state so the 140-subnet sweep does not repeat the same request.
+    // A successful snapshot with no row for this subnet is an EMPTY observation,
+    // not a transport failure. Count only distinct successful TaoSwap snapshots.
+    let minerSnapshotSucceeded = false;
+    let minerSnapshotFetchedAt: string | null = null;
+    let minerSnapshotEmpty = false;
     try {
       const cache = state.taoswap_miner_rewards_daily && typeof state.taoswap_miner_rewards_daily === "object"
         ? state.taoswap_miner_rewards_daily : null;
@@ -2254,8 +2259,11 @@ Deno.serve(async (req: Request) => {
         fetchedAt = new Date().toISOString();
         state.taoswap_miner_rewards_daily = { fetched_at: fetchedAt, payload: dailyPayload };
       }
+      minerSnapshotSucceeded = true;
+      minerSnapshotFetchedAt = fetchedAt || null;
       const rewardRow = dailyPayload.subnets.find((row: any) => Number(row?.netuid) === netuid);
       const countRaw = rewardRow?.accounts_paid;
+      minerSnapshotEmpty = !rewardRow || countRaw === null || countRaw === undefined;
       const count = countRaw === null || countRaw === undefined ? null : Number(countRaw);
       if (count === null || !Number.isInteger(count) || count < 0) {
         throw new Error("TaoSwap miner rewards: accounts_paid absent pour SN " + netuid);
@@ -2286,7 +2294,15 @@ Deno.serve(async (req: Request) => {
       metrics.push({
         indicator: "miners",
         status: "unknown",
-        value: { detail: "Récompenses mineurs TaoSwap indisponibles ou journée non clôturée; aucune valeur zéro supposée" },
+        value: {
+          detail: minerSnapshotEmpty
+            ? "Réponse TaoSwap valide mais aucune donnée mineur pour ce subnet · deuxième vérification distincte requise après 30 jours"
+            : "Récompenses mineurs TaoSwap indisponibles ou journée non clôturée; aucune valeur zéro supposée",
+          taoswap_response_success: minerSnapshotSucceeded,
+          taoswap_data_present: !minerSnapshotEmpty,
+          taoswap_empty_response: minerSnapshotSucceeded && minerSnapshotEmpty,
+          taoswap_snapshot_fetched_at: minerSnapshotFetchedAt
+        },
         source: "TaoSwap API · /v1/miner-rewards/",
         verified_at: null
       });
@@ -2749,6 +2765,31 @@ Deno.serve(async (req: Request) => {
 
     const oldRows = await db("taozoom_health_current?netuid=eq." + netuid + "&select=indicator,status,value,source,observed_at,verified_at");
     const oldByIndicator = new Map((oldRows || []).map((r: any) => [r.indicator, r]));
+
+    // TaoSwap-only absence rule: after 30 days, two distinct successful snapshots
+    // with no miner row are enough to confirm absence. HTTP errors/timeouts never count.
+    const minerMetric = metrics.find((metric: any) => metric.indicator === "miners");
+    if (minerMetric?.value?.taoswap_empty_response === true && subnetAgeDays !== null && subnetAgeDays >= 30) {
+      const previousMiner: any = oldByIndicator.get("miners");
+      const previousValue = previousMiner?.value || {};
+      const previousFetchAt = String(previousValue.taoswap_snapshot_fetched_at || "");
+      const currentFetchAt = String(minerMetric.value.taoswap_snapshot_fetched_at || "");
+      let emptyAttempts = Number(previousValue.taoswap_empty_attempts) || 0;
+      if (currentFetchAt && currentFetchAt !== previousFetchAt) emptyAttempts++;
+      emptyAttempts = Math.min(2, emptyAttempts);
+      const confirmed = emptyAttempts >= 2;
+      minerMetric.status = confirmed ? "red" : "unknown";
+      minerMetric.value = {
+        ...minerMetric.value,
+        taoswap_empty_attempts: emptyAttempts,
+        taoswap_last_empty_fetch_at: currentFetchAt || null,
+        taoswap_absence_confirmed: confirmed,
+        subnet_age_days: subnetAgeDays,
+        detail: confirmed
+          ? "Aucune donnée de récompense mineur dans deux snapshots TaoSwap distincts · subnet âgé de " + subnetAgeDays + " jours · absence confirmée"
+          : "Première réponse TaoSwap valide sans donnée mineur · une deuxième vérification distincte est nécessaire"
+      };
+    }
 
     // Central 30-day market measure: one subnet per collector cycle, no Bittensor.ai key.
     const previousMarket: any = oldByIndicator.get("market");
