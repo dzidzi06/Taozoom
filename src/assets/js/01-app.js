@@ -1107,7 +1107,10 @@ function healthMetricCell(id,column){
  if(column.key==='root'){const root=rootBasketHealthStatus(id);status=root.status;detail=root.detail;freshness=status==='unknown'?'unverified':'fresh';}
  else{const raw=item?.status||'unknown';status=healthDisplayStatus(column.source,item,raw,id);freshness=item?.freshness||'unverified';detail=healthTitle(column.key==='delivery'?'works':column.key==='economy'?'economy':column.source,item);if(status==='unknown'&&subnetAgeDays(id)!==null&&subnetAgeDays(id)<30&&(!item||['fresh','aging','unverified'].includes(String(item.freshness||'unverified')))){status='blue';detail='Subnet de moins de 30 jours · critère provisoire neutre noté 50/100';}}
  const parts=healthMetricValue(id,column,item).split('|');
- return '<td class="tz-health-cell tz-health-cell-'+column.key+'"><div class="tz-health-value '+status+'" data-health="'+id+'-'+column.key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc((detail||column.label)+' · '+(parts[0]||'—')+(parts[1]?' · '+parts[1]:''))+'"><span class="tz-health-icon">'+healthLogo(column.icon)+'</span><span class="tz-health-copy"><strong>'+esc(parts[0]||'—')+'</strong><small>'+esc(parts[1]||column.label)+'</small></span></div></td>';
+ // Unknown stays unknown in the data model, but is displayed in neutral blue rather than grey.
+ const displayStatus=status==='unknown'?'blue':status;
+ if(status==='unknown')detail=(detail?detail+' · ':'')+'Donnée non vérifiée · couleur bleue neutre, aucun score positif ou négatif attribué';
+ return '<td class="tz-health-cell tz-health-cell-'+column.key+'"><div class="tz-health-value '+displayStatus+'" data-health="'+id+'-'+column.key+'" data-status="'+status+'" data-freshness="'+freshness+'" title="'+esc((detail||column.label)+' · '+(parts[0]||'—')+(parts[1]?' · '+parts[1]:''))+'"><span class="tz-health-icon">'+healthLogo(column.icon)+'</span><span class="tz-health-copy"><strong>'+esc(parts[0]||'—')+'</strong><small>'+esc(parts[1]||column.label)+'</small></span></div></td>';
 }
 function liquidityImpact100Tao(row){
   // Les réserves proviennent du snapshot des pools : tao_in_tao / alpha_in_tao
@@ -1174,8 +1177,8 @@ async function loadLiquiditySnapshot(){
 window.tzLiquiditySnapshotAt=()=>liquidityLoadedAt;
 function liquidityStatus(id){if(!liquidityLoadedAt||Date.now()-liquidityLoadedAt>5*60*60*1000)return 'unknown';const m=liquidityImpact100Tao(liquidityByNetuid.get(Number(id)));return !m?'unknown':m.impact<=1?'good':m.impact<=3?'warn':'bad';}
 function healthLiquidityCell(id){
- const row=liquidityByNetuid.get(Number(id)),m=liquidityImpact100Tao(row),baseStatus=liquidityStatus(id),age=subnetAgeDays(id),status=baseStatus==='unknown'&&age!==null&&age<30?'blue':baseStatus;
- if(!m||status==='unknown'||status==='blue')return '<td class="tz-health-liquidity"><div class="tz-health-liquidity-card '+status+'" title="'+(status==='blue'?'Subnet de moins de 30 jours · critère provisoire neutre noté 50/100':'Liquidité non vérifiée · réserves TAO/ALPHA indisponibles, périmées ou pool vide')+'"><strong>'+(status==='blue'?'50/100':'—')+'</strong><small>'+(status==='blue'?'Provisoire · <30 j':'Non vérifiée')+'</small></div></td>';
+ const row=liquidityByNetuid.get(Number(id)),m=liquidityImpact100Tao(row),baseStatus=liquidityStatus(id),status=baseStatus==='unknown'?'blue':baseStatus;
+ if(!m||status==='blue')return '<td class="tz-health-liquidity"><div class="tz-health-liquidity-card '+status+'" data-status="'+baseStatus+'" title="'+(baseStatus==='unknown'?'Liquidité non vérifiée · affichage bleu neutre, aucune note positive ou négative attribuée':'Liquidité provisoire · subnet de moins de 30 jours')+'"><strong>—</strong><small>Non vérifiée</small></div></td>';
 
  const fmt=(n,d=2)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:d}).format(n);
  const title='Simulation indicative achat 100 TAO · impact '+fmt(m.impact,2)+' % · sortie estimée '+fmt(m.alphaOut,4)+' α · réserve '+fmt(m.tao,2)+' τ et '+fmt(m.alpha,2)+' α. Frais théoriques 33/65535 ; le frais propre au subnet et les poids live peuvent différer.';
