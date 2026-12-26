@@ -58,6 +58,8 @@ Ces identifiants désignent l'environnement existant ; ils ne doivent pas être 
 - Sécurité : aucune clé côté navigateur si elle doit rester privée ; CORS et allowlists contrôlés.
 - Supabase : RLS, policies, Cron, Edge Functions et permissions.
 - Notation : dix critères, barèmes, absence confirmée, données inconnues et couverture 10/10.
+- Tests Node : `node --test tests/rating-core.test.cjs`.
+- Syntaxe des scripts de notation : `node --check` sur `tz-rating-core.js`, `tz-home-dashboard.js` et `22-tz-rating.js` (exécuté automatiquement par GitHub Actions).
 - Cohérence : mêmes données et mêmes statuts entre Accueil, Explorateur, Notation et fiche subnet.
 - Performance : pas de rafales d'appels à l'ouverture, mutualisation des snapshots, contrôle egress/IO.
 - Sauvegarde : restauration testée depuis un backup chiffré, pas seulement présence d'un fichier.
