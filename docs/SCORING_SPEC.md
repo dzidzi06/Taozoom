@@ -120,6 +120,16 @@ Pour GitHub, Flux / présence sociale et Site/API :
 
 Ne pas confondre une API qui échoue, un site temporairement inaccessible et une absence réelle du projet.
 
+## Divergence constatée entre Accueil et fiche subnet
+
+L'audit du code a révélé une divergence supplémentaire qui doit être résolue avant de considérer la notation cohérente :
+
+- `tz-home-dashboard.js` calcule le critère Conviction avec `owner_locked_ratio_pct`, donc le ratio Alpha Owner verrouillés / Alpha Owner détenus.
+- `22-tz-rating.js` utilise `conviction_pct` TaoSwap, défini comme la part du King dans la conviction totale. Lorsque TaoSwap n'est pas la source, le module peut utiliser un fallback Owner-lock avec une formule distincte.
+- Le ratio Owner-lock et la part du King dans la conviction totale sont deux indicateurs différents. Les seuils 80/40 ne doivent pas être appliqués à l'un en prétendant mesurer l'autre.
+
+**Décision nécessaire avant correction fonctionnelle :** choisir si le critère Notation « Conviction » mesure la conviction King (TaoSwap) ou le verrouillage Owner (coldkey). Conserver l'autre indicateur comme métrique distincte. Ensuite, utiliser une fonction partagée unique pour Accueil, Explorer et fiche subnet.
+
 ## Écarts et tâches de consolidation
 
 1. Unifier le calcul Root Basket entre Accueil et fiche Notation.
