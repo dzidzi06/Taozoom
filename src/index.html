@@ -133,7 +133,7 @@
   <div class="tz-pa-method">Lecture : la ligne blanche représente le chemin du prix ; les points indiquent le prix Alpha de clôture de chaque intervalle. Les triangles jaunes signalent les achats Owner et les losanges magenta leurs ventes. Le volume TAO et le nombre d’opérations sont visibles au survol. L’API ne sépare pas encore leur impact exact en points de base des achats/ventes utilisateurs : les marqueurs Owner restent donc identifiés à part, sans double comptage. Les transferts Alpha ne sont pas des échanges de pool.</div>
 </section>
 </div></div>
-<script defer src="/assets/js/tz-rating-core.js?v=20261226-shared-core2"></script><script defer src="/assets/js/01-app.js?v=20261226-conviction-dedup1"></script><script defer src="/assets/js/tz-home-dashboard.js?v=20261226-rating-core1"></script>
+<script defer src="/assets/js/tz-rating-core.js?v=20261226-shared-core2"></script><script defer src="/assets/js/01-app.js?v=20261226-conviction-dedup1"></script><script defer src="/assets/js/tz-home-dashboard.js?v=20261226-startup-light1"></script>
 
 <script defer src="/assets/js/19-explorer-recovery.js?v=20261220-explorer-independent-fallback2"></script>
 
@@ -144,7 +144,7 @@
 /* TaoZoom local resilience: keep successful public API responses for offline/API-outage fallback. */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js?v=20261220-healthcachefix2', { scope: '/' })
+    navigator.serviceWorker.register('/sw.js?v=20261226-fast-cache1', { scope: '/' })
       .catch(() => { /* API remains available through the normal server cache. */ });
   });
 }
