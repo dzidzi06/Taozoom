@@ -21,10 +21,11 @@ test('Conviction uses TaoSwap King share, not Owner lock ratio',()=>{
 });
 
 test('Owner-lock fallback is explicit and unavailable data remains unknown',()=>{
-  assert.equal(core.convictionScore({source:'Bittensor.ai owner positions',value:{locks_known:true,owner_locked_ratio_pct:50,owner_locked_alpha:50,owner_total_alpha:100,owner_auto_lock_enabled:false}}),40);
-  assert.equal(core.convictionScore({source:'Bittensor.ai owner positions',value:{locks_known:true,owner_locked_ratio_pct:50,owner_locked_alpha:50,owner_total_alpha:100,owner_auto_lock_enabled:true}}),60);
-  assert.equal(core.convictionScore({source:'Bittensor.ai owner positions',value:{locks_known:true,owner_locked_ratio_pct:50,owner_locked_alpha:50,owner_total_alpha:100,owner_lock_decaying:true}}),0);
-  assert.equal(core.convictionScore({source:'Bittensor.ai owner positions',value:{locks_known:true,owner_locked_ratio_pct:null,owner_locked_alpha:0,owner_total_alpha:0,owner_coldkey:'5abc',owner_lock_decaying:null,owner_cut_auto_lock_enabled:false,owner_auto_lock_enabled:false}}),0);
+  assert.equal(core.convictionScore({source:'Bittensor.ai owner positions',value:{locks_known:true,owner_locked_ratio_pct:50,owner_locked_alpha:50,owner_total_alpha:100,owner_auto_lock_enabled:false,ratio_basis:'coldkey owner Alpha balance'}}),40);
+  assert.equal(core.convictionScore({source:'Bittensor.ai owner positions',value:{locks_known:true,owner_locked_ratio_pct:50,owner_locked_alpha:50,owner_total_alpha:100,owner_auto_lock_enabled:true,ratio_basis:'coldkey owner Alpha balance'}}),60);
+  assert.equal(core.convictionScore({source:'Bittensor.ai owner positions',value:{locks_known:true,owner_locked_ratio_pct:50,owner_locked_alpha:50,owner_total_alpha:100,owner_lock_decaying:true,ratio_basis:'coldkey owner Alpha balance'}}),0);
+  assert.equal(core.convictionScore({source:'Bittensor.ai owner positions',value:{locks_known:true,owner_locked_ratio_pct:50,owner_locked_alpha:60,owner_total_alpha:100,owner_auto_lock_enabled:false,ratio_basis:'coldkey owner Alpha balance'}}),null);
+  assert.equal(core.convictionScore({source:'Bittensor.ai owner positions',value:{locks_known:true,owner_locked_ratio_pct:50,owner_locked_alpha:50,owner_total_alpha:100,owner_auto_lock_enabled:false}}),null);
   assert.equal(core.convictionScore({source:'Bittensor.ai owner positions',value:{locks_known:true,owner_locked_ratio_pct:null,owner_locked_alpha:0,owner_total_alpha:0,owner_coldkey:'5abc',owner_lock_decaying:null,owner_cut_auto_lock_enabled:false,owner_auto_lock_enabled:false}}),0);
   assert.equal(core.convictionScore({source:'unknown',value:{locks_known:true,owner_locked_ratio_pct:null}}),null);
   assert.equal(core.convictionScore({source:'Bittensor.ai',value:{locks_known:false,owner_locked_ratio_pct:90}}),null);
