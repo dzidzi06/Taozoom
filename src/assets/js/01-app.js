@@ -838,38 +838,34 @@ const SUBNET_WORKS={
  116:{status:"yellow",detail:"Carbon · lancement mainnet et première compétition de physique IA ; adoption commerciale non démontrée."},
  127:{status:"yellow",detail:"Zils · z3-mini classé dans le top 10 de JevBench ; classement daté et évolutif."}
 };
+function ownerLockSnapshot(netuid,convOverride){
+ const health=readSubnetHealth(netuid)||{},lock=health.lock?.value||{},owner=health.owner?.value||{};
+ const subnet=(all||[]).find(row=>Number(row.netuid)===Number(netuid))?.raw||{};
+ const conviction=convOverride||subnet.conviction||subnet.data?.conviction||{};
+ const num=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))?Number(value):null;
+ let locked=num(lock.owner_locked_alpha);
+ if(locked===null&&conviction.king_is_owner===true)locked=alphaAmount(conviction,["king_locked","king_locked_alpha","king_locked_alpha_rao"]);
+ let total=num(lock.owner_total_alpha);
+ if(total===null)total=num(owner.owner_alpha);
+ if(total===null){const pct=num(owner.owner_pct),supply=num(pick(subnet,["total_supply","alpha_total_supply","total_alpha_supply"]));if(pct!==null&&pct>=0&&pct<=100&&supply!==null&&supply>0)total=supply*pct/100;}
+ const suppliedRatio=num(lock.owner_locked_ratio_pct);
+ const ratio=locked!==null&&locked>=0&&total!==null&&total>0&&locked<=total?locked/total*100:(suppliedRatio!==null&&suppliedRatio>=0&&suppliedRatio<=100?suppliedRatio:null);
+ const block=num(lock.as_of_block)??num(conviction.as_of_block),lockStamp=Date.parse(health.lock?.verified_at||health.lock?.observed_at||""),ownerStamp=Date.parse(health.owner?.verified_at||health.owner?.observed_at||""),now=Date.now();
+ const lockFresh=Number.isFinite(lockStamp)&&lockStamp<=now+5*60*1000&&now-lockStamp<=14*60*60*1000;
+ const ownerFresh=Number.isFinite(ownerStamp)&&ownerStamp<=now+5*60*1000&&now-ownerStamp<=26*60*60*1000;
+ const directOwnerLock=lock.locks_known===true&&String(lock.ratio_basis||"").toLowerCase().includes("coldkey owner");
+ const taoSwapKingLock=conviction.king_is_owner===true&&locked!==null&&ownerFresh&&block!==null&&Number.isSafeInteger(block)&&block>0;
+ return {locked,total,ratio,block,verified:ratio!==null&&((directOwnerLock&&lockFresh)||taoSwapKingLock),decaying:lock.owner_lock_decaying===true};
+}
 function healthDisplayStatus(key,item,raw,netuid){
  const value=item?.value&&typeof item.value==="object"?item.value:{};
  const toNum=v=>v===null||v===undefined||v===""?NaN:Number(v);
  const detail=String(value.detail||item?.detail||"");
- // Reuse the verified coldkey-owner lock snapshot and its collector status.
- // TaoSwap owner_conviction_pct is a different, subnet-wide King metric.
- if(key==="lock"&&String(item?.source||"").includes("Bittensor.ai")){
-  const locked=toNum(value.owner_locked_alpha),total=toNum(value.owner_total_alpha);
-  const ratio=toNum(value.owner_locked_ratio_pct),block=toNum(value.as_of_block);
-  const basis=String(value.ratio_basis||"").toLowerCase();
-  const stamp=Date.parse(item?.verified_at||item?.observed_at||"");
-  const age=Number.isFinite(stamp)?Date.now()-stamp:Infinity;
-  if(value.locks_known===true&&basis.includes("coldkey owner")&&Number.isFinite(locked)&&locked>=0&&
-     Number.isFinite(total)&&total>0&&locked<=total&&Number.isFinite(ratio)&&ratio>=0&&ratio<=100&&
-     Number.isSafeInteger(block)&&block>0&&age>=-5*60*1000&&age<=14*60*60*1000){
-   return raw==="green"?"good":raw==="yellow"?"warn":raw==="red"?"bad":"unknown";
-  }
-  return "unknown";
- }
- // Le tableau doit mesurer le verrouillage du coldkey owner, pas la part du King
- // dans la conviction globale du subnet : ce sont deux ratios différents.
- if(key==="lock"&&String(item?.source||"").includes("TaoSwap")){
-  const locked=toNum(value.owner_locked_alpha),total=toNum(value.owner_total_alpha);
-  const supplied=toNum(value.owner_locked_ratio_pct);
-  const ratio=Number.isFinite(locked)&&locked>=0&&Number.isFinite(total)&&total>0&&locked<=total
-    ?locked/total*100:(Number.isFinite(supplied)&&supplied>=0&&supplied<=100?supplied:NaN);
-  const block=toNum(value.as_of_block);
-  const stamp=Date.parse(item?.verified_at||item?.observed_at||"");
-  const age=Number.isFinite(stamp)?Date.now()-stamp:Infinity;
-  if(value.locks_known===true&&Number.isFinite(ratio)&&ratio>=0&&ratio<=100&&
-     Number.isSafeInteger(block)&&block>0&&age>=-5*60*1000&&age<=14*60*60*1000){
-   return ratio>=80?"good":ratio>=40?"warn":"bad";
+ if(key==="lock"){
+  const snapshot=ownerLockSnapshot(netuid);
+  if(snapshot.verified){
+   if(snapshot.decaying&&snapshot.locked>0)return "bad";
+   return snapshot.ratio>=80?"good":snapshot.ratio>=40?"warn":"bad";
   }
   return "unknown";
  }
@@ -1028,8 +1024,7 @@ function healthMetricValue(id,column,item){
  if(column.key==='commits'){const x=n('commits_30d');return x===null?'—':f(x)+' commits|30 jours';}
  if(column.key==='owner'){const x=n('owner_pct');return x===null?'—':pct(x)+'|de l’offre';}
  if(column.key==='conviction'){
-  const locked=n('owner_locked_alpha'),total=n('owner_total_alpha'),supplied=n('owner_locked_ratio_pct');
-  const x=locked!==null&&total!==null&&total>0&&locked>=0&&locked<=total?locked/total*100:supplied;
+  const snapshot=ownerLockSnapshot(id),x=snapshot.verified?snapshot.ratio:null;
   return x===null?'—':pct(x)+'|du solde Alpha owner verrouillé';
  }
  if(column.key==='root'){
@@ -1947,8 +1942,9 @@ function renderConviction(conv,econ){
     :'';
   const ownerKey=chainVal(econ?.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);
   const ownerHolder=(Array.isArray(econ?.holders)?econ.holders:[]).find(row=>ownerKey&&String(holderAddress(row)).toLowerCase()===String(ownerKey).toLowerCase())||null;
-  const ownerLocked=metricNumber(lockHealth.owner_locked_alpha)??alphaAmount(conv,['owner_locked_alpha','owner_locked_alpha_rao','locked_owner_alpha_rao','owner_locked'])??(conv.king_is_owner===true?metricNumber(conv.king_locked):null);
-  const ownerTotal=metricNumber(lockHealth.owner_total_alpha)??alphaAmount(conv,['owner_total_alpha','owner_total_alpha_rao','owner_alpha_balance_rao','owner_alpha_balance','owner_total'])??(ownerHolder?holderAlphaBalance(ownerHolder):null);
+  const ownerLock=ownerLockSnapshot(selected,conv);
+  const ownerLocked=ownerLock.locked??metricNumber(lockHealth.owner_locked_alpha)??(conv.king_is_owner===true?metricNumber(conv.king_locked):null);
+  const ownerTotal=ownerLock.total??metricNumber(lockHealth.owner_total_alpha)??(ownerHolder?holderAlphaBalance(ownerHolder):null);
   const lockAmount=ownerLocked!==null?fmt(ownerLocked,0)+' α':'—';
   const ownerAmount=ownerTotal!==null?fmt(ownerTotal,0)+' α':'—';
   const ownerAlphaTaoPrice=Number((all||[]).find(row=>Number(row.netuid)===Number(selected))?.price);
