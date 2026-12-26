@@ -2370,8 +2370,13 @@ Deno.serve(async (req: Request) => {
       const conviction = subnet?.conviction && typeof subnet.conviction === "object" ? subnet.conviction : null;
       const kingLocked = Number(conviction?.king_locked);
       const kingDecaying = Number(conviction?.king_locked_decaying);
-      const useTaoSwapKingLock = conviction?.king_is_owner === true &&
-        Number.isFinite(kingLocked) && kingLocked >= 0;
+      // Never mix TaoSwap's King lock with the owner's Bittensor.ai Alpha
+      // denominator unless both quantities are on the same scale and the lock
+      // fits inside that owner's total Alpha. The bulk backfill applies this
+      // same guard; the regular collector must do so as well.
+      const kingLockFitsOwnerBalance = Number.isFinite(kingLocked) &&
+        kingLocked >= 0 && kingLocked <= chain.ownerTotalAlpha;
+      const useTaoSwapKingLock = conviction?.king_is_owner === true && kingLockFitsOwnerBalance;
       const ownerLock = useTaoSwapKingLock ? {
         ...chain,
         lockedAlpha: kingLocked,
@@ -2379,7 +2384,10 @@ Deno.serve(async (req: Request) => {
         decayingLockedAlphaRao: Number.isFinite(kingDecaying) ? String(Math.round(kingDecaying * 1e9)) : chain.decayingLockedAlphaRao,
         decaying: Number.isFinite(kingDecaying) ? kingDecaying > 0 : chain.decaying,
         lockAmountSource: "TaoSwap king_locked + Bittensor.ai positions Alpha"
-      } : chain;
+      } : (conviction?.king_is_owner === true && Number.isFinite(kingLocked) ? {
+        ...chain,
+        lockAmountSource: "Bittensor.ai owner locks + positions Alpha · king_locked TaoSwap écarté (montant supérieur au solde owner)"
+      } : chain);
       metrics.push(ownerLockMetricRow(netuid, ownerLock, nowIso));
     } catch (e) {
       errors.push("SN " + netuid + " owner lock: " + String(e).slice(0, 160));
