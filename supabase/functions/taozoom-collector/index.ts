@@ -2116,11 +2116,12 @@ Deno.serve(async (req: Request) => {
         !projectWebsite ? "site officiel" : "",
         noPublicSurface ? "API/interface publique" : ""
       ].filter(Boolean);
-      const apiAbsenceConfirmed = !projectWebsite && !bittensorHasWebsiteLink && noPublicSurface &&
+      const apiAbsenceCandidate = !projectWebsite && !bittensorHasWebsiteLink && noPublicSurface &&
         bittensorIdentityAbsenceEligible;
-      const status = apiAbsenceConfirmed ? "red" : missingPublicItems.length ? "unknown" : !known.length ? "unknown" : failedCount === known.length ? "red" : (degradedCount || failedCount) ? "yellow" : "green";
-      const surfaceDetail = apiAbsenceConfirmed
-        ? "Absence confirmée après 30 jours : " + missingPublicItems.join(" et ") + " non communiqué"
+      const apiAbsenceConfirmed = false; // Confirmation is applied below after two distinct successful collector checks.
+      const status = missingPublicItems.length ? "unknown" : !known.length ? "unknown" : failedCount === known.length ? "red" : (degradedCount || failedCount) ? "yellow" : "green";
+      const surfaceDetail = apiAbsenceCandidate
+        ? "Aucun site/API déclaré dans les registres consultés · seconde vérification indépendante requise"
         : missingPublicItems.length
           ? "Élément(s) non communiqué(s) : " + missingPublicItems.join(" et ") + " · absence non confirmée"
           : !known.length ? "Interfaces déclarées mais état non vérifiable"
@@ -2130,7 +2131,9 @@ Deno.serve(async (req: Request) => {
         status,
         value: {
           detail: surfaceDetail,
-          absence_confirmed: apiAbsenceConfirmed,
+          absence_candidate: apiAbsenceCandidate,
+          absence_confirmed: false,
+          absence_check_at: apiAbsenceCandidate ? nowIso : null,
           website_declared: Boolean(projectWebsite),
           website_url: projectWebsite || null,
           website_source: projectWebsiteSource,
@@ -2163,15 +2166,16 @@ Deno.serve(async (req: Request) => {
         // A missing repository link is confirmed only after all three independent
         // public identity registries responded successfully. Young/undated subnets
         // remain unknown when registry coverage is incomplete.
-        const githubAbsenceConfirmed = bittensorIdentityAbsenceEligible && !bittensorHasGithubLink;
-        metrics.push({ indicator: "github", status: githubAbsenceConfirmed ? "red" : "unknown", value: { detail: githubAbsenceConfirmed
-          ? "Aucun dépôt GitHub officiel communiqué après 30 jours · " + identityRegistryChecks + " répertoires publics vérifiés"
+        const githubAbsenceCandidate = bittensorIdentityAbsenceEligible && !bittensorHasGithubLink;
+        metrics.push({ indicator: "github", status: "unknown", value: { detail: githubAbsenceCandidate
+          ? "Aucun dépôt GitHub déclaré dans les registres consultés · seconde vérification indépendante requise"
           : "Dépôt GitHub officiel non communiqué ou pas encore identifié · vérification des répertoires incomplète",
-          absence_confirmed: githubAbsenceConfirmed, identity_registry_checks: identityRegistryChecks,
+          absence_candidate: githubAbsenceCandidate, absence_confirmed: false, absence_check_at: githubAbsenceCandidate ? nowIso : null,
+          identity_registry_checks: identityRegistryChecks,
           bittensor_identity_checked: bittensorIdentityLinksChecked, bittensor_has_github_link: bittensorHasGithubLink,
           subnet_age_days: subnetAgeDays, registration_date: registrationRaw || null },
-          source: githubAbsenceConfirmed ? "Bittensor.ai · TaoMarketCap · Metagraphed · absence confirmée" : "Répertoires publics · identité subnet",
-          verified_at: githubAbsenceConfirmed ? nowIso : null });
+          source: "Bittensor.ai · TaoMarketCap · Metagraphed · identité GitHub",
+          verified_at: githubAbsenceCandidate ? nowIso : null });
       } else {
         const countCommits = async (days: number): Promise<number> => {
           const since = new Date(now.getTime() - days * 86400000).toISOString();
@@ -2797,6 +2801,34 @@ Deno.serve(async (req: Request) => {
 
     const oldRows = await db("taozoom_health_current?netuid=eq." + netuid + "&select=indicator,status,value,source,observed_at,verified_at");
     const oldByIndicator = new Map((oldRows || []).map((r: any) => [r.indicator, r]));
+
+    // Generic two-check absence confirmation for criteria whose own source registries
+    // responded successfully. A failed request never creates an absence candidate.
+    for (const key of ["github", "api"]) {
+      const metric = metrics.find((item: any) => item.indicator === key);
+      if (!metric?.value?.absence_candidate || metric.verified_at !== nowIso ||
+          subnetAgeDays === null || subnetAgeDays < 30) continue;
+      const previous: any = oldByIndicator.get(key);
+      const previousValue = previous?.value || {};
+      const previousAt = String(previousValue.absence_check_at || "");
+      const currentAt = String(metric.value.absence_check_at || "");
+      const previousAttempts = Number(previousValue.absence_check_attempts) || 0;
+      const attempts = Math.min(2, previousAttempts + (currentAt && currentAt !== previousAt ? 1 : 0));
+      const confirmed = attempts >= 2;
+      metric.status = confirmed ? "red" : "unknown";
+      metric.value = {
+        ...metric.value,
+        absence_candidate: true,
+        absence_attempts: attempts,
+        absence_check_at: currentAt || nowIso,
+        absence_confirmed: confirmed,
+        detail: confirmed
+          ? (key === "github" ? "Absence GitHub confirmée après deux vérifications valides des registres d’identité officiels."
+            : "Absence de site/API confirmée après deux vérifications valides des registres et des sondes publiques.")
+          : "Première vérification valide sans ressource déclarée · seconde vérification requise."
+      };
+      metric.verified_at = nowIso;
+    }
 
     // TaoSwap-only absence rule: after 30 days, two distinct successful snapshots
     // with no miner row are enough to confirm absence. HTTP errors/timeouts never count.
