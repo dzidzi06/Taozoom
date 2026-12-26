@@ -19,6 +19,10 @@ async function getLiquidityScores(){
   ]);
  }catch(error){console.warn('Notation liquidité indisponible',error?.message||error);return new Map();}
 }
+function dualSourceAbsence(value){
+ const checked=Array.isArray(value?.sources_checked)?value.sources_checked.map(x=>String(x).toLowerCase()):[];
+ return value?.absence_confirmed===true&&((value?.taoswap_checked===true&&value?.bittensor_ai_checked===true)||(checked.some(x=>x.includes('taoswap'))&&checked.some(x=>x.includes('bittensor'))));
+}
 function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
  const items=[],by=new Map(rows.map(r=>[r.indicator,r]));
  const valid=k=>{
@@ -29,13 +33,13 @@ function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
   const ownerLockIdentityVerified=k==='lock'&&v.locks_known===true&&Number.isSafeInteger(n(v.as_of_block))&&n(v.as_of_block)>0&&String(v.ratio_basis||'').toLowerCase().includes('coldkey owner');
   const ownerLockDecaying=ownerLockIdentityVerified&&(v.owner_lock_decaying===true||(n(v.owner_decaying_locked_alpha_rao)||0)>0);
   const noOwnerAlphaConfirmed=k==='lock'&&ownerLockIdentityVerified&&v.stale!==true&&n(v.owner_locked_alpha)===0&&n(v.owner_total_alpha)===0&&n(v.lock_entries)===0&&!!v.owner_coldkey&&v.owner_lock_decaying===false&&v.owner_cut_auto_lock_enabled===false&&v.owner_auto_lock_enabled!==true;
-  if(String(r.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed&&!ownerLockDecaying)return null;
+  if(String(r.status||'').toLowerCase()==='unknown'&&!noOwnerAlphaConfirmed&&!ownerLockDecaying&&!dualSourceAbsence(v))return null;
   let verified=Date.parse(r.verified_at||r.observed_at||'');
   if(!Number.isFinite(verified)){const age=n(r.age_seconds);if(age!==null&&age>=0)verified=Date.now()-age*1000;}
   if(!Number.isFinite(verified)||verified>Date.now()+5*60000)return null;
   return r;
  };
- const add=(key,score)=>{if(Number.isFinite(score))items.push({key,score:clamp(score),weight:ratingWeights[key]})};
+ const add=(key,score,provisional=false)=>{if(Number.isFinite(score))items.push({key,score:clamp(score),weight:ratingWeights[key],provisional})};
  const gh=valid('github'),g=gh?.value||{},commits=n(g.commits_30d),repo=String(g.repository||'');
  if(gh&&commits!==null&&(commits>0||n(g.subnet_age_days)>=30))add('commits',commitScore(commits));
  else if(gh&&!repo&&n(g.subnet_age_days)>=30&&g.bittensor_identity_checked===true&&g.bittensor_has_github_link===false&&(g.absence_confirmed===true||/dépôt github introuvable/i.test(String(g.detail||''))))add('commits',0);
@@ -70,8 +74,18 @@ function scoreSubnet(rows,rootScores,deliveryScores,liquidityScores){
  if(Number.isFinite(deliveryScore))add('delivery',clamp(deliveryScore));
  else if(deliveryRow&&delivery.complete===true&&n(delivery.score)!==null)add('delivery',clamp(n(delivery.score)));
  const liquidityScore=liquidityScores?.get(Number(rows[0]?.netuid));if(Number.isFinite(liquidityScore))add('liquidity',liquidityScore);
+ const ageDays=rows.filter(r=>['fresh','aging'].includes(String(r.freshness||''))).map(r=>n(r?.value?.subnet_age_days)).find(v=>v!==null&&v>=0);
+ for(const key of Object.keys(ratingWeights)){
+  if(items.some(item=>item.key===key))continue;
+  const row=by.get(key),value=row?.value||{};
+  if(row&&!['fresh','aging'].includes(String(row.freshness||'')))continue;
+  if(ageDays!==null&&ageDays<30)add(key,50,true);
+  else if(ageDays!==null&&ageDays>=30&&dualSourceAbsence(value))add(key,0,false);
+ }
  const weight=items.reduce((s,x)=>s+x.weight,0),missing=Object.keys(ratingWeights).filter(key=>!items.some(item=>item.key===key));
- const indicativeScore=weight>0?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null;return {score:items.length===10&&weight===100?indicativeScore:null,indicativeScore,coverage:weight,count:items.length,complete:items.length===10&&weight===100,missing,criteria:Object.fromEntries(items.map(x=>[x.key,x.score]))};
+ const provisionalCount=items.filter(x=>x.provisional).length,verifiedCount=items.length-provisionalCount;
+ const indicativeScore=weight>0?items.reduce((s,x)=>s+x.score*x.weight,0)/weight:null;
+ return {score:verifiedCount===10&&weight===100?indicativeScore:null,indicativeScore,coverage:weight,count:items.length,verifiedCount,provisionalCount,complete:verifiedCount===10&&weight===100,missing,criteria:Object.fromEntries(items.map(x=>[x.key,x.score]))};
 }
 let rootScoreCache={at:0,values:new Map()};
 let deliveryScoreCache={at:0,values:new Map(),promise:null};
@@ -198,8 +212,8 @@ window.tzGetNotationScores=()=>window.__tzNotationScores||new Map();
 function renderRatingLeaderboard(){
  const host=$('tz-home-rating-list'),tag=$('tz-home-rating-note');if(!host)return;
  if(!ratingCache.items.length){const d=ratingCache.diagnostics||{},labels={commits:'GitHub',owner:'Owner',conviction:'Conviction',root:'Root Basket',health:'Site / API',market:'Marché',delivery:'Réalisations TAO Daily',economy:'Burn / Buyback',miners:'Mineurs',liquidity:'Liquidité · achat 100 TAO'};const blockers=Object.entries(d.missingCounts||{}).sort((a,b)=>b[1]-a[1]).map(([key,count])=>(labels[key]||key)+': '+count).join(' · ');host.innerHTML='<p>Aucun critère vérifié exploitable pour le moment.</p>'+(blockers?'<p class="tz-home-rating-coverage">Critères bloquants : '+esc(blockers)+'</p>':'');if(tag)tag.textContent='Diagnostic : '+(d.complete||0)+' / '+(d.total||0)+' subnets complets. Les données manquantes ne sont pas assimilées à zéro.';return}
- const hasOfficial=ratingCache.items.some(x=>x.complete);if(tag)tag.textContent=hasOfficial?'Classement officiel · 10/10 critères vérifiés.':'Scores indicatifs uniquement · couverture affichée pour chaque subnet ; aucun classement officiel 10/10 disponible.';
- host.innerHTML=ratingCache.items.map((x,i)=>{const shown=x.complete?x.score:x.indicativeScore;return '<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">#'+(i+1)+' · SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'<small class="tz-home-rating-coverage">'+x.count+'/10 critères · '+x.coverage+' % du poids'+(x.complete?' · officiel':' · indicatif')+'</small></span><strong class="positive">'+shown.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/100</strong></button>'}).join('');
+ const hasOfficial=ratingCache.items.some(x=>x.complete);if(tag)tag.textContent=hasOfficial?'Classement officiel · 10/10 critères vérifiés.':'Scores indicatifs · les critères bleus des subnets de moins de 30 jours comptent provisoirement 50/100 ; le classement officiel reste réservé aux critères vérifiés.';
+ host.innerHTML=ratingCache.items.map((x,i)=>{const shown=x.complete?x.score:x.indicativeScore;return '<button class="tz-home-row" type="button" data-netuid="'+x.netuid+'"><span class="tz-home-row-id">#'+(i+1)+' · SN '+x.netuid+'</span><span class="tz-home-row-name">'+esc(x.name)+'<small class="tz-home-rating-coverage">'+x.count+'/10 critères notés · '+x.coverage+' % du poids'+(x.provisionalCount?' · '+x.provisionalCount+' bleu(x) provisoire(s)':'')+(x.complete?' · officiel':' · indicatif')+'</small></span><strong class="positive">'+shown.toLocaleString('fr-FR',{maximumFractionDigits:1})+'/100</strong></button>'}).join('');
 
 }
 async function loadFearGreed(){
