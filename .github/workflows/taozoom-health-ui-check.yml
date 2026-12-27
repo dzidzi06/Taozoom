@@ -8,6 +8,7 @@ on:
       - health-candidate
       - smart-money-probe
       - fix/production-base-2026-12-25
+      - fix/stability-lazy-notation-html-20261227
   pull_request:
     branches:
       - main
