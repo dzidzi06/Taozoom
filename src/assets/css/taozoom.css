@@ -2784,3 +2784,75 @@ html[data-theme="light"] body #tz-detail-panel-chart .chartstat span{color:#5867
 html[data-theme="light"] body .subnet-age-label{
  color:#526174;background:#f1f5f9;border-color:#d8e1eb;
 }
+
+
+/* TaoZoom 2026-12-27 — Flux cell normalization.
+   Remove legacy Flux-only sizing/shape overrides: its card and icon must match
+   every other Health Explorer criterion on desktop and mobile. */
+.tz-health-explorer .tz-health-cell-market .tz-health-value,
+.tz-health-explorer .tz-health-value[data-health$="-market"]{
+  box-sizing:border-box!important;
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  height:50px!important;
+  min-height:50px!important;
+  max-height:50px!important;
+  margin:0!important;
+  padding:5px 6px!important;
+  gap:7px!important;
+  border-radius:8px!important;
+  overflow:hidden!important;
+}
+.tz-health-explorer .tz-health-cell-market .tz-health-icon,
+.tz-health-explorer .tz-health-value[data-health$="-market"] .tz-health-icon{
+  box-sizing:border-box!important;
+  display:inline-flex!important;
+  flex:0 0 20px!important;
+  width:20px!important;
+  min-width:20px!important;
+  max-width:20px!important;
+  height:20px!important;
+  min-height:20px!important;
+  max-height:20px!important;
+  padding:0!important;
+  align-items:center!important;
+  justify-content:center!important;
+  border-radius:0!important;
+}
+.tz-health-explorer .tz-health-cell-market .tz-health-icon svg,
+.tz-health-explorer .tz-health-value[data-health$="-market"] .tz-health-icon svg{
+  display:block!important;
+  flex:0 0 17px!important;
+  width:17px!important;
+  min-width:17px!important;
+  max-width:17px!important;
+  height:17px!important;
+  min-height:17px!important;
+  max-height:17px!important;
+  margin:0!important;
+  transform:none!important;
+}
+@media(max-width:700px){
+  .tz-health-explorer .tz-health-cell-market .tz-health-value,
+  .tz-health-explorer .tz-health-value[data-health$="-market"]{
+    height:48px!important;
+    min-height:48px!important;
+    max-height:48px!important;
+    padding:5px 6px!important;
+    gap:5px!important;
+  }
+  .tz-health-explorer .tz-health-cell-market .tz-health-icon,
+  .tz-health-explorer .tz-health-value[data-health$="-market"] .tz-health-icon{
+    flex-basis:20px!important;
+    width:20px!important;
+    min-width:20px!important;
+    max-width:20px!important;
+    height:20px!important;
+    min-height:20px!important;
+    max-height:20px!important;
+  }
+}
