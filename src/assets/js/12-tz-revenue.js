@@ -25,7 +25,7 @@ const WINDOW_MS=30*24*60*60*1000;
 const ANNUAL_FACTOR=365/30;
 const GAMMA_PAGE_SIZE=100;
 const GAMMA_MAX_PAGES=40;
-let rows=[],gammaNetwork=null,gammaEmissionNetwork=[],taoUsd=null,loaded=false,loading=false,loadPromise=null;
+let rows=[],gammaNetwork=null,gammaEmissionNetwork=[],taoUsd=null,loaded=false,loading=false,loadPromise=null,gammaStale=false;
 let requestQueue=Promise.resolve(),lastGammaRequest=0,sortMode='onchain',searchValue='',directoryMeta=null;
 function shell(){
  const root=$('tz-revenue');if(!root)return;
@@ -56,13 +56,15 @@ function saveGammaCache(){try{if(gammaNetwork)localStorage.setItem(CACHE_KEY,JSO
 function readDirectoryCache(){try{const c=JSON.parse(localStorage.getItem(DIRECTORY_CACHE_KEY)||'null');return c&&Array.isArray(c.data)&&c.savedAt?c:null;}catch(e){return null;}}
 function saveDirectoryCache(data){try{localStorage.setItem(DIRECTORY_CACHE_KEY,JSON.stringify({savedAt:Date.now(),data,taoUsd,directoryMeta}));}catch(e){}}
 async function loadGamma(force=false,directory=[]){
- if(!force){const cached=readGammaCache();if(cached&&cached.data?.source==='taoswap-v2-subnets'&&Date.now()-Number(cached.savedAt)<GAMMA_TTL){gammaNetwork=cached.data;return;}}
- if(!Array.isArray(directory)||!directory.length)throw new Error('Répertoire TaoSwap v2/subnets indisponible ou vide');
+ const cached=readGammaCache();
+ const previous=gammaNetwork||(cached?.data?.source==='taoswap-v2-subnets'?cached.data:null);
+ if(!force&&cached&&cached.data?.source==='taoswap-v2-subnets'&&Date.now()-Number(cached.savedAt)<GAMMA_TTL){gammaNetwork=cached.data;gammaStale=false;return;}
+ if(!Array.isArray(directory)||!directory.length){if(previous){gammaNetwork=previous;gammaStale=true;return;}throw new Error('Répertoire TaoSwap v2/subnets indisponible ou vide');}
  const valid=directory.filter(r=>Number.isInteger(Number(r?.id))&&Number(r.id)>=0);if(!valid.length)throw new Error('Aucun subnet exploitable dans le répertoire TaoSwap');
  const sum=key=>{const values=valid.map(r=>r[key]).filter(v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))).map(Number);return values.length?values.reduce((a,b)=>a+b,0):null;};
  const payers=valid.filter(r=>Array.isArray(r.gamma_emission_shares)&&r.gamma_emission_shares.length>0),targets=new Set();let taoPerDay=0,activeShares=0;
  payers.forEach(r=>r.gamma_emission_shares.forEach(x=>{const id=Number(x?.netuid),v=Number(x?.tao_per_day);if(Number.isInteger(id)&&id>0)targets.add(id);if(x?.tao_per_day!==null&&x?.tao_per_day!==undefined&&Number.isFinite(v)&&v>=0){taoPerDay+=v;activeShares++;}}));
- gammaNetwork={source:'taoswap-v2-subnets',subnetCount:valid.length,totals:{supply_gamma:sum('gamma_supply')===null?null:sum('gamma_supply')/1e9,deposits:sum('gamma_deposits'),enabled_subnets:valid.filter(r=>r.gamma_enabled===true).length,whitelisted_subnets:valid.filter(r=>r.gamma_emission_whitelisted===true).length,payers:payers.length,targets:targets.size,active_shares:activeShares,tao_per_day:taoPerDay},directory:valid};saveGammaCache();
+ gammaNetwork={source:'taoswap-v2-subnets',subnetCount:valid.length,totals:{supply_gamma:sum('gamma_supply')===null?null:sum('gamma_supply')/1e9,deposits:sum('gamma_deposits'),enabled_subnets:valid.filter(r=>r.gamma_enabled===true).length,whitelisted_subnets:valid.filter(r=>r.gamma_emission_whitelisted===true).length,payers:payers.length,targets:targets.size,active_shares:activeShares,tao_per_day:taoPerDay},directory:valid};gammaStale=false;saveGammaCache();
 }
 function onchainFor(r){
  const poolBuys=rao(r.owner_pool_buys_30d_tao_rao),burnBuyback=rao(r.owner_buyback_burn_30d_tao_rao);
@@ -114,7 +116,7 @@ function render(){
  if($('tr-onchain-coverage'))$('tr-onchain-coverage').textContent='Achats owner + buybacks annualisés · données disponibles sur '+chainRows.length+'/'+rows.length+' subnets.';
  if($('tr-gamma-total'))$('tr-gamma-total').textContent=t?'Subnets payeurs : '+fmt(t.payers,0)+' · cibles : '+fmt(t.targets,0)+' · allocations : '+fmt(t.active_shares,0):'Données Gamma réseau indisponibles.';
  if($('tr-gamma-minted'))$('tr-gamma-minted').textContent=t&&t.supply_gamma!==null?fmt(t.supply_gamma,2)+' γ':'Non publié';
- if($('tr-gamma-coverage'))$('tr-gamma-coverage').textContent=t?'Réseau entier · '+fmt(gammaNetwork.subnetCount,0)+' subnets · snapshot TaoSwap · cache 4 h.':'Statistiques Gamma réseau indisponibles.';
+ if($('tr-gamma-coverage'))$('tr-gamma-coverage').textContent=t?'Réseau entier · '+fmt(gammaNetwork.subnetCount,0)+' subnets · snapshot TaoSwap · '+(gammaStale?'dernière donnée valide conservée (source indisponible)':'cache 4 h')+'.':'Statistiques Gamma réseau indisponibles.';
  if($('tr-gamma-breakdown'))$('tr-gamma-breakdown').textContent=t?'Dépôts : '+fmt(t.deposits,0)+' · subnets acceptants : '+fmt(t.enabled_subnets,0)+' · autorisés : '+fmt(t.whitelisted_subnets,0)+' · allocations : '+fmt(t.active_shares,0):'Indicateurs Gamma non publiés';
  renderGammaEmissionRanking();renderBars('company');renderBars('onchain');renderGammaBars();renderGammaOriginBars();
  const status=$('tz-revenue-status');if(status)status.textContent='Répertoire : '+rows.length+' subnets · CA hors chaîne publié : '+companyEntries.length+' · achats owner/buybacks disponibles : '+chainRows.length+'/'+rows.length+' · Gamma réseau : '+(t?'snapshot TaoSwap reçu':'indisponible')+'. Bloc Bittensor : '+(directoryMeta?.at?.height??'—')+' · '+(directoryMeta?.at?.time??'—')+' · TAO/USD : '+(taoUsd===null?'indisponible':fmtUsd(taoUsd))+'. Cache Gamma : 4 h.';
@@ -163,7 +165,7 @@ function renderGammaBars(){
 }
 async function load(force=false){
  if(loadPromise)return loadPromise;
- if(force){try{localStorage.removeItem(DIRECTORY_CACHE_KEY);localStorage.removeItem(CACHE_KEY);}catch(e){}}
+ if(force){try{localStorage.removeItem(DIRECTORY_CACHE_KEY);}catch(e){}}
  else if(!loaded){
   const saved=readDirectoryCache();
   if(saved){
@@ -185,7 +187,7 @@ async function load(force=false){
   if(status)status.textContent='Chargement des revenus commerciaux et des flux on-chain…';
   if(body)body.innerHTML='<tr><td colspan="4">Lecture du répertoire des subnets…</td></tr>';
   try{
-   if(force)gammaNetwork=null;
+   /* Keep the last valid Gamma snapshot visible until a replacement is confirmed. */
    const [directory,price,emissionDirectory]=await Promise.all([
     fetch('/api/data?path='+encodeURIComponent('bittensor-ai/subnets?include=buyback,meta'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(20000)}),
     fetch('/api/data?path='+encodeURIComponent('tao/price/latest'),{cache:force?'no-store':'default',signal:AbortSignal.timeout(12000)}).catch(()=>null),
@@ -197,7 +199,7 @@ async function load(force=false){
    directoryMeta=payload.meta||null;
    gammaEmissionNetwork=[];
    if(emissionDirectory?.ok){try{const gammaPayload=await emissionDirectory.json();const list=Array.isArray(gammaPayload?.results)?gammaPayload.results:(Array.isArray(gammaPayload?.data?.results)?gammaPayload.data.results:[]);gammaEmissionNetwork=list.filter(x=>Number.isInteger(Number(x?.id))&&Number(x.id)>=0);}catch(e){gammaEmissionNetwork=[];}}
-   gammaTask=loadGamma(force,gammaEmissionNetwork).catch(error=>{gammaNetwork=null;const note=$('tz-revenue-updated');if(note)note.textContent='Gamma TaoSwap indisponible : '+error.message;});
+   gammaTask=loadGamma(force,gammaEmissionNetwork).catch(error=>{const cached=readGammaCache();if(!gammaNetwork&&cached?.data?.source==='taoswap-v2-subnets'){gammaNetwork=cached.data;gammaStale=true;}const note=$('tz-revenue-updated');if(note)note.textContent='Gamma TaoSwap indisponible : '+error.message;});
    const seen=new Set();
    rows=payload.data.filter(r=>{
     const id=Number(r?.netuid);if(!Number.isInteger(id)||id<1||id>999||r.is_current_life===false||seen.has(id))return false;
