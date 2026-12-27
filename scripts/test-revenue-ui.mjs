@@ -21,12 +21,13 @@ const directory=[
  {netuid:132,is_current_life:true,name:'Subnet 132',gamma_enabled:false,owner_pool_buys_30d_tao_rao:'0',owner_buyback_burn_30d_tao_rao:'0',meta:{name:'Subnet 132'}}
 ];
 const calls=[];
+let gammaFails=false;
 async function fetchMock(url,options={}){
  const parsed=new URL(url,'https://taozoom.test'),path=parsed.searchParams.get('path')||'';
  calls.push({path,cache:options.cache||'default'});
  if(path.startsWith('bittensor-ai/subnets?'))return{ok:true,status:200,json:async()=>({data:directory,meta:{tao_usd:'150',at:{height:9710000,time:'2026-12-13T10:00:00Z'}}})};
  if(path==='tao/price/latest')return{ok:true,status:200,json:async()=>({price_usd:150})};
- if(path==='bittensor-ai/gamma?days=30')return{ok:true,status:200,json:async()=>({data:{totals:{paid_tao_rao:'3000000000',minted_gamma_rao:'5000000000',minted_from_tao_gamma_rao:'3000000000',minted_from_stake_gamma_rao:'1000000000',minted_from_emission_gamma_rao:'1000000000',spent_gamma_rao:'2000000000',outstanding_gamma_rao:'3000000000',mint_count:3},daily:[]}})};
+ if(path==='bittensor-ai/gamma?days=30')return gammaFails?{ok:false,status:503,json:async()=>({})}:{ok:true,status:200,json:async()=>({data:{totals:{paid_tao_rao:'3000000000',minted_gamma_rao:'5000000000',minted_from_tao_gamma_rao:'3000000000',minted_from_stake_gamma_rao:'1000000000',minted_from_emission_gamma_rao:'1000000000',spent_gamma_rao:'2000000000',outstanding_gamma_rao:'3000000000',mint_count:3},daily:[]}})};
  if(path==='taoswap/v2/subnets')return{ok:true,status:200,json:async()=>({results:[]})};
  throw new Error('Unexpected API route: '+path);
 }
@@ -62,4 +63,10 @@ searchHandler({target:{value:'SN132'}});
 assert.match(getElementById('tz-revenue-rows').innerHTML,/Subnet 132/);
 assert.doesNotMatch(getElementById('tz-revenue-rows').innerHTML,/Lium/);
 
-console.log('Revenue UI tests passed: TaoPill company snapshot, all subnet rows, owner pool buys, owner burn buybacks, paid Gamma, partial coverage and separate charts.');
+gammaFails=true;
+await getElementById('tz-revenue-refresh').listeners.click[0]();
+assert.equal(window.tzRevenueDiagnostics.gammaNetwork,true,'last valid Gamma data must remain available when a forced refresh fails');
+assert.match(getElementById('tr-gamma-coverage').textContent,/dernière donnée valide conservée/,'the UI must disclose that Gamma data is stale rather than blanking it');
+assert.match(getElementById('tr-gamma-minted').textContent,/5/,'the last valid Gamma totals must remain visible after refresh failure');
+
+console.log('Revenue UI tests passed: Gamma network totals load, and the last valid totals remain visible when a forced refresh returns HTTP 503.');
