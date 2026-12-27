@@ -1354,7 +1354,6 @@ async function loadEconomics(id){
    summaryCard('Volume Burn · 30 jours',pairedMetric(burn,' α'),'Somme des journées UTC · TaoSwap','orange')+
    summaryCard('Burn cumulé',pairedMetric(burnLifetime,' α'),'Génération actuelle du subnet','orange')+
    '</div>'+
-   '
    '<div class="tz-burn-chart-grid">'+
    '<section class="tz-burn-panel"><div class="tz-burn-panel-head"><div><span class="tz-burn-eyebrow">ACTIVITÉ ON-CHAIN</span><h4>Burn & recyclage</h4></div><span class="tz-burn-period">30 JOURS</span></div><p class="tz-burn-muted">Volumes réellement observés. Le recyclage est présenté séparément des tokens détruits.</p><div class="tz-burn-volume-list">'+(volumeBars||'<p class="tz-burn-muted">Aucun volume vérifié disponible.</p>')+'</div><p class="tz-burn-muted">Le buyback Owner est inclus dans le burn confirmé : il ne faut pas l’ajouter une seconde fois.</p></section>'+
    '<section class="tz-burn-panel"><div class="tz-burn-panel-head"><div><span class="tz-burn-eyebrow">RECYCLAGE</span><h4>Historique des volumes</h4></div><span class="tz-burn-period">24 H / 7 J / 30 J</span></div><div class="tz-burn-detail-grid">'+
