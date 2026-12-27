@@ -2784,3 +2784,99 @@ html[data-theme="light"] body #tz-detail-panel-chart .chartstat span{color:#5867
 html[data-theme="light"] body .subnet-age-label{
  color:#526174;background:#f1f5f9;border-color:#d8e1eb;
 }
+
+
+/* TaoZoom — normalize Flux column to the exact shared criterion-card geometry.
+   The previous Flux-only block widened the header and changed padding/type scale,
+   while later global rules reset only part of its dimensions. */
+.tz-health-explorer thead th:nth-child(9),
+.tz-health-explorer tbody td.tz-health-cell-market{
+  box-sizing:border-box!important;
+  width:126px!important;
+  min-width:126px!important;
+  max-width:126px!important;
+}
+.tz-health-explorer .tz-health-cell-market .tz-health-value{
+  box-sizing:border-box!important;
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  height:42px!important;
+  min-height:42px!important;
+  max-height:42px!important;
+  gap:7px!important;
+  padding:6px 8px!important;
+  border-radius:9px!important;
+  text-align:left!important;
+}
+.tz-health-explorer .tz-health-cell-market .tz-health-icon{
+  box-sizing:border-box!important;
+  display:inline-flex!important;
+  flex:0 0 22px!important;
+  width:22px!important;
+  min-width:22px!important;
+  max-width:22px!important;
+  height:22px!important;
+  min-height:22px!important;
+  max-height:22px!important;
+  align-items:center!important;
+  justify-content:center!important;
+}
+.tz-health-explorer .tz-health-cell-market .tz-health-icon svg{
+  display:block!important;
+  flex:0 0 18px!important;
+  width:18px!important;
+  min-width:18px!important;
+  max-width:18px!important;
+  height:18px!important;
+  min-height:18px!important;
+  max-height:18px!important;
+  margin:0!important;
+}
+.tz-health-explorer .tz-health-cell-market .tz-health-copy{
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  justify-content:center!important;
+  gap:3px!important;
+  min-width:0!important;
+  overflow:hidden!important;
+}
+.tz-health-explorer .tz-health-cell-market .tz-health-copy strong{
+  display:block!important;
+  max-width:100%!important;
+  font-size:10px!important;
+  line-height:1.15!important;
+  font-weight:750!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+}
+.tz-health-explorer .tz-health-cell-market .tz-health-copy small{
+  display:block!important;
+  max-width:100%!important;
+  font-size:9px!important;
+  line-height:1.15!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+}
+@media(max-width:700px){
+  .tz-health-explorer thead th:nth-child(9),
+  .tz-health-explorer tbody td.tz-health-cell-market{
+    width:126px!important;
+    min-width:126px!important;
+    max-width:126px!important;
+  }
+  .tz-health-explorer .tz-health-cell-market .tz-health-value{
+    height:42px!important;
+    min-height:42px!important;
+    max-height:42px!important;
+    gap:6px!important;
+    padding:5px 6px!important;
+  }
+}
