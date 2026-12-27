@@ -798,7 +798,7 @@ function setSubnetHealth(id,key,status,detail,value=null){
  const items=readSubnetHealth(id),entry={status:normalized,detail:detail||'',at:now,verified_at:iso,observed_at:iso,freshness:'fresh',value:value&&typeof value==='object'?value:{}};items[key]=entry;saveSubnetHealth(id,items);sharedHealth.set(Number(id),{...(sharedHealth.get(Number(id))||{}),[key]:entry});
  const targetKey=key==='delivery'?'works':key;
  const el=document.querySelector('[data-health="'+id+'-'+targetKey+'"]');
- if(el){el.className='health-dot '+normalized;el.setAttribute('style',healthInlineStyle(normalized));el.title=healthTitle(key,items[key]);}
+ if(el){el.className=el.classList.contains('tz-health-value')?'tz-health-value '+normalized:'health-dot '+normalized;el.setAttribute('data-status',normalized);el.setAttribute('style',healthInlineStyle(normalized));el.title=healthTitle(key,items[key]);}
 }
 window.tzSetSubnetHealth=setSubnetHealth;
 function healthTitle(key,item){
