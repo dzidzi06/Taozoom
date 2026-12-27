@@ -20,14 +20,14 @@ module.exports = async function handler(req, res) {
       res.setHeader("Cache-Control", "no-store");
       return res.status(502).json({ error: "Réponse Santé invalide" });
     }
-    // The validator ranking is served by the dedicated Root Basket endpoints.
-    // Do not ship its large top_validators payload with the Explorer health register.
-    payload.data = payload.data.filter(row => row && row.indicator !== "validators");
-    payload.count = payload.data.length;
     if (payload.mode !== "fast-live" || !Array.isArray(payload.data) || !payload.data.length) {
       res.setHeader("Cache-Control", "no-store");
       return res.status(502).json({ error: "Réponse Santé live incomplète" });
     }
+    // The validator ranking is served by the dedicated Root Basket endpoints.
+    // Do not ship its large top_validators payload with the Explorer health register.
+    payload.data = payload.data.filter(row => row && row.indicator !== "validators");
+    payload.count = payload.data.length;
     res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120, stale-if-error=300");
     res.setHeader("X-TaoZoom-Health-Source", "supabase-live-fast");
     return res.status(200).json(payload);
