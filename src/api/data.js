@@ -245,8 +245,9 @@ module.exports = async function handler(req,res){
    if(!response&&lastError)throw lastError;
   }else{
    // Retry transient failures on public market-data origins. Never retry permanent 4xx responses.
-   for(let attempt=0;attempt<3;attempt++){
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+   const isCriticalSubnetDirectory=raw==='subnets/latest';
+   for(let attempt=0;attempt<(isCriticalSubnetDirectory?1:3);attempt++){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),isCriticalSubnetDirectory?8000:12000);
     try{
      response=await fetch(upstream.toString(),{headers:authHeaders,signal:controller.signal});
     }catch(error){
