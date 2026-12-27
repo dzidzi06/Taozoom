@@ -20,7 +20,11 @@ module.exports = async function handler(req, res) {
       res.setHeader("Cache-Control", "no-store");
       return res.status(502).json({ error: "Réponse Santé invalide" });
     }
-    // The validator ranking is served by the dedicated Root Basket endpoints.\n    // Do not ship its large top_validators payload with the Explorer health register.\n    payload.data = payload.data.filter(row => row && row.indicator !== "validators");\n    payload.count = payload.data.length;\n    if (payload.mode !== "fast-live" || !Array.isArray(payload.data) || !payload.data.length) {
+    // The validator ranking is served by the dedicated Root Basket endpoints.
+    // Do not ship its large top_validators payload with the Explorer health register.
+    payload.data = payload.data.filter(row => row && row.indicator !== "validators");
+    payload.count = payload.data.length;
+    if (payload.mode !== "fast-live" || !Array.isArray(payload.data) || !payload.data.length) {
       res.setHeader("Cache-Control", "no-store");
       return res.status(502).json({ error: "Réponse Santé live incomplète" });
     }
