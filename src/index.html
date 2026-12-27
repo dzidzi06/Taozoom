@@ -99,7 +99,7 @@
 <article class="tz-metrics-card wide"><div class="tz-metrics-card-head"><div><h3>Réserves des pools vs TAO injecté</h3><p>TAO actuellement détenu dans les pools subnet comparé au cumul exact injecté par la chaîne depuis dTAO</p></div><span>TAO cumulés</span></div><div class="tz-metrics-chart"><canvas id="tm-reserves-injected-chart"></canvas></div></article>
 </div>
 <p class="tz-metrics-foot">Données historiques consolidées du réseau. Les graphiques utilisent les snapshots horaires, 4 heures ou quotidiens selon la période. Les trous de données restent vides et ne sont jamais remplacés par zéro. Les prix Alpha sont exprimés en TAO par Alpha ; les parts sont calculées sur l’émission totale du réseau.</p>
-</section></main></main>
+</section></main>
 <div class="modal" id="modal"><div class="dialog"><div class="dialogtop"><div><div class="eyebrow">SUBNET DETAILS</div><h2 id="detailtitle">Subnet</h2><div class="small" id="detaildesc">Données du subnet</div></div><button class="close" id="close" type="button" aria-label="Retour au site">← Retour au site</button></div><section id="tz-subnet-bio" class="notice tz-subnet-bio" hidden><h3>À propos de ce subnet</h3><p id="tz-subnet-bio-text"></p><small id="tz-subnet-bio-source" class="muted"></small></section><div id="socialarea" class="subnet-social-links"><div class="bubble-empty">Chargement des liens publics…</div></div><div class="sectionhead"><h3>Marché & liquidité</h3></div><div class="detailgrid" id="detailgrid"></div><div id="repoarea"></div><div class="sectionhead"><h3>Activité de développement</h3><span class="tag">5 derniers commits</span></div><div class="detailgrid" id="gitgrid"></div><div class="notice">Les compteurs 7 j / 30 j couvrent les commits publics de ces fenêtres glissantes. Big Commit, Avg Lines et Lines / Day restent calculés sur les cinq derniers commits accessibles.</div><div class="sectionhead"><h3>Paramètres économiques complémentaires</h3></div><div class="detailgrid" id="flowgrid"></div>
 <div class="sectionhead"><h3>Répartition économique · TAO / jour</h3></div>
 <div id="emissionsplit" class="emission-split-panel"><div class="bubble-empty">Chargement de la répartition on-chain…</div></div>
@@ -197,7 +197,6 @@ if ('serviceWorker' in navigator) {
   detailLoading=(async()=>{
    await load("subnetTabs");
    await load("tabs");
-   await load("rating");
   })().catch(error=>{console.warn(error);detailLoading=null});
   return detailLoading;
  }
@@ -221,7 +220,8 @@ if ('serviceWorker' in navigator) {
   if(name==="chart")prepare("chart",["ownerChart","ownerChartEnhanced","priceAttribution"],tab,()=>window.dispatchEvent(new Event("tz-subnet-selected")));
   if(name==="infos")prepare("infos",["gamma"],tab);
   if(name==="rootbasket")prepare("rootbasket",["rootDetail"],tab,()=>window.dispatchEvent(new Event("tz-subnet-selected")));
-  if(name==="notation"||name==="realisations")prepare("realizations",["realizations"],tab);
+  if(name==="notation")prepare("notation",["rating"],tab);
+  if(name==="realisations")prepare("realizations",["realizations"],tab);
  },true);
 })();
 </script><script src="/assets/js/tz-device-layout.js?v=20261225-layout1" defer></script></body></html>
