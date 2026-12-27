@@ -146,13 +146,10 @@ const specs=[
  {id:'tm-marketcap-price-chart',defs:[{key:'tao_price_usd',label:'Prix du TAO',color:colors.cyan},{key:'market_cap_usd',label:'Capitalisation du TAO',color:colors.gold}],opts:{axis2Key:'market_cap_usd',axis1Prefix:'USD',axis1Title:'Prix TAO · USD',axis2Title:'Capitalisation · USD',axis2Color:colors.gold}},
  {id:'tm-alpha-sum-chart',defs:[{key:'sum_alpha_price',label:'Somme des prix Alpha',color:colors.violet}],opts:{decimals:6,axis1Title:'TAO par Alpha'}},
  {id:'tm-alpha-median-chart',defs:[{key:'median_alpha_price',label:'Prix Alpha médian',color:colors.green}],opts:{decimals:8,axis1Title:'TAO par Alpha'}},
- {id:'tm-root-tao-chart',defs:[{key:'root_stake_tao',label:'TAO sur Root',color:colors.violet}],opts:{decimals:0,axis1Title:'TAO',zero:true}},
  {id:'tm-subnets-share-chart',defs:[{key:'subnets_share_pct',label:'TAO dans les subnets',color:colors.green}],opts:{percent:true,decimals:3,axis1Title:'Part de l’émission · %'}},
  {id:'tm-root-share-chart',defs:[{key:'root_share_pct',label:'TAO sur Root',color:colors.violet}],opts:{percent:true,decimals:3,axis1Title:'Part de l’émission · %'}},
  {id:'tm-wallets-share-chart',defs:[{key:'wallets_share_pct',label:'TAO dans les portefeuilles',color:colors.gold}],opts:{percent:true,decimals:3,axis1Title:'Part de l’émission · %'}},
  {id:'tm-basket-root-pct-chart',defs:[{key:'basket_root_pct',label:'Root Baskets / réserve Root',color:colors.cyan}],opts:{percent:true,decimals:3,axis1Title:'Valeur des baskets / Root · %'}},
- {id:'tm-active-subnets-chart',defs:[{key:'priced_subnets',label:'Subnets actifs avec prix',color:colors.blue}],opts:{decimals:0,zero:true,axis1Title:'Nombre de subnets'}},
- {id:'tm-reserves-injected-chart',defs:[{key:'subnets_stake_tao',label:'Réserves TAO des pools subnet',color:colors.green},{key:'injected_since_dtao_tao',label:'TAO injecté par la chaîne depuis dTAO',color:colors.gold}],opts:{decimals:0,zero:true,axis1Title:'TAO cumulés'}}
 ];
 function drawAll(rows){
  for(const spec of specs)makeChart(spec.id,rows,spec.defs,spec.opts);
