@@ -59,10 +59,10 @@ async function loadGamma(force=false,directory=[]){
  if(!force){const cached=readGammaCache();if(cached&&cached.data?.source==='taoswap-v2-subnets'&&Date.now()-Number(cached.savedAt)<GAMMA_TTL){gammaNetwork=cached.data;return;}}
  if(!Array.isArray(directory)||!directory.length)throw new Error('Répertoire TaoSwap v2/subnets indisponible ou vide');
  const valid=directory.filter(r=>Number.isInteger(Number(r?.id))&&Number(r.id)>=0);if(!valid.length)throw new Error('Aucun subnet exploitable dans le répertoire TaoSwap');
- const sum=key=>valid.reduce((n,r)=>n+(r[key]===null||r[key]===undefined?0:(Number(r[key])||0)),0);
+ const sum=key=>{const values=valid.map(r=>r[key]).filter(v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))).map(Number);return values.length?values.reduce((a,b)=>a+b,0):null;};
  const payers=valid.filter(r=>Array.isArray(r.gamma_emission_shares)&&r.gamma_emission_shares.length>0),targets=new Set();let taoPerDay=0,activeShares=0;
- payers.forEach(r=>r.gamma_emission_shares.forEach(x=>{const id=Number(x?.netuid),v=Number(x?.tao_per_day);if(Number.isInteger(id)&&id>0)targets.add(id);if(Number.isFinite(v)&&v>=0){taoPerDay+=v;activeShares++;}}));
- gammaNetwork={source:'taoswap-v2-subnets',subnetCount:valid.length,totals:{supply_gamma:sum('gamma_supply')/1e9,deposits:sum('gamma_deposits'),enabled_subnets:valid.filter(r=>r.gamma_enabled===true).length,whitelisted_subnets:valid.filter(r=>r.gamma_emission_whitelisted===true).length,payers:payers.length,targets:targets.size,active_shares:activeShares,tao_per_day:taoPerDay},directory:valid};saveGammaCache();
+ payers.forEach(r=>r.gamma_emission_shares.forEach(x=>{const id=Number(x?.netuid),v=Number(x?.tao_per_day);if(Number.isInteger(id)&&id>0)targets.add(id);if(x?.tao_per_day!==null&&x?.tao_per_day!==undefined&&Number.isFinite(v)&&v>=0){taoPerDay+=v;activeShares++;}}));
+ gammaNetwork={source:'taoswap-v2-subnets',subnetCount:valid.length,totals:{supply_gamma:sum('gamma_supply')===null?null:sum('gamma_supply')/1e9,deposits:sum('gamma_deposits'),enabled_subnets:valid.filter(r=>r.gamma_enabled===true).length,whitelisted_subnets:valid.filter(r=>r.gamma_emission_whitelisted===true).length,payers:payers.length,targets:targets.size,active_shares:activeShares,tao_per_day:taoPerDay},directory:valid};saveGammaCache();
 }
 function onchainFor(r){
  const poolBuys=rao(r.owner_pool_buys_30d_tao_rao),burnBuyback=rao(r.owner_buyback_burn_30d_tao_rao);
@@ -113,7 +113,7 @@ function render(){
  if($('tr-onchain-total'))$('tr-onchain-total').textContent=fmtTao(ownerTotalTao)+'/an';
  if($('tr-onchain-coverage'))$('tr-onchain-coverage').textContent='Achats owner + buybacks annualisés · données disponibles sur '+chainRows.length+'/'+rows.length+' subnets.';
  if($('tr-gamma-total'))$('tr-gamma-total').textContent=t?'Subnets payeurs : '+fmt(t.payers,0)+' · cibles : '+fmt(t.targets,0)+' · allocations : '+fmt(t.active_shares,0):'Données Gamma réseau indisponibles.';
- if($('tr-gamma-minted'))$('tr-gamma-minted').textContent=t?fmt(t.supply_gamma,2)+' γ':'—';
+ if($('tr-gamma-minted'))$('tr-gamma-minted').textContent=t&&t.supply_gamma!==null?fmt(t.supply_gamma,2)+' γ':'Non publié';
  if($('tr-gamma-coverage'))$('tr-gamma-coverage').textContent=t?'Réseau entier · '+fmt(gammaNetwork.subnetCount,0)+' subnets · snapshot TaoSwap · cache 4 h.':'Statistiques Gamma réseau indisponibles.';
  if($('tr-gamma-breakdown'))$('tr-gamma-breakdown').textContent=t?'Dépôts : '+fmt(t.deposits,0)+' · subnets acceptants : '+fmt(t.enabled_subnets,0)+' · autorisés : '+fmt(t.whitelisted_subnets,0)+' · allocations : '+fmt(t.active_shares,0):'Indicateurs Gamma non publiés';
  renderGammaEmissionRanking();renderBars('company');renderBars('onchain');renderGammaBars();renderGammaOriginBars();
@@ -153,7 +153,7 @@ function renderGammaEmissionRanking(){
 function renderGammaOriginBars(){
  const host=$('tz-revenue-gamma-origin-chart');if(!host)return;const t=gammaNetwork?.totals;if(!t){host.innerHTML='<span class="tz-muted">Données Gamma TaoSwap indisponibles.</span>';return;}
  const items=[{label:'Gamma en dépôt (supply)',value:t.supply_gamma,unit:'γ',color:'#55a9ff'},{label:'Dépôts ouverts',value:t.deposits,unit:'dépôts',color:'#43d5a2'},{label:'Subnets acceptant Gamma',value:t.enabled_subnets,unit:'subnets',color:'#c49bff'},{label:'Subnets autorisés à payer',value:t.whitelisted_subnets,unit:'subnets',color:'#e4b45c'},{label:'Allocations Gamma actives',value:t.active_shares,unit:'parts',color:'#7e9ab8'}];const max=Math.max(1,...items.map(x=>Number(x.value)||0));
- host.innerHTML=items.map(x=>{const v=Number(x.value),pct=Number.isFinite(v)?Math.max(v>0?1:0,Math.min(100,v/max*100)):0;return '<div class="tz-revenue-bar-row tz-gamma-origin-row"><span class="tz-revenue-bar-name">'+x.label+'</span><span class="tz-revenue-origin-track"><span style="display:block;width:'+pct.toFixed(2)+'%;height:100%;background:'+x.color+';border-radius:8px"></span></span><strong class="tz-revenue-bar-value">'+(Number.isFinite(v)?fmt(v,2)+' '+x.unit:'Non publié')+'</strong></div>';}).join('')+'<p class="tz-gamma-unit-note">Instantané réseau TaoSwap v2. Le supply correspond aux crédits Gamma présents dans les dépôts ; il ne représente ni les crédits créés sur une période ni un chiffre d’affaires encaissé.</p>';
+ host.innerHTML=items.map(x=>{const v=Number(x.value),pct=Number.isFinite(v)?Math.max(v>0?1:0,Math.min(100,v/max*100)):0;return '<div class="tz-revenue-bar-row tz-gamma-origin-row"><span class="tz-revenue-bar-name">'+x.label+'</span><span class="tz-revenue-origin-track"><span style="display:block;width:'+pct.toFixed(2)+'%;height:100%;background:'+x.color+';border-radius:8px"></span></span><strong class="tz-revenue-bar-value">'+(Number.isFinite(v)&&x.value!==null?fmt(v,2)+' '+x.unit:'Non publié')+'</strong></div>';}).join('')+'<p class="tz-gamma-unit-note">Instantané réseau TaoSwap v2. Le supply correspond aux crédits Gamma présents dans les dépôts ; il ne représente ni les crédits créés sur une période ni un chiffre d’affaires encaissé.</p>';
 }
 function renderGammaBars(){
  const host=$('tz-revenue-gamma-chart');if(!host)return;const directory=Array.isArray(gammaNetwork?.directory)?gammaNetwork.directory:[];
