@@ -16,7 +16,7 @@
  let cache=readCache();
  window.tzRootFundsBySubnet=window.tzRootFundsBySubnet||{};
  rows=Object.keys(cache).map(id=>cachedRow(Number(id))).filter(Boolean);render();
- if(rows.length)status.textContent='Mode cache : '+rows.length+'/131 subnets affichés immédiatement · vérification de la source en cours…';
+ if(rows.length)status.textContent='';
  for(const [id,x] of Object.entries(cache)){if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};}
  function cachedRow(id){const x=cache[id];if(!x)return null;if(Array.isArray(x.funds))window.tzRootFundsBySubnet[id]={funds:x.funds,savedAt:x.savedAt||0};return x.row?{...x.row,savedAt:x.savedAt||0}:null}
  function render(){
@@ -29,7 +29,7 @@
   setText('tz-rb-subnets',rows.length+' / '+(totalSubnets||131));
   setText('tz-rb-capital',(complete?'':'≥ ')+fmt(total,2)+' τ');
   const newest=Math.max(0,...rows.map(r=>Number(r.savedAt)||0));setText('tz-rb-updated',newest?new Date(newest).toLocaleString('fr-FR'):'—');
-  setText('tz-updated','snapshot on-chain · Root Basket');
+  setText('tz-updated','');
  }
  async function loadTaoSwapBetaBaskets(force=false){
   if(betaBasketLoading)return;
@@ -52,9 +52,7 @@
   }catch(error){betaBasketError=String(error).slice(0,180);}
   finally{
    betaBasketLoading=false;render();
-   const base=status.textContent.replace(/ · Comparaison TaoSwap Beta Baskets.*$/,'');
-   if(betaBasketMeta)status.textContent=base+(betaBasketError?' · Comparaison TaoSwap indisponible · dernier bloc '+fmt(betaBasketMeta.as_of_block,0):' · Comparaison indépendante TaoSwap Beta Baskets (fonds issus des dividendes Root, distincts des positions Root directes) : '+fmt(betaBasketMeta.funds,0)+' fonds · NAV '+fmt(betaBasketMeta.total_nav_tao,2)+' τ · bloc '+fmt(betaBasketMeta.as_of_block,0));
-   else if(betaBasketError)status.textContent=base+' · Comparaison TaoSwap Beta Baskets indisponible (positions Subtensor conservées)';
+   status.textContent='';
   }
  }
  function renderFlowRankings(){
@@ -185,7 +183,7 @@
    }
    rows=ids.map(cachedRow).filter(Boolean);writeCache(cache);lastLoadAt=Date.now();
    complete=rows.length===ids.length;render();
-   const snapshotAge=Math.max(0,Math.round((Date.now()-savedAt)/60000));status.textContent='Positions Root Basket lues directement sur la blockchain · '+payload.validator_count+' validateurs · '+(payload.subnet_aggregates||[]).length+' subnets avec positions · bloc '+fmt(snapshot.block_number,0)+' · accord de '+snapshot.provider_count+' nœuds indépendants · snapshot il y a '+snapshotAge+' min.';
+   const snapshotAge=Math.max(0,Math.round((Date.now()-savedAt)/60000));status.textContent='';
    window.dispatchEvent(new Event('tz-root-funds-updated'));
    void loadTaoSwapBetaBaskets(!!force);
    await loadHistory(snapshot,chain.rootBasketFlows);
