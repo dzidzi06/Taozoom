@@ -25,7 +25,7 @@ const WINDOW_MS=30*24*60*60*1000;
 const ANNUAL_FACTOR=365/30;
 const GAMMA_PAGE_SIZE=100;
 const GAMMA_MAX_PAGES=40;
-let rows=[],gammaNetwork=null,gammaEmissionNetwork=[],taoUsd=null,loaded=false,loading=false,loadPromise=null;
+let rows=[],gammaNetwork=null,gammaEmissionNetwork=[],taoUsd=null,loaded=false,loading=false,loadPromise=null,gammaStale=false;
 let requestQueue=Promise.resolve(),lastGammaRequest=0,sortMode='onchain',searchValue='',directoryMeta=null;
 function shell(){
  const root=$('tz-revenue');if(!root)return;
@@ -56,12 +56,21 @@ function saveGammaCache(){try{if(gammaNetwork)localStorage.setItem(CACHE_KEY,JSO
 function readDirectoryCache(){try{const c=JSON.parse(localStorage.getItem(DIRECTORY_CACHE_KEY)||'null');return c&&Array.isArray(c.data)&&c.savedAt?c:null;}catch(e){return null;}}
 function saveDirectoryCache(data){try{localStorage.setItem(DIRECTORY_CACHE_KEY,JSON.stringify({savedAt:Date.now(),data,taoUsd,directoryMeta}));}catch(e){}}
 async function loadGamma(force=false){
- if(!force){const cached=readGammaCache();if(cached&&Date.now()-Number(cached.savedAt)<GAMMA_TTL){gammaNetwork=cached.data;return;}}
+ const cached=readGammaCache();
+ const previous=gammaNetwork||(cached&&cached.data?cached.data:null);
+ if(!force&&cached&&Date.now()-Number(cached.savedAt)<GAMMA_TTL){gammaNetwork=cached.data;gammaStale=false;return;}
  const path='bittensor-ai/gamma?days=30',response=await fetch('/api/data?path='+encodeURIComponent(path),{headers:{accept:'application/json'},cache:force?'no-store':'default',signal:AbortSignal.timeout(20000)});
- if(!response.ok)throw new Error('Gamma réseau HTTP '+response.status);
+ if(!response.ok){
+  const error=new Error('Gamma réseau HTTP '+response.status);
+  if(previous){gammaNetwork=previous;gammaStale=true;return;}
+  throw error;
+ }
  const envelope=await response.json(),data=envelope?.data&&typeof envelope.data==='object'?envelope.data:envelope;
- if(!data?.totals||!Array.isArray(data.daily))throw new Error('Format Gamma réseau invalide : totals/daily absents');
- gammaNetwork={totals:data.totals,daily:data.daily,meta:envelope.meta||data.meta||null};saveGammaCache();
+ if(!data?.totals||!Array.isArray(data.daily)){
+  if(previous){gammaNetwork=previous;gammaStale=true;return;}
+  throw new Error('Format Gamma réseau invalide : totals/daily absents');
+ }
+ gammaNetwork={totals:data.totals,daily:data.daily,meta:envelope.meta||data.meta||null};gammaStale=false;saveGammaCache();
 }
 function onchainFor(r){
  const poolBuys=rao(r.owner_pool_buys_30d_tao_rao),burnBuyback=rao(r.owner_buyback_burn_30d_tao_rao);
@@ -113,7 +122,7 @@ function render(){
  if($('tr-onchain-coverage'))$('tr-onchain-coverage').textContent='Achats owner + buybacks annualisés · données disponibles sur '+chainRows.length+'/'+rows.length+' subnets.';
  if($('tr-gamma-total'))$('tr-gamma-total').textContent='Gamma payé avec TAO · réseau : '+(val('paid_tao_rao')===null?'Non publié':fmtTao(val('paid_tao_rao')))+' · cumul historique.';
  if($('tr-gamma-minted'))$('tr-gamma-minted').textContent=fmtGammaTao(t?.minted_gamma_rao);
- if($('tr-gamma-coverage'))$('tr-gamma-coverage').textContent=t?'Réseau entier · '+(t.mint_count??'—')+' créations · cache 4 h.':'Statistiques Gamma réseau indisponibles.';
+ if($('tr-gamma-coverage'))$('tr-gamma-coverage').textContent=t?'Réseau entier · '+(t.mint_count??'—')+' créations · '+(gammaStale?'dernière donnée valide conservée (actualisation en échec)':'cache 4 h')+'.':'Statistiques Gamma réseau indisponibles.';
  if($('tr-gamma-breakdown'))$('tr-gamma-breakdown').textContent=t?'Avec TAO : '+fmtGammaTao(t.minted_from_tao_gamma_rao)+' · staking : '+fmtGammaTao(t.minted_from_stake_gamma_rao)+' · émissions : '+fmtGammaTao(t.minted_from_emission_gamma_rao)+' · dépensés : '+fmtGammaTao(t.spent_gamma_rao)+' · restants : '+fmtGammaTao(t.outstanding_gamma_rao)+' · TAO réellement payé : '+(val('paid_tao_rao')===null?'Non publié':fmtTao(val('paid_tao_rao'))):'Origine et utilisation non publiées';
  renderGammaEmissionRanking();renderBars('company');renderBars('onchain');renderGammaBars();renderGammaOriginBars();
  const status=$('tz-revenue-status');if(status)status.textContent='Répertoire : '+rows.length+' subnets · CA hors chaîne publié : '+companyEntries.length+' · achats owner/buybacks disponibles : '+chainRows.length+'/'+rows.length+' · Gamma réseau : '+(t?'agrégat reçu':'indisponible')+'. Bloc Bittensor : '+(directoryMeta?.at?.height??'—')+' · '+(directoryMeta?.at?.time??'—')+' · TAO/USD : '+(taoUsd===null?'indisponible':fmtUsd(taoUsd))+'. Cache Gamma : 4 h.';
@@ -164,7 +173,7 @@ function renderGammaBars(){
 }
 async function load(force=false){
  if(loadPromise)return loadPromise;
- if(force){try{localStorage.removeItem(DIRECTORY_CACHE_KEY);localStorage.removeItem(CACHE_KEY);}catch(e){}}
+ if(force){try{localStorage.removeItem(DIRECTORY_CACHE_KEY);}catch(e){}}
  else if(!loaded){
   const saved=readDirectoryCache();
   if(saved){
@@ -183,7 +192,7 @@ async function load(force=false){
  const task=(async()=>{
   const status=$('tz-revenue-status'),body=$('tz-revenue-rows');
   // Start Gamma beside the subnet directory instead of waiting for the directory first.
-  const gammaTask=loadGamma(force).catch(error=>{gammaNetwork=null;const note=$('tz-revenue-updated');if(note)note.textContent='Gamma réseau indisponible : '+error.message;});
+  const gammaTask=loadGamma(force).catch(error=>{const note=$('tz-revenue-updated');if(note)note.textContent='Gamma réseau indisponible : '+error.message;});
   if(status)status.textContent='Chargement des revenus commerciaux et des flux on-chain…';
   if(body)body.innerHTML='<tr><td colspan="4">Lecture du répertoire des subnets…</td></tr>';
   try{
