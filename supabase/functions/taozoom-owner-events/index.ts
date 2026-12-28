@@ -411,7 +411,7 @@ Deno.serve(async (req: Request) => {
     const nextTaoSwapCursor = fallback.ok ? fallback.nextCursor : null;
     const hasNext = Boolean(nextTaoCursor || nextTaoSwapCursor);
     const nextCursor = hasNext
-      ? "owner-merge:" + btoa(JSON.stringify({ tao: nextTaoCursor, taoswap: nextTaoSwapCursor })).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "")
+      ? "owner-merge:" + btoa(JSON.stringify({ tao: nextTaoCursor, taoswap: nextTaoSwapCursor })).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/g, "")
       : null;
     const activitySource = primaryOk && fallback.ok
       ? "TAO Data API + TaoSwap · flux fusionné"
