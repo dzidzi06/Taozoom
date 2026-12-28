@@ -315,6 +315,8 @@ Deno.serve(async (req: Request) => {
     // from each source so their merged page stays within requestedLimit.
     let taoCursor: string | null = null;
     let taoSwapCursor: string | null = null;
+    let taoDone = false;
+    let taoSwapDone = false;
     if (cursor) {
       if (cursor.startsWith("owner-merge:")) {
         try {
@@ -322,12 +324,16 @@ Deno.serve(async (req: Request) => {
           const parsed = JSON.parse(atob(encoded));
           taoCursor = typeof parsed.tao === "string" ? parsed.tao : null;
           taoSwapCursor = typeof parsed.taoswap === "string" ? parsed.taoswap : null;
+          taoDone = parsed.taoDone === true;
+          taoSwapDone = parsed.taoswapDone === true;
         } catch {
           return Response.json({ ok: false, netuid, status: "invalid_cursor", owner, message: "Curseur de pagination invalide. Rechargez la période." }, { status: 400, headers: cors });
         }
       } else if (cursor.startsWith("taoswap-page:")) {
+        taoDone = true;
         taoSwapCursor = cursor;
       } else {
+        taoSwapDone = true;
         taoCursor = cursor;
       }
     }
@@ -340,10 +346,12 @@ Deno.serve(async (req: Request) => {
     if (start) tradesUrl.searchParams.set("start", start);
     if (end) tradesUrl.searchParams.set("end", end);
 
-    const [upstream, fallback] = await Promise.all([
-      fetchJson(tradesUrl.toString(), { headers: { Accept: "application/hal+json, application/json" } }, 10000),
-      fetchTaoswapLedger(owner, netuid, perSourceLimit, taoSwapCursor, start, end),
+    const [upstreamResult, fallbackResult] = await Promise.all([
+      taoDone ? Promise.resolve(null) : fetchJson(tradesUrl.toString(), { headers: { Accept: "application/hal+json, application/json" } }, 10000),
+      taoSwapDone ? Promise.resolve(null) : fetchTaoswapLedger(owner, netuid, perSourceLimit, taoSwapCursor, start, end),
     ]);
+    const upstream: any = upstreamResult ?? { response: { ok: true, status: 200 }, body: { _embedded: { trades: [] }, pagination: { next_cursor: null } } };
+    const fallback: any = fallbackResult ?? { ok: true, status: 200, events: [], nextCursor: null, page: null, totalPages: null };
     const payload: any = upstream.body;
     const rawTrades = Array.isArray(payload?._embedded?.trades) ? payload._embedded.trades : [];
     const primaryEvents = rawTrades.map((trade: any) => {
@@ -390,7 +398,7 @@ Deno.serve(async (req: Request) => {
       }, { status: 503, headers: cors });
     }
 
-    const primaryOk = upstream.response.ok && !!payload && !payload.error;
+    const primaryOk = taoDone || (upstream.response.ok && !!payload && !payload.error);
     const eventsByKey = new Map<string, any>();
     const eventKey = (event: any) => event.block_number != null && event.event_index != null
       ? String(event.block_number) + ":" + String(event.event_index)
@@ -407,11 +415,13 @@ Deno.serve(async (req: Request) => {
       (parseTime(b.timestamp) ?? 0) - (parseTime(a.timestamp) ?? 0)
     ).slice(0, requestedLimit);
 
-    const nextTaoCursor = primaryOk ? (payload?.pagination?.next_cursor ?? null) : null;
-    const nextTaoSwapCursor = fallback.ok ? fallback.nextCursor : null;
-    const hasNext = Boolean(nextTaoCursor || nextTaoSwapCursor);
+    const nextTaoCursor = taoDone ? null : (primaryOk ? (payload?.pagination?.next_cursor ?? null) : null);
+    const nextTaoSwapCursor = taoSwapDone ? null : (fallback.ok ? fallback.nextCursor : null);
+    taoDone = taoDone || !nextTaoCursor;
+    taoSwapDone = taoSwapDone || !nextTaoSwapCursor;
+    const hasNext = !taoDone || !taoSwapDone;
     const nextCursor = hasNext
-      ? "owner-merge:" + btoa(JSON.stringify({ tao: nextTaoCursor, taoswap: nextTaoSwapCursor })).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/g, "")
+      ? "owner-merge:" + btoa(JSON.stringify({ tao: nextTaoCursor, taoswap: nextTaoSwapCursor, taoDone, taoswapDone: taoSwapDone })).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/g, "")
       : null;
     const activitySource = primaryOk && fallback.ok
       ? "TAO Data API + TaoSwap · flux fusionné"
