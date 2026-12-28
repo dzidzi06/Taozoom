@@ -155,8 +155,7 @@ if ('serviceWorker' in navigator) {
  const sources={
   tabs:"/assets/js/07-tz-tabs-recovery-js.js?v=20261226-detail-taoswap2",
   healthHelp:"/assets/js/03-taozoom-investor-health-script.js?v=20261226-health-blue-grey-separate1",
-  ownerChart:"/assets/js/04-taozoom-owner-flow-chart-script.js?v=20261228-chart-owner-polish1",
-  ownerChartEnhanced:"/assets/js/05-tz-owner-flow-svg-js.js?v=20261228-owner-funded-chart2",
+  ownerChartEnhanced:"/assets/js/05-tz-owner-flow-svg-js.js?v=20261228-owner-funded-chart3",
   subnetTabs:"/assets/js/06-tz-subnet-tabs-js.js?v=20261228-trading-terminal-ohcl4",
   rating:"/assets/js/22-tz-rating.js?v=single-light-theme-v2-20261226-1",
   gamma:"/assets/js/14-tz-gamma-info.js?v=20261226-detail-taoswap3",
@@ -218,7 +217,7 @@ if ('serviceWorker' in navigator) {
   const tab=event.target.closest("#tz-detail-tabs [data-tab]");
   if(!tab)return;
   const name=tab.dataset.tab;
-  if(name==="chart")prepare("chart",["ownerChart","ownerChartEnhanced","priceAttribution"],tab,()=>window.dispatchEvent(new Event("tz-subnet-selected")));
+  if(name==="chart")prepare("chart",["ownerChartEnhanced","priceAttribution"],tab,()=>window.dispatchEvent(new Event("tz-subnet-selected")) );
   if(name==="infos")prepare("infos",["gamma"],tab);
   if(name==="rootbasket")prepare("rootbasket",["rootDetail"],tab,()=>window.dispatchEvent(new Event("tz-subnet-selected")));
   if(name==="notation"||name==="realisations")prepare("realizations",["realizations"],tab);
