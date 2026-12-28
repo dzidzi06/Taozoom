@@ -155,7 +155,9 @@ async function fetchTaoswapLedger(owner: string, netuid: number, requestedLimit:
   const ledgerUrl = new URL("https://api.taoswap.org/v1/account-ledger/");
   ledgerUrl.searchParams.set("account", owner);
   ledgerUrl.searchParams.set("netuid", String(netuid));
-  ledgerUrl.searchParams.set("include_rewards", "true");
+  // Exclude alpha_reward: TaoSwap documents that rewards outnumber trade rows
+  // and would push real alpha_sell events out of the first paginated pages.
+  // The Owner chart tracks buys/sells/transfers, not routine emissions.
   ledgerUrl.searchParams.set("page", String(page));
   ledgerUrl.searchParams.set("page_size", String(Math.max(1, Math.min(100, requestedLimit))));
   ledgerUrl.searchParams.set("success", "true");
