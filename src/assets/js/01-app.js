@@ -2530,7 +2530,7 @@ async function loadOwnerChartEvents(period,pts){
    return value.rows;
   }
  }
- const storedKey='taozoom:owner-events:v1:'+netuid+':'+period;
+ const storedKey='taozoom:owner-events:v2:'+netuid+':'+period;
  try{
   const saved=JSON.parse(localStorage.getItem(storedKey)||'null');
   if(saved&&saved.owner&&Array.isArray(saved.rows)&&Date.now()-Number(saved.time||0)<45000){
@@ -2577,23 +2577,34 @@ async function loadOwnerChartEvents(period,pts){
     if(!payload.events.length){$('ownerbubbles').innerHTML='<div class="bubble-empty">Historique on-chain en cours de constitution. Aucune conclusion de zéro activité ne peut encore être tirée.</div>';return[]}
    }
    all.push(...payload.events);cursor=payload.nextCursor||null;hasMore=!!payload.hasMore;page++;
-  }while(cursor&&page<3&&isCurrent());
+  }while(cursor&&page<10&&isCurrent());
   const truncated=!!cursor||hasMore,byId=new Map();
   for(const e of all){
-   const action=String(e.action||e.category||'').toLowerCase();let direction='';
-   if(action==='buy'||action==='stake')direction='buy';else if(action==='sell'||action==='unstake')direction='sell';else if(action==='transfer')direction=e.direction==='incoming'?'transfer_in':e.direction==='outgoing'?'transfer_out':'';
-   if(!direction)continue;const time=chartDate(e.timestamp);if(!time)continue;
-   const taoRao=e.tao_amount_rao,alphaRao=e.alpha_amount_rao;
-   const amountTao=taoRao===null||taoRao===undefined?null:Number(taoRao)/1e9;
-   const amountAlpha=alphaRao===null||alphaRao===undefined?null:Number(alphaRao)/1e9;
-   const rawValue=e.value_tao,valueTao=rawValue===null||rawValue===undefined?null:Number(rawValue);
-   const id=String(e.event_id||[e.block_number,e.extrinsic_index,e.event_index].join(':'));
-   byId.set(id,{id,direction,time,amountTao,amountAlpha,valueTao,block:e.block_number,extrinsic:e.hash||e.extrinsic_index,eventIndex:e.event_index});
+   const action=String(e.action||e.category||e.type||'').toLowerCase().replace(/[\\s-]+/g,'_');
+   const rawDirection=String(e.direction||e.transfer_direction||e.side||'').toLowerCase().replace(/[\\s-]+/g,'_');
+   let direction='';
+   if(['buy','stake','alpha_buy','alpha_stake'].includes(action))direction='buy';
+   else if(['sell','unstake','alpha_sell','alpha_unstake'].includes(action))direction='sell';
+   else if(['transfer','alpha_move','alpha_transfer','alpha_movement','transfer_alpha'].includes(action)||rawDirection==='incoming'||rawDirection==='outgoing'){
+    if(['incoming','in','inbound','received','transfer_in'].includes(rawDirection))direction='transfer_in';
+    else if(['outgoing','out','outbound','sent','transfer_out'].includes(rawDirection))direction='transfer_out';
+   }
+   if(!direction)continue;
+   const time=chartDate(e.timestamp||e.time||e.created_at||e.block_timestamp);if(!time)continue;
+   const taoRao=e.tao_amount_rao??e.amount_tao_rao??e.tao_rao;
+   const alphaRao=e.alpha_amount_rao??e.amount_alpha_rao??e.alpha_rao;
+   const rawTao=e.value_tao??e.amount_tao??e.tao_amount;
+   const rawAlpha=e.amount_alpha??e.alpha_amount;
+   const amountTao=taoRao!==null&&taoRao!==undefined?Number(taoRao)/1e9:rawTao!==null&&rawTao!==undefined?Number(rawTao):null;
+   const amountAlpha=alphaRao!==null&&alphaRao!==undefined?Number(alphaRao)/1e9:rawAlpha!==null&&rawAlpha!==undefined?Number(rawAlpha):null;
+   const rawValue=e.value_tao??e.amount_tao_value,valueTao=rawValue===null||rawValue===undefined?null:Number(rawValue);
+   const id=String(e.event_id||e.id||[e.block_number,e.extrinsic_index,e.event_index].join(':'));
+   byId.set(id,{id,direction,time,amountTao:Number.isFinite(amountTao)?amountTao:null,amountAlpha:Number.isFinite(amountAlpha)?amountAlpha:null,valueTao:Number.isFinite(valueTao)?valueTao:null,block:e.block_number??e.block,extrinsic:e.hash||e.extrinsic_index||e.extrinsic,eventIndex:e.event_index,counterparty:String(e.counterparty||e.to||e.destination||e.dest||e.recipient||e.target||e.from||e.source||e.sender||e.origin||'')});
   }
   const events=[...byId.values()].sort((a,b)=>a.time-b.time);
   const savedAt=Date.now(),cacheKey=netuid+'|'+period+'|'+canonicalOwner.toLowerCase();
   ownerEventsCache.set(cacheKey,{time:savedAt,rows:events,truncated,owner:canonicalOwner});
-  try{localStorage.setItem('taozoom:owner-events:v1:'+netuid+':'+period,JSON.stringify({time:savedAt,owner:canonicalOwner,rows:events,truncated}))}catch(e){}
+  try{localStorage.setItem('taozoom:owner-events:v2:'+netuid+':'+period,JSON.stringify({time:savedAt,owner:canonicalOwner,rows:events,truncated}))}catch(e){}
   if(isCurrent())renderOwnerEventCards(events,truncated);return events;
  }catch(error){if(isCurrent())$('ownerbubbles').innerHTML='<div class="bubble-empty">Flux owner indisponible : '+esc(error&&error.message?error.message:'erreur source')+'. Les autres données du subnet restent consultables.</div>';return[]}
 }
@@ -2607,9 +2618,9 @@ function renderOwnerEventCards(events,truncated=false){
  const rows=events.slice().sort((x,y)=>y.time-x.time).slice(0,1000).map(e=>{
   const transfer=e.direction.startsWith('transfer'),amount=transfer?(e.amountAlpha===null?'—':fmt(e.amountAlpha,0)+' α'):(e.amountTao===null?'—':fmt(e.amountTao,0)+' τ');
   const valuation=transfer&&e.valueTao!==null?' · ≈ '+fmt(e.valueTao,0)+' τ':'',tx=e.extrinsic||e.eventIndex||e.id||'—';
-  return '<div class="owner-event-row"><span class="owner-event-kind" style="color:'+color(e)+';border-color:'+color(e)+'">'+label(e)+'</span><strong class="owner-event-amount" style="color:'+color(e)+'">'+amount+valuation+'</strong><span class="owner-event-date">'+esc(e.time.toLocaleString('fr-FR'))+'</span><span class="owner-event-block">Bloc '+esc(e.block??'—')+'</span><span class="owner-event-id" title="'+esc(String(tx))+'">'+esc(String(tx))+'</span></div>';
+  return '<div class="owner-event-row"><span class="owner-event-kind" style="color:'+color(e)+';border-color:'+color(e)+'">'+label(e)+'</span><strong class="owner-event-amount" style="color:'+color(e)+'">'+amount+valuation+'</strong><span class="owner-event-date">'+esc(e.time.toLocaleString('fr-FR'))+'</span><span class="owner-event-block">Bloc '+esc(e.block??'—')+'</span><span class="owner-event-counterparty" title="'+esc(e.counterparty||'')+'">'+(e.counterparty?esc(e.counterparty.slice(0,10)+'…'+e.counterparty.slice(-6)):'—')+'</span><span class="owner-event-id" title="'+esc(String(tx))+'">'+esc(String(tx))+'</span></div>';
  }).join('');
- $('ownerbubbles').innerHTML=stats+(truncated?'<div class="bubble-empty">Historique partiel : limite de 1 000 événements atteinte. Les totaux portent sur les opérations récupérées.</div>':'')+'<div class="owner-event-list">'+rows+'</div><div class="bubble-empty">Achats et ventes exprimés en TAO source. Transferts exprimés en Alpha ; leur équivalent TAO est une valorisation indicative, pas un montant TAO transféré.</div>';
+ $('ownerbubbles').innerHTML=stats+(truncated?'<div class="bubble-empty">Historique partiel : limite de 1 000 événements atteinte. Les totaux portent sur les opérations récupérées.</div>':'')+'<div class="owner-event-table-wrap"><div class="owner-event-header"><span>TYPE</span><span>MONTANT</span><span>DATE</span><span>BLOC</span><span>CONTREPARTIE</span><span>TRANSACTION</span></div><div class="owner-event-list">'+rows+'</div></div><div class="bubble-empty">Achats et ventes exprimés en TAO source. Transferts exprimés en Alpha ; leur équivalent TAO est une valorisation indicative, pas un montant TAO transféré.</div>';
 }
 let __tzChartJsPromise=null;
 window.ensureChartJs=window.ensureChartJs||function(){
