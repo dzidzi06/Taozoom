@@ -2102,7 +2102,7 @@ function renderConviction(conv,econ){
 }
 function ownerTradeCards(trades,ownerKey){
   // Le registre canonique /api/owner-events est prioritaire. Ne jamais laisser le flux trades TaoSwap (partiel) écraser son affichage.
-  if(document.getElementById('tz-owner-flow-chart-wrap')||document.querySelector('#ownerbubbles .owner-flow-stats'))return;
+  if(Number(window.__tzOwnerLedgerLoadedFor)===Number(selected)||document.getElementById('tz-owner-flow-chart-wrap')||document.querySelector('#ownerbubbles .owner-flow-stats'))return;
   const own=(trades||[]).filter(t=>{const w=chainVal(t,['wallet','coldkey','source_coldkey','actor_coldkey']);return ownerKey&&w&&String(w).toLowerCase()===String(ownerKey).toLowerCase()&&t.success!==false});
   const rows=own.slice(0,8);
   if(!rows.length){$('ownerbubbles').innerHTML='<div class="bubble-empty">Aucun achat ou vente de l’owner identifié dans les derniers événements indexés. Cela ne signifie pas qu’il n’a effectué aucun mouvement.</div>';return}
@@ -2523,11 +2523,13 @@ document.querySelectorAll('[data-chain-tab]').forEach(b=>b.addEventListener('cli
 
 function chartDate(v){if(v===null||v===undefined||v==='')return null;const s=String(v).trim();if(typeof v==='number'||/^[0-9]+$/.test(s)){let n=Number(s);if(!Number.isFinite(n))return null;if(n<1e12)n*=1000;const d=new Date(n);return Number.isNaN(d.getTime())?null:d}const d=new Date(s);return Number.isNaN(d.getTime())?null:d}
 async function loadOwnerChartEvents(period,pts){
- const netuid=Number(selected),requestId=Number(window.__tzDetailRequestId)||0,isCurrent=()=>Number(window.__tzSelectedSubnet)===netuid&&Number(window.__tzDetailRequestId)===requestId&&!!document.getElementById('modal')?.classList.contains('open'),dates=pts.map(p=>chartDate(p.x??p.time)).filter(Boolean).sort((a,b)=>a-b);if(!dates.length)throw new Error('Dates des chandeliers invalides');const start=dates[0].toISOString(),end=dates[dates.length-1].toISOString();
+ const netuid=Number(selected),requestId=Number(window.__tzDetailRequestId)||0,isCurrent=()=>Number(window.__tzSelectedSubnet)===netuid&&Number(window.__tzDetailRequestId)===requestId&&!!document.getElementById('modal')?.classList.contains('open'),dates=pts.map(p=>chartDate(p.x??p.time)).filter(Boolean).sort((a,b)=>a-b);if(!dates.length)throw new Error('Dates des chandeliers invalides');
+ // L’historique Owner est indépendant du zoom prix : toujours charger les 30 jours précédant la dernière bougie disponible.
+ const ownerEnd=dates[dates.length-1],ownerStart=new Date(ownerEnd.getTime()-30*24*60*60*1000),start=ownerStart.toISOString(),end=ownerEnd.toISOString();
  const rangeKey=netuid+'|'+period+'|'+start+'|'+end;
  const cached=ownerEventsCache.get(rangeKey);
  if(cached&&Date.now()-cached.time<45000){
-  selectedOwnerKey=cached.owner||null;
+  window.__tzOwnerLedgerLoadedFor=netuid;selectedOwnerKey=cached.owner||null;
   if(isCurrent())renderOwnerEventCards(cached.rows,cached.truncated);
   return cached.rows;
  }
@@ -2535,7 +2537,7 @@ async function loadOwnerChartEvents(period,pts){
  try{
   const saved=JSON.parse(localStorage.getItem(storedKey)||'null');
   if(saved&&saved.owner&&saved.start===start&&saved.end===end&&Array.isArray(saved.rows)&&Date.now()-Number(saved.time||0)<45000){
-   const rows=saved.rows.map(e=>({...e,time:chartDate(e.time)})).filter(e=>e.time);
+   window.__tzOwnerLedgerLoadedFor=netuid;const rows=saved.rows.map(e=>({...e,time:chartDate(e.time)})).filter(e=>e.time);
    selectedOwnerKey=saved.owner;
    ownerEventsCache.set(rangeKey,{time:Number(saved.time),rows,truncated:!!saved.truncated,owner:saved.owner});
    if(isCurrent())renderOwnerEventCards(rows,!!saved.truncated);
@@ -2553,7 +2555,7 @@ async function loadOwnerChartEvents(period,pts){
    let payload={};try{payload=await response.json()}catch(e){}
    if(!isCurrent())return[];
    if(!response.ok){const msg=payload.message||(payload.status==='owner_source_unavailable'?'Source de l’owner protocolaire indisponible.':'Source des opérations indisponible.');throw new Error(msg)}
-   if(payload.status==='owner_not_captured'||!payload.owner){selectedOwnerKey=null;if(isCurrent())$('ownerbubbles').innerHTML='<div class="bubble-empty">Owner protocolaire non identifié pour SN '+netuid+'. Aucun détenteur Alpha ne sera utilisé à sa place.</div>';return[]}
+   if(payload.status==='owner_not_captured'||!payload.owner){window.__tzOwnerLedgerLoadedFor=netuid;selectedOwnerKey=null;if(isCurrent())$('ownerbubbles').innerHTML='<div class="bubble-empty">Owner protocolaire non identifié pour SN '+netuid+'. Aucun détenteur Alpha ne sera utilisé à sa place.</div>';return[]}
    if(canonicalOwner&&canonicalOwner!==payload.owner)throw new Error('L’identité de l’owner a changé pendant la pagination. Rechargez le graphique.');
    canonicalOwner=payload.owner;selectedOwnerKey=canonicalOwner;
    if(page===0&&isCurrent()){
@@ -2619,7 +2621,7 @@ async function loadOwnerChartEvents(period,pts){
   }
   const fundedById=new Map(allFunded.map(e=>[e.id,e]));
   const events=[...byId.values(),...fundedById.values()].sort((a,b)=>a.time-b.time);
-  const savedAt=Date.now();
+  const savedAt=Date.now();window.__tzOwnerLedgerLoadedFor=netuid;
   ownerEventsCache.set(rangeKey,{time:savedAt,rows:events,truncated,owner:canonicalOwner});
   try{localStorage.setItem(storedKey,JSON.stringify({time:savedAt,owner:canonicalOwner,start,end,rows:events,truncated}))}catch(e){}
   if(isCurrent())renderOwnerEventCards(events,truncated);return events;
