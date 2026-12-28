@@ -103,9 +103,9 @@
     impactChart=new window.Chart(canvas.getContext('2d'),{
       type:'bar',data:{labels,datasets},
       options:{
-        responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+        responsive:true,maintainAspectRatio:false,resizeDelay:120,animation:{duration:420,easing:'easeOutQuart'},layout:{padding:{top:12,right:10,bottom:4,left:6}},interaction:{mode:'index',intersect:false},
         plugins:{
-          legend:{position:'bottom',labels:{color:'#b8c6d8',usePointStyle:true,pointStyle:'rectRounded',boxWidth:9,padding:12,font:{size:10}}},
+          legend:{position:'bottom',labels:{color:'#d5dced',usePointStyle:true,pointStyle:'rectRounded',boxWidth:9,padding:16,font:{size:11,weight:'600'}}},
           tooltip:{callbacks:{
             title:items=>rows[items[0]?.dataIndex]?.start_time?new Date(rows[items[0].dataIndex].start_time).toLocaleString('fr-FR',{timeZone:'UTC'}):'',
             label:item=>item.dataset.ownerAction?item.dataset.label+' : '+fmt(item.dataset.ownerAmounts?.[item.dataIndex]||0,3)+' τ ('+(item.dataset.ownerCounts?.[item.dataIndex]||0)+' opération(s))':item.dataset.yAxisID==='price'?'Prix Alpha : '+fmtTao(Number(item.parsed.y)/taoRate(),7):' '+item.dataset.label+' : '+signed(item.parsed.y,2)+' pb'
@@ -113,7 +113,7 @@
         },
         scales:{
           x:{stacked:true,ticks:{color:'#91a2b9',maxTicksLimit:10,maxRotation:0},grid:{display:false}},
-          y:{stacked:true,position:'left',ticks:{color:'#91a2b9',callback:v=>fmt(v,0)+' pb'},grid:{color:'rgba(83,108,137,.16)'},title:{display:true,text:'Contribution au rendement logarithmique · points de base',color:'#aebed2',font:{size:10}}},
+          y:{stacked:true,position:'left',ticks:{color:'#91a2b9',callback:v=>fmt(v,0)+' pb'},grid:{color:'rgba(137,155,184,.12)',drawBorder:false},title:{display:true,text:'Contribution au rendement logarithmique · points de base',color:'#aebed2',font:{size:10}}},
           price:{type:'linear',position:'right',grid:{drawOnChartArea:false},ticks:{color:'#d7dfeb',callback:v=>fmtTao(Number(v)/taoRate(),4)},title:{display:true,text:'Prix Alpha · '+(window.__tzCurrencyMode==='usd'?'USD':'TAO'),color:'#d7dfeb',font:{size:10}}}
         }
       }
