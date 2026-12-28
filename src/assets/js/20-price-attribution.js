@@ -107,8 +107,8 @@
         plugins:{
           legend:{position:'bottom',labels:{color:'#d5dced',usePointStyle:true,pointStyle:'rectRounded',boxWidth:9,padding:16,font:{size:11,weight:'600'}}},
           tooltip:{callbacks:{
-            title:items=>rows[items[0]?.dataIndex]?.start_time?new Date(rows[items[0].dataIndex].start_time).toLocaleString('fr-FR',{timeZone:'UTC'}):'',
-            label:item=>item.dataset.ownerAction?item.dataset.label+' : '+fmt(item.dataset.ownerAmounts?.[item.dataIndex]||0,3)+' τ ('+(item.dataset.ownerCounts?.[item.dataIndex]||0)+' opération(s))':item.dataset.yAxisID==='price'?'Prix Alpha : '+fmtTao(Number(item.parsed.y)/taoRate(),7):' '+item.dataset.label+' : '+signed(item.parsed.y,2)+' pb'
+            title:items=>{const raw=items[0]?.raw;if(raw?.operation?.time)return raw.operation.time.toLocaleString('fr-FR');return rows[items[0]?.dataIndex]?.start_time?new Date(rows[items[0].dataIndex].start_time).toLocaleString('fr-FR',{timeZone:'UTC'}):'';},
+            label:item=>item.dataset.ownerAction?item.dataset.label+' · '+fmt(item.raw?.operation?.amount||0,6)+' τ':item.dataset.yAxisID==='price'?'Prix Alpha : '+fmtTao(Number(item.parsed.y)/taoRate(),7):' '+item.dataset.label+' : '+signed(item.parsed.y,2)+' pb'
           }}
         },
         scales:{
@@ -149,13 +149,13 @@
         owner=page.owner||owner;source=page.source||source;quality=page.ownerDataQuality||quality;if(page.coverageComplete!==undefined)coverageComplete=page.coverageComplete;if(page.coverageFrom)coverageFrom=page.coverageFrom;
         events.push(...(Array.isArray(page.events)?page.events:[]));
         cursor=page.nextCursor||null;hasMore=!!page.hasMore;pages++;
-      } while(cursor&&pages<5);
+      } while(cursor&&pages<10);
       payload={owner,events,source,quality,coverageComplete,coverageFrom,truncated:!!cursor||hasMore};
       cache.set(key,payload);
     }
     if(requestId!==activeRequest||Number(window.__tzSelectedSubnet)!==netuid) return;
     const cfg=periodConfig[period],grain=cfg.grain;
-    const buys=new Map(),sells=new Map(),transferIns=new Map(),transferOuts=new Map();let buyTotal=0,sellTotal=0,transferInAlpha=0,transferOutAlpha=0,transfersIn=0,transfersOut=0,buyCount=0,sellCount=0;const buyCounts=new Map(),sellCounts=new Map();
+    const buys=new Map(),sells=new Map(),transferIns=new Map(),transferOuts=new Map(),buyEvents=[],sellEvents=[];let buyTotal=0,sellTotal=0,transferInAlpha=0,transferOutAlpha=0,transfersIn=0,transfersOut=0,buyCount=0,sellCount=0;const buyCounts=new Map(),sellCounts=new Map();
     for(const event of payload.events||[]) {
       const action=String(event.action||event.category||'').toLowerCase();
       const direction=String(event.direction||'').toLowerCase();
@@ -173,7 +173,7 @@
       const raw=event.tao_amount_rao??event.amount_tao_rao??event.tao_rao;
       const amount=raw!==null&&raw!==undefined?Number(raw)/1e9:Number(event.value_tao??event.amount_tao??event.tao_amount);
       if(!Number.isFinite(amount)||amount<=0) continue;
-      const target=isBuy?buys:sells;target.set(keyAt,(target.get(keyAt)||0)+amount);const countTarget=isBuy?buyCounts:sellCounts;countTarget.set(keyAt,(countTarget.get(keyAt)||0)+1);
+      const target=isBuy?buys:sells;target.set(keyAt,(target.get(keyAt)||0)+amount);const countTarget=isBuy?buyCounts:sellCounts;countTarget.set(keyAt,(countTarget.get(keyAt)||0)+1);(isBuy?buyEvents:sellEvents).push({time:new Date(time),key:keyAt,amount,event});
       if(isBuy){buyTotal+=amount;buyCount++;}else{sellTotal+=amount;sellCount++;}
     }
     const data=cache.get(netuid+'|'+period);
@@ -181,17 +181,21 @@
     const labels=rows.map(row=>{const d=new Date(row.start_time);return grain==='hour'?d.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',timeZone:'UTC'}):d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',timeZone:'UTC'});});
     if(impactChart&&rows.length) {
       impactChart.data.datasets=impactChart.data.datasets.filter(dataset=>!dataset.ownerAction);
-      const addOwnerMarkers=(action,label,color,style,amounts,counts)=>({
-        type:'line',label,data:rows.map(row=>amounts.has(bucketKey(row.start_time,grain))?Number(row.price_close):null),
+      const rowIndexByBucket=new Map(rows.map((row,index)=>[bucketKey(row.start_time,grain),index]));
+      const addOwnerMarkers=(action,label,color,style,operations)=>({
+        type:'line',label,
+        data:operations.map((operation,index)=>{
+          const rowIndex=rowIndexByBucket.get(operation.key);
+          if(rowIndex===undefined)return null;
+          return {x:rowIndex+((index%5)-2)*0.075,y:Number(rows[rowIndex].price_close),event:operation.event,operation};
+        }).filter(Boolean),
         yAxisID:'price',showLine:false,borderColor:color,backgroundColor:color,
-        pointRadius:ctx=>amounts.has(bucketKey(rows[ctx.dataIndex]?.start_time,grain))?6:0,
-        pointHoverRadius:9,pointStyle:style,borderWidth:0,order:0,
-        ownerAction:action,ownerAmounts:rows.map(row=>amounts.get(bucketKey(row.start_time,grain))||0),
-        ownerCounts:rows.map(row=>counts.get(bucketKey(row.start_time,grain))||0)
+        pointRadius:5,pointHoverRadius:9,pointHitRadius:12,
+        pointStyle:style,borderWidth:1.2,order:0,ownerAction:action
       });
       impactChart.data.datasets.push(
-        addOwnerMarkers('buy','Achat Owner · volume TAO','#e4c34d','triangle',buys,buyCounts),
-        addOwnerMarkers('sell','Vente Owner · volume TAO','#d66bb4','rectRot',sells,sellCounts)
+        addOwnerMarkers('buy','Achats Owner · une marque par opération','#e4c34d','triangle',buyEvents),
+        addOwnerMarkers('sell','Ventes Owner · une marque par opération','#d66bb4','rectRot',sellEvents)
       );
       impactChart.update('none');
     }
