@@ -168,7 +168,7 @@
       cache.set(key,payload);
     }
     if(requestId!==activeRequest||Number(window.__tzSelectedSubnet)!==netuid) return;
-    const cfg=periodConfig[period],grain=cfg.grain;
+    const cfg=periodConfig[period],grain=chartGrain||cfg.grain;
     const buys=new Map(),sells=new Map(),transferIns=new Map(),transferOuts=new Map(),buyEvents=[],sellEvents=[];let buyTotal=0,sellTotal=0,transferInAlpha=0,transferOutAlpha=0,transfersIn=0,transfersOut=0,buyCount=0,sellCount=0;const buyCounts=new Map(),sellCounts=new Map();
     for(const event of payload.events||[]) {
       const action=String(event.action||event.category||'').toLowerCase();
