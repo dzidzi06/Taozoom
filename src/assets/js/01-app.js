@@ -2522,21 +2522,20 @@ document.querySelectorAll('[data-chain-tab]').forEach(b=>b.addEventListener('cli
 function chartDate(v){if(v===null||v===undefined||v==='')return null;const s=String(v).trim();if(typeof v==='number'||/^[0-9]+$/.test(s)){let n=Number(s);if(!Number.isFinite(n))return null;if(n<1e12)n*=1000;const d=new Date(n);return Number.isNaN(d.getTime())?null:d}const d=new Date(s);return Number.isNaN(d.getTime())?null:d}
 async function loadOwnerChartEvents(period,pts){
  const netuid=Number(selected),requestId=Number(window.__tzDetailRequestId)||0,isCurrent=()=>Number(window.__tzSelectedSubnet)===netuid&&Number(window.__tzDetailRequestId)===requestId&&!!document.getElementById('modal')?.classList.contains('open'),dates=pts.map(p=>chartDate(p.x??p.time)).filter(Boolean).sort((a,b)=>a-b);if(!dates.length)throw new Error('Dates des chandeliers invalides');const start=dates[0].toISOString(),end=dates[dates.length-1].toISOString();
- const cachePrefix=netuid+'|'+period+'|';
- for(const [key,value] of ownerEventsCache.entries()){
-  if(key.startsWith(cachePrefix)&&Date.now()-value.time<45000){
-   selectedOwnerKey=value.owner||key.slice(cachePrefix.length);
-   if(isCurrent())renderOwnerEventCards(value.rows,value.truncated);
-   return value.rows;
-  }
+ const rangeKey=netuid+'|'+period+'|'+start+'|'+end;
+ const cached=ownerEventsCache.get(rangeKey);
+ if(cached&&Date.now()-cached.time<45000){
+  selectedOwnerKey=cached.owner||null;
+  if(isCurrent())renderOwnerEventCards(cached.rows,cached.truncated);
+  return cached.rows;
  }
- const storedKey='taozoom:owner-events:v2:'+netuid+':'+period;
+ const storedKey='taozoom:owner-events:v3:'+netuid+':'+period+':'+encodeURIComponent(start)+':'+encodeURIComponent(end);
  try{
   const saved=JSON.parse(localStorage.getItem(storedKey)||'null');
-  if(saved&&saved.owner&&Array.isArray(saved.rows)&&Date.now()-Number(saved.time||0)<45000){
+  if(saved&&saved.owner&&saved.start===start&&saved.end===end&&Array.isArray(saved.rows)&&Date.now()-Number(saved.time||0)<45000){
    const rows=saved.rows.map(e=>({...e,time:chartDate(e.time)})).filter(e=>e.time);
    selectedOwnerKey=saved.owner;
-   ownerEventsCache.set(netuid+'|'+period+'|'+String(saved.owner).toLowerCase(),{time:Number(saved.time),rows,truncated:!!saved.truncated,owner:saved.owner});
+   ownerEventsCache.set(rangeKey,{time:Number(saved.time),rows,truncated:!!saved.truncated,owner:saved.owner});
    if(isCurrent())renderOwnerEventCards(rows,!!saved.truncated);
    return rows;
   }
@@ -2577,7 +2576,7 @@ async function loadOwnerChartEvents(period,pts){
     if(!payload.events.length){$('ownerbubbles').innerHTML='<div class="bubble-empty">Historique on-chain en cours de constitution. Aucune conclusion de zéro activité ne peut encore être tirée.</div>';return[]}
    }
    all.push(...payload.events);cursor=payload.nextCursor||null;hasMore=!!payload.hasMore;page++;
-  }while(cursor&&page<10&&isCurrent());
+  }while(cursor&&page<100&&isCurrent());
   const truncated=!!cursor||hasMore,byId=new Map();
   for(const e of all){
    const action=String(e.action||e.category||e.type||'').toLowerCase().replace(/[\\s-]+/g,'_');
@@ -2602,9 +2601,9 @@ async function loadOwnerChartEvents(period,pts){
    byId.set(id,{id,direction,time,amountTao:Number.isFinite(amountTao)?amountTao:null,amountAlpha:Number.isFinite(amountAlpha)?amountAlpha:null,valueTao:Number.isFinite(valueTao)?valueTao:null,block:e.block_number??e.block,extrinsic:e.hash||e.extrinsic_index||e.extrinsic,eventIndex:e.event_index,counterparty:String(e.counterparty||e.to||e.destination||e.dest||e.recipient||e.target||e.from||e.source||e.sender||e.origin||'')});
   }
   const events=[...byId.values()].sort((a,b)=>a.time-b.time);
-  const savedAt=Date.now(),cacheKey=netuid+'|'+period+'|'+canonicalOwner.toLowerCase();
-  ownerEventsCache.set(cacheKey,{time:savedAt,rows:events,truncated,owner:canonicalOwner});
-  try{localStorage.setItem('taozoom:owner-events:v2:'+netuid+':'+period,JSON.stringify({time:savedAt,owner:canonicalOwner,rows:events,truncated}))}catch(e){}
+  const savedAt=Date.now();
+  ownerEventsCache.set(rangeKey,{time:savedAt,rows:events,truncated,owner:canonicalOwner});
+  try{localStorage.setItem(storedKey,JSON.stringify({time:savedAt,owner:canonicalOwner,start,end,rows:events,truncated}))}catch(e){}
   if(isCurrent())renderOwnerEventCards(events,truncated);return events;
  }catch(error){if(isCurrent())$('ownerbubbles').innerHTML='<div class="bubble-empty">Flux owner indisponible : '+esc(error&&error.message?error.message:'erreur source')+'. Les autres données du subnet restent consultables.</div>';return[]}
 }
