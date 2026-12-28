@@ -1,6 +1,4 @@
 (()=>{
- const previous=window.renderOwnerEventCards;
- if(typeof previous!=="function")return;
  const fmt=n=>Number(n||0).toLocaleString("fr-FR",{maximumFractionDigits:4});
  async function ensureOwnerChartLibrary(){
   if(window.Chart)return window.Chart;
@@ -55,10 +53,5 @@
   if(note)note.textContent=valid.length?"Chaque point correspond à une opération. Les ventes Funded sont affichées séparément et restent indicatives : une vente postérieure à un transfert ne prouve pas à elle seule que les tokens vendus proviennent de ce transfert. Les achats/ventes sont en TAO ; les transferts en Alpha. "+(status||"Survolez un point pour consulter sa date, son montant et son bloc."):"Aucune opération du propriétaire dans la période indexée. Cela ne prouve pas l’absence de mouvements hors de la période ou de la couverture de l’indexeur.";
   const legend=document.getElementById("tz-owner-flow-chart-legend");if(legend)legend.innerHTML=groups.map(g=>'<span><i style="background:'+g.color+'"></i>'+g.label+'</span>').join("");
  }
- window.renderOwnerEventCards=function(events,truncated=false){
-  try{previous.call(window,events,truncated)}catch(e){console.error("Owner event list renderer",e)}
-  render(events,truncated?"Historique partiel : limite de collecte atteinte.":"");
- };
- const host=document.getElementById("ownerbubbles");
- if(host){const observer=new MutationObserver(()=>{if(!document.getElementById("tz-owner-flow-chart-wrap")&&host.querySelector(".bubble-empty")){const msg=host.querySelector(".bubble-empty")?.textContent||"";if(/indisponible|non identifié|aucune opération/i.test(msg))render([],msg)}});observer.observe(host,{childList:true,subtree:true})}
+ window.renderTzOwnerChart=render;
 })();
