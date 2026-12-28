@@ -168,8 +168,13 @@ async function fetchTaoswapLedger(owner: string, netuid: number, requestedLimit:
   }
   const startMs = parseTime(start);
   const endMs = parseTime(end);
+  const rawKinds: Record<string, number> = {};
+  for (const row of payload.results) {
+    const kind = String(row.kind || "unknown").toLowerCase();
+    rawKinds[kind] = (rawKinds[kind] || 0) + 1;
+  }
   const events = payload.results
-    .filter((row: any) => row.netuid === netuid || row.dest_netuid === netuid)
+    .filter((row: any) => Number(row.netuid) === netuid || Number(row.dest_netuid) === netuid)
     .map((row: any) => mapTaoswapLedgerRow(row, owner))
     .filter((event: any) => {
       const time = parseTime(event.timestamp);
@@ -177,7 +182,7 @@ async function fetchTaoswapLedger(owner: string, netuid: number, requestedLimit:
         && (endMs === null || (time !== null && time <= endMs));
     });
   const nextCursor = payload.pagination?.has_next ? "taoswap-page:" + (page + 1) : null;
-  return { ok: true, events, nextCursor, page, totalPages: payload.pagination?.total_pages ?? null };
+  return { ok: true, events, rawCount: payload.results.length, rawKinds, nextCursor, page, totalPages: payload.pagination?.total_pages ?? null };
 }
 
 function parseTime(value: string | null) {
@@ -430,6 +435,8 @@ Deno.serve(async (req: Request) => {
       : primaryOk ? "TAO Data API · TaoSwap indisponible"
       : "TaoSwap account ledger · TAO Data API indisponible";
     const sourceMeta: any = {
+      taoSwapRawCount: fallback.rawCount ?? null,
+      taoSwapKinds: fallback.rawKinds ?? null,
       primary: payload?.freshness ?? null,
       taoDataApiStatus: upstream.response.status,
       taoSwapStatus: fallback.status,
