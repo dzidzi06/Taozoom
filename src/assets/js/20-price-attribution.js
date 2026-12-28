@@ -205,14 +205,19 @@
       const rowIndexByBucket=new Map(rows.map((row,index)=>[bucketKey(row.start_time,grain),index]));
       const addOwnerMarkers=(action,label,color,style,operations)=>({
         type:'line',label,
+        // The chart uses a category x-axis. Use the actual category label,
+        // not a numeric x coordinate (which Chart.js cannot place here).
         data:operations.map((operation,index)=>{
           const rowIndex=rowIndexByBucket.get(operation.key);
           if(rowIndex===undefined)return null;
-          return {x:rowIndex+((index%5)-2)*0.075,y:Number(rows[rowIndex].price_close),event:operation.event,operation};
+          const basePrice=Number(rows[rowIndex].price_close);
+          const stackOffset=((index%5)-2)*Math.max(Math.abs(basePrice)*0.0015,0.00000001);
+          return {x:labels[rowIndex],y:basePrice+stackOffset,event:operation.event,operation};
         }).filter(Boolean),
+        parsing:{xAxisKey:'x',yAxisKey:'y'},
         yAxisID:'price',showLine:false,borderColor:color,backgroundColor:color,
-        pointRadius:5,pointHoverRadius:9,pointHitRadius:12,
-        pointStyle:style,borderWidth:1.2,order:0,ownerAction:action
+        pointRadius:6,pointHoverRadius:10,pointHitRadius:14,
+        pointStyle:style,borderWidth:1.5,order:0,ownerAction:action
       });
       impactChart.data.datasets.push(
         addOwnerMarkers('buy','Achats Owner · une marque par opération','#e4c34d','triangle',buyEvents),
