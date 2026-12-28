@@ -141,12 +141,12 @@ module.exports = async function handler(req,res){
  // Durable Plan A: serve scheduled market snapshots from TaoZoom's own Supabase store.
  // If a snapshot is aging, try the live provider; retain it as Plan C for provider outages.
  const snapshotRoute = (() => {
-  if(raw==='subnets/latest') return {dataset:'subnet_metrics',freshSeconds:5*60*60,cacheSeconds:1800};
-  if(raw==='subnet-pools/latest') return {dataset:'subnet_pools',freshSeconds:5*60*60,cacheSeconds:1800};
-  if(raw==='subnet-emissions/latest') return {dataset:'subnet_emissions',freshSeconds:5*60*60,cacheSeconds:1800};
-  if(raw==='tao/price/latest') return {dataset:'tao_price',freshSeconds:30*60,cacheSeconds:600};
-  if(raw==='taoswap/network-metrics'||raw==='taoswap/network-metrics/') return {dataset:'taoswap_network_metrics',freshSeconds:30*60,cacheSeconds:300};
-  if(raw==='taoswap/v2/subnets/'||raw==='taoswap/v2/subnets') return {dataset:'taoswap_subnets',freshSeconds:5*60*60,cacheSeconds:1800};
+  if(raw==='subnets/latest') return {dataset:'subnet_metrics',freshSeconds:5*60*60,cacheSeconds:3600};
+  if(raw==='subnet-pools/latest') return {dataset:'subnet_pools',freshSeconds:5*60*60,cacheSeconds:3600};
+  if(raw==='subnet-emissions/latest') return {dataset:'subnet_emissions',freshSeconds:5*60*60,cacheSeconds:3600};
+  if(raw==='tao/price/latest') return {dataset:'tao_price',freshSeconds:30*60,cacheSeconds:900};
+  if(raw==='taoswap/network-metrics'||raw==='taoswap/network-metrics/') return {dataset:'taoswap_network_metrics',freshSeconds:30*60,cacheSeconds:600};
+  if(raw==='taoswap/v2/subnets/'||raw==='taoswap/v2/subnets') return {dataset:'taoswap_subnets',freshSeconds:5*60*60,cacheSeconds:3600};
   // This 30-day history is refreshed daily and is about 815 KB. A six-hour
   // shared cache avoids repeatedly transferring the same large payload.
   if(raw.startsWith('taoswap/network-metrics/history/')){
