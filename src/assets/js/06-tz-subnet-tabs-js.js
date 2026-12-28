@@ -39,8 +39,10 @@ c.fillStyle="#9aaabc";c.textAlign="left";c.font="10px system-ui";c.fillText("VOL
   const q=cfg[tf],raw=await get("/bittensor/subnets/"+netuid+"/prices?interval="+q.interval+"&currency=tao&limit="+q.limit);
   if(!current())return;
   const rows=embedded(raw).map(p=>{
-   const close=num(pick(p,["close_tao","close","price_tao","price","value"])),open=num(pick(p,["open_tao","open"])),high=num(pick(p,["high_tao","high"])),low=num(pick(p,["low_tao","low"])),volume=num(pick(p,["volume_tao","volume"]));
-   return{time:chartDate(pick(p,["time","timestamp","created_at","date"])),open:open??close,high:high??close,low:low??close,close,volume};
+   const close=num(pick(p,["close_tao","close_price_tao","close","price_tao","price","value"]));
+   const open=num(pick(p,["open_tao","open_price_tao","open"])),high=num(pick(p,["high_tao","high_price_tao","high"])),low=num(pick(p,["low_tao","low_price_tao","low"])),volume=num(pick(p,["volume_tao","volume"]));
+   const hasOHLC=[open,high,low].every(Number.isFinite);
+   return{time:chartDate(pick(p,["time","timestamp","created_at","date"])),open:open??close,high:high??close,low:low??close,close,volume,hasOHLC};
   }).filter(x=>x.time&&[x.open,x.high,x.low,x.close].every(Number.isFinite)).sort((a,b)=>a.time-b.time);
   if(tf==="M"){
    const months=new Map();
@@ -51,18 +53,27 @@ c.fillStyle="#9aaabc";c.textAlign="left";c.font="10px system-ui";c.fillText("VOL
    }
    rows.splice(0,rows.length,...months.values());
   }
-  if(!rows.length)throw Error("Aucun chandelier disponible");
+  if(!rows.length)throw Error("Aucun historique de prix disponible");
+  const ohlcCount=rows.filter(r=>r.hasOHLC).length;
+  const hasRealOHLC=ohlcCount>=Math.max(3,Math.ceil(rows.length*.6));
+  if(!hasRealOHLC){
+   toolState.chartType="line";
+   const selector=toolbar.querySelector("[data-chart-type]");if(selector)selector.value="line";
+  }else if(toolState.chartType==="line"&&toolbar.querySelector("[data-chart-type]")?.value==="line"){
+   toolState.chartType="candles";
+   const selector=toolbar.querySelector("[data-chart-type]");if(selector)selector.value="candles";
+  }
   lastRows=rows;lastEvents=[];setStats(rows,tf);toolState.visible=rows.length;toolState.end=rows.length;
   window.__tzChartState={rows:lastRows,events:[],tf:activeTF};
   if(window.Chart){const ch=Chart.getChart(canvas);if(ch)ch.destroy()}
   canvas.removeAttribute("style");draw();
-  tip.textContent=rows.length+" chandeliers · chargement des opérations owner en arrière-plan · "+q.interval;
+  tip.textContent=rows.length+" points · "+(hasRealOHLC?"OHLC réel · chandeliers":"OHLC non fourni par la source · courbe de clôture sans chandeliers artificiels")+" · chargement des opérations owner · "+q.interval;
   loadOwnerChartEvents(q.events,rows.map(r=>({...r,x:r.time})).concat([{x:new Date()}])).then(events=>{
    if(!current())return;
    lastEvents=Array.isArray(events)?events:[];
    window.__tzChartState={rows:lastRows,events:lastEvents,tf:activeTF};
    draw();
-   tip.textContent=rows.length+" chandeliers · "+lastEvents.length+" opérations owner · "+(window.__tzOwnerMarkerDiagnostics?.visibleMarkers||0)+" pastilles visibles · "+q.interval;
+   tip.textContent=rows.length+" points · "+(hasRealOHLC?"OHLC réel":"courbe de clôture (OHLC absent)")+" · "+lastEvents.length+" opérations Owner · "+(window.__tzOwnerMarkerDiagnostics?.visibleMarkers||0)+" marqueurs visibles · "+q.interval;
   }).catch(error=>{
    if(current())tip.textContent=rows.length+" chandeliers · historique owner indisponible : "+(error?.message||"erreur source");
   });
