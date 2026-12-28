@@ -20,7 +20,9 @@ jobs:
       - name: Checkout the audited project branch
         uses: actions/checkout@v4
         with:
-          ref: main
+          # Keep the checkpoint aligned with the currently validated production source.
+          # Update this ref whenever a new production release is explicitly approved.
+          ref: fix/revenue-gamma-taoswap-isolated-20261227
           persist-credentials: false
 
       - name: Set up Node.js
