@@ -2582,8 +2582,8 @@ async function loadOwnerChartEvents(period,pts){
    const action=String(e.action||e.category||e.type||'').toLowerCase().replace(/[\\s-]+/g,'_');
    const rawDirection=String(e.direction||e.transfer_direction||e.side||'').toLowerCase().replace(/[\\s-]+/g,'_');
    let direction='';
-   if(['buy','stake','alpha_buy','alpha_stake'].includes(action))direction='buy';
-   else if(['sell','unstake','alpha_sell','alpha_unstake'].includes(action))direction='sell';
+   if(['buy','stake','alpha_buy','alpha_stake'].includes(action)||(['swap','alpha_swap'].includes(action)&&['incoming','in','inbound','received'].includes(rawDirection)))direction='buy';
+   else if(['sell','unstake','alpha_sell','alpha_unstake'].includes(action)||(['swap','alpha_swap'].includes(action)&&['outgoing','out','outbound','sent'].includes(rawDirection)))direction='sell';
    else if(['transfer','alpha_move','alpha_transfer','alpha_movement','transfer_alpha'].includes(action)||rawDirection==='incoming'||rawDirection==='outgoing'){
     if(['incoming','in','inbound','received','transfer_in'].includes(rawDirection))direction='transfer_in';
     else if(['outgoing','out','outbound','sent','transfer_out'].includes(rawDirection))direction='transfer_out';
