@@ -197,18 +197,18 @@ function simplifySubnetFrench(value){
   .replace(/[ \t]+/g,' ').trim();
 }
 async function loadSubnetDescription(netuid,onChainDescription,onChainRepo){
- const id=Number(netuid),key='taozoom:subnet-description:v5:'+id,ttl=7*86400000;
+ const id=Number(netuid),key='taozoom:subnet-description:v6:'+id,ttl=7*86400000;
  try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved&&Date.now()-Number(saved.at||0)<ttl&&saved.text&&saved.language==='fr')return {text:saved.text,source:saved.source||'docs'};}catch(e){}
  if(subnetDescriptionPromises.has(id))return subnetDescriptionPromises.get(id);
  const task=(async()=>{
   let doc={},summary='',repoUrl=onChainRepo||'';
   try{const response=await fetch(SUBNET_DOCS_BASE+id+'/subnet.json',{headers:{accept:'application/json'},cache:'no-cache',signal:AbortSignal.timeout(7000)});if(response.ok)doc=await response.json();}catch(e){}
-  summary=subnetDescriptionText(doc.description||doc.summary||onChainDescription||'',560);
+  summary=subnetDescriptionText(doc.description||doc.summary||onChainDescription||'',900);
   if(!repoUrl&&Array.isArray(doc.github))repoUrl=doc.github.find(x=>typeof x==='string'&&x.includes('github.com'))||'';
   // Vue d'ensemble : description courte, lisible sur mobile et sans lecture du README.
   // La documentation du subnet ou sa description on-chain suffit pour présenter l'activité.
   const detail='';
-  let original=subnetDescriptionText(summary||onChainDescription,900);
+  let original=subnetDescriptionText(summary||onChainDescription,1100);
   if(!original)return {text:'Présentation publique non disponible pour ce subnet.',source:'none'};
   try{
    const french=simplifySubnetFrench(await translateSubnetDescriptionToFrench(original));
