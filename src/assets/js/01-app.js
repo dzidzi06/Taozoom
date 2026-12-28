@@ -2199,15 +2199,26 @@ async function loadOwnerChartEvents(period,pts){
   }while(cursor&&page<3&&isCurrent());
   const truncated=!!cursor||hasMore,byId=new Map();
   for(const e of all){
-   const action=String(e.action||e.category||'').toLowerCase();let direction='';
-   if(action==='buy'||action==='stake')direction='buy';else if(action==='sell'||action==='unstake')direction='sell';else if(action==='transfer')direction=e.direction==='incoming'?'transfer_in':e.direction==='outgoing'?'transfer_out':'';
-   if(!direction)continue;const time=chartDate(e.timestamp);if(!time)continue;
-   const taoRao=e.tao_amount_rao,alphaRao=e.alpha_amount_rao;
-   const amountTao=taoRao===null||taoRao===undefined?null:Number(taoRao)/1e9;
-   const amountAlpha=alphaRao===null||alphaRao===undefined?null:Number(alphaRao)/1e9;
-   const rawValue=e.value_tao,valueTao=rawValue===null||rawValue===undefined?null:Number(rawValue);
-   const id=String(e.event_id||[e.block_number,e.extrinsic_index,e.event_index].join(':'));
-   byId.set(id,{id,direction,time,amountTao,amountAlpha,valueTao,block:e.block_number,extrinsic:e.hash||e.extrinsic_index,eventIndex:e.event_index});
+   const action=String(e.action||e.category||e.type||'').toLowerCase().replace(/[\\s-]+/g,'_');
+   const rawDirection=String(e.direction||e.transfer_direction||e.side||'').toLowerCase().replace(/[\\s-]+/g,'_');
+   let direction='';
+   if(['buy','stake','alpha_buy','alpha_stake'].includes(action))direction='buy';
+   else if(['sell','unstake','alpha_sell','alpha_unstake'].includes(action))direction='sell';
+   else if(['transfer','alpha_move','alpha_transfer','alpha_movement','transfer_alpha'].includes(action)||rawDirection==='incoming'||rawDirection==='outgoing'){
+    if(['incoming','in','inbound','received','transfer_in'].includes(rawDirection))direction='transfer_in';
+    else if(['outgoing','out','outbound','sent','transfer_out'].includes(rawDirection))direction='transfer_out';
+   }
+   if(!direction)continue;
+   const time=chartDate(e.timestamp||e.time||e.created_at||e.block_timestamp);if(!time)continue;
+   const taoRao=e.tao_amount_rao??e.amount_tao_rao??e.tao_rao;
+   const alphaRao=e.alpha_amount_rao??e.amount_alpha_rao??e.alpha_rao;
+   const rawTao=e.value_tao??e.amount_tao??e.tao_amount;
+   const rawAlpha=e.amount_alpha??e.alpha_amount;
+   const amountTao=taoRao!==null&&taoRao!==undefined?Number(taoRao)/1e9:rawTao!==null&&rawTao!==undefined?Number(rawTao):null;
+   const amountAlpha=alphaRao!==null&&alphaRao!==undefined?Number(alphaRao)/1e9:rawAlpha!==null&&rawAlpha!==undefined?Number(rawAlpha):null;
+   const rawValue=e.value_tao??e.amount_tao_value,valueTao=rawValue===null||rawValue===undefined?null:Number(rawValue);
+   const id=String(e.event_id||e.id||[e.block_number,e.extrinsic_index,e.event_index].join(':'));
+   byId.set(id,{id,direction,time,amountTao:Number.isFinite(amountTao)?amountTao:null,amountAlpha:Number.isFinite(amountAlpha)?amountAlpha:null,valueTao:Number.isFinite(valueTao)?valueTao:null,block:e.block_number??e.block,extrinsic:e.hash||e.extrinsic_index||e.extrinsic,eventIndex:e.event_index});
   }
   const events=[...byId.values()].sort((a,b)=>a.time-b.time);
   const savedAt=Date.now(),cacheKey=netuid+'|'+period+'|'+canonicalOwner.toLowerCase();
