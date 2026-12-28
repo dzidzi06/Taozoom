@@ -2196,7 +2196,7 @@ async function loadOwnerChartEvents(period,pts){
     if(!payload.events.length){$('ownerbubbles').innerHTML='<div class="bubble-empty">Historique on-chain en cours de constitution. Aucune conclusion de zéro activité ne peut encore être tirée.</div>';return[]}
    }
    all.push(...payload.events);cursor=payload.nextCursor||null;hasMore=!!payload.hasMore;page++;
-  }while(cursor&&page<3&&isCurrent());
+  }while(cursor&&page<10&&isCurrent());
   const truncated=!!cursor||hasMore,byId=new Map();
   for(const e of all){
    const action=String(e.action||e.category||e.type||'').toLowerCase().replace(/[\\s-]+/g,'_');
