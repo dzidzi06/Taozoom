@@ -1799,3 +1799,85 @@ a:hover{color:#e0ceff}
  #tz-price-attribution{padding:13px 11px}
  #tz-price-attribution .tz-pa-chart-wrap{height:300px}
 }
+
+
+/* Graphique subnet réel (canvas OHLC créé par 06-tz-subnet-tabs) */
+#tz-detail-panel-chart .chartstats{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
+  margin:16px 0 12px;
+}
+#tz-detail-panel-chart .chartstat{
+  min-width:0;padding:13px 14px;border:1px solid #3b3155;border-radius:12px;
+  background:linear-gradient(145deg,#19172a,#101827);
+  box-shadow:inset 0 1px rgba(255,255,255,.035),0 6px 18px rgba(0,0,0,.12);
+}
+#tz-detail-panel-chart .chartstat span{
+  color:#b6a8d1;font-size:10px;letter-spacing:.55px;text-transform:uppercase;
+}
+#tz-detail-panel-chart .chartstat strong{
+  display:block;margin-top:8px;color:#f0eaff;font-size:clamp(13px,1.35vw,18px);
+  font-weight:750;font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere;
+}
+#tz-detail-panel-chart .chartwrap{
+  height:420px;min-height:320px;margin:12px 0 8px;padding:12px;
+  border:1px solid #3a3150;border-radius:15px;
+  background:linear-gradient(180deg,#111a2a 0%,#0b1320 100%);
+  box-shadow:0 12px 30px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.025);
+}
+#tz-detail-panel-chart #pricechart{display:block;max-width:100%}
+#tz-detail-panel-chart #tz-candle-controls,
+#tz-detail-panel-chart #tz-tv-toolbar,
+#tz-detail-panel-chart #tz-tv-indicators{
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:10px 0;
+}
+#tz-detail-panel-chart #tz-candle-controls button,
+#tz-detail-panel-chart #tz-tv-toolbar button,
+#tz-detail-panel-chart #tz-tv-indicators button{
+  min-height:34px;padding:7px 11px;border:1px solid #3b3155;border-radius:8px;
+  background:#17172a;color:#cfc4e5;font-size:11px;font-weight:650;
+}
+#tz-detail-panel-chart #tz-candle-controls button.active,
+#tz-detail-panel-chart #tz-tv-toolbar button.active,
+#tz-detail-panel-chart #tz-tv-indicators button.active{
+  background:#39245e;border-color:#a477ff;color:#fff;
+  box-shadow:inset 0 -2px #c49bff;
+}
+#tz-detail-panel-chart #tz-tv-toolbar button:hover,
+#tz-detail-panel-chart #tz-tv-indicators button:hover,
+#tz-detail-panel-chart #tz-candle-controls button:hover{border-color:#a477ff;color:#fff}
+#tz-detail-panel-chart .tz-tv-type-label{
+  display:flex;align-items:center;gap:8px;color:#b9a8d8;font-size:10px;font-weight:750;
+}
+#tz-detail-panel-chart #tz-tv-toolbar select{
+  min-height:34px;border-color:#493866;background:#17172a;color:#f0eaff;
+}
+#tz-detail-panel-chart #tz-candle-legend{
+  display:flex;flex-wrap:wrap;gap:9px 16px;margin:9px 0;color:#c5b8df;font-size:11px;
+}
+#tz-detail-panel-chart #tz-candle-tooltip{
+  min-height:40px;margin:9px 0 14px;padding:11px 13px;border:1px solid #342b49;
+  border-radius:9px;background:#111626;color:#c4cce0;font-size:11px;line-height:1.55;
+}
+#tz-detail-panel-chart #tz-rsi-panel{
+  margin:12px 0;padding:12px;border:1px solid #3a3150;border-radius:12px;background:#101827;
+}
+#tz-detail-panel-chart #tz-rsi-panel>div{display:flex;justify-content:space-between;color:#bca9df;font-size:11px}
+#tz-detail-panel-chart #tz-rsi-canvas{display:block;width:100%;height:100px}
+#tz-detail-panel-chart #ownerbubbles{margin-top:12px}
+#tz-detail-panel-chart .owner-event-list,
+#tz-detail-panel-chart .owner-bubbles{
+  border:1px solid #3a3150;border-radius:13px;background:#101827;overflow:hidden;
+}
+#tz-detail-panel-chart .owner-event-row{
+  padding:12px 14px;border-color:#2b2940;transition:background .15s ease;
+}
+#tz-detail-panel-chart .owner-event-row:nth-child(even){background:rgba(139,91,212,.045)}
+#tz-detail-panel-chart .owner-event-row:hover{background:rgba(139,91,212,.13)}
+#tz-detail-panel-chart #chartnote{color:#a99ac5;font-size:11px;line-height:1.6;margin:8px 2px 14px}
+@media(max-width:700px){
+ #tz-detail-panel-chart .chartstats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #tz-detail-panel-chart .chartstat{padding:10px}
+ #tz-detail-panel-chart .chartwrap{height:310px;min-height:260px;padding:5px}
+ #tz-detail-panel-chart #tz-tv-toolbar button,
+ #tz-detail-panel-chart #tz-tv-indicators button{font-size:10px;padding:7px 8px}
+}
