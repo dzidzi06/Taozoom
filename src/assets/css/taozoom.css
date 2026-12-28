@@ -1945,3 +1945,31 @@ a:hover{color:#e0ceff}
  #ownerbubbles .owner-event-row{grid-template-columns:minmax(125px,1fr) minmax(90px,.8fr);gap:7px 10px}
  #ownerbubbles .owner-event-date,#ownerbubbles .owner-event-block,#ownerbubbles .owner-event-counterparty,#ownerbubbles .owner-event-id{grid-column:auto}
 }
+
+
+/* Trading terminal canvas and owner ledger table */
+#tz-detail-panel-chart .chartwrap{height:540px;min-height:420px;position:relative;background:#080f19;border:1px solid rgba(115,145,180,.28);border-radius:12px;overflow:hidden}
+#tz-detail-panel-chart #pricechart{display:block;width:100%;height:100%;touch-action:pan-y;cursor:crosshair}
+#tz-detail-panel-chart #tz-candle-controls,#tz-detail-panel-chart #tz-tv-toolbar,#tz-detail-panel-chart #tz-tv-indicators{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#tz-detail-panel-chart #tz-tv-toolbar{padding:9px 10px;background:#0b1522;border:1px solid rgba(115,145,180,.25);border-radius:10px}
+#tz-detail-panel-chart #tz-tv-toolbar button,#tz-detail-panel-chart #tz-candle-controls button,#tz-detail-panel-chart #tz-tv-indicators button{background:#142235;color:#c5d3e4;border:1px solid #2b4059;border-radius:6px;padding:7px 10px;font-size:11px}
+#tz-detail-panel-chart #tz-tv-toolbar button.active,#tz-detail-panel-chart #tz-candle-controls button.active,#tz-detail-panel-chart #tz-tv-indicators button.active{background:#173d3a;border-color:#2b9e83;color:#8ce5c7}
+#tz-detail-panel-chart #tz-tv-toolbar select{background:#101d2c;color:#e3edf8;border:1px solid #344b66;border-radius:6px;padding:6px}
+#tz-detail-panel-chart #tz-tv-indicators{padding:8px 0}
+#tz-detail-panel-chart #tz-rsi-panel{border:1px solid rgba(115,145,180,.25);border-radius:9px;padding:8px 10px;margin-top:8px;background:#0b1522}
+#tz-detail-panel-chart #tz-rsi-panel canvas{display:block;width:100%}
+#tz-detail-panel-chart #tz-candle-tooltip{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:#c4d2e3;background:#0b1522;border:1px solid rgba(115,145,180,.22);border-radius:7px;padding:9px 11px;margin:8px 0}
+#tz-detail-panel-chart #tz-owner-svg-overlay{pointer-events:none}
+#ownerbubbles .owner-event-table-wrap{width:100%;overflow-x:auto;border:1px solid rgba(126,151,181,.18);border-radius:10px}
+#ownerbubbles .owner-event-header,#ownerbubbles .owner-event-row{display:grid;grid-template-columns:minmax(145px,1.05fr) minmax(110px,.9fr) minmax(145px,1fr) minmax(75px,.45fr) minmax(145px,.9fr) minmax(120px,.8fr);align-items:center;gap:10px;padding:10px 12px;min-width:800px}
+#ownerbubbles .owner-event-header{position:sticky;top:0;background:#101d2c;color:#8fa4bd;font-size:10px;font-weight:750;letter-spacing:.08em;border-bottom:1px solid #2a3c52}
+#ownerbubbles .owner-event-list{border:0;border-radius:0}
+#ownerbubbles .owner-event-row{border-bottom:1px solid rgba(126,151,181,.12);font-size:12px}
+#ownerbubbles .owner-event-row:last-child{border-bottom:0}
+#ownerbubbles .owner-event-counterparty{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;color:#b8c8da;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:760px){
+ #tz-detail-panel-chart .chartwrap{height:420px;min-height:360px}
+ #tz-detail-panel-chart #tz-tv-toolbar{gap:5px}
+ #tz-detail-panel-chart #tz-tv-toolbar button{padding:6px 7px;font-size:10px}
+ #ownerbubbles .owner-event-header,#ownerbubbles .owner-event-row{min-width:760px}
+}
