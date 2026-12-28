@@ -2218,7 +2218,7 @@ async function loadOwnerChartEvents(period,pts){
    const amountAlpha=alphaRao!==null&&alphaRao!==undefined?Number(alphaRao)/1e9:rawAlpha!==null&&rawAlpha!==undefined?Number(rawAlpha):null;
    const rawValue=e.value_tao??e.amount_tao_value,valueTao=rawValue===null||rawValue===undefined?null:Number(rawValue);
    const id=String(e.event_id||e.id||[e.block_number,e.extrinsic_index,e.event_index].join(':'));
-   byId.set(id,{id,direction,time,amountTao:Number.isFinite(amountTao)?amountTao:null,amountAlpha:Number.isFinite(amountAlpha)?amountAlpha:null,valueTao:Number.isFinite(valueTao)?valueTao:null,block:e.block_number??e.block,extrinsic:e.hash||e.extrinsic_index||e.extrinsic,eventIndex:e.event_index});
+   byId.set(id,{id,direction,time,amountTao:Number.isFinite(amountTao)?amountTao:null,amountAlpha:Number.isFinite(amountAlpha)?amountAlpha:null,valueTao:Number.isFinite(valueTao)?valueTao:null,block:e.block_number??e.block,extrinsic:e.hash||e.extrinsic_index||e.extrinsic,eventIndex:e.event_index,counterparty:String(direction==='transfer_out'?(e.to||e.destination||e.dest||e.recipient||e.target||''):direction==='transfer_in'?(e.from||e.source||e.sender||e.origin||''):'')});
   }
   const events=[...byId.values()].sort((a,b)=>a.time-b.time);
   const savedAt=Date.now(),cacheKey=netuid+'|'+period+'|'+canonicalOwner.toLowerCase();
@@ -2237,7 +2237,7 @@ function renderOwnerEventCards(events,truncated=false){
  const rows=events.slice().sort((x,y)=>y.time-x.time).slice(0,1000).map(e=>{
   const transfer=e.direction.startsWith('transfer'),amount=transfer?(e.amountAlpha===null?'—':fmt(e.amountAlpha,0)+' α'):(e.amountTao===null?'—':fmt(e.amountTao,0)+' τ');
   const valuation=transfer&&e.valueTao!==null?' · ≈ '+fmt(e.valueTao,0)+' τ':'',tx=e.extrinsic||e.eventIndex||e.id||'—';
-  return '<div class="owner-event-row"><span class="owner-event-kind" style="color:'+color(e)+';border-color:'+color(e)+'">'+label(e)+'</span><strong class="owner-event-amount" style="color:'+color(e)+'">'+amount+valuation+'</strong><span class="owner-event-date">'+esc(e.time.toLocaleString('fr-FR'))+'</span><span class="owner-event-block">Bloc '+esc(e.block??'—')+'</span><span class="owner-event-id" title="'+esc(String(tx))+'">'+esc(String(tx))+'</span></div>';
+  return '<div class="owner-event-row"><span class="owner-event-kind" style="color:'+color(e)+';border-color:'+color(e)+'">'+label(e)+'</span><strong class="owner-event-amount" style="color:'+color(e)+'">'+amount+valuation+'</strong><span class="owner-event-date">'+esc(e.time.toLocaleString('fr-FR'))+'</span><span class="owner-event-block">Bloc '+esc(e.block??'—')+'</span><span class="owner-event-counterparty" title="'+esc(e.counterparty||'')+'">'+(e.counterparty?esc(e.counterparty.slice(0,10)+'…'+e.counterparty.slice(-6)):'—')+'</span><span class="owner-event-id" title="'+esc(String(tx))+'">'+esc(String(tx))+'</span></div>';
  }).join('');
  $('ownerbubbles').innerHTML=stats+(truncated?'<div class="bubble-empty">Historique partiel : limite de 1 000 événements atteinte. Les totaux portent sur les opérations récupérées.</div>':'')+'<div class="owner-event-list">'+rows+'</div><div class="bubble-empty">Achats et ventes exprimés en TAO source. Transferts exprimés en Alpha ; leur équivalent TAO est une valorisation indicative, pas un montant TAO transféré.</div>';
 }
