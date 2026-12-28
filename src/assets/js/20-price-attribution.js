@@ -199,7 +199,9 @@
     }
     const data=cache.get(netuid+'|'+period);
     const rows=data?.buckets||[];
-    const labels=rows.map(row=>{const d=new Date(row.start_time);return grain==='hour'?d.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',timeZone:'UTC'}):d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',timeZone:'UTC'});});
+    // Must match renderAttribution() labels byte-for-byte; Chart.js uses a
+    // category axis, so an hour label without minutes does not match the candle.
+    const labels=rows.map(row=>{const d=new Date(row.start_time);return grain==='hour'?d.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}):d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',timeZone:'UTC'});});
     if(impactChart&&rows.length) {
       impactChart.data.datasets=impactChart.data.datasets.filter(dataset=>!dataset.ownerAction);
       const rowIndexByBucket=new Map(rows.map((row,index)=>[bucketKey(row.start_time,grain),index]));
