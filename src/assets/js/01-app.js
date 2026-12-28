@@ -138,7 +138,7 @@ const SUBNET_DOCS_BASE='https://raw.githubusercontent.com/General-Tao-Ventures/s
 function subnetDescriptionText(value,max=3400){
  return String(value||'').replace(/<picture[\s\S]*?<\/picture>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').replace(/[ \t]+/g,' ').trim().slice(0,max);
 }
-function compactSubnetDescription(value,max=1050,maxSentences=6){
+function compactSubnetDescription(value,max=360,maxSentences=3){
  const clean=String(value||'').replace(/\s+/g,' ').trim();
  if(!clean)return '';
  const sentences=clean.match(/[^.!?]+[.!?]+(?:[”’"')\]]*)|[^.!?]+$/g)||[clean];
@@ -205,15 +205,14 @@ async function loadSubnetDescription(netuid,onChainDescription,onChainRepo){
   try{const response=await fetch(SUBNET_DOCS_BASE+id+'/subnet.json',{headers:{accept:'application/json'},cache:'no-cache',signal:AbortSignal.timeout(7000)});if(response.ok)doc=await response.json();}catch(e){}
   summary=subnetDescriptionText(doc.description||doc.summary||onChainDescription||'',560);
   if(!repoUrl&&Array.isArray(doc.github))repoUrl=doc.github.find(x=>typeof x==='string'&&x.includes('github.com'))||'';
-  let detail='';
-  if(summary.length<420)detail=await loadSubnetReadme(repoUrl);
-  let original=summary;
-  if(detail&&!original.toLowerCase().includes(detail.slice(0,100).toLowerCase()))original=[original,detail].filter(Boolean).join(' ');
-  original=subnetDescriptionText(original,1300);
+  // Vue d'ensemble : description courte, lisible sur mobile et sans lecture du README.
+  // La documentation du subnet ou sa description on-chain suffit pour présenter l'activité.
+  const detail='';
+  let original=subnetDescriptionText(summary||onChainDescription,560);
   if(!original)return {text:'Présentation publique non disponible pour ce subnet.',source:'none'};
   try{
    const french=simplifySubnetFrench(await translateSubnetDescriptionToFrench(original));
-   const result={text:compactSubnetDescription(french,1050,6),source:detail?'docs+github':'docs',language:'fr'};
+   const result={text:compactSubnetDescription(french,360,3),source:doc.description||doc.summary?'docs':'chain',language:'fr'};
    try{localStorage.setItem(key,JSON.stringify({...result,at:Date.now()}))}catch(e){}
    return result;
   }catch(e){return {text:'La présentation française est momentanément indisponible. Réessayez lors de votre prochaine consultation.',source:'translation-unavailable'};}
