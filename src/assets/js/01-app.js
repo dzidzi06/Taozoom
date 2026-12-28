@@ -138,7 +138,7 @@ const SUBNET_DOCS_BASE='https://raw.githubusercontent.com/General-Tao-Ventures/s
 function subnetDescriptionText(value,max=3400){
  return String(value||'').replace(/<picture[\s\S]*?<\/picture>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').replace(/[ \t]+/g,' ').trim().slice(0,max);
 }
-function compactSubnetDescription(value,max=520,maxSentences=5){
+function compactSubnetDescription(value,max=780,maxSentences=7){
  const clean=String(value||'').replace(/\s+/g,' ').trim();
  if(!clean)return '';
  const sentences=clean.match(/[^.!?]+[.!?]+(?:[”’"')\]]*)|[^.!?]+$/g)||[clean];
@@ -208,11 +208,11 @@ async function loadSubnetDescription(netuid,onChainDescription,onChainRepo){
   // Vue d'ensemble : description courte, lisible sur mobile et sans lecture du README.
   // La documentation du subnet ou sa description on-chain suffit pour présenter l'activité.
   const detail='';
-  let original=subnetDescriptionText(summary||onChainDescription,560);
+  let original=subnetDescriptionText(summary||onChainDescription,900);
   if(!original)return {text:'Présentation publique non disponible pour ce subnet.',source:'none'};
   try{
    const french=simplifySubnetFrench(await translateSubnetDescriptionToFrench(original));
-   const result={text:compactSubnetDescription(french,520,5),source:doc.description||doc.summary?'docs':'chain',language:'fr'};
+   const result={text:compactSubnetDescription(french,780,7),source:doc.description||doc.summary?'docs':'chain',language:'fr'};
    try{localStorage.setItem(key,JSON.stringify({...result,at:Date.now()}))}catch(e){}
    return result;
   }catch(e){return {text:'La présentation française est momentanément indisponible. Réessayez lors de votre prochaine consultation.',source:'translation-unavailable'};}
