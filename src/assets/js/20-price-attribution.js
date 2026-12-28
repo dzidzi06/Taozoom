@@ -173,6 +173,10 @@
     for(const event of payload.events||[]) {
       const action=String(event.action||event.category||'').toLowerCase();
       const direction=String(event.direction||'').toLowerCase();
+      // TaoSwap alpha_swap_out is an Alpha sale through a swap, not a wallet transfer.
+      // Keep alpha_move/alpha_transfer in the separate transfer counters.
+      const isSwapSell=action==='swap'&&['outgoing','out','outbound','sent'].includes(direction);
+      const isSwapBuy=action==='swap'&&['incoming','in','inbound','received'].includes(direction);
       if(action==='transfer'||action==='alpha_move'||action==='alpha_transfer') {
         const time=event.timestamp||event.time||event.created_at,keyAt=bucketKey(time,grain);
         const rawAlpha=event.alpha_amount_rao??event.amount_alpha_rao??event.alpha_rao;
@@ -181,7 +185,7 @@
         else if(direction==='outgoing'){transfersOut++;if(Number.isFinite(alpha)&&alpha>0){transferOutAlpha+=alpha;if(keyAt)transferOuts.set(keyAt,(transferOuts.get(keyAt)||0)+alpha);}}
         continue;
       }
-      const isBuy=['buy','stake','alpha_buy'].includes(action),isSell=['sell','unstake','alpha_sell'].includes(action);
+      const isBuy=['buy','stake','alpha_buy'].includes(action)||isSwapBuy,isSell=['sell','unstake','alpha_sell'].includes(action)||isSwapSell;
       if(!isBuy&&!isSell) continue;
       const time=event.timestamp||event.time||event.created_at,keyAt=bucketKey(time,grain);if(!keyAt) continue;
       const raw=event.tao_amount_rao??event.amount_tao_rao??event.tao_rao;
