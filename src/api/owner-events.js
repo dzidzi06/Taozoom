@@ -11,12 +11,14 @@ module.exports = async function handler(req, res) {
   const cursor = req.query?.cursor == null ? "" : String(req.query.cursor);
   const start = req.query?.start == null ? "" : String(req.query.start);
   const end = req.query?.end == null ? "" : String(req.query.end);
+  const fundedProbe = req.query?.fundedProbe == null ? "" : String(req.query.fundedProbe);
   if (!/^\d{1,3}$/.test(netuid) || Number(netuid) < 1 || Number(netuid) > 255) {
     return res.status(400).json({ error: "Invalid netuid" });
   }
   if (!/^\d{1,3}$/.test(limit) || Number(limit) < 1 || Number(limit) > 100) {
     return res.status(400).json({ error: "Invalid limit" });
   }
+  if (fundedProbe && fundedProbe.length > 64) return res.status(400).json({ error: "Invalid fundedProbe" });
   if (cursor.length > 512 || start.length > 64 || end.length > 64) {
     return res.status(400).json({ error: "Invalid pagination parameters" });
   }
@@ -24,6 +26,7 @@ module.exports = async function handler(req, res) {
   if (cursor) params.set("cursor", cursor);
   if (start) params.set("start", start);
   if (end) params.set("end", end);
+  if (fundedProbe) params.set("fundedProbe", fundedProbe);
   try {
     const url = SUPABASE_URL + "/functions/v1/taozoom-owner-events-preview?" + params.toString();
     const response = await fetch(url, {
