@@ -38,7 +38,7 @@ module.exports = async function handler(req, res) {
       res.setHeader("Cache-Control", response.status >= 500 ? "public, s-maxage=10, stale-while-revalidate=20" : "no-store");
       return res.status(response.status).json(body);
     }
-    if (!body || typeof body !== "object" || !Object.prototype.hasOwnProperty.call(body, "status")) {
+    if (!body || typeof body !== "object" || !Object.prototype.hasOwnProperty.call(body, "status") && body.diagnosticOnly !== true) {
       res.setHeader("Cache-Control", "no-store");
       return res.status(502).json({ error: "Invalid owner events response" });
     }
