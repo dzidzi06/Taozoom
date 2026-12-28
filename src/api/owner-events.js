@@ -25,7 +25,7 @@ module.exports = async function handler(req, res) {
   if (start) params.set("start", start);
   if (end) params.set("end", end);
   try {
-    const url = SUPABASE_URL + "/functions/v1/taozoom-owner-events?" + params.toString();
+    const url = SUPABASE_URL + "/functions/v1/taozoom-owner-events-preview?" + params.toString();
     const response = await fetch(url, {
       headers: { apikey: PUBLIC_KEY, Authorization: "Bearer " + PUBLIC_KEY, Accept: "application/json" },
       signal: AbortSignal.timeout(15000)
