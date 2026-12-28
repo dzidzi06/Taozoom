@@ -15,8 +15,8 @@
   }).catch(error=>{window.__tzOwnerChartLibraryPromise=null;throw error});
   return window.__tzOwnerChartLibraryPromise;
  }
- const colors={buy:"#35d6a5",sell:"#ff6478",transfer_in:"#65a8ff",transfer_out:"#c49bff"};
- const labels={buy:"Achats / mises en jeu",sell:"Ventes / retraits",transfer_in:"Transferts entrants",transfer_out:"Transferts sortants"};
+ const colors={buy:"#35d6a5",sell:"#ff6478",funded_sell:"#61b6e8",transfer_in:"#65a8ff",transfer_out:"#c49bff"};
+ const labels={buy:"Achats / mises en jeu Owner",sell:"Ventes / retraits Owner",funded_sell:"Ventes Funded · provisoire",transfer_in:"Transferts entrants",transfer_out:"Transferts sortants"};
  async function render(events,status){
   const host=document.getElementById("ownerbubbles");if(!host)return;
   const rows=Array.isArray(events)?events:[];
@@ -25,16 +25,19 @@
   const valid=rows.filter(e=>e&&e.time instanceof Date&&!Number.isNaN(e.time.getTime()));
   const buys=valid.filter(e=>e.direction==="buy"&&Number.isFinite(e.amountTao));
   const sells=valid.filter(e=>e.direction==="sell"&&Number.isFinite(e.amountTao));
+  const funded=valid.filter(e=>e.direction==="funded_sell"&&Number.isFinite(e.amountTao));
   const tin=valid.filter(e=>e.direction==="transfer_in"&&Number.isFinite(e.amountAlpha));
   const tout=valid.filter(e=>e.direction==="transfer_out"&&Number.isFinite(e.amountAlpha));
   const sum=a=>a.reduce((s,e)=>s+(e.amountTao||0),0),sumA=a=>a.reduce((s,e)=>s+(e.amountAlpha||0),0);
+  const fundedTotal=sum(funded);
   const net=sum(buys)-sum(sells);
   const wrap=document.createElement("section");wrap.id="tz-owner-flow-chart-wrap";
-  wrap.innerHTML='<div class="tz-owner-flow-head"><div><div id="tz-owner-flow-chart-title">MOUVEMENTS DU PROPRIÉTAIRE · CHRONOLOGIE</div><div class="tz-owner-flow-subtitle">Opérations attribuées au propriétaire identifié par le protocole</div></div><span class="tz-owner-flow-count">'+valid.length+' opérations</span></div><div class="tz-owner-kpis"><div class="tz-owner-kpi"><span>Achats / mises en jeu</span><strong style="color:'+colors.buy+'">'+fmt(sum(buys))+' τ</strong><small>'+buys.length+' opérations</small></div><div class="tz-owner-kpi"><span>Ventes / retraits</span><strong style="color:'+colors.sell+'">'+fmt(sum(sells))+' τ</strong><small>'+sells.length+' opérations</small></div><div class="tz-owner-kpi"><span>Solde net TAO</span><strong style="color:'+(net>=0?colors.buy:colors.sell)+'">'+(net>0?"+":"")+fmt(net)+' τ</strong><small>Achats moins ventes</small></div><div class="tz-owner-kpi"><span>Transferts Alpha</span><strong style="color:'+colors.transfer_in+'">'+fmt(sumA(tin))+' α</strong><small>Entrants · '+fmt(sumA(tout))+' α sortants</small></div></div><div class="tz-owner-flow-canvas"><canvas id="tz-owner-flow-chart" role="img" aria-label="Chronologie des achats, ventes et transferts du propriétaire"></canvas></div><div id="tz-owner-flow-chart-legend"></div><div id="tz-owner-flow-chart-note"></div>';
+  wrap.innerHTML='<div class="tz-owner-flow-head"><div><div id="tz-owner-flow-chart-title">MOUVEMENTS DU PROPRIÉTAIRE · CHRONOLOGIE</div><div class="tz-owner-flow-subtitle">Opérations attribuées au propriétaire identifié par le protocole</div></div><span class="tz-owner-flow-count">'+valid.length+' opérations</span></div><div class="tz-owner-kpis"><div class="tz-owner-kpi"><span>Achats / mises en jeu</span><strong style="color:'+colors.buy+'">'+fmt(sum(buys))+' τ</strong><small>'+buys.length+' opérations</small></div><div class="tz-owner-kpi"><span>Ventes / retraits</span><strong style="color:'+colors.sell+'">'+fmt(sum(sells))+' τ</strong><small>'+sells.length+' opérations</small></div><div class="tz-owner-kpi"><span>Ventes Funded · provisoire</span><strong style="color:'+colors.funded_sell+'">'+fmt(fundedTotal)+' τ</strong><small>'+funded.length+' ventes observées</small></div><div class="tz-owner-kpi"><span>Solde net TAO</span><strong style="color:'+(net>=0?colors.buy:colors.sell)+'">'+(net>0?"+":"")+fmt(net)+' τ</strong><small>Achats moins ventes</small></div><div class="tz-owner-kpi"><span>Transferts Alpha</span><strong style="color:'+colors.transfer_in+'">'+fmt(sumA(tin))+' α</strong><small>Entrants · '+fmt(sumA(tout))+' α sortants</small></div></div><div class="tz-owner-flow-canvas"><canvas id="tz-owner-flow-chart" role="img" aria-label="Chronologie des achats, ventes et transferts du propriétaire"></canvas></div><div id="tz-owner-flow-chart-legend"></div><div id="tz-owner-flow-chart-note"></div>';
   host.insertBefore(wrap,host.firstChild);
   const groups=[
    {key:"buy",label:labels.buy,color:colors.buy,axis:"y",field:"amountTao"},
    {key:"sell",label:labels.sell,color:colors.sell,axis:"y",field:"amountTao"},
+   {key:"funded_sell",label:labels.funded_sell,color:colors.funded_sell,axis:"y",field:"amountTao"},
    {key:"transfer_in",label:labels.transfer_in,color:colors.transfer_in,axis:"y1",field:"amountAlpha"},
    {key:"transfer_out",label:labels.transfer_out,color:colors.transfer_out,axis:"y1",field:"amountAlpha"}
   ];
@@ -49,7 +52,7 @@
    }
   }catch(error){const note=document.getElementById("tz-owner-flow-chart-note");if(note)note.textContent="Graphique temporairement indisponible : "+(error?.message||"bibliothèque non chargée")+". Les indicateurs restent disponibles."}
   const note=document.getElementById("tz-owner-flow-chart-note");
-  if(note)note.textContent=valid.length?"Chaque point correspond à une opération. Les achats/ventes sont en TAO ; les transferts en Alpha, sur un axe distinct. Le solde net ne comprend pas les transferts. "+(status||"Survolez un point pour consulter sa date, son montant et son bloc."):"Aucune opération du propriétaire dans la période indexée. Cela ne prouve pas l’absence de mouvements hors de la période ou de la couverture de l’indexeur.";
+  if(note)note.textContent=valid.length?"Chaque point correspond à une opération. Les ventes Funded sont affichées séparément et restent indicatives : une vente postérieure à un transfert ne prouve pas à elle seule que les tokens vendus proviennent de ce transfert. Les achats/ventes sont en TAO ; les transferts en Alpha. "+(status||"Survolez un point pour consulter sa date, son montant et son bloc."):"Aucune opération du propriétaire dans la période indexée. Cela ne prouve pas l’absence de mouvements hors de la période ou de la couverture de l’indexeur.";
   const legend=document.getElementById("tz-owner-flow-chart-legend");if(legend)legend.innerHTML=groups.map(g=>'<span><i style="background:'+g.color+'"></i>'+g.label+'</span>').join("");
  }
  window.renderOwnerEventCards=function(events,truncated=false){
