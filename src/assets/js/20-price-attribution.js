@@ -62,7 +62,16 @@
     }
     if(requestId!==activeRequest||Number(window.__tzSelectedSubnet)!==netuid) return;
     await renderAttribution(attribution,netuid,period);
-    loadOwnerFlows(netuid,period,range,requestId).catch(error=>{
+    // Owner history must cover the exact candles displayed, not the button's
+    // nominal interval (W/M are candle resolutions, not necessarily 7/30 days).
+    const visibleBuckets=Array.isArray(attribution.buckets)?attribution.buckets:[];
+    const visibleStart=visibleBuckets[0]?.start_time;
+    const lastBucket=visibleBuckets[visibleBuckets.length-1];
+    const visibleGrain=attribution.grain||range.grain;
+    const stepMs=visibleGrain==='hour'?3600000:visibleGrain==='week'?7*86400000:86400000;
+    const visibleEnd=lastBucket?.start_time?new Date(new Date(lastBucket.start_time).getTime()+stepMs).toISOString():range.end;
+    const ownerRange=visibleStart?{start:new Date(visibleStart).toISOString(),end:visibleEnd,grain:visibleGrain}:range;
+    loadOwnerFlows(netuid,period,ownerRange,requestId,visibleGrain).catch(error=>{
       if(requestId===activeRequest) setOwnerStatus('Flux owner indisponible : '+error.message);
     });
   }
@@ -108,7 +117,7 @@
           legend:{position:'bottom',labels:{color:'#d5dced',usePointStyle:true,pointStyle:'rectRounded',boxWidth:9,padding:16,font:{size:11,weight:'600'}}},
           tooltip:{callbacks:{
             title:items=>{const raw=items[0]?.raw;if(raw?.operation?.time)return raw.operation.time.toLocaleString('fr-FR');return rows[items[0]?.dataIndex]?.start_time?new Date(rows[items[0].dataIndex].start_time).toLocaleString('fr-FR',{timeZone:'UTC'}):'';},
-            label:item=>item.dataset.ownerAction?item.dataset.label+' · '+fmt(item.raw?.operation?.amount||0,6)+' τ':item.dataset.yAxisID==='price'?'Prix Alpha : '+fmtTao(Number(item.parsed.y)/taoRate(),7):' '+item.dataset.label+' : '+signed(item.parsed.y,2)+' pb'
+            label:item=>{if(!item.dataset.ownerAction)return item.dataset.yAxisID==='price'?'Prix Alpha : '+fmtTao(Number(item.parsed.y)/taoRate(),7):' '+item.dataset.label+' : '+signed(item.parsed.y,2)+' pb';const op=item.raw?.operation||{};const parts=[];if(op.amount!==null&&op.amount!==undefined)parts.push(fmt(op.amount,6)+' τ');if(op.alphaAmount!==null&&op.alphaAmount!==undefined)parts.push(fmt(op.alphaAmount,3)+' α');return item.dataset.label+' · '+(parts.join(' / ')||'volume non communiqué');}
           }}
         },
         scales:{
@@ -135,11 +144,12 @@
     }
   }
   function setOwnerStatus(message) { const el=$('tz-owner-attribution-status'); if(el) el.textContent=message; }
-  async function loadOwnerFlows(netuid,period,range,requestId) {
-    const key='owner|'+netuid+'|'+period;
+  async function loadOwnerFlows(netuid,period,range,requestId,chartGrain) {
+    const key='owner|'+netuid+'|'+period+'|'+range.start+'|'+range.end;
     let payload=cache.get(key);
     if(!payload) {
       let cursor=null,pages=0,events=[],owner=null,hasMore=false,source=null,quality=null,coverageComplete=null,coverageFrom=null;
+      const seenCursors=new Set();
       do {
         const params=new URLSearchParams({netuid:String(netuid),limit:'100',start:range.start,end:range.end});
         if(cursor) params.set('cursor',cursor);
@@ -148,9 +158,13 @@
         if(page.owner&&owner&&page.owner!==owner) throw new Error('Changement d’identité owner pendant la pagination.');
         owner=page.owner||owner;source=page.source||source;quality=page.ownerDataQuality||quality;if(page.coverageComplete!==undefined)coverageComplete=page.coverageComplete;if(page.coverageFrom)coverageFrom=page.coverageFrom;
         events.push(...(Array.isArray(page.events)?page.events:[]));
-        cursor=page.nextCursor||null;hasMore=!!page.hasMore;pages++;
-      } while(cursor&&pages<10);
-      payload={owner,events,source,quality,coverageComplete,coverageFrom,truncated:!!cursor||hasMore};
+        const next=page.nextCursor||null;
+        hasMore=!!page.hasMore;
+        pages++;
+        if(!next||seenCursors.has(next)){cursor=null;break;}
+        seenCursors.add(next);cursor=next;
+      } while(cursor&&pages<100);
+      payload={owner,events,source,quality,coverageComplete,coverageFrom,truncated:!!cursor||hasMore,pages};
       cache.set(key,payload);
     }
     if(requestId!==activeRequest||Number(window.__tzSelectedSubnet)!==netuid) return;
@@ -172,9 +186,16 @@
       const time=event.timestamp||event.time||event.created_at,keyAt=bucketKey(time,grain);if(!keyAt) continue;
       const raw=event.tao_amount_rao??event.amount_tao_rao??event.tao_rao;
       const amount=raw!==null&&raw!==undefined?Number(raw)/1e9:Number(event.value_tao??event.amount_tao??event.tao_amount);
-      if(!Number.isFinite(amount)||amount<=0) continue;
-      const target=isBuy?buys:sells;target.set(keyAt,(target.get(keyAt)||0)+amount);const countTarget=isBuy?buyCounts:sellCounts;countTarget.set(keyAt,(countTarget.get(keyAt)||0)+1);(isBuy?buyEvents:sellEvents).push({time:new Date(time),key:keyAt,amount,event});
-      if(isBuy){buyTotal+=amount;buyCount++;}else{sellTotal+=amount;sellCount++;}
+      const rawAlpha=event.alpha_amount_rao??event.amount_alpha_rao??event.alpha_rao;
+      const alphaAmount=rawAlpha!==null&&rawAlpha!==undefined?Number(rawAlpha)/1e9:Number(event.amount_alpha);
+      // Keep every real buy/sell marker even when TaoSwap only supplies Alpha
+      // volume and no TAO consideration for that ledger row.
+      if((!Number.isFinite(amount)||amount<=0)&&(!Number.isFinite(alphaAmount)||alphaAmount<=0)) continue;
+      const target=isBuy?buys:sells;const countTarget=isBuy?buyCounts:sellCounts;
+      if(Number.isFinite(amount)&&amount>0){target.set(keyAt,(target.get(keyAt)||0)+amount);if(isBuy)buyTotal+=amount;else sellTotal+=amount;}
+      countTarget.set(keyAt,(countTarget.get(keyAt)||0)+1);
+      (isBuy?buyEvents:sellEvents).push({time:new Date(time),key:keyAt,amount:Number.isFinite(amount)&&amount>0?amount:null,alphaAmount:Number.isFinite(alphaAmount)&&alphaAmount>0?alphaAmount:null,event});
+      if(isBuy)buyCount++;else sellCount++;
     }
     const data=cache.get(netuid+'|'+period);
     const rows=data?.buckets||[];
