@@ -1763,6 +1763,217 @@ a:hover{color:#e0ceff}
 #tz-home-dominance.tz-dominance-neutral{color:#aab5c5!important}
 #tz-home-dominance.tz-dominance-equilibrium{color:#fff!important}
 
+
+/* Graphique et actions Owner — finition visuelle haute lisibilité */
+#tz-owner-flow-chart-wrap{
+  margin:16px 0 18px;padding:18px 18px 14px;border:1px solid rgba(139,91,212,.34);
+  border-radius:16px;background:linear-gradient(145deg,rgba(24,25,47,.96),rgba(10,18,31,.98));
+  box-shadow:0 12px 34px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.025);
+}
+#tz-owner-flow-chart-wrap .tz-owner-flow-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+#tz-owner-flow-chart-wrap #tz-owner-flow-chart-title{font-size:12px;letter-spacing:1.1px;font-weight:800;color:#eee5ff}
+#tz-owner-flow-chart-wrap .tz-owner-flow-subtitle{margin-top:5px;color:#a7b3c8;font-size:11px;line-height:1.5}
+#tz-owner-flow-wrap .tz-owner-flow-count,#tz-owner-flow-chart-wrap .tz-owner-flow-count{border:1px solid #59407e;border-radius:20px;padding:5px 9px;color:#d9c6ff;font-size:10px;white-space:nowrap}
+#tz-owner-flow-chart-wrap .tz-owner-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0 16px}
+#tz-owner-flow-chart-wrap .tz-owner-kpi{min-width:0;padding:11px 12px;border:1px solid rgba(116,132,161,.18);border-radius:11px;background:rgba(7,14,25,.58)}
+#tz-owner-flow-chart-wrap .tz-owner-kpi span,#tz-owner-flow-chart-wrap .tz-owner-kpi small{display:block;color:#9eacc2;font-size:10px;line-height:1.45}
+#tz-owner-flow-chart-wrap .tz-owner-kpi strong{display:block;margin:6px 0 3px;font-size:clamp(14px,1.5vw,19px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#tz-owner-flow-chart-wrap .tz-owner-flow-canvas{position:relative;width:100%;height:330px;min-width:0}
+#tz-owner-flow-chart-wrap canvas{display:block;width:100%!important;height:100%!important}
+#tz-owner-flow-chart-wrap #tz-owner-flow-chart-legend{display:flex;flex-wrap:wrap;gap:9px 16px;margin-top:8px;color:#b9c5d8;font-size:10px}
+#tz-owner-flow-chart-wrap #tz-owner-flow-chart-legend span{display:inline-flex;align-items:center;gap:7px}
+#tz-owner-flow-chart-wrap #tz-owner-flow-chart-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+#tz-owner-flow-chart-wrap #tz-owner-flow-chart-note{margin-top:10px;color:#91a2b9;font-size:10px;line-height:1.6}
+#tz-price-attribution{margin-top:22px;padding:18px;border:1px solid rgba(139,91,212,.3);border-radius:16px;background:linear-gradient(145deg,rgba(20,23,43,.96),rgba(10,17,29,.98))}
+#tz-price-attribution .tz-pa-chart-wrap{height:360px;min-width:0;position:relative;margin-top:12px}
+#tz-price-attribution .tz-pa-chart-wrap canvas{width:100%!important;height:100%!important}
+#tz-price-attribution .tz-pa-stats{gap:9px}
+#tz-price-attribution .tz-pa-stat{border:1px solid rgba(116,132,161,.18);border-radius:10px;background:rgba(7,14,25,.56);padding:11px}
+#tz-price-attribution .tz-pa-stat span{font-size:10px;line-height:1.4}
+#tz-price-attribution .tz-pa-stat strong{font-size:clamp(12px,1.4vw,16px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#tz-price-attribution .tz-pa-method,#tz-price-attribution .small{line-height:1.65}
+@media(max-width:700px){
+ #tz-owner-flow-chart-wrap{padding:13px 11px}
+ #tz-owner-flow-chart-wrap .tz-owner-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #tz-owner-flow-chart-wrap .tz-owner-flow-canvas{height:270px}
+ #tz-price-attribution{padding:13px 11px}
+ #tz-price-attribution .tz-pa-chart-wrap{height:300px}
+}
+
+
+/* Graphique subnet réel (canvas OHLC créé par 06-tz-subnet-tabs) */
+#tz-detail-panel-chart .chartstats{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
+  margin:16px 0 12px;
+}
+#tz-detail-panel-chart .chartstat{
+  min-width:0;padding:13px 14px;border:1px solid #3b3155;border-radius:12px;
+  background:linear-gradient(145deg,#19172a,#101827);
+  box-shadow:inset 0 1px rgba(255,255,255,.035),0 6px 18px rgba(0,0,0,.12);
+}
+#tz-detail-panel-chart .chartstat span{
+  color:#b6a8d1;font-size:10px;letter-spacing:.55px;text-transform:uppercase;
+}
+#tz-detail-panel-chart .chartstat strong{
+  display:block;margin-top:8px;color:#f0eaff;font-size:clamp(13px,1.35vw,18px);
+  font-weight:750;font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere;
+}
+#tz-detail-panel-chart .chartwrap{
+  height:420px;min-height:320px;margin:12px 0 8px;padding:12px;
+  border:1px solid #3a3150;border-radius:15px;
+  background:linear-gradient(180deg,#111a2a 0%,#0b1320 100%);
+  box-shadow:0 12px 30px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.025);
+}
+#tz-detail-panel-chart #pricechart{display:block;max-width:100%}
+#tz-detail-panel-chart #tz-candle-controls,
+#tz-detail-panel-chart #tz-tv-toolbar,
+#tz-detail-panel-chart #tz-tv-indicators{
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:10px 0;
+}
+#tz-detail-panel-chart #tz-candle-controls button,
+#tz-detail-panel-chart #tz-tv-toolbar button,
+#tz-detail-panel-chart #tz-tv-indicators button{
+  min-height:34px;padding:7px 11px;border:1px solid #3b3155;border-radius:8px;
+  background:#17172a;color:#cfc4e5;font-size:11px;font-weight:650;
+}
+#tz-detail-panel-chart #tz-candle-controls button.active,
+#tz-detail-panel-chart #tz-tv-toolbar button.active,
+#tz-detail-panel-chart #tz-tv-indicators button.active{
+  background:#39245e;border-color:#a477ff;color:#fff;
+  box-shadow:inset 0 -2px #c49bff;
+}
+#tz-detail-panel-chart #tz-tv-toolbar button:hover,
+#tz-detail-panel-chart #tz-tv-indicators button:hover,
+#tz-detail-panel-chart #tz-candle-controls button:hover{border-color:#a477ff;color:#fff}
+#tz-detail-panel-chart .tz-tv-type-label{
+  display:flex;align-items:center;gap:8px;color:#b9a8d8;font-size:10px;font-weight:750;
+}
+#tz-detail-panel-chart #tz-tv-toolbar select{
+  min-height:34px;border-color:#493866;background:#17172a;color:#f0eaff;
+}
+#tz-detail-panel-chart #tz-candle-legend{
+  display:flex;flex-wrap:wrap;gap:9px 16px;margin:9px 0;color:#c5b8df;font-size:11px;
+}
+#tz-detail-panel-chart #tz-candle-tooltip{
+  min-height:40px;margin:9px 0 14px;padding:11px 13px;border:1px solid #342b49;
+  border-radius:9px;background:#111626;color:#c4cce0;font-size:11px;line-height:1.55;
+}
+#tz-detail-panel-chart #tz-rsi-panel{
+  margin:12px 0;padding:12px;border:1px solid #3a3150;border-radius:12px;background:#101827;
+}
+#tz-detail-panel-chart #tz-rsi-panel>div{display:flex;justify-content:space-between;color:#bca9df;font-size:11px}
+#tz-detail-panel-chart #tz-rsi-canvas{display:block;width:100%;height:100px}
+#tz-detail-panel-chart #ownerbubbles{margin-top:12px}
+#tz-detail-panel-chart .owner-event-list,
+#tz-detail-panel-chart .owner-bubbles{
+  border:1px solid #3a3150;border-radius:13px;background:#101827;overflow:hidden;
+}
+#tz-detail-panel-chart .owner-event-row{
+  padding:12px 14px;border-color:#2b2940;transition:background .15s ease;
+}
+#tz-detail-panel-chart .owner-event-row:nth-child(even){background:rgba(139,91,212,.045)}
+#tz-detail-panel-chart .owner-event-row:hover{background:rgba(139,91,212,.13)}
+#tz-detail-panel-chart #chartnote{color:#a99ac5;font-size:11px;line-height:1.6;margin:8px 2px 14px}
+@media(max-width:700px){
+ #tz-detail-panel-chart .chartstats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #tz-detail-panel-chart .chartstat{padding:10px}
+ #tz-detail-panel-chart .chartwrap{height:310px;min-height:260px;padding:5px}
+ #tz-detail-panel-chart #tz-tv-toolbar button,
+ #tz-detail-panel-chart #tz-tv-indicators button{font-size:10px;padding:7px 8px}
+}
+
+
+/* TaoZoom · refonte visuelle complète du panneau Graphique et actions Owner */
+#tz-detail-panel-chart{--chart-accent:#63a8ff;--chart-up:#38d9a5;--chart-down:#ff687d;--chart-surface:#0c1726;color:#e8f0fb}
+#tz-detail-panel-chart>.sectionhead{margin:22px 0 12px;padding:14px 16px;border:1px solid #2a405a;border-left:3px solid #63a8ff;border-radius:12px;background:linear-gradient(105deg,#14263a,#0d1828 72%)}
+#tz-detail-panel-chart>.sectionhead h3{font-size:15px;letter-spacing:.01em}
+#tz-detail-panel-chart .chartstats{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+#tz-detail-panel-chart .chartstat{position:relative;overflow:hidden;min-height:94px;padding:15px 16px 13px;border:1px solid #2c4562;border-radius:13px;background:linear-gradient(145deg,#172b42 0%,#101d2e 75%);box-shadow:0 8px 22px #0003}
+#tz-detail-panel-chart .chartstat:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(#69b7ff,#4b7ed2)}
+#tz-detail-panel-chart .chartstat span{font-size:10px;font-weight:750;letter-spacing:.09em;color:#9eb4ce}
+#tz-detail-panel-chart .chartstat strong{font-size:clamp(16px,1.7vw,23px);line-height:1.25;color:#f4f8ff;margin-top:12px;font-variant-numeric:tabular-nums}
+#tz-detail-panel-chart .chartwrap{height:470px;min-height:350px;padding:16px 14px 12px;border:1px solid #304a68;border-radius:16px;background:radial-gradient(ellipse at 50% 0%,#18304a 0%,#0d1929 65%);box-shadow:0 16px 34px #0004}
+#tz-detail-panel-chart #pricechart{width:100%!important;height:100%!important}
+#tz-detail-panel-chart #chartnote{margin:10px 3px 20px;padding:10px 13px;border:1px solid #253b54;border-radius:9px;background:#0d1928;color:#9fb3ca;font-size:11px;line-height:1.55}
+#tz-detail-panel-chart #tz-candle-controls{gap:7px;margin:14px 0 8px;padding:5px 0}
+#tz-detail-panel-chart #tz-candle-controls button{min-width:52px;padding:9px 15px;border:1px solid #314a66;border-radius:9px;background:#14253a;color:#aebfd3;font-size:11px;font-weight:800;transition:background .15s,border-color .15s}
+#tz-detail-panel-chart #tz-candle-controls button.active{background:#173d3a;border-color:#38c99a;color:#b8ffe5;box-shadow:0 0 0 1px #38c99a22}
+#tz-detail-panel-chart #tz-tv-toolbar,#tz-detail-panel-chart #tz-tv-indicators{padding:10px 9px;border:1px solid #263d57;border-radius:11px;background:#0b1625}
+#tz-detail-panel-chart #tz-tv-toolbar button,#tz-detail-panel-chart #tz-tv-indicators button{padding:8px 11px;border-color:#2d435d;border-radius:8px;background:#14243a;color:#b6c6d9;font-size:10px}
+#tz-detail-panel-chart #tz-tv-toolbar button.active,#tz-detail-panel-chart #tz-tv-indicators button.active{background:#17443d;border-color:#39c99b;color:#c4ffea}
+#tz-detail-panel-chart #tz-candle-legend{gap:9px 17px;padding:10px 13px;border:1px solid #253b54;border-radius:9px;background:#0e1a2a;font-size:11px}
+#tz-detail-panel-chart #tz-candle-tooltip{min-height:40px;padding:11px 13px;border-color:#2e4965;background:#101f31;color:#c2d1e2}
+#tz-detail-panel-chart #tz-rsi-panel{border-color:#2b435e;background:#0c1928;padding:11px 13px}
+#tz-detail-panel-chart .owner-periods{display:flex;gap:7px;margin:12px 0}
+#tz-detail-panel-chart .owner-periods .btn{min-width:58px;padding:9px 14px;border:1px solid #314a66;border-radius:9px;background:#14253a;color:#afc0d4;font-weight:800}
+#tz-detail-panel-chart .owner-periods .btn.active{background:#173d3a;border-color:#38c99a;color:#b8ffe5}
+#tz-detail-panel-chart #ownerbubbles,#tz-detail-panel-chart #ownerquick,#tz-detail-panel-chart #ownerhistory{margin:12px 0;padding:14px;border:1px solid #2a415b;border-radius:14px;background:linear-gradient(145deg,#111f30,#0c1725);box-shadow:0 9px 24px #0002}
+#tz-detail-panel-chart .tz-owner-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0}
+#tz-detail-panel-chart .tz-owner-kpi{min-width:0;padding:13px;border:1px solid #2b435e;border-radius:11px;background:linear-gradient(145deg,#192b40,#101d2d)}
+#tz-detail-panel-chart .tz-owner-kpi>span{display:block;color:#9eb3ca;font-size:10px;font-weight:750;letter-spacing:.04em}
+#tz-detail-panel-chart .tz-owner-kpi strong{display:block;margin:9px 0 5px;font-size:clamp(15px,1.5vw,20px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#tz-detail-panel-chart .tz-owner-kpi small{color:#8da2ba;font-size:10px}
+#tz-detail-panel-chart #tz-owner-flow-chart-wrap{height:350px;margin:13px 0;padding:15px;border:1px solid #304a68;border-radius:14px;background:radial-gradient(ellipse at 50% 0%,#172c43,#0b1726 72%)}
+#tz-detail-panel-chart #tz-owner-flow-chart-title{font-size:12px;letter-spacing:.07em;color:#dceaff}
+#tz-detail-panel-chart .owner-event-list{display:grid;gap:7px;max-height:620px;overflow:auto;padding:2px}
+#tz-detail-panel-chart .owner-event-row{display:grid;grid-template-columns:minmax(125px,1.05fr) minmax(120px,1fr) minmax(150px,1.2fr) minmax(90px,.55fr) minmax(80px,.55fr);align-items:center;gap:12px;min-width:0;padding:12px 13px;border:1px solid #263d56;border-radius:10px;background:#122136}
+#tz-detail-panel-chart .owner-event-row:nth-child(even){background:#0e1b2b}
+#tz-detail-panel-chart .owner-event-kind{width:max-content;max-width:100%;padding:5px 8px;border:1px solid;border-radius:7px;background:#0b1522;font-size:10px;font-weight:800;white-space:normal}
+#tz-detail-panel-chart .owner-event-amount{font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#tz-detail-panel-chart .owner-event-date,#tz-detail-panel-chart .owner-event-block,#tz-detail-panel-chart .owner-event-id{min-width:0;color:#9fb2c8;font-size:10px;overflow-wrap:anywhere}
+#tz-detail-panel-chart .owner-event-id{font-family:ui-monospace,monospace}
+#tz-detail-panel-chart .owner-history-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#dceaff}
+#tz-detail-panel-chart .owner-history-title{font-size:11px;font-weight:850;letter-spacing:.07em}
+#tz-detail-panel-chart .owner-history-current{margin:10px 0;padding:10px 12px;border-radius:8px;background:#14253a;color:#a9bdd3;font-size:11px}
+#tz-detail-panel-chart .owner-history-list{display:grid;gap:7px}
+@media(max-width:850px){#tz-detail-panel-chart .chartstats{grid-template-columns:repeat(2,minmax(0,1fr))}#tz-detail-panel-chart .tz-owner-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#tz-detail-panel-chart .owner-event-row{grid-template-columns:1fr 1fr;gap:7px 10px}#tz-detail-panel-chart .owner-event-id{grid-column:1/-1}}
+@media(max-width:600px){#tz-detail-panel-chart .chartwrap{height:350px;min-height:300px;padding:8px}#tz-detail-panel-chart .chartstat{min-height:82px;padding:12px}#tz-detail-panel-chart .chartstat strong{font-size:16px}#tz-detail-panel-chart #tz-tv-toolbar,#tz-detail-panel-chart #tz-tv-indicators{max-width:100%}#tz-detail-panel-chart #tz-owner-flow-chart-wrap{height:300px;padding:8px}#tz-detail-panel-chart #ownerbubbles,#tz-detail-panel-chart #ownerquick,#tz-detail-panel-chart #ownerhistory{padding:10px}#tz-detail-panel-chart .owner-event-row{grid-template-columns:minmax(0,1fr);padding:11px}#tz-detail-panel-chart .owner-event-id{grid-column:auto}#tz-detail-panel-chart .owner-event-amount{font-size:14px}}
+
+
+/* Owner activity: include transfer counterparties in the transaction ledger */
+#ownerbubbles .owner-event-row{
+ grid-template-columns:minmax(145px,1.05fr) minmax(110px,.9fr) minmax(145px,1fr) minmax(75px,.45fr) minmax(115px,.8fr) minmax(100px,.8fr);
+}
+#ownerbubbles .owner-event-counterparty{
+ min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ color:#aebed0;font:11px ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+#ownerbubbles .owner-event-row:has(.owner-event-kind){
+ border-bottom:1px solid rgba(126,151,181,.13);
+}
+@media(max-width:760px){
+ #ownerbubbles .owner-event-row{grid-template-columns:minmax(125px,1fr) minmax(90px,.8fr);gap:7px 10px}
+ #ownerbubbles .owner-event-date,#ownerbubbles .owner-event-block,#ownerbubbles .owner-event-counterparty,#ownerbubbles .owner-event-id{grid-column:auto}
+}
+
+
+/* Trading terminal canvas and owner ledger table */
+#tz-detail-panel-chart .chartwrap{height:540px;min-height:420px;position:relative;background:#080f19;border:1px solid rgba(115,145,180,.28);border-radius:12px;overflow:hidden}
+#tz-detail-panel-chart #pricechart{display:block;width:100%;height:100%;touch-action:pan-y;cursor:crosshair}
+#tz-detail-panel-chart #tz-candle-controls,#tz-detail-panel-chart #tz-tv-toolbar,#tz-detail-panel-chart #tz-tv-indicators{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#tz-detail-panel-chart #tz-tv-toolbar{padding:9px 10px;background:#0b1522;border:1px solid rgba(115,145,180,.25);border-radius:10px}
+#tz-detail-panel-chart #tz-tv-toolbar button,#tz-detail-panel-chart #tz-candle-controls button,#tz-detail-panel-chart #tz-tv-indicators button{background:#142235;color:#c5d3e4;border:1px solid #2b4059;border-radius:6px;padding:7px 10px;font-size:11px}
+#tz-detail-panel-chart #tz-tv-toolbar button.active,#tz-detail-panel-chart #tz-candle-controls button.active,#tz-detail-panel-chart #tz-tv-indicators button.active{background:#173d3a;border-color:#2b9e83;color:#8ce5c7}
+#tz-detail-panel-chart #tz-tv-toolbar select{background:#101d2c;color:#e3edf8;border:1px solid #344b66;border-radius:6px;padding:6px}
+#tz-detail-panel-chart #tz-tv-indicators{padding:8px 0}
+#tz-detail-panel-chart #tz-rsi-panel{border:1px solid rgba(115,145,180,.25);border-radius:9px;padding:8px 10px;margin-top:8px;background:#0b1522}
+#tz-detail-panel-chart #tz-rsi-panel canvas{display:block;width:100%}
+#tz-detail-panel-chart #tz-candle-tooltip{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:#c4d2e3;background:#0b1522;border:1px solid rgba(115,145,180,.22);border-radius:7px;padding:9px 11px;margin:8px 0}
+#tz-detail-panel-chart #tz-owner-svg-overlay{pointer-events:none}
+#ownerbubbles .owner-event-table-wrap{width:100%;overflow-x:auto;border:1px solid rgba(126,151,181,.18);border-radius:10px}
+#ownerbubbles .owner-event-header,#ownerbubbles .owner-event-row{display:grid;grid-template-columns:minmax(145px,1.05fr) minmax(110px,.9fr) minmax(145px,1fr) minmax(75px,.45fr) minmax(145px,.9fr) minmax(120px,.8fr);align-items:center;gap:10px;padding:10px 12px;min-width:800px}
+#ownerbubbles .owner-event-header{position:sticky;top:0;background:#101d2c;color:#8fa4bd;font-size:10px;font-weight:750;letter-spacing:.08em;border-bottom:1px solid #2a3c52}
+#ownerbubbles .owner-event-list{border:0;border-radius:0}
+#ownerbubbles .owner-event-row{border-bottom:1px solid rgba(126,151,181,.12);font-size:12px}
+#ownerbubbles .owner-event-row:last-child{border-bottom:0}
+#ownerbubbles .owner-event-counterparty{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;color:#b8c8da;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:760px){
+ #tz-detail-panel-chart .chartwrap{height:420px;min-height:360px}
+ #tz-detail-panel-chart #tz-tv-toolbar{gap:5px}
+ #tz-detail-panel-chart #tz-tv-toolbar button{padding:6px 7px;font-size:10px}
+ #ownerbubbles .owner-event-header,#ownerbubbles .owner-event-row{min-width:760px}
+}
+
 /* TaoZoom Explorer — nine evidence-rich health columns */
 .tz-health-explorer{width:100%;min-width:1450px;border-collapse:separate;border-spacing:0}
 .tz-health-explorer thead th{white-space:nowrap;text-align:center;padding:12px 9px;background:#142235;color:#dce8f7;border-bottom:1px solid #2a405b;font-size:11px;letter-spacing:.02em}
