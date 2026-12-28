@@ -105,9 +105,12 @@ async function readActivityCoverage(baseUrl: string, serviceKey: string) {
 }
 
 function mapTaoswapLedgerRow(row: any, owner: string) {
-  const kind = String(row.kind || "other");
-  const isIncoming = kind.endsWith("_in");
-  const isOutgoing = kind.endsWith("_out");
+  const kind = String(row.kind || "other").toLowerCase();
+  const rawDirection = String(row.direction || row.transfer_direction || row.side || "").toLowerCase();
+  const from = String(row.from || row.source || row.sender || "");
+  const to = String(row.to || row.destination || row.recipient || "");
+  const isIncoming = kind.endsWith("_in") || ["in","incoming","inbound","received","transfer_in"].includes(rawDirection) || to === owner;
+  const isOutgoing = kind.endsWith("_out") || ["out","outgoing","outbound","sent","transfer_out"].includes(rawDirection) || from === owner;
   const action = kind === "alpha_buy" ? "buy"
     : kind === "alpha_sell" ? "sell"
     : kind.startsWith("alpha_swap") ? "swap"
