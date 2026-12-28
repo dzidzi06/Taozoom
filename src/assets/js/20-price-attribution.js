@@ -148,7 +148,7 @@
     const key='owner|'+netuid+'|'+period+'|'+range.start+'|'+range.end;
     let payload=cache.get(key);
     if(!payload) {
-      let cursor=null,pages=0,events=[],owner=null,hasMore=false,source=null,quality=null,coverageComplete=null,coverageFrom=null;
+      let cursor=null,pages=0,events=[],fundedEvents=[],owner=null,hasMore=false,source=null,quality=null,coverageComplete=null,coverageFrom=null,fundedWalletsChecked=0,fundedWalletsLimited=false;
       const seenCursors=new Set();
       do {
         const params=new URLSearchParams({netuid:String(netuid),limit:'100',start:range.start,end:range.end});
@@ -157,19 +157,19 @@
         if(requestId!==activeRequest||Number(window.__tzSelectedSubnet)!==netuid) return;
         if(page.owner&&owner&&page.owner!==owner) throw new Error('Changement d’identité owner pendant la pagination.');
         owner=page.owner||owner;source=page.source||source;quality=page.ownerDataQuality||quality;if(page.coverageComplete!==undefined)coverageComplete=page.coverageComplete;if(page.coverageFrom)coverageFrom=page.coverageFrom;
-        events.push(...(Array.isArray(page.events)?page.events:[]));
+        events.push(...(Array.isArray(page.events)?page.events:[]));fundedEvents.push(...(Array.isArray(page.fundedEvents)?page.fundedEvents:[]));fundedWalletsChecked=Math.max(fundedWalletsChecked,Number(page.fundedWalletsChecked)||0);fundedWalletsLimited=fundedWalletsLimited||page.fundedWalletsLimited===true;
         const next=page.nextCursor||null;
         hasMore=!!page.hasMore;
         pages++;
         if(!next||seenCursors.has(next)){cursor=null;break;}
         seenCursors.add(next);cursor=next;
       } while(cursor&&pages<100);
-      payload={owner,events,source,quality,coverageComplete,coverageFrom,truncated:!!cursor||hasMore,pages};
+      payload={owner,events,fundedEvents,source,quality,coverageComplete,coverageFrom,fundedWalletsChecked,fundedWalletsLimited,truncated:!!cursor||hasMore,pages};
       cache.set(key,payload);
     }
     if(requestId!==activeRequest||Number(window.__tzSelectedSubnet)!==netuid) return;
     const cfg=periodConfig[period],grain=chartGrain||cfg.grain;
-    const buys=new Map(),sells=new Map(),transferIns=new Map(),transferOuts=new Map(),buyEvents=[],sellEvents=[];let buyTotal=0,sellTotal=0,transferInAlpha=0,transferOutAlpha=0,transfersIn=0,transfersOut=0,buyCount=0,sellCount=0;const buyCounts=new Map(),sellCounts=new Map();
+    const buys=new Map(),sells=new Map(),transferIns=new Map(),transferOuts=new Map(),buyEvents=[],sellEvents=[],fundedSellEvents=[];let buyTotal=0,sellTotal=0,fundedSellTotal=0,transferInAlpha=0,transferOutAlpha=0,transfersIn=0,transfersOut=0,buyCount=0,sellCount=0,fundedSellCount=0;const buyCounts=new Map(),sellCounts=new Map();
     for(const event of payload.events||[]) {
       const action=String(event.action||event.category||'').toLowerCase();
       const direction=String(event.direction||'').toLowerCase();
@@ -201,6 +201,17 @@
       (isBuy?buyEvents:sellEvents).push({time:new Date(time),key:keyAt,amount:Number.isFinite(amount)&&amount>0?amount:null,alphaAmount:Number.isFinite(alphaAmount)&&alphaAmount>0?alphaAmount:null,event});
       if(isBuy)buyCount++;else sellCount++;
     }
+    for(const event of payload.fundedEvents||[]){
+      const time=event.timestamp||event.time||event.created_at,keyAt=bucketKey(time,grain);if(!keyAt)continue;
+      const raw=event.tao_amount_rao??event.amount_tao_rao??event.tao_rao;
+      const amount=raw!==null&&raw!==undefined?Number(raw)/1e9:Number(event.value_tao??event.amount_tao??event.tao_amount);
+      const rawAlpha=event.alpha_amount_rao??event.amount_alpha_rao??event.alpha_rao;
+      const alphaAmount=rawAlpha!==null&&rawAlpha!==undefined?Number(rawAlpha)/1e9:Number(event.amount_alpha);
+      if((!Number.isFinite(amount)||amount<=0)&&(!Number.isFinite(alphaAmount)||alphaAmount<=0))continue;
+      if(Number.isFinite(amount)&&amount>0)fundedSellTotal+=amount;
+      fundedSellCount++;
+      fundedSellEvents.push({time:new Date(time),key:keyAt,amount:Number.isFinite(amount)&&amount>0?amount:null,alphaAmount:Number.isFinite(alphaAmount)&&alphaAmount>0?alphaAmount:null,event});
+    }
     const data=cache.get(netuid+'|'+period);
     const rows=data?.buckets||[];
     // Must match renderAttribution() labels byte-for-byte; Chart.js uses a
@@ -227,7 +238,7 @@
       });
       impactChart.data.datasets.push(
         addOwnerMarkers('buy','Achats Owner · une marque par opération','#e4c34d','triangle',buyEvents),
-        addOwnerMarkers('sell','Ventes Owner · une marque par opération','#d66bb4','rectRot',sellEvents)
+        addOwnerMarkers('sell','Ventes Owner · une marque par opération','#d66bb4','rectRot',sellEvents),\n        addOwnerMarkers('funded','Ventes portefeuilles financés · provisoire','#61b6e8','circle',fundedSellEvents)
       );
       impactChart.update('none');
     }
@@ -235,9 +246,10 @@
     $('tz-owner-attribution-stats').innerHTML=
       '<div class="tz-pa-stat"><span>Owner Buy observé</span><strong style="color:#e4c34d">'+fmtTao(buyTotal,2)+' · '+buyCount+'</strong></div>'+
       '<div class="tz-pa-stat"><span>Owner Sell observé</span><strong style="color:#d66bb4">'+fmtTao(sellTotal,2)+' · '+sellCount+'</strong></div>'+
+      '<div class="tz-pa-stat"><span>Funded · ventes observées</span><strong style="color:#61b6e8">'+fmtTao(fundedSellTotal,2)+' · '+fundedSellCount+'</strong></div>'+
       '<div class="tz-pa-stat"><span>Solde net owner</span><strong class="'+(net>=0?'pos':'neg')+'">'+signed(net,2)+' τ</strong></div>'+
       '<div class="tz-pa-stat"><span>Transferts Alpha · hors pool</span><strong>'+transfersIn+' entrées · '+fmt(transferInAlpha,2)+' α / '+transfersOut+' sorties · '+fmt(transferOutAlpha,2)+' α</strong></div>';
-    setOwnerStatus((payload.owner?'Owner vérifié · ':'Owner non identifié · ')+(payload.source||'source non précisée')+(payload.coverageComplete===false?' · couverture historique incomplète':'')+(payload.coverageFrom?' · couverture depuis '+new Date(payload.coverageFrom).toLocaleDateString('fr-FR'):'')+(payload.truncated?' · pagination limitée':'')+'. '+(buyCount+sellCount?'Achats/ventes owner détectés.':'Aucun achat/vente owner détecté dans les événements retournés ; cela ne prouve pas une absence d’activité.')+' Les marqueurs Achat/Vente Owner sont placés sur le chemin de prix ; leur volume TAO et le nombre d’opérations sont visibles au survol. La source ne publie pas leur impact exact séparément en points de base : ils ne sont donc pas retranchés des achats/ventes utilisateurs et ne sont pas comptés deux fois. Les transferts Alpha restent hors pool.');
+    setOwnerStatus((payload.owner?'Owner vérifié · ':'Owner non identifié · ')+(payload.source||'source non précisée')+(payload.coverageComplete===false?' · couverture historique incomplète':'')+(payload.coverageFrom?' · couverture depuis '+new Date(payload.coverageFrom).toLocaleDateString('fr-FR'):'')+(payload.truncated?' · pagination limitée':'')+'. '+(buyCount+sellCount?'Achats/ventes owner détectés.':'Aucun achat/vente owner détecté dans les événements retournés ; cela ne prouve pas une absence d’activité.')+' Les marqueurs Achat/Vente Owner sont placés sur le chemin de prix ; leur volume TAO et le nombre d’opérations sont visibles au survol. La source ne publie pas leur impact exact séparément en points de base : ils ne sont donc pas retranchés des achats/ventes utilisateurs et ne sont pas comptés deux fois. Les transferts Alpha restent hors pool. Les ventes Funded sont affichées séparément et restent indicatives : les distributions et airdrops doivent être exclus après validation de leur origine. Portefeuilles contrôlés : '+(payload.fundedWalletsChecked||0)+(payload.fundedWalletsLimited?' (liste limitée)':'')+'.');
   }
   async function selectPeriod(period) {
     if(!periodConfig[period]) return;
