@@ -2101,6 +2101,8 @@ function renderConviction(conv,econ){
   $('convictionstats').innerHTML=convictionChart+'<div class="sectionhead"><h3>Indicateurs détaillés · subnet, King et owner</h3></div>'+items.map(([k,v])=>'<div class="detail"><span class="klabel">'+k+'</span><strong>'+v+'</strong></div>').join('');
 }
 function ownerTradeCards(trades,ownerKey){
+  // Le registre canonique /api/owner-events est prioritaire. Ne jamais laisser le flux trades TaoSwap (partiel) écraser son affichage.
+  if(document.getElementById('tz-owner-flow-chart-wrap')||document.querySelector('#ownerbubbles .owner-flow-stats'))return;
   const own=(trades||[]).filter(t=>{const w=chainVal(t,['wallet','coldkey','source_coldkey','actor_coldkey']);return ownerKey&&w&&String(w).toLowerCase()===String(ownerKey).toLowerCase()&&t.success!==false});
   const rows=own.slice(0,8);
   if(!rows.length){$('ownerbubbles').innerHTML='<div class="bubble-empty">Aucun achat ou vente de l’owner identifié dans les derniers événements indexés. Cela ne signifie pas qu’il n’a effectué aucun mouvement.</div>';return}
