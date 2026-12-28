@@ -2149,7 +2149,7 @@ async function loadOwnerChartEvents(period,pts){
    return value.rows;
   }
  }
- const storedKey='taozoom:owner-events:v1:'+netuid+':'+period;
+ const storedKey='taozoom:owner-events:v2:'+netuid+':'+period;
  try{
   const saved=JSON.parse(localStorage.getItem(storedKey)||'null');
   if(saved&&saved.owner&&Array.isArray(saved.rows)&&Date.now()-Number(saved.time||0)<45000){
@@ -2223,7 +2223,7 @@ async function loadOwnerChartEvents(period,pts){
   const events=[...byId.values()].sort((a,b)=>a.time-b.time);
   const savedAt=Date.now(),cacheKey=netuid+'|'+period+'|'+canonicalOwner.toLowerCase();
   ownerEventsCache.set(cacheKey,{time:savedAt,rows:events,truncated,owner:canonicalOwner});
-  try{localStorage.setItem('taozoom:owner-events:v1:'+netuid+':'+period,JSON.stringify({time:savedAt,owner:canonicalOwner,rows:events,truncated}))}catch(e){}
+  try{localStorage.setItem('taozoom:owner-events:v2:'+netuid+':'+period,JSON.stringify({time:savedAt,owner:canonicalOwner,rows:events,truncated}))}catch(e){}
   if(isCurrent())renderOwnerEventCards(events,truncated);return events;
  }catch(error){if(isCurrent())$('ownerbubbles').innerHTML='<div class="bubble-empty">Flux owner indisponible : '+esc(error&&error.message?error.message:'erreur source')+'. Les autres données du subnet restent consultables.</div>';return[]}
 }
