@@ -2558,8 +2558,10 @@ async function loadOwnerChartEvents(period,pts){
   }while(cursor&&page<100&&isCurrent());
   const truncated=!!cursor||hasMore,byId=new Map();
   for(const e of all){
-   const action=String(e.action||e.category||'').toLowerCase();let direction='';
-   if(action==='buy'||action==='stake')direction='buy';else if(action==='sell'||action==='unstake')direction='sell';else if(action==='transfer')direction=e.direction==='incoming'?'transfer_in':e.direction==='outgoing'?'transfer_out':'';
+   const action=String(e.action||'').toLowerCase().replace(/[\\s-]+/g,'_'),category=String(e.category||'').toLowerCase().replace(/[\\s-]+/g,'_'),kind=action+' '+category;let direction='';
+   if(/(^|\\b)(buy|stake_buy|stakeadded|stake_added|add_stake|addstake)(\\b|$)/.test(kind))direction='buy';
+   else if(/(^|\\b)(sell|stake_sell|stakeremoved|stake_removed|remove_stake|unstake)(\\b|$)/.test(kind))direction='sell';
+   else if(kind.includes('transfer'))direction=e.direction==='incoming'?'transfer_in':e.direction==='outgoing'?'transfer_out':'';
    if(!direction)continue;if(e.netuid!==null&&e.netuid!==undefined&&Number(e.netuid)!==netuid)continue;const time=chartDate(e.timestamp);if(!time)continue;
    const taoRao=e.tao_amount_rao,alphaRao=e.alpha_amount_rao;
    const amountTao=taoRao===null||taoRao===undefined?null:Number(taoRao)/1e9;
