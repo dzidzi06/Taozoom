@@ -2435,7 +2435,7 @@ async function loadChainDetail(id){
     try{renderMinerValidatorInsights(id,cached.miners||[],cached.validators||[])}catch(error){console.warn('Miner/validator insights unavailable',error)}
     try{renderConviction(cached.conviction||{},cached.economics||{})}catch(error){console.warn('Conviction panel unavailable',error)}
     const cachedOwner=chainVal(cached.owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);
-    ownerTradeCards(cached.trades||[],cachedOwner);showChainTab(id,'holders');return;
+    showChainTab(id,'holders');return;
   }
   const q=encodeURIComponent(id);
   // TaoSwap fournit le metagraph, la conviction, les validateurs et les trades.
@@ -2477,7 +2477,6 @@ async function loadChainDetail(id){
   const trades=chainRows(tradePayload,['results','trades','items','events','data']);
   const ownerKey=chainVal(owner||{},['owner_coldkey','subnet_owner_coldkey','subnet_owner','coldkey']);
   selectedOwnerKey=ownerKey?String(ownerKey):null;
-  ownerTradeCards(trades,ownerKey);
   if(ownerKey){
     const params=new URLSearchParams({netuid:String(id),coldkey:String(ownerKey),page_size:'100'});
     get('taoswap/trades/?'+params.toString()).then(ownerFeed=>{
@@ -2485,7 +2484,6 @@ async function loadChainDetail(id){
       const ownerTrades=chainRows(ownerFeed,['results','trades','items','events','data']);
       const current=chainCache[id];
       if(current){current.trades=ownerTrades;chainState[id]=current;}
-      ownerTradeCards(ownerTrades,ownerKey);
     }).catch(()=>{});
   }
   renderConviction(convictionData,economicsData);
