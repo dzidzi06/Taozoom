@@ -2784,3 +2784,112 @@ html[data-theme="light"] body #tz-detail-panel-chart .chartstat span{color:#5867
 html[data-theme="light"] body .subnet-age-label{
  color:#526174;background:#f1f5f9;border-color:#d8e1eb;
 }
+
+
+/* Emissions general — separate EMA radar and Flow Gate simulation panels. */
+.tz-emissions-intro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.tz-emissions-card{min-width:0;padding:20px;border:1px solid var(--line,#34465d);border-radius:14px;background:var(--panel,#111d2d);color:var(--text,#e6edf7)}
+.tz-emissions-kicker{display:block;color:var(--muted,#9aa9bb);font-size:10px;font-weight:800;letter-spacing:.1em;margin-bottom:10px}
+.tz-emissions-card h3{margin:0 0 8px;font-size:18px}.tz-emissions-card p{color:var(--muted,#aab8c9);line-height:1.55;margin:0 0 16px}
+.tz-emissions-status{padding:10px 12px;border:1px solid var(--line,#34465d);border-radius:9px;color:var(--muted,#aab8c9);font-size:12px;background:rgba(127,145,166,.06)}
+.tz-emissions-note{padding:13px 15px;border-left:3px solid #79b8ff;background:rgba(121,184,255,.08);border-radius:8px;color:var(--muted,#aab8c9);font-size:12px;line-height:1.5}
+html[data-theme="light"] body .tz-emissions-card{background:#fff;color:#182638;border-color:#d7e0ea}html[data-theme="light"] body .tz-emissions-status{background:#f7f9fc;color:#58677c;border-color:#d7e0ea}
+@media(max-width:760px){.tz-emissions-intro{grid-template-columns:1fr}.tz-emissions-card{padding:16px}}
+
+/* Emissions general dashboard */
+.tz-emissions-state{margin:12px 0;color:var(--muted,#9eacc0);font-size:12px}
+.tz-emissions-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 20px}
+.tz-emissions-card{padding:16px;border:1px solid var(--line,#30445d);border-radius:13px;background:var(--panel,#111d2d);display:flex;flex-direction:column;gap:7px;min-width:0}
+.tz-emissions-card small,.tz-emissions-kicker{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--muted,#9eacc0)}
+.tz-emissions-card strong{font-size:23px}.tz-emissions-card span{font-size:11px;color:var(--muted,#9eacc0)}
+.tz-emissions-panel{margin:18px 0;padding:18px;border:1px solid var(--line,#30445d);border-radius:15px;background:var(--panel,#111d2d)}
+.tz-emissions-panel-head h2{margin:5px 0;font-size:20px}.tz-emissions-panel-head p{margin:0;color:var(--muted,#9eacc0);font-size:12px;line-height:1.55;max-width:850px}
+.tz-emissions-controls{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:16px 0}
+.tz-emissions-filters{display:flex;gap:5px;padding:4px;background:rgba(127,145,166,.1);border-radius:10px}
+.tz-emissions-filters button{border:0;background:transparent;color:inherit;padding:8px 13px;border-radius:8px;cursor:pointer;font-size:12px}
+.tz-emissions-filters button.is-active{background:var(--accent-soft,rgba(100,160,220,.2));font-weight:700}
+.tz-emissions-controls input{max-width:230px;min-width:130px}
+.tz-emissions-table-wrap{overflow:auto}
+.tz-emissions-table{width:100%;border-collapse:collapse;font-size:12px;min-width:640px}
+.tz-emissions-table th,.tz-emissions-table td{padding:11px 9px;border-bottom:1px solid var(--line,#30445d);text-align:right;white-space:nowrap}
+.tz-emissions-table th:first-child,.tz-emissions-table td:first-child{text-align:left}
+.tz-emissions-table th{color:var(--muted,#9eacc0);font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.tz-emissions-table td:first-child small{display:block;color:var(--muted,#9eacc0);font-size:10px;margin-top:3px}
+.tz-emissions-table .up{color:#20b981}.tz-emissions-table .down{color:#ef6474}
+.tz-emissions-foot{margin-top:12px;color:var(--muted,#9eacc0);font-size:11px;line-height:1.55}
+@media(max-width:700px){.tz-emissions-kpis{grid-template-columns:1fr}.tz-emissions-controls{align-items:stretch;flex-direction:column}.tz-emissions-controls input{max-width:none;width:100%}.tz-emissions-panel{padding:13px}}
+
+/* Flow Gate comparison chart */
+.tz-flow-chart-legend{display:flex;flex-wrap:wrap;gap:12px 20px;margin:12px 0 18px;color:var(--muted,#9eacc0);font-size:11px}
+.tz-flow-chart-legend span{display:inline-flex;align-items:center;gap:7px}
+.tz-flow-swatch{display:inline-block;width:12px;height:8px;border-radius:2px}
+.tz-flow-neutral{background:#858b96}.tz-flow-positive{background:#27dca0}.tz-flow-negative{background:#f04d63}
+.tz-flow-chart{display:flex;flex-direction:column;gap:16px}
+.tz-flow-row{display:grid;grid-template-columns:minmax(105px,155px) minmax(0,1fr);gap:12px;align-items:center}
+.tz-flow-name{font-size:12px;font-weight:700;line-height:1.35}.tz-flow-name small{display:block;color:var(--muted,#9eacc0);font-size:10px;font-weight:500;margin-top:3px}
+.tz-flow-bars{display:flex;flex-direction:column;gap:5px;min-width:0}
+.tz-flow-barline{display:flex;align-items:center;gap:7px;min-width:0}
+.tz-flow-bar{height:13px;border-radius:0 2px 2px 0;min-width:2px;max-width:100%;transition:width .25s ease}
+.tz-flow-bar.off{background:#858b96}.tz-flow-bar.on.up{background:#27dca0}.tz-flow-bar.on.down{background:#f04d63}
+.tz-flow-value{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--text,#e8edf5)}
+.tz-flow-value.up{color:#27dca0;font-weight:700}.tz-flow-value.down{color:#f04d63;font-weight:700}
+@media(max-width:600px){.tz-flow-row{grid-template-columns:78px minmax(0,1fr);gap:8px}.tz-flow-name{font-size:11px}.tz-flow-bar{height:11px}.tz-flow-value{font-size:10px}}
+
+/* Mobile primary navigation: prevent adjacent tabs from touching */
+@media(max-width:700px){
+ body .tz-primary-nav{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:14px!important;
+  padding:0 12px 8px!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  white-space:nowrap!important;
+  scrollbar-width:thin;
+  -webkit-overflow-scrolling:touch;
+ }
+ body .tz-primary-nav .tz-tab{
+  flex:0 0 auto!important;
+  min-width:max-content!important;
+  margin:0!important;
+  padding:10px 13px!important;
+  line-height:1.35!important;
+  letter-spacing:.01em;
+  white-space:nowrap!important;
+ }
+ body .tz-primary-nav .tz-tab.active{
+  position:relative;
+  z-index:1;
+ }
+}
+
+/* Keep every main navigation tab visible together on the home screen */
+@media(max-width:700px){
+ body .tz-primary-nav{
+  display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  gap:7px!important;
+  width:100%!important;
+  padding:6px 10px 10px!important;
+  box-sizing:border-box!important;
+  overflow:visible!important;
+  justify-content:stretch!important;
+ }
+ body .tz-primary-nav .tz-tab{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:42px!important;
+  margin:0!important;
+  padding:7px 3px!important;
+  box-sizing:border-box!important;
+  white-space:normal!important;
+  text-align:center!important;
+  font-size:clamp(10px,2.8vw,12px)!important;
+  line-height:1.15!important;
+  overflow-wrap:anywhere!important;
+ }
+}
