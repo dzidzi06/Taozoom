@@ -75,7 +75,7 @@ async function runForecast(){
  const configs=[
   {label:'24 heures',resolution:'60',from:new Date(now-24*3600000).toISOString(),limit:24,steps:24,min:18},
   {label:'7 jours',resolution:'60',from:new Date(now-7*86400000).toISOString(),limit:168,steps:168,min:72},
-  {label:'30 jours',resolution:'D',from:new Date(now-30*86400000).toISOString(),limit:30,steps:30,min:20}
+  {label:'30 jours',resolution:'D',from:new Date(now-35*86400000).toISOString(),limit:30,steps:30,min:30}
  ];
  const money=v=>Number(v).toLocaleString('fr-FR',{maximumFractionDigits:8})+' τ';
  const cards=await Promise.all(configs.map(async c=>{
