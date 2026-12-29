@@ -2651,7 +2651,7 @@ function initGlobalLookup(){const form=$('global-lookup-form'),box=$('global-loo
 
 function loadGlobalOwnerFlow(){const box=$('ownerflowstats');if(box)box.innerHTML='<div class="bubble-empty">Le flux canonique public est consultable subnet par subnet. Le tableau global des 128 owners nécessite une collecte agrégée dédiée ; aucune transaction globale n’est affichée ici tant que cette source n’est pas disponible.'}
 
-loadGlobalOwnerFlow();initGlobalLookup();initOwnerNetwork();
+loadGlobalOwnerFlow();initGlobalLookup();
 function updateCurrencyButtons(){const unit=window.__tzCurrencyMode==='usd'?'USD':'TAO';const labels={'tz-price-unit-heading':'Prix α / '+unit,'tz-emission-unit-heading':'Émission '+unit,'tz-reserve-unit-heading':'Réserve '+unit};for(const [id,label] of Object.entries(labels)){const node=$(id);if(node)node.textContent=label}document.querySelectorAll('[data-tz-currency]').forEach(b=>{const active=b.dataset.tzCurrency===window.__tzCurrencyMode;b.classList.toggle('active',active);b.setAttribute('aria-pressed',active?'true':'false')})}
 function setCurrencyMode(mode){if(!['tao','usd'].includes(mode))return;window.__tzCurrencyMode=mode;try{localStorage.setItem('taozoom:currency',mode)}catch(_){}updateCurrencyButtons();if(typeof render==='function'&&all.length)render();if(selected!==null&&$('modal')?.classList.contains('open'))openDetail(selected);window.dispatchEvent(new CustomEvent('tz-currency-changed',{detail:{mode,taoUsd:window.__tzTaoUsd}}))}
 document.querySelectorAll('[data-tz-currency]').forEach(b=>b.addEventListener('click',()=>setCurrencyMode(b.dataset.tzCurrency)));updateCurrencyButtons();window.tzSetCurrencyMode=setCurrencyMode;
