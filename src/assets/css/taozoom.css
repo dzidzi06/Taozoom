@@ -2818,3 +2818,19 @@ html[data-theme="light"] body .tz-emissions-card{background:#fff;color:#182638;b
 .tz-emissions-table .up{color:#20b981}.tz-emissions-table .down{color:#ef6474}
 .tz-emissions-foot{margin-top:12px;color:var(--muted,#9eacc0);font-size:11px;line-height:1.55}
 @media(max-width:700px){.tz-emissions-kpis{grid-template-columns:1fr}.tz-emissions-controls{align-items:stretch;flex-direction:column}.tz-emissions-controls input{max-width:none;width:100%}.tz-emissions-panel{padding:13px}}
+
+/* Flow Gate comparison chart */
+.tz-flow-chart-legend{display:flex;flex-wrap:wrap;gap:12px 20px;margin:12px 0 18px;color:var(--muted,#9eacc0);font-size:11px}
+.tz-flow-chart-legend span{display:inline-flex;align-items:center;gap:7px}
+.tz-flow-swatch{display:inline-block;width:12px;height:8px;border-radius:2px}
+.tz-flow-neutral{background:#858b96}.tz-flow-positive{background:#27dca0}.tz-flow-negative{background:#f04d63}
+.tz-flow-chart{display:flex;flex-direction:column;gap:16px}
+.tz-flow-row{display:grid;grid-template-columns:minmax(105px,155px) minmax(0,1fr);gap:12px;align-items:center}
+.tz-flow-name{font-size:12px;font-weight:700;line-height:1.35}.tz-flow-name small{display:block;color:var(--muted,#9eacc0);font-size:10px;font-weight:500;margin-top:3px}
+.tz-flow-bars{display:flex;flex-direction:column;gap:5px;min-width:0}
+.tz-flow-barline{display:flex;align-items:center;gap:7px;min-width:0}
+.tz-flow-bar{height:13px;border-radius:0 2px 2px 0;min-width:2px;max-width:100%;transition:width .25s ease}
+.tz-flow-bar.off{background:#858b96}.tz-flow-bar.on.up{background:#27dca0}.tz-flow-bar.on.down{background:#f04d63}
+.tz-flow-value{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--text,#e8edf5)}
+.tz-flow-value.up{color:#27dca0;font-weight:700}.tz-flow-value.down{color:#f04d63;font-weight:700}
+@media(max-width:600px){.tz-flow-row{grid-template-columns:78px minmax(0,1fr);gap:8px}.tz-flow-name{font-size:11px}.tz-flow-bar{height:11px}.tz-flow-value{font-size:10px}}
