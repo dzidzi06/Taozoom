@@ -2517,25 +2517,8 @@ document.querySelectorAll('[data-chain-tab]').forEach(b=>b.addEventListener('cli
 function chartDate(v){if(v===null||v===undefined||v==='')return null;const s=String(v).trim();if(typeof v==='number'||/^[0-9]+$/.test(s)){let n=Number(s);if(!Number.isFinite(n))return null;if(n<1e12)n*=1000;const d=new Date(n);return Number.isNaN(d.getTime())?null:d}const d=new Date(s);return Number.isNaN(d.getTime())?null:d}
 async function loadOwnerChartEvents(period,pts){
  const netuid=Number(selected),requestId=Number(window.__tzDetailRequestId)||0,isCurrent=()=>Number(window.__tzSelectedSubnet)===netuid&&Number(window.__tzDetailRequestId)===requestId&&!!document.getElementById('modal')?.classList.contains('open'),dates=pts.map(p=>chartDate(p.x??p.time)).filter(Boolean).sort((a,b)=>a-b);if(!dates.length)throw new Error('Dates des chandeliers invalides');const start=dates[0].toISOString(),end=dates[dates.length-1].toISOString();
- const cachePrefix=netuid+'|'+period+'|';
- for(const [key,value] of ownerEventsCache.entries()){
-  if(key.startsWith(cachePrefix)&&Date.now()-value.time<45000){
-   selectedOwnerKey=value.owner||key.slice(cachePrefix.length);
-   if(isCurrent())renderOwnerEventCards(value.rows,value.truncated);
-   return value.rows;
-  }
- }
- const storedKey='taozoom:owner-events:v1:'+netuid+':'+period;
- try{
-  const saved=JSON.parse(localStorage.getItem(storedKey)||'null');
-  if(saved&&saved.owner&&Array.isArray(saved.rows)&&Date.now()-Number(saved.time||0)<45000){
-   const rows=saved.rows.map(e=>({...e,time:chartDate(e.time)})).filter(e=>e.time);
-   selectedOwnerKey=saved.owner;
-   ownerEventsCache.set(netuid+'|'+period+'|'+String(saved.owner).toLowerCase(),{time:Number(saved.time),rows,truncated:!!saved.truncated,owner:saved.owner});
-   if(isCurrent())renderOwnerEventCards(rows,!!saved.truncated);
-   return rows;
-  }
- }catch(e){}
+ // L'identité actuelle est toujours revalidée côté serveur avant d'utiliser un cache local.
+ // Cela évite d'afficher les opérations d'un ancien owner après un changement de coldkey.
  const endpoint='/api/owner-events';
  $('ownerbubbles').innerHTML='<div class="bubble-empty">Vérification de l’owner protocolaire et chargement des opérations…</div>';
  try{
@@ -2572,12 +2555,12 @@ async function loadOwnerChartEvents(period,pts){
     if(!payload.events.length){$('ownerbubbles').innerHTML='<div class="bubble-empty">Historique on-chain en cours de constitution. Aucune conclusion de zéro activité ne peut encore être tirée.</div>';return[]}
    }
    all.push(...payload.events);cursor=payload.nextCursor||null;hasMore=!!payload.hasMore;page++;
-  }while(cursor&&page<3&&isCurrent());
+  }while(cursor&&page<100&&isCurrent());
   const truncated=!!cursor||hasMore,byId=new Map();
   for(const e of all){
    const action=String(e.action||e.category||'').toLowerCase();let direction='';
    if(action==='buy'||action==='stake')direction='buy';else if(action==='sell'||action==='unstake')direction='sell';else if(action==='transfer')direction=e.direction==='incoming'?'transfer_in':e.direction==='outgoing'?'transfer_out':'';
-   if(!direction)continue;const time=chartDate(e.timestamp);if(!time)continue;
+   if(!direction)continue;if(e.netuid!==null&&e.netuid!==undefined&&Number(e.netuid)!==netuid)continue;const time=chartDate(e.timestamp);if(!time)continue;
    const taoRao=e.tao_amount_rao,alphaRao=e.alpha_amount_rao;
    const amountTao=taoRao===null||taoRao===undefined?null:Number(taoRao)/1e9;
    const amountAlpha=alphaRao===null||alphaRao===undefined?null:Number(alphaRao)/1e9;
