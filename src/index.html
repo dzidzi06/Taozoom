@@ -93,6 +93,13 @@
   <div class="tz-emissions-table-wrap"><table class="tz-emissions-table"><thead><tr><th>Subnet</th><th>Écart spot / prix mobile</th><th>Part actuelle</th><th>Part simulée</th><th>Variation</th></tr></thead><tbody id="tz-emissions-ema-rows"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div>
   <div class="tz-emissions-foot">Calcul indicatif : prix spot × (1 − retenue des mineurs), puis normalisation sur les subnets dont l’émission TAO est activée. Les valeurs sont une simulation indépendante, pas un réglage de la chaîne.</div>
  </div>
+ <div class="tz-emissions-panel" id="tz-price-forecast-panel">
+  <div class="tz-emissions-panel-head"><div><span class="tz-emissions-kicker">02 / PRÉVISION STATISTIQUE</span><h2>Scénarios de prix Alpha</h2><p>Estimation indicative à partir des bougies historiques TaoSwap. Choisissez un subnet pour calculer les horizons 24 h, 7 jours et 30 jours.</p></div></div>
+  <div class="tz-emissions-controls"><input id="tz-forecast-netuid" type="number" min="1" max="140" placeholder="Numéro du subnet (ex. 141)" aria-label="Numéro du subnet à prévoir"><button id="tz-forecast-run" class="tz-secondary-button" type="button">Calculer la prévision</button></div>
+  <div id="tz-forecast-status" class="tz-emissions-state">Aucun calcul lancé. Les estimations ne sont affichées qu'avec un historique suffisant.</div>
+  <div id="tz-forecast-results" class="tz-forecast-results"></div>
+  <div class="tz-emissions-foot">Méthode : extrapolation statistique du rendement logarithmique et de sa volatilité historique. Scénarios baissier / central / haussier à environ 80 % de dispersion. Ce modèle ne tient pas compte d'un choc de marché, d'une variation soudaine de liquidité ou d'une modification protocolaire ; ce n'est pas une garantie.</div>
+ </div>
  <div class="tz-emissions-panel">
   <div class="tz-emissions-panel-head"><div><span class="tz-emissions-kicker">02 / FLUX TAO</span><h2>Simulation du Flow Gate</h2><p>Compare la part actuelle sans Flow Gate à la part calculée avec le rang de flux. Le mécanisme reste inactif tant que Root ne l’active pas.</p></div></div>
   <div class="tz-emissions-controls"><div class="tz-emissions-filters" role="group" aria-label="Filtrer le Flow Gate"><button type="button" class="is-active" data-flow-filter="all">Tous</button><button type="button" data-flow-filter="up">Gagnants</button><button type="button" data-flow-filter="down">Perdants</button></div><input id="tz-emissions-flow-search" type="search" placeholder="Rechercher un subnet…"></div>
