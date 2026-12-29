@@ -2784,3 +2784,14 @@ html[data-theme="light"] body #tz-detail-panel-chart .chartstat span{color:#5867
 html[data-theme="light"] body .subnet-age-label{
  color:#526174;background:#f1f5f9;border-color:#d8e1eb;
 }
+
+
+/* Emissions general — separate EMA radar and Flow Gate simulation panels. */
+.tz-emissions-intro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.tz-emissions-card{min-width:0;padding:20px;border:1px solid var(--line,#34465d);border-radius:14px;background:var(--panel,#111d2d);color:var(--text,#e6edf7)}
+.tz-emissions-kicker{display:block;color:var(--muted,#9aa9bb);font-size:10px;font-weight:800;letter-spacing:.1em;margin-bottom:10px}
+.tz-emissions-card h3{margin:0 0 8px;font-size:18px}.tz-emissions-card p{color:var(--muted,#aab8c9);line-height:1.55;margin:0 0 16px}
+.tz-emissions-status{padding:10px 12px;border:1px solid var(--line,#34465d);border-radius:9px;color:var(--muted,#aab8c9);font-size:12px;background:rgba(127,145,166,.06)}
+.tz-emissions-note{padding:13px 15px;border-left:3px solid #79b8ff;background:rgba(121,184,255,.08);border-radius:8px;color:var(--muted,#aab8c9);font-size:12px;line-height:1.5}
+html[data-theme="light"] body .tz-emissions-card{background:#fff;color:#182638;border-color:#d7e0ea}html[data-theme="light"] body .tz-emissions-status{background:#f7f9fc;color:#58677c;border-color:#d7e0ea}
+@media(max-width:760px){.tz-emissions-intro{grid-template-columns:1fr}.tz-emissions-card{padding:16px}}
