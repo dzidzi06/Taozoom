@@ -2834,3 +2834,32 @@ html[data-theme="light"] body .tz-emissions-card{background:#fff;color:#182638;b
 .tz-flow-value{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--text,#e8edf5)}
 .tz-flow-value.up{color:#27dca0;font-weight:700}.tz-flow-value.down{color:#f04d63;font-weight:700}
 @media(max-width:600px){.tz-flow-row{grid-template-columns:78px minmax(0,1fr);gap:8px}.tz-flow-name{font-size:11px}.tz-flow-bar{height:11px}.tz-flow-value{font-size:10px}}
+
+/* Mobile primary navigation: prevent adjacent tabs from touching */
+@media(max-width:700px){
+ body .tz-primary-nav{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:14px!important;
+  padding:0 12px 8px!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  white-space:nowrap!important;
+  scrollbar-width:thin;
+  -webkit-overflow-scrolling:touch;
+ }
+ body .tz-primary-nav .tz-tab{
+  flex:0 0 auto!important;
+  min-width:max-content!important;
+  margin:0!important;
+  padding:10px 13px!important;
+  line-height:1.35!important;
+  letter-spacing:.01em;
+  white-space:nowrap!important;
+ }
+ body .tz-primary-nav .tz-tab.active{
+  position:relative;
+  z-index:1;
+ }
+}
