@@ -95,7 +95,7 @@
  </div>
  <div class="tz-emissions-panel" id="tz-price-forecast-panel">
   <div class="tz-emissions-panel-head"><div><span class="tz-emissions-kicker">02 / PRÉVISION STATISTIQUE</span><h2>Scénarios de prix Alpha</h2><p>Estimation indicative à partir des bougies historiques TaoSwap. Choisissez un subnet pour calculer les horizons 24 h, 7 jours et 30 jours.</p></div></div>
-  <div class="tz-emissions-controls"><input id="tz-forecast-netuid" type="number" min="1" max="140" placeholder="Numéro du subnet (ex. 141)" aria-label="Numéro du subnet à prévoir"><button id="tz-forecast-run" class="tz-secondary-button" type="button">Calculer la prévision</button></div>
+  <div class="tz-emissions-controls"><input id="tz-forecast-netuid" type="number" min="1" max="255" placeholder="Numéro du subnet (ex. 141)" aria-label="Numéro du subnet à prévoir"><button id="tz-forecast-run" class="tz-secondary-button" type="button">Calculer la prévision</button></div>
   <div id="tz-forecast-status" class="tz-emissions-state">Aucun calcul lancé. Les estimations ne sont affichées qu'avec un historique suffisant.</div>
   <div id="tz-forecast-results" class="tz-forecast-results"></div>
   <div class="tz-emissions-foot">Méthode : extrapolation statistique du rendement logarithmique et de sa volatilité historique. Scénarios baissier / central / haussier à environ 80 % de dispersion. Ce modèle ne tient pas compte d'un choc de marché, d'une variation soudaine de liquidité ou d'une modification protocolaire ; ce n'est pas une garantie.</div>
