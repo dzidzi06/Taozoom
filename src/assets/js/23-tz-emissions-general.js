@@ -29,10 +29,21 @@ function rowHTML(x,mode){
  if(mode==='ema'){const d=x.delta,cls=d===null?'':d>=0?'up':'down';return '<tr><td><b>'+esc(name)+'</b><small>SN'+id+'</small></td><td class="'+(x.gap>=0?'up':'down')+'">'+(x.gap>=0?'+':'')+pct(x.gap,1)+'</td><td>'+pct(x.current,3)+'</td><td>'+pct(x.projected,3)+'</td><td class="'+cls+'">'+(d===null?'—':(d>=0?'+':'')+fmt(d,3)+' pp')+'</td></tr>'}
  const d=x.delta,cls=d>=0?'up':'down';return '<tr><td><b>'+esc(name)+'</b><small>SN'+id+'</small></td><td class="'+(Number(x.flow_credited_tao)>=0?'up':'down')+'">'+fmt(x.flow_credited_tao,2)+' τ</td><td>'+fmt(x.flow_rank,0)+'</td><td>'+pct(x.off,3)+'</td><td>'+pct(x.on,3)+'</td><td class="'+cls+'">'+(d>=0?'+':'')+fmt(d,3)+' pp</td></tr>';
 }
+function renderFlowChart(){
+ const rows=flowRows(),query=($('tz-emissions-flow-search').value||'').trim().toLowerCase();
+ const filtered=rows.filter(x=>(!query||(x.name||'').toLowerCase().includes(query)||String(x.id).includes(query))&&(flowFilter==='all'||(flowFilter==='up'?x.delta>0:x.delta<0))).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+ const max=Math.max(1,...filtered.flatMap(x=>[x.off,x.on]));
+ $('tz-emissions-flow-rows').innerHTML=filtered.map(x=>{
+  const name=esc(x.name||x.symbol||('Subnet '+x.id)),id=Number(x.id),up=x.delta>=0,cls=up?'up':'down';
+  const w1=Math.max(0,x.off)/max*100,w2=Math.max(0,x.on)/max*100;
+  return '<div class="tz-flow-row"><div class="tz-flow-name">'+name+'<small>SN'+id+'</small></div><div class="tz-flow-bars"><div class="tz-flow-barline"><span class="tz-flow-bar off" style="width:'+w1.toFixed(2)+'%"></span><span class="tz-flow-value">'+pct(x.off,2)+'</span></div><div class="tz-flow-barline"><span class="tz-flow-bar on '+cls+'" style="width:'+w2.toFixed(2)+'%"></span><span class="tz-flow-value '+cls+'">'+pct(x.on,2)+'</span></div></div></div>';
+ }).join('')||'<p class="tz-muted">Aucun subnet avec données Flow Gate disponibles pour ce filtre.</p>';
+}
 function renderTable(mode){
- const isEma=mode==='ema',rows=isEma?projectionRows():flowRows(),filter=isEma?emaFilter:flowFilter,query=($(isEma?'tz-emissions-search':'tz-emissions-flow-search').value||'').trim().toLowerCase();
- const filtered=rows.filter(x=>{const match=!query||(x.name||'').toLowerCase().includes(query)||String(x.id).includes(query);return match&&(filter==='all'||(filter==='up'?x.delta>0:x.delta<0))}).sort((a,b)=>(b.delta??-Infinity)-(a.delta??-Infinity));
- $(isEma?'tz-emissions-ema-rows':'tz-emissions-flow-rows').innerHTML=filtered.map(x=>rowHTML(x,mode)).join('')||'<tr><td colspan="'+(isEma?5:6)+'">Aucun subnet pour ce filtre ou données insuffisantes.</td></tr>';
+ if(mode==='flow'){renderFlowChart();return}
+ const rows=projectionRows(),query=($('tz-emissions-search').value||'').trim().toLowerCase();
+ const filtered=rows.filter(x=>(!query||(x.name||'').toLowerCase().includes(query)||String(x.id).includes(query))&&(emaFilter==='all'||(emaFilter==='up'?x.delta>0:x.delta<0))).sort((a,b)=>(b.delta??-Infinity)-(a.delta??-Infinity));
+ $('tz-emissions-ema-rows').innerHTML=filtered.map(x=>rowHTML(x,'ema')).join('')||'<tr><td colspan="5">Aucun subnet pour ce filtre ou données insuffisantes.</td></tr>';
 }
 function render(){
  const flow=flowRows(),gate=data.find(x=>x.flow_context)?.flow_context||{},moved=flow.reduce((s,x)=>s+Math.abs(x.delta),0)/2;
