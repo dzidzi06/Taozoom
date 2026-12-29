@@ -68,20 +68,28 @@ async function forecastOne(netuid,resolution,from,to,limit,steps,minRows){
 }
 async function runForecast(){
  const netuid=Number($('tz-forecast-netuid')?.value),status=$('tz-forecast-status'),out=$('tz-forecast-results');
- if(!Number.isInteger(netuid)||netuid<1||netuid>140){status.textContent='Saisissez un numéro de subnet valide (1 à 140).';return;}
+ if(!Number.isInteger(netuid)||netuid<1||netuid>255){status.textContent='Saisissez un numéro de subnet valide (1 à 255).';return;}
  status.textContent='Analyse de l’historique TaoSwap pour SN'+netuid+'…';out.innerHTML='';
+ out.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin-top:14px';
  const now=Date.now(),end=new Date(now).toISOString();
  const configs=[
   {label:'24 heures',resolution:'60',from:new Date(now-24*3600000).toISOString(),limit:24,steps:24,min:18},
   {label:'7 jours',resolution:'60',from:new Date(now-7*86400000).toISOString(),limit:168,steps:168,min:72},
   {label:'30 jours',resolution:'D',from:new Date(now-30*86400000).toISOString(),limit:30,steps:30,min:20}
  ];
- try{
-  const results=await Promise.all(configs.map(c=>forecastOne(netuid,c.resolution,c.from,end,c.limit,c.steps,c.min)));
-  const money=v=>Number(v).toLocaleString('fr-FR',{maximumFractionDigits:8})+' τ';
-  out.innerHTML=results.map((r,i)=>'<article class="tz-emissions-card tz-forecast-card"><small>'+configs[i].label+'</small><strong>'+money(r.spot)+'</strong><span>Spot · prix estimé actuel</span><div class="tz-forecast-scenarios"><div class="down"><small>Baissier</small><b>'+money(r.low)+'</b></div><div><small>Central</small><b>'+money(r.base)+'</b></div><div class="up"><small>Haussier</small><b>'+money(r.high)+'</b></div></div><span>Historique utilisé : '+r.count+' bougies</span></article>').join('');
-  status.textContent='SN'+netuid+' · calcul terminé à partir des cours historiques TaoSwap. Les scénarios sont des fourchettes statistiques, pas des objectifs de prix.';
- }catch(error){status.textContent='Prévision non disponible pour SN'+netuid+' : '+error.message+' Aucune valeur estimée n’a été inventée.';}
+ const money=v=>Number(v).toLocaleString('fr-FR',{maximumFractionDigits:8})+' τ';
+ const cards=await Promise.all(configs.map(async c=>{
+  try{
+   const r=await forecastOne(netuid,c.resolution,c.from,end,c.limit,c.steps,c.min);
+   const variation=v=>(v/r.spot-1)*100,sign=v=>(v>0?'+':'')+fmt(v,2)+' %';
+   return '<article class="tz-emissions-card tz-forecast-card" style="min-width:0"><small>'+c.label+'</small><strong>'+money(r.spot)+'</strong><span>Prix spot de référence</span><div class="tz-forecast-scenarios"><div class="down"><small>Baissier</small><b>'+money(r.low)+'</b><small>'+sign(variation(r.low))+'</small></div><div><small>Central</small><b>'+money(r.base)+'</b><small>'+sign(variation(r.base))+'</small></div><div class="up"><small>Haussier</small><b>'+money(r.high)+'</b><small>'+sign(variation(r.high))+'</small></div></div><span>Historique utilisé : '+r.count+' bougies</span></article>';
+  }catch(error){
+   return '<article class="tz-emissions-card tz-forecast-card" style="min-width:0"><small>'+c.label+'</small><strong>Indisponible</strong><span>'+esc(error.message)+'</span><span>Les autres horizons restent calculés indépendamment.</span></article>';
+  }
+ }));
+ out.innerHTML=cards.join('');
+ const failed=cards.filter(x=>x.includes('Indisponible')).length;
+ status.textContent='SN'+netuid+' · '+(3-failed)+'/3 horizons calculés avec les données TaoSwap. Les scénarios sont statistiques et ne constituent pas des objectifs de prix.';
 }
 function bind(){
  document.querySelectorAll('[data-ema-filter]').forEach(b=>b.addEventListener('click',()=>{emaFilter=b.dataset.emaFilter;document.querySelectorAll('[data-ema-filter]').forEach(x=>x.classList.toggle('is-active',x===b));renderTable('ema')}));
