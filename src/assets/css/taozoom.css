@@ -2795,3 +2795,26 @@ html[data-theme="light"] body .subnet-age-label{
 .tz-emissions-note{padding:13px 15px;border-left:3px solid #79b8ff;background:rgba(121,184,255,.08);border-radius:8px;color:var(--muted,#aab8c9);font-size:12px;line-height:1.5}
 html[data-theme="light"] body .tz-emissions-card{background:#fff;color:#182638;border-color:#d7e0ea}html[data-theme="light"] body .tz-emissions-status{background:#f7f9fc;color:#58677c;border-color:#d7e0ea}
 @media(max-width:760px){.tz-emissions-intro{grid-template-columns:1fr}.tz-emissions-card{padding:16px}}
+
+/* Emissions general dashboard */
+.tz-emissions-state{margin:12px 0;color:var(--muted,#9eacc0);font-size:12px}
+.tz-emissions-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 20px}
+.tz-emissions-card{padding:16px;border:1px solid var(--line,#30445d);border-radius:13px;background:var(--panel,#111d2d);display:flex;flex-direction:column;gap:7px;min-width:0}
+.tz-emissions-card small,.tz-emissions-kicker{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--muted,#9eacc0)}
+.tz-emissions-card strong{font-size:23px}.tz-emissions-card span{font-size:11px;color:var(--muted,#9eacc0)}
+.tz-emissions-panel{margin:18px 0;padding:18px;border:1px solid var(--line,#30445d);border-radius:15px;background:var(--panel,#111d2d)}
+.tz-emissions-panel-head h2{margin:5px 0;font-size:20px}.tz-emissions-panel-head p{margin:0;color:var(--muted,#9eacc0);font-size:12px;line-height:1.55;max-width:850px}
+.tz-emissions-controls{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:16px 0}
+.tz-emissions-filters{display:flex;gap:5px;padding:4px;background:rgba(127,145,166,.1);border-radius:10px}
+.tz-emissions-filters button{border:0;background:transparent;color:inherit;padding:8px 13px;border-radius:8px;cursor:pointer;font-size:12px}
+.tz-emissions-filters button.is-active{background:var(--accent-soft,rgba(100,160,220,.2));font-weight:700}
+.tz-emissions-controls input{max-width:230px;min-width:130px}
+.tz-emissions-table-wrap{overflow:auto}
+.tz-emissions-table{width:100%;border-collapse:collapse;font-size:12px;min-width:640px}
+.tz-emissions-table th,.tz-emissions-table td{padding:11px 9px;border-bottom:1px solid var(--line,#30445d);text-align:right;white-space:nowrap}
+.tz-emissions-table th:first-child,.tz-emissions-table td:first-child{text-align:left}
+.tz-emissions-table th{color:var(--muted,#9eacc0);font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.tz-emissions-table td:first-child small{display:block;color:var(--muted,#9eacc0);font-size:10px;margin-top:3px}
+.tz-emissions-table .up{color:#20b981}.tz-emissions-table .down{color:#ef6474}
+.tz-emissions-foot{margin-top:12px;color:var(--muted,#9eacc0);font-size:11px;line-height:1.55}
+@media(max-width:700px){.tz-emissions-kpis{grid-template-columns:1fr}.tz-emissions-controls{align-items:stretch;flex-direction:column}.tz-emissions-controls input{max-width:none;width:100%}.tz-emissions-panel{padding:13px}}
