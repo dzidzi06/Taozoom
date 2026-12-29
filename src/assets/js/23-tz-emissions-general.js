@@ -52,11 +52,44 @@ function render(){
  $('tz-emissions-flow-impact').textContent=pct(moved,2);$('tz-emissions-active-count').textContent=fmt(data.filter(x=>x.emission_is_enabled===true).length,0);
  renderTable('ema');renderTable('flow');
 }
+async function forecastOne(netuid,resolution,from,to,limit,steps,minRows){
+ const params=new URLSearchParams({netuid:String(netuid),resolution,from,to,limit:String(limit)});
+ const response=await fetch('/api/data?path='+encodeURIComponent('taoswap/subnet-price-history/?'+params.toString()),{headers:{Accept:'application/json'},cache:'default'});
+ if(!response.ok)throw Error('TaoSwap HTTP '+response.status);
+ const payload=await response.json(),rows=(Array.isArray(payload.results)?payload.results:[]).map(r=>({time:Number(r.time),open:Number(r.open),close:Number(r.close)})).filter(r=>r.time>0&&r.open>0&&r.close>0).sort((a,b)=>a.time-b.time);
+ if(rows.length<minRows)throw Error('Historique insuffisant ('+rows.length+'/'+minRows+' bougies).');
+ const returns=[];for(let i=1;i<rows.length;i++){const a=rows[i-1].close,b=rows[i].close;if(a>0&&b>0)returns.push(Math.log(b/a));}
+ if(returns.length<minRows-1)throw Error('Historique exploitable insuffisant.');
+ const mean=returns.reduce((s,x)=>s+x,0)/returns.length;
+ const variance=returns.reduce((s,x)=>s+(x-mean)**2,0)/Math.max(1,returns.length-1);
+ const sigma=Math.sqrt(variance),spot=rows[rows.length-1].close;
+ const center=spot*Math.exp(mean*steps),spread=1.28*sigma*Math.sqrt(steps);
+ return {spot,low:spot*Math.exp(mean*steps-spread),base:center,high:spot*Math.exp(mean*steps+spread),count:rows.length,from:rows[0].time,to:rows[rows.length-1].time};
+}
+async function runForecast(){
+ const netuid=Number($('tz-forecast-netuid')?.value),status=$('tz-forecast-status'),out=$('tz-forecast-results');
+ if(!Number.isInteger(netuid)||netuid<1||netuid>140){status.textContent='Saisissez un numéro de subnet valide (1 à 140).';return;}
+ status.textContent='Analyse de l’historique TaoSwap pour SN'+netuid+'…';out.innerHTML='';
+ const now=Date.now(),end=new Date(now).toISOString();
+ const configs=[
+  {label:'24 heures',resolution:'60',from:new Date(now-24*3600000).toISOString(),limit:24,steps:24,min:18},
+  {label:'7 jours',resolution:'60',from:new Date(now-7*86400000).toISOString(),limit:168,steps:168,min:72},
+  {label:'30 jours',resolution:'D',from:new Date(now-30*86400000).toISOString(),limit:30,steps:30,min:20}
+ ];
+ try{
+  const results=await Promise.all(configs.map(c=>forecastOne(netuid,c.resolution,c.from,end,c.limit,c.steps,c.min)));
+  const money=v=>Number(v).toLocaleString('fr-FR',{maximumFractionDigits:8})+' τ';
+  out.innerHTML=results.map((r,i)=>'<article class="tz-emissions-card tz-forecast-card"><small>'+configs[i].label+'</small><strong>'+money(r.spot)+'</strong><span>Spot · prix estimé actuel</span><div class="tz-forecast-scenarios"><div class="down"><small>Baissier</small><b>'+money(r.low)+'</b></div><div><small>Central</small><b>'+money(r.base)+'</b></div><div class="up"><small>Haussier</small><b>'+money(r.high)+'</b></div></div><span>Historique utilisé : '+r.count+' bougies</span></article>').join('');
+  status.textContent='SN'+netuid+' · calcul terminé à partir des cours historiques TaoSwap. Les scénarios sont des fourchettes statistiques, pas des objectifs de prix.';
+ }catch(error){status.textContent='Prévision non disponible pour SN'+netuid+' : '+error.message+' Aucune valeur estimée n’a été inventée.';}
+}
 function bind(){
  document.querySelectorAll('[data-ema-filter]').forEach(b=>b.addEventListener('click',()=>{emaFilter=b.dataset.emaFilter;document.querySelectorAll('[data-ema-filter]').forEach(x=>x.classList.toggle('is-active',x===b));renderTable('ema')}));
  document.querySelectorAll('[data-flow-filter]').forEach(b=>b.addEventListener('click',()=>{flowFilter=b.dataset.flowFilter;document.querySelectorAll('[data-flow-filter]').forEach(x=>x.classList.toggle('is-active',x===b));renderTable('flow')}));
  ['tz-emissions-search','tz-emissions-flow-search'].forEach(id=>$(id)?.addEventListener('input',()=>renderTable(id.includes('flow')?'flow':'ema')));
  $('tz-emissions-refresh')?.addEventListener('click',()=>fetchRows(true));
+ $('tz-forecast-run')?.addEventListener('click',runForecast);
+ $('tz-forecast-netuid')?.addEventListener('keydown',e=>{if(e.key==='Enter')runForecast()});
 }
 window.tzLoadEmissionsGeneral=()=>{if(!data.length)fetchRows(false);else render()};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
